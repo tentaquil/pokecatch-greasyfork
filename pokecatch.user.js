@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 全程配队（只读）
-// @version      2.26.17
+// @version      2.26.18
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、地下十趟排班和逐队奖励预测、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速。Mega 团体战排期、闪光 Mega 石预测、游戏城/宝可方块/培育屋/地下奖励/路闪/培养目标预测、全 Box 满级换人对比、最多追加两星、★5 上限试算、精英与周二 Mega 战升阶建议、地下通道原版引擎隔离复测、扩大联合候选搜索、实际等级/满级对照、层数模拟、升阶建议，批量筛选精英阵容，世界首领盾战及捕获战配队、模拟周二 Mega 战、每周对战塔、方块首领、糖果工厂、神兽、章节和联盟，只读。
 // @match        https://pokecatch-online.app/*
@@ -3402,9 +3402,9 @@ nav [data-mode=under]{grid-column:1/-1}nav [data-mode=under]:not([aria-pressed=t
 }
 </style>
 <div id="copyNotice" role="status" aria-live="polite" hidden></div>
-<button id="open" hidden title="PokeCatch v2.26.17 · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
+<button id="open" hidden title="PokeCatch v2.26.18 · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
 <main id="panel">
-<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>全程配队</b><small id="caption">PokeCatch · 只读 v2.26.17</small></div><div class="tools"><button id="mini" hidden title="只显示计算结果">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
+<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>全程配队</b><small id="caption">PokeCatch · 只读 v2.26.18</small></div><div class="tools"><button id="mini" hidden title="只显示计算结果">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
 <aside>
 <div class="row" id="saveActions"><button id="read" aria-label="读取游戏存档">读取<span>游戏</span>存档</button><button id="copySave" type="button">复制存档</button><button id="fileBtn" aria-label="导入存档文件">导入<span>存档</span>文件</button><button id="pasteBtn">粘贴文本</button><input hidden id="file" type="file" accept=".json,.txt"></div>
 <div id="pasteBox" hidden><textarea id="paste" placeholder="在这里粘贴存档 JSON" spellcheck="false" aria-label="存档文本"></textarea><button id="apply">读取文本</button></div>
@@ -5909,7 +5909,7 @@ function createPanelTools(){
  });
  $('resetPos').hidden=!online;
  if(online){
-  $('caption').textContent='拖动标题栏移位 · 只读 v2.26.17';
+  $('caption').textContent='拖动标题栏移位 · 只读 v2.26.18';
   grip.title='拖动移动面板，双击标题栏复位';
   grip.ondblclick=ev=>{if(!ev.target.closest('button'))reset()};
   $('resetPos').onclick=reset;
@@ -12438,7 +12438,7 @@ const seedOf=s=>s?.trainer?.since!=null&&s?.trainer?.id!=null?`${s.trainer.since
 let snapshot=null, live=false, cached=null, lastKey='', mapKey='', manualMap=false;const paceByChapter=new Map();
 let historyPrev=null,historySig='',historyAccount='',historyRows=[];const historyStorage='pc-route-planner-wild-history-v1';
 function historySlim(s){
- const dex={};for(const [k,v] of Object.entries(s.dex||{}))if(v?.shiny)dex[k]={shiny:true};
+ const dex={},D1={shiny:true},D0={};for(const [k,v] of Object.entries(s.dex||{}))if(v)dex[k]=v.shiny?D1:D0;
  const seenShiny={};for(const [k,v] of Object.entries(s.seenShiny||{}))if(v)seenShiny[k]=1;
  return {wildN:s.wildN,updatedAt:s.updatedAt,trainer:{since:s.trainer?.since,id:s.trainer?.id},adv:{chapter:s.adv?.chapter,unlocked:s.adv?.unlocked},dex,seenShiny,uids:new Set((s.mons||[]).map(m=>m.uid)),buffs:{capture:{until:s.buffs?.capture?.until||0},shiny:{until:s.buffs?.shiny?.until||0}}};
 }
@@ -12945,7 +12945,7 @@ pcToolRenderers.shinyprep=function(body){
  if(pcTargetLast?.snapshot===save)show(pcTargetLast.result);
 };
 
-/* ---------- v2.26.17 离线挂机预测（隔离原版引擎 + 同源独立页） ---------- */
+/* ---------- v2.26.18 离线挂机预测（隔离原版引擎 + 同源独立页） ---------- */
 const pcOffPredPage=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
 const PC_OFFLINE_DUR_OPTS=[
  {value:15*60*1000,label:'15 分钟'},
@@ -13264,7 +13264,7 @@ function pcMountStandaloneOfflinePage(){
  hd.style.cssText='position:sticky;top:0;z-index:2;background:#123e41;color:#fff;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 16px;';
  const titleWrap=pcToolEl('div');
  const titleB=pcToolEl('b','','离线预测 · 独立页');titleB.style.fontSize='17px';
- const titleS=pcToolEl('small','','原版隔离引擎 2.26.17');titleS.style.cssText='display:block;color:#bdddd6;font-size:11.5px;';
+ const titleS=pcToolEl('small','','原版隔离引擎 2.26.18');titleS.style.cssText='display:block;color:#bdddd6;font-size:11.5px;';
  titleWrap.append(titleB,titleS);
  const backBtn=pcToolBtn('返回游戏',()=>{stopActive();location.href='/';});
  backBtn.style.cssText='flex:none;background:#f6c876;color:#123e41;border:none;border-radius:9px;padding:7px 12px;font-weight:700;font-size:13px;cursor:pointer;';
