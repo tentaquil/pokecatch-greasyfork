@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 全程配队（只读）
-// @version      2.26.13
+// @version      2.26.14
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、地下十趟排班和逐队奖励预测、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速。Mega 团体战排期、闪光 Mega 石预测、游戏城/宝可方块/培育屋/地下奖励/路闪/培养目标预测、全 Box 满级换人对比、最多追加两星、★5 上限试算、精英与周二 Mega 战升阶建议、地下通道原版引擎隔离复测、扩大联合候选搜索、实际等级/满级对照、层数模拟、升阶建议，批量筛选精英阵容，世界首领盾战及捕获战配队、模拟周二 Mega 战、每周对战塔、方块首领、糖果工厂、神兽、章节和联盟，只读。
 // @match        https://pokecatch-online.app/*
@@ -3090,6 +3090,31 @@ nav [aria-pressed=true]{background:#006c62;color:white;box-shadow:0 2px 6px #115
 .pushlad button.active{box-shadow:0 0 0 2px #006c62 inset;font-weight:700}
 .pushlad button.done{opacity:.72}
 .pushmeta{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;align-items:center}
+.pc-off-list{display:flex;flex-direction:column;gap:10px;margin:10px 0}
+.pc-off-card{border:1px solid #cfe3dd;border-left:4px solid #006c62;border-radius:11px;padding:10px 12px;background:#f4fbf8}
+.pc-off-card.is-shiny-legend{border-color:#e8c77b;border-left-color:#b86b00;background:#fff8e6}
+.pc-off-card.is-shiny{border-color:#edd38a;border-left-color:#c98200;background:#fffbf0}
+.pc-off-card.is-gem{border-color:#d4c3f4;border-left-color:#6b46c1;background:#f7f2ff}
+.pc-off-card.is-ready{box-shadow:0 0 0 1px #0f7b55 inset}
+.pc-off-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.pc-off-title{display:flex;align-items:center;gap:6px;min-width:0;flex:1 1 auto}
+.pc-off-tag{display:inline-block;padding:2px 7px;border-radius:999px;font-size:11.5px;font-weight:700;background:#d8efe8;color:#085c53;white-space:nowrap}
+.pc-off-card.is-shiny-legend .pc-off-tag{background:#f7dfa0;color:#7a4500}
+.pc-off-card.is-shiny .pc-off-tag{background:#fae7b4;color:#7c4e00}
+.pc-off-card.is-gem .pc-off-tag{background:#e7dbfc;color:#4e2c97}
+.pc-off-name{font-size:15px;font-weight:750;color:#123b3f}
+.pc-off-state{font-size:12px;font-weight:700;padding:2px 8px;border-radius:999px;background:#e4eeeb;color:#355956;white-space:nowrap}
+.pc-off-state.ready{background:#d4f3e5;color:#0a613f}
+.pc-off-state.wait{background:#fff1cf;color:#875500}
+.pc-off-times{display:grid;grid-template-columns:1fr;gap:5px;margin-top:8px;padding-top:7px;border-top:1px dashed #d3e4df;font-size:12.5px}
+.pc-off-row{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.pc-off-row span{color:#4d6b6e}
+.pc-off-row b{font-variant-numeric:tabular-nums;color:#163b42}
+.pc-off-go{display:flex;align-items:baseline;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:2px;padding:6px 8px;border-radius:8px;background:#ffffffcc;border:1px solid #d5e6e1}
+.pc-off-go span{color:#215450;font-weight:600;font-size:12.5px}
+.pc-off-go strong{color:#006c62;font-size:14px;font-weight:800;font-variant-numeric:tabular-nums}
+.pc-off-card.is-shiny .pc-off-go strong,.pc-off-card.is-shiny-legend .pc-off-go strong{color:#9a5800}
+.pc-off-card.is-gem .pc-off-go strong{color:#5a32a8}
 main,#open{color:#163b42;font:14px/1.55 system-ui,"Microsoft YaHei",sans-serif;pointer-events:auto}
 main{overflow-wrap:anywhere}
 main.float{overflow-x:hidden;scroll-padding-top:76px;overflow-anchor:none;max-height:min(84dvh,900px);overscroll-behavior:contain}
@@ -3338,9 +3363,9 @@ nav [data-mode=under]{grid-column:1/-1}nav [data-mode=under]:not([aria-pressed=t
 }
 </style>
 <div id="copyNotice" role="status" aria-live="polite" hidden></div>
-<button id="open" hidden title="PokeCatch v2.26.13 · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
+<button id="open" hidden title="PokeCatch v2.26.14 · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
 <main id="panel">
-<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>全程配队</b><small id="caption">PokeCatch · 只读 v2.26.13</small></div><div class="tools"><button id="mini" hidden title="只显示计算结果">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
+<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>全程配队</b><small id="caption">PokeCatch · 只读 v2.26.14</small></div><div class="tools"><button id="mini" hidden title="只显示计算结果">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
 <aside>
 <div class="row" id="saveActions"><button id="read" aria-label="读取游戏存档">读取<span>游戏</span>存档</button><button id="copySave" type="button">复制存档</button><button id="fileBtn" aria-label="导入存档文件">导入<span>存档</span>文件</button><button id="pasteBtn">粘贴文本</button><input hidden id="file" type="file" accept=".json,.txt"></div>
 <div id="pasteBox" hidden><textarea id="paste" placeholder="在这里粘贴存档 JSON" spellcheck="false" aria-label="存档文本"></textarea><button id="apply">读取文本</button></div>
@@ -5845,7 +5870,7 @@ function createPanelTools(){
  });
  $('resetPos').hidden=!online;
  if(online){
-  $('caption').textContent='拖动标题栏移位 · 只读 v2.26.13';
+  $('caption').textContent='拖动标题栏移位 · 只读 v2.26.14';
   grip.title='拖动移动面板，双击标题栏复位';
   grip.ondblclick=ev=>{if(!ev.target.closest('button'))reset()};
   $('resetPos').onclick=reset;
@@ -12876,26 +12901,28 @@ pcToolRenderers.shinyprep=function(body){
  if(pcTargetLast?.snapshot===save)show(pcTargetLast.result);
 };
 
-/* ---------- v2.26.13 离线挂机预测（隔离原版引擎 Adventure.offline + 同源独立页） ---------- */
+/* ---------- v2.26.14 离线挂机预测（隔离原版引擎 + 同源独立页） ---------- */
 const pcOffPredPage=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
 const pcOfflinePrefs={durationMs:3600*1000,stopMode:'full'};
 let pcOfflineJob=null,pcOfflineLast=null,pcOfflineTimer=0,pcOfflineLiveEvents=[];
 function pcOfflinePad2(n){return (n<10?'0':'')+n}
 function pcOfflineClock(ms){if(!Number.isFinite(+ms))return '—';const d=new Date(+ms);return pcOfflinePad2(d.getHours())+':'+pcOfflinePad2(d.getMinutes())+':'+pcOfflinePad2(d.getSeconds())}
+function pcOfflineClockHM(ms,baseMs){if(!Number.isFinite(+ms))return '—';const d=new Date(+ms),hm=pcOfflinePad2(d.getHours())+':'+pcOfflinePad2(d.getMinutes());if(Number.isFinite(+baseMs)){const b=new Date(+baseMs);if(d.getFullYear()!==b.getFullYear()||d.getMonth()!==b.getMonth()||d.getDate()!==b.getDate())return '次日 '+hm}return hm}
+function pcOfflineSafeGoAt(tick,atMs){return Math.ceil((+tick+(+atMs||0)+3*60000)/60000)*60000}
 function pcOfflineDur(ms){const m=Math.max(0,Math.floor((+ms||0)/60000));if(m<60)return m+' 分';const h=Math.floor(m/60),rm=m%60;return rm?(h+' 小时 '+rm+' 分'):(h+' 小时')}
-function pcOfflineMonName(id,base,formLabel){
+function pcOfflineMonName(id,base){
  const sp=data.species[id]||data.forms?.[id]||null;
  if(sp?.zh)return String(sp.zh).replace(/^Mega\s*/,'超级');
  const b=+base||+id,bsp=data.species[b]||data.forms?.[b]||null;
- const bn=bsp?.zh?String(bsp.zh).replace(/^Mega\s*/,'超级'):('#'+b);
+ const bn=bsp?.zh?String(bsp.zh).replace(/^Mega\s*/,'超级'):('宝可梦 '+b);
  if(+id===b)return bn;
  if(+id>=70000)return (b===382||b===383?'原始':'超级')+bn;
- return formLabel?bn+'·'+formLabel:bn;
+ return bn;
 }
 function pcOfflineGemName(key,id){
  if(key&&PC_TOOL_ITEMS[key])return PC_TOOL_ITEMS[key];
- if(id){const n=pcOfflineMonName(id);if(n&&n!=='#'+id)return n+' 进化石'}
- return key||'Mega 进化石';
+ if(id){const n=pcOfflineMonName(id);if(n&&!n.startsWith('宝可梦 '))return n+' 进化石'}
+ return '超级进化石';
 }
 function pcOfflineRegionUnlocked(s,reg){
  if(!s)return false;
@@ -12906,15 +12933,19 @@ function pcOfflineRegionUnlocked(s,reg){
 function pcOfflineAnchorOf(s){
  return Math.round(+(s?.lastTick||s?.updatedAt||0));
 }
+function pcOfflineEventMeta(e){
+ if(e.kind==='gem')return {tag:'超级进化石',name:pcOfflineGemName(e.key,e.id)+(e.shiny?'（闪光）':''),cls:'is-gem'};
+ if(e.kind==='cap'&&e.shiny&&(e.isLegend||e.isRaid))return {tag:'异色神兽',name:pcOfflineMonName(e.id,e.base),cls:'is-shiny-legend'};
+ if(e.kind==='cap'&&(e.isLegend||e.isRaid))return {tag:'普通神兽',name:pcOfflineMonName(e.id,e.base),cls:''};
+ if(e.kind==='cap'&&e.shiny)return {tag:'异色宝可梦',name:pcOfflineMonName(e.id,e.base),cls:'is-shiny'};
+ if(e.kind==='cap'&&e.isMega)return {tag:'超级形态',name:pcOfflineMonName(e.id,e.base),cls:'is-gem'};
+ return {tag:'捕获',name:pcOfflineMonName(e.id,e.base),cls:''};
+}
 function pcOfflineEventLabel(e){
- if(e.kind==='gem')return '◆ Mega 石 · '+pcOfflineGemName(e.key,e.id)+(e.shiny?'（闪）':'');
  if(e.kind==='shinyFled')return '⚠ 异色逃跑 ×'+(e.count||1);
- if(e.kind==='shinyFull')return '⚠ Box 已满跳过异色 ×'+(e.count||1);
- const nm=pcOfflineMonName(e.id,e.base,e.formLabel);
- if(e.isLegend||e.isRaid)return (e.shiny?'★ 异色神兽 ':'◆ 普通神兽 ')+nm;
- if(e.shiny)return '★ 异色 '+nm;
- if(e.isMega)return '◆ Mega 形态 '+nm;
- return nm;
+ if(e.kind==='shinyFull')return '⚠ 盒子已满跳过异色 ×'+(e.count||1);
+ const meta=pcOfflineEventMeta(e);
+ return (meta.cls==='is-shiny'||meta.cls==='is-shiny-legend'?'★ ':'◆ ')+meta.tag+' · '+meta.name;
 }
 function pcOfflineStandaloneUrl(mode){
  const m=mode==='tab'?'tab':'solo';
@@ -12941,61 +12972,78 @@ function pcOfflineRenderResult(out,r,opts){
  out.replaceChildren();if(!r)return;
  const sum=r.sum||{},ev=r.events||[],tick=r.anchorTick;
  const tag=opts?.label?('（'+opts.label+'）'):'';
- const head=pcToolCard(out,'预测结果 · 种子 '+pcOfflineClock(tick)+tag,'原版引擎 v'+(r.version||'?')+' · 模拟 '+pcOfflineDur(r.elapsedMs)+' / '+pcOfflineDur(r.durationMs)+' · 耗时 '+((r.wallMs||0)/1000).toFixed(1)+' 秒'+(r.early?'（已提前停表）':''));
+ const head=pcToolCard(out,'预测结果 · 存档时间 '+pcOfflineClock(tick)+tag,'原版引擎 '+(r.version||'?')+' · 模拟 '+pcOfflineDur(r.elapsedMs)+' / '+pcOfflineDur(r.durationMs)+' · 耗时 '+((r.wallMs||0)/1000).toFixed(1)+' 秒'+(r.early?'（已提前停表）':''));
  const staleWarn=pcToolEl('div','tinfo','');
  staleWarn.style.background='#fde3df';staleWarn.style.color='#8a231d';staleWarn.hidden=true;
  head.append(staleWarn);
- if(r.kalosUnlocked)head.append(pcToolPill('含卡洛斯群战 Math.random 漂移','gold'));
+ if(r.kalosUnlocked)head.append(pcToolPill('含卡洛斯群战随机漂移','gold'));
  else head.append(pcToolPill('确定性预测（无群战分支）','green'));
  if(r.active&&(r.active.league||(r.active.zone&&r.active.zone.elite&&r.active.zone.chroma<1&&!r.active.zone.mcap))){
-  pcToolStatusLine(head,'精英/联盟规则：离线 ≤ '+Math.round((r.eliteFreezeMs||900000)/60000)+' 分钟不结算；超过后自动退出转野外挂机。');
+  pcToolStatusLine(head,'精英/联盟规则：离线不超过 '+Math.round((r.eliteFreezeMs||900000)/60000)+' 分钟不结算；超过后自动退出转野外挂机。');
  }
- const core=pcToolCard(out,'核心收获','按优先顺序展示异色神兽、普通神兽 / 幻兽、异色宝可梦与 Mega 进化石。');
- const highlights=ev.filter(e=>e.kind==='cap'||e.kind==='gem');
- let first=null,countdownEl=null;
+ const core=pcToolCard(out,'核心收获','按出现时间展示每项重点收获及各自的建议上线时间（均已含 +3 分钟缓冲）。');
+ const highlights=ev.filter(e=>e.kind==='cap'||e.kind==='gem').slice().sort((a,b)=>(+a.at||0)-(+b.at||0));
+ const rewardItems=[];let countdownEl=null;
  if(highlights.length){
+  const list=pcToolEl('div','pc-off-list');
   for(const e of highlights){
-   if(!first)first=e;
-   const where=e.where?' · '+e.where:'';
-   pcToolRow(core,pcOfflineEventLabel(e)+where,'离线 '+pcOfflineDur(e.at)+'（'+pcOfflineClock(tick+e.at)+'）');
+   const meta=pcOfflineEventMeta(e);
+   const trigAt=tick+(+e.at||0);
+   const goAt=pcOfflineSafeGoAt(tick,e.at);
+   const cardEl=pcToolEl('div','pc-off-card'+(meta.cls?' '+meta.cls:''));
+   const topEl=pcToolEl('div','pc-off-top');
+   const titleEl=pcToolEl('div','pc-off-title');
+   titleEl.append(pcToolEl('span','pc-off-tag',meta.tag),pcToolEl('b','pc-off-name',meta.name));
+   const stateEl=pcToolEl('span','pc-off-state','计算中');
+   topEl.append(titleEl,stateEl);
+   const timesEl=pcToolEl('div','pc-off-times');
+   const occurEl=pcToolEl('div','pc-off-row');
+   occurEl.append(pcToolEl('span','','预计出现'),pcToolEl('b','','离线 '+pcOfflineDur(e.at)+'（'+pcOfflineClock(trigAt)+'）'));
+   const goEl=pcToolEl('div','pc-off-go');
+   goEl.append(pcToolEl('span','','想要此收获 · 建议上线'),pcToolEl('strong','',pcOfflineClockHM(goAt,tick)+' 之后（+3 分钟缓冲）'));
+   timesEl.append(occurEl,goEl);
+   cardEl.append(topEl,timesEl);
+   list.append(cardEl);
+   rewardItems.push({e,meta,goAt,cardEl,stateEl});
   }
+  core.append(list);
   countdownEl=pcToolStatusLine(core,'','tinfo');
  }else if((sum.battles||0)>0||(sum.captures||0)>0){
-  pcToolStatusLine(core,'本次 '+pcOfflineDur(r.elapsedMs)+' 内未出现异色 / 神兽 / Mega 石（共捕获 '+(sum.captures||0)+' 只、战斗 '+(sum.battles||0)+' 场）。');
+  pcToolStatusLine(core,'本次 '+pcOfflineDur(r.elapsedMs)+' 内未出现异色 / 神兽 / 超级进化石（共捕获 '+(sum.captures||0)+' 只、战斗 '+(sum.battles||0)+' 场）。');
  }else{
   pcToolStatusLine(core,'模拟未推进（0 场战斗）：请确认当前队伍非空且未处于冻结状态。');
  }
  if(sum.raid){
   const rCap=!!(sum.raid.caught||ev.some(e=>e.kind==='cap'&&e.id===sum.raid.id&&e.isRaid));
-  pcToolRow(core,'进行中团体战 · '+pcOfflineMonName(sum.raid.id),rCap?'已捕获'+(sum.raid.level?' Lv.'+sum.raid.level:''):'未捕获');
+  pcToolRow(core,'进行中团体战 · '+pcOfflineMonName(sum.raid.id),rCap?'已捕获'+(sum.raid.level?' '+sum.raid.level+' 级':''):'未捕获');
  }
  if(sum.legend){
   const lCap=!!(sum.legend.caught||ev.some(e=>e.kind==='cap'&&e.id===sum.legend.id));
   if(sum.legend.mch){
-   pcToolRow(core,'进行中 Mega 章节团战 · '+pcOfflineMonName(sum.legend.id),(sum.gems?.length?'已掉落 Mega 石':sum.legend.over?'天气结束已退出':'未掉落（进行中）'));
+   pcToolRow(core,'进行中超级章节团战 · '+pcOfflineMonName(sum.legend.id),(sum.gems?.length?'已掉落超级进化石':sum.legend.over?'天气结束已退出':'未掉落（进行中）'));
   }else if(r.active?.zone?.mega){
    const sub=r.active.zone.chroma?'（闪光）':r.active.zone.mcap?'（捕获）':'';
-   pcToolRow(core,'进行中周二 Mega 战 · '+pcOfflineMonName(sum.legend.id)+sub,lCap?'已捕获'+(sum.legend.level?' Lv.'+sum.legend.level:''):'未捕获');
+   pcToolRow(core,'进行中周二超级战 · '+pcOfflineMonName(sum.legend.id)+sub,lCap?'已捕获'+(sum.legend.level?' '+sum.legend.level+' 级':''):'未捕获');
   }else{
-   pcToolRow(core,'进行中传说区 · '+pcOfflineMonName(sum.legend.id),lCap?'已捕获'+(sum.legend.level?' Lv.'+sum.legend.level:''):'未捕获');
+   pcToolRow(core,'进行中传说区 · '+pcOfflineMonName(sum.legend.id),lCap?'已捕获'+(sum.legend.level?' '+sum.legend.level+' 级':''):'未捕获');
   }
  }
  if(sum.tower)pcToolRow(core,(sum.tower.kind==='candy'?'糖果工厂':'每周对战塔'),'推进 '+(sum.tower.floors||0)+' 层'+(sum.tower.ended?'（已结束）':'（进行中）'));
  if(sum.shinyFled>0||sum.shinyFull>0){
-  const w=pcToolCard(out,'⚠ 错失预警','检测到离线期间可能会损失异色个体，请提前准备精灵球或清理 Box。');
+  const w=pcToolCard(out,'⚠ 错失预警','检测到离线期间可能会损失异色个体，请提前准备精灵球或清理盒子。');
   if(sum.shinyFled>0){
    const ts=ev.filter(e=>e.kind==='shinyFled').map(e=>pcOfflineClock(tick+e.at)).slice(0,5).join('、');
    pcToolStatusLine(w,'异色逃跑：'+sum.shinyFled+' 只'+(ts?'（'+ts+'）':'')+'，请检查精灵球库存与捕获率。','tinfo');
   }
   if(sum.shinyFull>0){
    const ts=ev.filter(e=>e.kind==='shinyFull').map(e=>pcOfflineClock(tick+e.at)).slice(0,5).join('、');
-   pcToolStatusLine(w,'Box 满跳过异色：'+sum.shinyFull+' 只'+(ts?'（'+ts+'）':'')+'，请提前留出空位。','tinfo');
+   pcToolStatusLine(w,'盒子已满跳过异色：'+sum.shinyFull+' 只'+(ts?'（'+ts+'）':'')+'，请提前留出空位。','tinfo');
   }
  }
  if(r.zones?.length){
   const zc=pcToolCard(out,'传说区域状态','精英战不计入离线结算，需上线手动挑战。');
   for(const z of r.zones){
-   pcToolRow(zc,pcOfflineMonName(z.id,z.base,z.formLabel),(z.can?'现在可打':'暂未开放')+(z.tries?' · 第 '+z.tries+' 次':''));
+   pcToolRow(zc,pcOfflineMonName(z.id,z.base),(z.can?'现在可打':'暂未开放')+(z.tries?' · 第 '+z.tries+' 次':''));
   }
  }
  const det=pcToolEl('details');det.style.marginTop='8px';
@@ -13018,7 +13066,7 @@ function pcOfflineRenderResult(out,r,opts){
  }
  if(r.recentCaps?.length){
   for(const c of r.recentCaps){
-   pcToolRow(dc,pcOfflineEventLabel(c)+(c.where?' · '+c.where:''),'离线 '+pcOfflineDur(c.at)+'（'+pcOfflineClock(tick+c.at)+'）');
+   pcToolRow(dc,pcOfflineEventLabel(c),'离线 '+pcOfflineDur(c.at)+'（'+pcOfflineClock(tick+c.at)+'）');
   }
  }
  out.append(det);
@@ -13027,22 +13075,57 @@ function pcOfflineRenderResult(out,r,opts){
   const liveNow=online&&(opts?.checkLive||source==='游戏存档')?pcLiveRead()?.save:null;
   const liveTick=pcOfflineAnchorOf(liveNow);
   if(liveTick>tick+2000){
-   staleWarn.textContent='⚠ 存档已更新到 '+pcOfflineClock(liveTick)+'，离线种子已完全变化，本结果已失效，请重新计算（绝不能线性平移时间）。';
+   staleWarn.textContent='⚠ 存档已更新到 '+pcOfflineClock(liveTick)+'，离线种子已变化，本结果已失效，请重新计算。';
    staleWarn.hidden=false;
   }else{
    staleWarn.hidden=true;
   }
-  if(countdownEl&&first){
-   const goAt=tick+first.at+3*60000,left=goAt-Date.now();
-   countdownEl.textContent=left<=0
-    ?'已到建议时刻 · 现在刷新 / 返回游戏即可结算（早于该时刻重进不会提前结算）。'
-    :'距首个重点收获还差约 '+Math.ceil(left/60000)+' 分 · 建议 '+pcOfflineClock(goAt).slice(0,5)+' 之后再进（含 +3 分钟缓冲，宁晚勿早）。';
+  if(rewardItems.length){
+   const now=Date.now();
+   let readyCnt=0;
+   const pending=[];
+   for(const item of rewardItems){
+    const left=item.goAt-now;
+    const ready=left<=0;
+    if(ready){
+     readyCnt++;
+     item.cardEl.classList.add('is-ready');
+     item.stateEl.className='pc-off-state ready';
+     item.stateEl.textContent='已到点 · 可上线领';
+    }else{
+     pending.push(item);
+     item.cardEl.classList.remove('is-ready');
+     item.stateEl.className='pc-off-state wait';
+     item.stateEl.textContent='还差约 '+Math.ceil(left/60000)+' 分';
+    }
+   }
+   if(countdownEl){
+    const lastItem=rewardItems[rewardItems.length-1];
+    if(pending.length===0){
+     countdownEl.textContent=rewardItems.length===1
+      ?'已到建议时刻 · 现在刷新 / 返回游戏即可结算（早于该时刻重进不会提前结算）。'
+      :'全部 '+rewardItems.length+' 项收获均已到点 · 现在刷新 / 返回游戏即可一次全领。';
+    }else if(readyCnt>0){
+     const nextItem=pending[0];
+     const nextMin=Math.ceil((nextItem.goAt-now)/60000);
+     countdownEl.textContent=nextItem===lastItem
+      ?'已到点 '+readyCnt+' / '+rewardItems.length+' 项 · 若要连同「'+nextItem.meta.name+'」一起领，建议 '+pcOfflineClockHM(nextItem.goAt,tick)+' 之后再进（还差约 '+nextMin+' 分，宁晚勿早）。'
+      :'已到点 '+readyCnt+' / '+rewardItems.length+' 项 · 下一项「'+nextItem.meta.name+'」建议 '+pcOfflineClockHM(nextItem.goAt,tick)+' 后进（还差约 '+nextMin+' 分）；全部领完建议 '+pcOfflineClockHM(lastItem.goAt,tick)+' 后进。';
+    }else{
+     const firstItem=rewardItems[0];
+     const firstMin=Math.ceil((firstItem.goAt-now)/60000);
+     const lastMin=Math.ceil((lastItem.goAt-now)/60000);
+     countdownEl.textContent=rewardItems.length===1
+      ?'距「'+firstItem.meta.name+'」还差约 '+firstMin+' 分 · 建议 '+pcOfflineClockHM(firstItem.goAt,tick)+' 之后再进（含 +3 分钟缓冲，宁晚勿早）。'
+      :'首个「'+firstItem.meta.name+'」建议 '+pcOfflineClockHM(firstItem.goAt,tick)+' 后进（还差约 '+firstMin+' 分）；全部 '+rewardItems.length+' 项全收建议 '+pcOfflineClockHM(lastItem.goAt,tick)+' 后进（还差约 '+lastMin+' 分，宁晚勿早）。';
+    }
+   }
   }
  };
  out._pcOfflineTick();
 }
 function pcMountStandaloneOfflinePage(){
- document.title='离线预测 · PokéCatch';
+ document.title='宝可梦离线预测';
  $('open').hidden=true;
  $('panel').hidden=true;
  const params=new URLSearchParams(location.hash.replace(/^#/,''));
@@ -13060,7 +13143,7 @@ function pcMountStandaloneOfflinePage(){
  hd.style.cssText='position:sticky;top:0;z-index:2;background:#123e41;color:#fff;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 16px;';
  const titleWrap=pcToolEl('div');
  const titleB=pcToolEl('b','','离线预测 · 独立页');titleB.style.fontSize='17px';
- const titleS=pcToolEl('small','','PokéCatch · 原版隔离引擎 v2.26.13');titleS.style.cssText='display:block;color:#bdddd6;font-size:11.5px;';
+ const titleS=pcToolEl('small','','原版隔离引擎 2.26.14');titleS.style.cssText='display:block;color:#bdddd6;font-size:11.5px;';
  titleWrap.append(titleB,titleS);
  const backBtn=pcToolBtn('返回游戏',()=>{stopActive();location.href='/';});
  backBtn.style.cssText='flex:none;background:#f6c876;color:#123e41;border:none;border-radius:9px;padding:7px 12px;font-weight:700;font-size:13px;cursor:pointer;';
@@ -13078,14 +13161,14 @@ function pcMountStandaloneOfflinePage(){
  ],selDur,v=>{selDur=+v}).wrap);
  grid.append(pcToolSelect('停止策略',[
   {value:'full',label:'完整模拟（全部收获）'},
-  {value:'any',label:'遇闪光 / 神兽 / Mega 石即停'},
-  {value:'legend',label:'仅遇神兽 / Mega 石即停'}
+  {value:'any',label:'遇闪光 / 神兽 / 超级进化石即停'},
+  {value:'legend',label:'仅遇神兽 / 超级进化石即停'}
  ],selStop,v=>{selStop=v}).wrap);
  const btnRow=pcToolEl('div','row');statusCard.append(btnRow);
  const goBtn=pcToolBtn('现在就算（按当前存档）',onGoClick,'primary');
  goBtn.style.width='100%';
  btnRow.append(goBtn);
- pcToolStatusLine(statusCard,'种子 = 关掉所有游戏页后定格的 lastTick。本页不加载游戏、不写存档、不会随游戏标签关闭。到点后直接点右上角「返回游戏」即可结算。');
+ pcToolStatusLine(statusCard,'种子 = 关掉所有游戏页后定格的存档时间。本页不加载游戏、不写存档、不会随游戏标签关闭。到点后直接点右上角「返回游戏」即可结算。');
  const progCard=pcToolCard(content,'模拟进度','');
  progCard.hidden=true;
  const progText=pcToolStatusLine(progCard,'正在启动原版隔离引擎…','tinfo');
@@ -13103,17 +13186,17 @@ function pcMountStandaloneOfflinePage(){
   progText.textContent='准备读取引擎缓存…';
   progList.replaceChildren();
   goBtn.textContent='停止计算';
-  statusText.textContent=(forced?'当前存档估算中…':'正式离线预测中…')+'（锚点 '+pcOfflineClock(tick)+'）';
+  statusText.textContent=(forced?'当前存档估算中…':'正式离线预测中…')+'（存档时间 '+pcOfflineClock(tick)+'）';
   const task=pcRunOfflineSim(raw,{durationMs:selDur,stopMode:selStop,chunkMs:15},m=>{
    if(activeJob!==job)return;
-   progText.textContent='计算中 · '+Math.round((m.progress||0)*100)+'% · '+pcToolFmtNum(m.steps||0)+' 步 · '+pcToolFmtNum(m.battles||0)+' 场战斗 · 已捕获 '+(m.captures||0)+' 只 · '+((m.wallMs||0)/1000).toFixed(1)+'s';
+   progText.textContent='计算中 · '+Math.round((m.progress||0)*100)+'% · '+pcToolFmtNum(m.steps||0)+' 步 · '+pcToolFmtNum(m.battles||0)+' 场战斗 · 已捕获 '+(m.captures||0)+' 只 · '+((m.wallMs||0)/1000).toFixed(1)+' 秒';
    progList.replaceChildren();
    for(const e of (m.events||[]).slice(-6)){
     pcToolRow(progList,pcOfflineEventLabel(e),'离线 '+pcOfflineDur(e.at)+'（'+pcOfflineClock(tick+e.at)+'）');
    }
   },msg=>{
    if(activeJob!==job)return;
-   progText.textContent=msg+' · '+((Date.now()-t0)/1000).toFixed(1)+'s';
+   progText.textContent=msg+' · '+((Date.now()-t0)/1000).toFixed(1)+' 秒';
   });
   const job={anchorTick:tick,cancel:task.cancel};
   activeJob=job;
@@ -13121,7 +13204,7 @@ function pcMountStandaloneOfflinePage(){
    if(activeJob!==job)return;
    activeJob=null;phase='done';lastRes=res;
    progCard.hidden=true;goBtn.textContent='重新计算';
-   statusText.textContent='预测完成 · 种子 '+pcOfflineClock(res.anchorTick)+(forced?'（当前存档估算）':'（已锁定正式种子）');
+   statusText.textContent='预测完成 · 存档时间 '+pcOfflineClock(res.anchorTick)+(forced?'（当前存档估算）':'（已锁定正式种子）');
    pcOfflineRenderResult(out,res,{checkLive:true,label:forced?'估算':'正式'});
   }).catch(err=>{
    if(activeJob!==job)return;
@@ -13165,7 +13248,7 @@ function pcMountStandaloneOfflinePage(){
   }
   if(phase==='done'&&lastRes&&lastRes.anchorTick!==tick){
    out._pcOfflineTick?.();
-   statusText.textContent='⚠ 检测到存档 lastTick 已变化（'+pcOfflineClock(lastRes.anchorTick)+' → '+pcOfflineClock(tick)+'），正在等待定格后重算…';
+   statusText.textContent='⚠ 检测到存档时间已变化（'+pcOfflineClock(lastRes.anchorTick)+' → '+pcOfflineClock(tick)+'），正在等待定格后重算…';
   }
   if(tick!==seenTick){
    const wasSeen=seenTick>0;
@@ -13192,7 +13275,7 @@ pcToolRenderers.offline=function(body){
  const anchorTick=pcOfflineAnchorOf(curSave);
  const kalos=pcOfflineRegionUnlocked(curSave,'kalos');
  const eliteActive=!!(curSave?.adv?.league||(curSave?.adv?.zone?.elite&&!(curSave?.adv?.zone?.chroma>=1)&&!curSave?.adv?.zone?.mcap));
- const ctrl=pcToolCard(body,'离线挂机预测','直接用当前同源原版游戏引擎（隔离 Web Worker，纯本地只读）模拟 Adventure.offline，预测关窗期间的闪光 / 神兽 / Mega 石与预警。');
+ const ctrl=pcToolCard(body,'离线挂机预测','直接用当前同源原版游戏引擎（本地隔离线程，纯只读）模拟原版离线结算，预测关窗期间的闪光 / 神兽 / 超级进化石与预警。');
  const grid=pcToolEl('div','grid');ctrl.append(grid);
  grid.append(pcToolSelect('模拟时长',[
   {value:3600*1000,label:'1 小时'},
@@ -13202,8 +13285,8 @@ pcToolRenderers.offline=function(body){
  ],pcOfflinePrefs.durationMs,v=>{pcOfflinePrefs.durationMs=+v}).wrap);
  grid.append(pcToolSelect('停止策略',[
   {value:'full',label:'完整模拟（全部收获）'},
-  {value:'any',label:'遇闪光 / 神兽 / Mega 石即停'},
-  {value:'legend',label:'仅遇神兽 / Mega 石即停'}
+  {value:'any',label:'遇闪光 / 神兽 / 超级进化石即停'},
+  {value:'legend',label:'仅遇神兽 / 超级进化石即停'}
  ],pcOfflinePrefs.stopMode,v=>{pcOfflinePrefs.stopMode=v}).wrap);
  const row=pcToolEl('div','row');ctrl.append(row);
  let runBtn;
@@ -13219,29 +13302,29 @@ pcToolRenderers.offline=function(body){
   row.append(runBtn);
  }
  const pills=pcToolEl('div','row');pills.style.marginTop='6px';
- if(anchorTick)pills.append(pcToolPill('锚点 '+pcOfflineClock(anchorTick)));
+ if(anchorTick)pills.append(pcToolPill('存档时间 '+pcOfflineClock(anchorTick)));
  pills.append(pcToolPill(kalos?'已解锁卡洛斯 · 含群战漂移':'未解锁卡洛斯 · 确定性模拟',kalos?'gold':'green'));
  if(curSave?.adv?.tower)pills.append(pcToolPill(curSave.adv.tower.kind==='candy'?'当前在糖果工厂':'当前在对战塔','green'));
  if(curSave?.adv?.event?.raid)pills.append(pcToolPill('当前在团体战','green'));
  if(curSave?.adv?.zone){
   const z=curSave.adv.zone;
-  const zLabel=z.mch?'当前在 Mega 章节团战':z.mcap?'当前在周二 Mega 捕获战':(z.chroma>=1?'当前在异色传说 / Mega 战':'当前在传说区');
+  const zLabel=z.mch?'当前在超级章节团战':z.mcap?'当前在周二超级捕获战':(z.chroma>=1?'当前在异色传说 / 超级战':'当前在传说区');
   pills.append(pcToolPill(zLabel,eliteActive?'gold':'green'));
  }
  ctrl.append(pills);
  if(online)pcToolStatusLine(ctrl,'想锁定关窗种子定闹钟，点「退出游戏并开始预测（推荐）」：当前页会先保存退出游戏，再自动算完并停在等待页，到点点「返回游戏」即可结算。');
- if(kalos)pcToolStatusLine(ctrl,'提示：解锁卡洛斯后，野外 2.5% 群战触发调用原生 Math.random()（游戏原代码如此），野外结果可能存在几分钟及节点漂移；团体战 / 传说区 / 对战塔 / 糖果工厂完全精确。');
+ if(kalos)pcToolStatusLine(ctrl,'提示：解锁卡洛斯后，野外 2.5% 群战触发使用随机分支（游戏原代码如此），野外结果可能存在几分钟及节点漂移；团体战 / 传说区 / 对战塔 / 糖果工厂完全精确。');
  else pcToolStatusLine(ctrl,'当前未解锁卡洛斯，未触发群战随机分支，同一种子下 8 小时模拟与截短重进完全一致。');
- if(eliteActive)pcToolStatusLine(ctrl,'当前处于精英战或联盟：游戏规则离线 ≤ 15 分钟不会结算，超过 15 分钟会自动退出并转入野外挂机。');
- pcToolStatusLine(ctrl,'离线规则说明：已进入的周二 Mega 战（捕获 / 闪光阶）与 Mega 章节团战均可离线预测（周二 Mega 战需在巴黎时间周二结束前重进）；游走神兽与野外顺路 Mega 团战离线禁用；lastTick 一旦变化，种子彻底改变，绝不能线性平移建议时间。');
+ if(eliteActive)pcToolStatusLine(ctrl,'当前处于精英战或联盟：游戏规则离线不超过 15 分钟不会结算，超过 15 分钟会自动退出并转入野外挂机。');
+ pcToolStatusLine(ctrl,'离线规则说明：已进入的周二超级战（捕获 / 闪光阶）与超级章节团战均可离线预测（周二超级战需在巴黎时间周二结束前重进）；游走神兽与野外顺路超级团战离线禁用；存档时间一旦变化，种子彻底改变，绝不能线性平移建议时间。');
  const progCard=pcToolCard(body,'模拟进度','');
  progCard.hidden=!pcOfflineJob;
  const progText=pcToolStatusLine(progCard,'正在启动原版隔离引擎…','tinfo');
  const progList=pcToolEl('div');progCard.append(progList);
  const out=pcToolEl('div');body.append(out);
  function renderProgress(m){
-  if(!m){progText.textContent='正在读取同源原版游戏引擎并启动隔离 Worker…';progList.replaceChildren();return}
-  progText.textContent='计算中 · '+Math.round((m.progress||0)*100)+'% · '+pcToolFmtNum(m.steps||0)+' 步 · '+pcToolFmtNum(m.battles||0)+' 场战斗 · 已捕获 '+(m.captures||0)+' 只 · '+((m.wallMs||0)/1000).toFixed(1)+'s';
+  if(!m){progText.textContent='正在读取同源原版游戏引擎并启动隔离线程…';progList.replaceChildren();return}
+  progText.textContent='计算中 · '+Math.round((m.progress||0)*100)+'% · '+pcToolFmtNum(m.steps||0)+' 步 · '+pcToolFmtNum(m.battles||0)+' 场战斗 · 已捕获 '+(m.captures||0)+' 只 · '+((m.wallMs||0)/1000).toFixed(1)+' 秒';
   progList.replaceChildren();
   for(const e of (m.events||[]).slice(-6)){
    pcToolRow(progList,pcOfflineEventLabel(e),'离线 '+pcOfflineDur(e.at)+'（'+pcOfflineClock((pcOfflineJob?.anchorTick||anchorTick)+e.at)+'）');
@@ -13254,7 +13337,7 @@ pcToolRenderers.offline=function(body){
   }
   if(!curRaw||!curSave){progCard.hidden=false;progText.textContent='还没有可用存档，请先读取或导入存档。';return}
   const snapTick=pcOfflineAnchorOf(curSave);
-  if(!snapTick){progCard.hidden=false;progText.textContent='存档缺少 lastTick / updatedAt 时间戳，无法生成离线种子。';return}
+  if(!snapTick){progCard.hidden=false;progText.textContent='存档缺少保存时间，无法生成离线种子。';return}
   out.replaceChildren();progCard.hidden=false;renderProgress(null);runBtn.textContent='停止计算';
   const t0=Date.now();
   const task=pcRunOfflineSim(curRaw,{durationMs:pcOfflinePrefs.durationMs,stopMode:pcOfflinePrefs.stopMode,chunkMs:15},m=>{
@@ -13263,7 +13346,7 @@ pcToolRenderers.offline=function(body){
    if(progCard.isConnected)renderProgress(m);
   },msg=>{
    if(pcOfflineJob!==job)return;
-   if(progText.isConnected)progText.textContent=msg+' · '+((Date.now()-t0)/1000).toFixed(1)+'s';
+   if(progText.isConnected)progText.textContent=msg+' · '+((Date.now()-t0)/1000).toFixed(1)+' 秒';
   });
   const job={anchorTick:snapTick,cancel:task.cancel};
   pcOfflineJob=job;
