@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 全程配队（只读）
-// @version      2.26.12
+// @version      2.26.13
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、地下十趟排班和逐队奖励预测、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速。Mega 团体战排期、闪光 Mega 石预测、游戏城/宝可方块/培育屋/地下奖励/路闪/培养目标预测、全 Box 满级换人对比、最多追加两星、★5 上限试算、精英与周二 Mega 战升阶建议、地下通道原版引擎隔离复测、扩大联合候选搜索、实际等级/满级对照、层数模拟、升阶建议，批量筛选精英阵容，世界首领盾战及捕获战配队、模拟周二 Mega 战、每周对战塔、方块首领、糖果工厂、神兽、章节和联盟，只读。
 // @match        https://pokecatch-online.app/*
@@ -75,13 +75,13 @@ const legendSp=sp=>sp.legendary||sp.mythical;
 
   /** The shiny stat bonus the game applies to one mon: an owned mon is scaled by its region's
    *  shiny-dex progress (v0.6), a foe or any unowned row keeps the fixed SHINY_STAT_BONUS.
-   *  Mega/form rows follow the region of their form entry, exactly like the game's sr(id) does. */
+   *  Mega forms inherit their base species' region (matching the game's baseOf(id) check). */
   function shinyBonusOf(data, save, mon) {
     const cfg = data.cfg || {};
     if (cfg.SHINY_DEX?.ON !== true || !save) return cfg.SHINY_STAT_BONUS || 0;
     const form = data.forms?.[mon.id];
     const base = form?.base ?? mon.id;
-    const key = form?.region || (data.regions || []).find(r => r.dex && base >= r.dex[0] && base <= r.dex[1])?.key;
+    const key = (!form?.mega && form?.region) || (data.regions || []).find(r => r.dex && base >= r.dex[0] && base <= r.dex[1])?.key;
     if (!key) return cfg.SHINY_STAT_BONUS || 0;
     let c = shinyDexCache.get(save);
     if (!c || c.data !== data) { c = { data, by: {} }; shinyDexCache.set(save, c); }
@@ -1483,13 +1483,19 @@ async function measureLegend(req){
  if(!A?.startZone||!A?.step||!L?.get||!L.get(zoneId))throw Error('当前引擎不支持这个神兽挑战');
  const keep={eliteOpen:L.eliteOpen,eliteCan:L.eliteCan,chromaStage:L.chromaStage,shut:L.shut,state:L.state,eliteFoe:L.eliteFoe};
  const nativeRandom=Math.random;
- const count=Math.max(1,Math.min(300,Math.floor(req.N||30))),tier=+req.tier||6;let n=0,wins=0,stepsTotal=0,training=[];
+ const count=Math.max(1,Math.min(300,Math.floor(req.N||30))),tier=req.tier==null?6:+req.tier;let n=0,wins=0,stepsTotal=0,training=[];
  const baseRaw=currentRaw;
  if(!Array.isArray(req.team)||req.team.length!==6||new Set(req.team.map(m=>m.uid)).size!==6)throw Error('需要六个不同的个体');
  try{
   for(let i=0;i<count;i++){
    load(baseRaw);
    const s=Game.S,zone=L.get(zoneId);s.buffs={};
+   if(zone?.mega){
+    s.elite=s.elite||{};
+    const rec=s.elite[zoneId]=s.elite[zoneId]||{};
+    if(tier>=1&&tier<=6){rec.mc=rec.mc||{};rec.mc.caught=true;}
+    else if(tier===0){if(rec.mc)delete rec.mc.caught;if(rec.got?.[1]==='capture')delete rec.got[1];}
+   }
    Object.assign(L,{eliteOpen:()=>true,eliteCan:()=>true,chromaStage:()=>2,shut:()=>false,state:z=>z?.id===zoneId?'done':keep.state(z),eliteFoe:z=>z?.id===zoneId?+req.id:keep.eliteFoe(z)});
    const uids=req.team.map(p=>String(p.uid));
    if(req.futureRoster===true)restoreTrainingMembers(s,uids);
@@ -1519,7 +1525,8 @@ async function measureLegend(req){
    let seed=(Number(req.seed||191717)+Math.imul(i,982451653))|0;
    Math.random=()=>{seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return (seed>>>0)/4294967296};
    const started=Date.now();Game.setClock?.(started);
-   if(!A.startZone(zoneId,tier))throw Error('原版引擎无法开启该预演挑战');
+   const startTier=zone?.mega&&tier===0?7:tier;
+   if(!A.startZone(zoneId,startTier))throw Error('原版引擎无法开启该预演挑战');
    let finished=false,victory=false,seen=false,steps=0;
    for(;steps<500;steps++){
     const dt=C.ACTION_MS||1000;virtualBattleTime+=dt;Game.setClock?.(started+(steps+1)*dt);A.addTime?.(dt);
@@ -1542,7 +1549,7 @@ async function measureLegend(req){
    if((i+1)%5===0||i+1===count){host.postMessage({type:'progress',token:req.token,done:i+1,total:count});await Promise.resolve()}
   }
  }finally{Object.assign(L,keep);Math.random=nativeRandom;Game.setClock?.(null)}
- return {wins,N:n,rate:wins/n,avgSteps:stepsTotal/n,catchRate:tier===6?C.ELITE?.CHROMA?.CATCH:null,training};
+ return {wins,N:n,rate:wins/n,avgSteps:stepsTotal/n,catchRate:(tier===6||(L.get(zoneId)?.mega&&tier===0))?C.ELITE?.CHROMA?.CATCH:null,training};
 }
 
  function pcBattleAudit(){
@@ -3070,6 +3077,19 @@ nav [aria-pressed=true]{background:#006c62;color:white;box-shadow:0 2px 6px #115
 .round{padding:7px 0;border-top:1px solid var(--line)}.round small{font-weight:500}
 .ladder{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:8px 0}
 .ladder button{background:#e9f5f2;padding:5px 0;font-size:12px}.ladder button.active{background:#006c62;color:white}
+.pushsum{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.pushbadge{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:999px;font-size:12px;font-weight:700;background:#e6f2ee;color:#1b4d49}
+.pushbadge.hi{background:#d7f3e6;color:#0b6240}.pushbadge.mid{background:#fff3d6;color:#8a5a00}.pushbadge.low{background:#fde6e2;color:#933020}.pushbadge.mega{background:#ede6ff;color:#5228a8}.pushbadge.done{background:#e4eeeb;color:#506866}
+.pushlad{display:grid;grid-template-columns:repeat(auto-fit,minmax(46px,1fr));gap:4px;margin:8px 0}
+.pushlad button{padding:5px 2px;font-size:11px;line-height:1.25;border-radius:8px;background:#eef4f2;border:1px solid #d5e4e0;color:#234946;text-align:center}
+.pushlad button b{display:block;font-size:12px;font-variant-numeric:tabular-nums}
+.pushlad button.hi{background:#dff4ea;border-color:#9dd6b9;color:#0b6240}
+.pushlad button.mid{background:#fff4d8;border-color:#e9cd84;color:#8a5a00}
+.pushlad button.low{background:#fde8e4;border-color:#eabcb3;color:#8c3223}
+.pushlad button.shiny{border-width:1.5px;border-style:dashed}
+.pushlad button.active{box-shadow:0 0 0 2px #006c62 inset;font-weight:700}
+.pushlad button.done{opacity:.72}
+.pushmeta{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;align-items:center}
 main,#open{color:#163b42;font:14px/1.55 system-ui,"Microsoft YaHei",sans-serif;pointer-events:auto}
 main{overflow-wrap:anywhere}
 main.float{overflow-x:hidden;scroll-padding-top:76px;overflow-anchor:none;max-height:min(84dvh,900px);overscroll-behavior:contain}
@@ -3318,9 +3338,9 @@ nav [data-mode=under]{grid-column:1/-1}nav [data-mode=under]:not([aria-pressed=t
 }
 </style>
 <div id="copyNotice" role="status" aria-live="polite" hidden></div>
-<button id="open" hidden title="PokeCatch v2.26.12 · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
+<button id="open" hidden title="PokeCatch v2.26.13 · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
 <main id="panel">
-<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>全程配队</b><small id="caption">PokeCatch · 只读 v2.26.12</small></div><div class="tools"><button id="mini" hidden title="只显示计算结果">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
+<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>全程配队</b><small id="caption">PokeCatch · 只读 v2.26.13</small></div><div class="tools"><button id="mini" hidden title="只显示计算结果">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
 <aside>
 <div class="row" id="saveActions"><button id="read" aria-label="读取游戏存档">读取<span>游戏</span>存档</button><button id="copySave" type="button">复制存档</button><button id="fileBtn" aria-label="导入存档文件">导入<span>存档</span>文件</button><button id="pasteBtn">粘贴文本</button><input hidden id="file" type="file" accept=".json,.txt"></div>
 <div id="pasteBox" hidden><textarea id="paste" placeholder="在这里粘贴存档 JSON" spellcheck="false" aria-label="存档文本"></textarea><button id="apply">读取文本</button></div>
@@ -3389,15 +3409,23 @@ nav [data-mode=under]{grid-column:1/-1}nav [data-mode=under]:not([aria-pressed=t
 
 <div id="pushSettings" hidden>
 <div class="grid">
-<label>扫描范围<select id="pScope"><option value="both">联盟和神兽精英</option><option value="league">联盟精英</option><option value="elite">神兽精英</option></select></label>
-<label>最低胜率<select id="pMin"><option value="0">0%</option><option value="20">20%</option><option value="30">30%</option><option value="35" selected>35%</option><option value="40">40%</option><option value="45">45%</option><option value="50">50%</option><option value="60">60%</option><option value="80">80%</option><option value="90">90%</option></select></label>
+<label>扫描范围<select id="pScope"><option value="both" selected>神兽+联盟（含Mega）</option><option value="shiny">仅可抓闪光（含Mega/卡带）</option><option value="elite">普通神兽精英</option><option value="raid">周二 Mega 战</option><option value="league">联盟精英</option></select></label>
+<label>计算阶级<select id="pTiers"><option value="ladder" selected>全阶+闪光（推荐）</option><option value="shiny">仅测闪光（最快）</option><option value="next">仅下一阶</option></select></label>
+<label>最低胜率<select id="pMin"><option value="0" selected>0%（全部）</option><option value="20">20%</option><option value="30">30%</option><option value="35">35%</option><option value="40">40%</option><option value="45">45%</option><option value="50">50%</option><option value="60">60%</option><option value="80">80%</option><option value="90">90%</option></select></label>
+<label>排序方式<select id="pSort"><option value="shiny" selected>按闪光胜率降序</option><option value="next">按下一阶胜率降序</option><option value="region">按地区顺序</option></select></label>
 <label>成员等级<select id="pLow"><option value="100">仅 100 级</option><option value="1">拥有</option></select></label>
 <label>不限时目标按<select id="pTime"><option value="both">昼夜都测，取较高</option><option value="day">白天</option><option value="night">夜间</option></select></label>
-<label style="grid-column:1/-1">搜索强度<select id="pDepth"><option value="fast">快速 · 300 队，复测 2,000 场</option><option value="standard" selected>标准 · 1,000 队，复测 10,000 场</option><option value="deep">深度 · 5,000 队，复测 10,000 场</option></select></label>
+<label style="grid-column:1/-1">搜索强度<select id="pDepth"><option value="fast" selected>快速 · 300 队，全阶 300 / 闪光 2,000 场</option><option value="standard">标准 · 1,000 队，全阶 1,000 / 闪光 10,000 场</option><option value="deep">深度 · 5,000 队，全阶 1,000 / 闪光 10,000 场</option></select></label>
 </div>
+<div class="row" style="flex-wrap:wrap;gap:6px 12px">
+<label><input type="checkbox" id="pMega" checked>含周二 Mega 战</label>
+<label><input type="checkbox" id="pAccess" checked>仅显示已解锁</label>
+<label><input type="checkbox" id="pHideShiny">隐藏已抓闪光</label>
 <label><input type="checkbox" id="pFree">模拟解除禁招</label>
-<label><input type="checkbox" id="pAccess" checked>仅显示已解锁</label><label>奖励筛选<select id="pReward"><option value="gem" selected>仅有宝石（默认）</option><option value="all">全部进阶</option></select></label><div id="pHint" class="hint"></div><div id="pLocks" class="hint"></div>
-<div class="hint">每个目标保留一支入选队，按独立复测胜率排序。结果随算随出，暂停后可继续。候选队数为搜索目标，未穷举。</div>
+</div>
+<label>奖励筛选<select id="pReward"><option value="all" selected>全部目标（推荐）</option><option value="gem">仅下一阶有宝石</option></select></label>
+<div id="pHint" class="hint"></div><div id="pLocks" class="hint"></div>
+<div class="hint">纯只读胜率总览（不自动战斗/不改存档）：先搜最优队并复用复测各阶胜率；下一阶未达 95% 时会额外搜一队。点击任意阶格可跳到详情页执行原版复测。修改最低胜率/排序/隐藏已闪会立即重排，不重算。</div>
 </div>
 
 <div id="candySettings" hidden>
@@ -3613,71 +3641,243 @@ function challengeReward(s,z,reg,tier,league=false){
  return {kind:'gem',label:'传说宝石 ×1'+(types.length?' · '+types.join(' / ')+'系（具体属性以游戏为准）':'')};
 }
 function challengeCondition(z){const weather={storm:'雷暴',snow:'下雪',ash:'火山灰',sun:'晴天',breeze:'微风',gale:'强风',rain:'雨天',blizzard:'暴风雪'};return [challengeLocations[z?.id],periods[z?.id],weather[z?.weather],z?.roam?'游走':null].filter(Boolean).join(' · ')}
+function pushShinyCaught(s,id,slot){
+ const rec=s?.elite?.[slot??id];
+ if(slot===386)return !!rec?.cxf?.[id]?.caught;
+ if(id>=64901&&id<=64904)return !!s?.elite?.[id]?.cx?.caught;
+ return !!rec?.cx?.caught;
+}
 function pushConfig(){
- return {mode:'push',scope:val('pScope'),depth:val('pDepth'),low:+val('pLow'),time:val('pTime'),unban:$('pFree').checked,min:+val('pMin'),access:$('pAccess').checked?'ready':'all',reward:val('pReward')}
+ return {mode:'push',scope:val('pScope'),tiers:val('pTiers')||'ladder',sort:val('pSort')||'shiny',depth:val('pDepth'),low:+val('pLow'),time:val('pTime'),unban:$('pFree').checked,mega:$('pMega')?$('pMega').checked:true,hideShiny:!!$('pHideShiny')?.checked,min:+val('pMin'),access:$('pAccess').checked?'ready':'all',reward:val('pReward')}
 }
 function pushJobs(s,p){
  const jobs=[];
  if(!s)return jobs;
- function add(m,z){
-  const league=!z,id=z?.id??-1,reg=m.reg;
-  const tier=1+cleared(league?s.league[reg]:s.elite[z.slot]);
-  if(tier>5)return;
-  const when=periods[id],gate=challengeGate(s,z,reg,tier,league),own=gate.ok,reward=challengeReward(s,z,reg,tier,league),condition=challengeCondition(z);
-  const options={mode:league?'league':'elite',id,reg,tier,road:false,workers:0,depth:p.depth,low:p.low,unban:p.unban,
+ const tierMode=p.tiers||'ladder';
+ const scope=p.scope||'both';
+ const ownedSet=new Set((s.owned||[]).map(Number));
+ const dexSet=new Set((s.challengeMeta?.dexIds||[]).map(Number));
+ let order=0;
+ function buildTiers(kind,nextTier){
+  if(tierMode==='next')return nextTier==null?[]:[nextTier];
+  if(tierMode==='shiny'){
+   if(kind==='league')return [];
+   return [6];
+  }
+  if(kind==='league')return [1,2,3,4,5];
+  if(kind==='drive')return [6];
+  if(kind==='raid')return [0,1,2,3,4,5,6];
+  return [1,2,3,4,5,6];
+ }
+ function add(m,z,kind){
+  const league=kind==='league',raid=kind==='raid',drive=kind==='drive';
+  const id=league?-1:z.id,slot=league?-1:z.slot??z.id,reg=m.reg;
+  const rec=league?s.league?.[reg]:s.elite?.[drive?id:slot];
+  const done=drive?0:cleared(rec);
+  const capDone=raid?!!rec?.mc?.caught||rec?.got?.[1]==='capture':false;
+  const shinyCaught=league?false:pushShinyCaught(s,id,slot);
+  let nextTier=null;
+  if(league)nextTier=done<5?done+1:null;
+  else if(drive)nextTier=shinyCaught?null:6;
+  else if(raid)nextTier=!capDone?0:done<5?done+1:shinyCaught?null:6;
+  else nextTier=done<5?done+1:shinyCaught?null:6;
+  const tiers=buildTiers(kind,nextTier);
+  if(!tiers.length)return;
+  const primaryTier=tierMode==='next'?nextTier:(tiers.includes(6)?6:(nextTier??tiers[tiers.length-1]));
+  if(primaryTier==null)return;
+  let own=false,gate;
+  if(league){
+   gate=challengeGate(s,null,reg,nextTier??5,true);
+   own=gate.ok;
+  }else if(raid){
+   const rid=raidIds.indexOf(id),hasBase=rid>=0&&ownedSet.has(raidBase[rid]);
+   own=!!s.megaTime?.weekly&&(hasBase||capDone||done>0);
+   gate=own?{ok:true,label:capDone?'已普通捕获·可打进阶/闪光':'可打周二 Mega 战',why:hasBase?'已持有本体且周二团战已解锁':'已有挑战/捕获记录'}:{ok:false,label:'未解锁',why:!s.megaTime?.weekly?'需通关卡洛斯解锁周二团战':'需持有对应本体宝可梦'};
+  }else if(drive){
+   const has649Shiny=!!s.elite?.[649]?.cx?.caught,hasSelf=ownedSet.has(id)||dexSet.has(id);
+   own=!!s.under?.unlocked&&has649Shiny&&hasSelf;
+   gate=own?{ok:true,label:shinyCaught?'已闪光':'可抓卡带闪光',why:'已抓闪光盖诺赛克特且持有对应卡带形态'}:{ok:false,label:'未解锁',why:!s.under?.unlocked?'需解锁神奥地下通道':!has649Shiny?'需先抓获闪光盖诺赛克特':'需先持有该卡带形态'};
+  }else{
+   const captured=ownedSet.has(id)||dexSet.has(id);
+   own=!!s.under?.unlocked&&(captured||done>0);
+   const baseGate=challengeGate(s,z,reg,nextTier??5,false);
+   gate=own?{ok:true,label:shinyCaught?'已闪光':done>=5?'可抓闪光':baseGate.label,why:captured?'已持有本体/图鉴记录':'已有精英通关记录'}:baseGate;
+  }
+  const when=periods[id],reward=league||!drive?challengeReward(s,z,reg,nextTier??5,league):{kind:'other',label:''};
+  const condition=league?'':challengeCondition(z);
+  const ladder=tierMode==='ladder'&&tiers.length>1;
+  const options={mode:league?'league':raid?'raid':drive?'catch':'elite',id,reg,tier:primaryTier,tiers,ladder,nextTier,road:false,workers:0,depth:p.depth,low:p.low,unban:p.unban,
    both:!when&&p.time==='both',night:when?when!=='白天':p.time==='night',samples:p.depth==='fast'?1000:3000};
-  jobs.push({options,own,gate,reward,condition,region:m.name,name:league?m.name+'联盟':z.name,when,tag:JSON.stringify(options)})
+  const tagObj={mode:options.mode,id,reg,tier:primaryTier,tiers,ladder,nextTier,depth:p.depth,low:p.low,unban:p.unban,both:options.both,night:options.night};
+  jobs.push({options,kind,order:order++,own,gate,reward,condition,region:m.name,name:league?m.name+'联盟':z.name,when,done,capDone,shinyCaught,nextTier,tag:JSON.stringify(tagObj)});
  }
  for(const m of data.maps){
-  if(p.scope!=='elite')add(m,null);
-  if(p.scope!=='league')for(const z of data.elites)if(!z.special&&z.reg===m.reg)add(m,z)
+  if(scope==='both'||scope==='league')add(m,null,'league');
+  if(scope==='both'||scope==='shiny'||scope==='elite'){
+   for(const z of data.elites)if(!z.special&&z.reg===m.reg)add(m,z,'elite');
+   if(m.reg==='unova'){
+    for(let id=64901;id<=64904;id++){
+     const dz=data.list.find(x=>x.id===id);
+     if(dz)add(m,dz,'drive');
+    }
+   }
+  }
  }
- return jobs.filter(j=>(p.access==='all'||j.own)&&(p.reward==='all'||!p.reward||j.reward.kind===p.reward)).sort((a,b)=>Number(b.own)-Number(a.own))
+ if(scope==='raid'||((scope==='both'||scope==='shiny')&&p.mega!==false)){
+  const kalos=data.maps.find(m=>m.reg==='kalos')||{reg:'kalos',name:'卡洛斯'};
+  for(const z of data.elites)if(z.special)add(kalos,z,'raid');
+ }
+ return jobs.filter(j=>(p.access==='all'||j.own)&&(p.reward==='all'||!p.reward||j.reward.kind===p.reward)).sort((a,b)=>Number(b.own)-Number(a.own)||a.order-b.order);
 }
 function* onePush(s,opt){
  if(opt.both){
   const a=yield* onePush(s,{...opt,both:false,night:false});
   const b=yield* onePush(s,{...opt,both:false,night:true});
-  return b.rate>a.rate||b.rate===a.rate&&b.total<a.total?b:a
+  return b.rate>a.rate||b.rate===a.rate&&b.total<a.total?b:a;
  }
+ const fmtTeam=team=>team.map(m=>(m.shiny?'闪光·':'')+m.name+(m.rank?' ★'+m.rank:'')+(m.level<100?' Lv.'+m.level:''));
  const e=engine(s,opt);
  const result=yield* search(e,opt,s);
  const team=result.top[0].team;
  const n=opt.depth==='fast'?2000:10000;
  let test=yield* scoreBatch(e,team,n,98756771);
  if(opt.depth==='deep'&&[.35,.40].some(k=>Math.abs(test.rate-k)<.01))test=yield* scoreBatch(e,team,100000,9217393);
- return {night:opt.night,wins:test.wins,N:test.N,rate:test.rate,total:test.total,uids:team.map(m=>m.uid),team:team.map(m=>(m.shiny?'闪光·':'')+m.name+(m.rank?' ★'+m.rank:'')+(m.level<100?' Lv.'+m.level:''))}
+ const ladder={[opt.tier]:{wins:test.wins,N:test.N,rate:test.rate,total:test.total}};
+ let nextBest=null;
+ if(opt.ladder&&Array.isArray(opt.tiers)&&opt.tiers.length>1){
+  const ladderN=opt.depth==='fast'?300:1000;
+  for(const t of opt.tiers){
+   if(t===opt.tier)continue;
+   const et=engine(s,{...opt,tier:t});
+   const mapped=team.map(v=>et.pool.find(u=>u.uid===v.uid)).filter(Boolean);
+   if(mapped.length===team.length){
+    const r=yield* scoreBatch(et,mapped,ladderN,47827+t*99877);
+    ladder[t]={wins:r.wins,N:r.N,rate:r.rate,total:r.total};
+   }
+  }
+  const nt=opt.nextTier;
+  if(nt!=null&&nt!==opt.tier&&opt.tiers.includes(nt)&&(!ladder[nt]||ladder[nt].rate<0.95)){
+   const en=engine(s,{...opt,tier:nt});
+   const resN=yield* search(en,{...opt,tier:nt},s);
+   const teamN=resN.top[0].team;
+   const testN=yield* scoreBatch(en,teamN,ladderN,73153+nt*9913);
+   if(!ladder[nt]||testN.rate>ladder[nt].rate){
+    ladder[nt]={wins:testN.wins,N:testN.N,rate:testN.rate,total:testN.total};
+    nextBest={tier:nt,wins:testN.wins,N:testN.N,rate:testN.rate,total:testN.total,uids:teamN.map(m=>m.uid),team:fmtTeam(teamN)};
+   }
+  }
+ }
+ return {night:opt.night,wins:test.wins,N:test.N,rate:test.rate,total:test.total,ladder,nextBest,uids:team.map(m=>m.uid),team:fmtTeam(team)};
 }
 function renderPush(p,jobs=pushJobs(save,p)){
- const out=$('results'),rows=jobs.filter(j=>pushMemo.has(j.tag)).map(j=>({...j,...pushMemo.get(j.tag)}));
- const hits=rows.filter(x=>x.wins*100>=p.min*x.N).sort((a,b)=>b.rate-a.rate||a.total-b.total);
+ const out=$('results'),rows=jobs.filter(j=>pushMemo.has(j.tag)).map(j=>{
+  const memo=pushMemo.get(j.tag),lad=memo.ladder||{};
+  const sRow=j.options.tiers?.includes(6)?lad[6]||(j.options.tier===6?memo:null):null;
+  const nRow=j.nextTier!=null?(lad[j.nextTier]||(j.options.tier===j.nextTier?memo:null)):null;
+  return {...j,...memo,shinyRate:sRow?sRow.rate:null,shinyRow:sRow,nextRate:nRow?nRow.rate:null,nextRow:nRow};
+ });
+ const visibleRows=rows.filter(x=>!p.hideShiny||!x.shinyCaught);
+ const minPass=x=>{
+  if(x.error)return false;
+  if(p.min<=0)return true;
+  const sr=x.shinyRow&&x.shinyRow.wins*100>=p.min*x.shinyRow.N;
+  const nr=x.nextRow&&x.nextRow.wins*100>=p.min*x.nextRow.N;
+  const pr=x.wins*100>=p.min*x.N;
+  return Boolean(sr||nr||(x.shinyRow==null&&x.nextRow==null&&pr));
+ };
+ const sortFn=(a,b)=>{
+  if(p.sort==='region')return a.order-b.order;
+  if(p.sort==='next')return (b.nextRate??-1)-(a.nextRate??-1)||(b.shinyRate??-1)-(a.shinyRate??-1)||a.total-b.total;
+  return (b.shinyRate??-1)-(a.shinyRate??-1)||(b.nextRate??-1)-(a.nextRate??-1)||a.total-b.total;
+ };
+ const hits=visibleRows.filter(minPass).sort(sortFn);
  const errors=rows.filter(x=>x.error),ready=hits.filter(x=>x.own),locked=hits.filter(x=>!x.own);
  const n=rows.length;
  const all=pushJobs(save,{...p,access:'all'}),blocked=all.filter(j=>!j.own);
- $('pHint').textContent='按存档取下一阶 · 已解锁 '+all.filter(j=>j.own).length+' · 未解锁/待确认 '+blocked.length+' · 本次 '+jobs.length+' 个。奖励为首通；批量胜率为近似初筛，请单独打开目标执行原版复测；天气、时段需现场核对。';
+ $('pHint').textContent='已解锁 '+all.filter(j=>j.own).length+' · 未解锁/待确认 '+blocked.length+' · 本次 '+jobs.length+' 个。只读近似初筛，请点任意阶格跳转详情页执行原版复测；天气与时段需现场核对。';
  const locks=$('pLocks');locks.replaceChildren();if(p.access==='all'&&blocked.length){const d=document.createElement('details');const h=document.createElement('summary');h.textContent='未解锁 / 条件待确认（'+blocked.length+'）';d.append(h);for(const j of blocked){const a=document.createElement('div');a.textContent=j.name+' · '+j.gate.label+' · '+j.gate.why;d.append(a)}locks.append(d)}
  if(save)$('source').textContent=source+' · 符合等级 '+save.mons.filter(x=>x.id!==132&&x.level>=p.low).length+' 只 · 自动换人'+(save.autoSwitch?'开':'关');
- if(!busy)$('run').textContent=!n?'开始批量筛选':n<jobs.length?'继续筛选（剩 '+(jobs.length-n)+' 个）':errors.length?'重试未算出的目标':'读取最新进度并检查';
+ if(!busy)$('run').textContent=!n?'开始批量扫描':n<jobs.length?'继续扫描（剩 '+(jobs.length-n)+' 个）':errors.length?'重试未算出的目标':'读取最新进度并重扫';
  out.replaceChildren();
- if(!save)return; if(!n&&jobs.length){const c=document.createElement('div');c.className='hint';c.textContent='本次 '+jobs.length+' 个待计算目标，其中 '+jobs.filter(j=>j.reward.kind==='gem').length+' 个宝石奖励。点击开始批量筛选。';out.append(c);return;}
- function put(parent,tag,txt,cls=''){
-  const el=document.createElement(tag);el.className=cls;el.textContent=txt;parent.append(el);return el
+ if(!save)return;
+ if(!n&&jobs.length){
+  const c=document.createElement('div');c.className='hint';
+  const shinyCnt=jobs.filter(j=>j.options.tiers?.includes(6)&&!j.shinyCaught).length;
+  c.textContent='本次 '+jobs.length+' 个待扫描目标（含未抓闪光 '+shinyCnt+' 个）。点击「开始批量扫描」一次算出各阶与闪光胜率。';
+  out.append(c);return;
  }
- put(out,'div',jobs.length?'已查 '+n+' / '+jobs.length+' · 胜率 ≥ '+p.min+'% · 已解锁 '+ready.length+' 个 · 可获传说宝石 ×'+ready.filter(j=>j.reward.kind==='gem').length+'（各目标首通） · 待确认 '+locked.length+' 个':'此范围的普通进阶均已通过。','tinfo');
- if(!hits.length&&n)put(out,'p',busy?'暂时没有达标队伍。':'本次已算出的目标中没有达标队伍。可调整门槛查看。','hint');
+ function put(parent,tag,txt,cls=''){
+  const el=document.createElement(tag);el.className=cls;el.textContent=txt;parent.append(el);return el;
+ }
+ const tierCls=r=>r>=0.8?'hi':r>=0.5?'mid':'low';
+ const tierShort=(kind,t)=>t===0?'普':t===6?'✦':['Ⅰ','Ⅱ','Ⅲ','Ⅳ','Ⅴ'][t-1]||String(t);
+ const pct1=r=>Number((r*100).toFixed(1))+'%';
+ const uncaughtShiny=rows.filter(x=>!x.error&&x.own&&x.shinyRate!=null&&!x.shinyCaught);
+ const sHi=uncaughtShiny.filter(x=>x.shinyRate>=0.8).length;
+ const sMid=uncaughtShiny.filter(x=>x.shinyRate>=0.5&&x.shinyRate<0.8).length;
+ const sLow=uncaughtShiny.filter(x=>x.shinyRate>=0.2&&x.shinyRate<0.5).length;
+ put(out,'div',jobs.length?'已查 '+n+' / '+jobs.length+' · 显示 '+ready.length+' 个（≥ '+p.min+'%）'+(p.hideShiny?' · 已隐藏已闪':'')+(locked.length?' · 待确认 '+locked.length+' 个':''):'此范围暂无待扫描目标。','tinfo');
+ if(uncaughtShiny.length){
+  const sum=put(out,'div','','pushsum');
+  put(sum,'span','稳抓闪光(≥80%) '+sHi,'pushbadge hi');
+  put(sum,'span','可抓闪光(50–79%) '+sMid,'pushbadge mid');
+  put(sum,'span','能凹闪光(20–49%) '+sLow,'pushbadge low');
+ }
+ if(!hits.length&&n)put(out,'p',busy?'暂时没有达标目标。':'已算出的目标中没有符合筛选的条目，可调低最低胜率或关闭「隐藏已抓闪光」。','hint');
+ function jumpTo(x,t){
+  const targetMode=x.kind==='league'?'league':x.kind==='raid'?'raid':x.kind==='drive'?'catch':'elite';
+  if(!x.own&&$('challengeReady')?.checked)$('challengeReady').checked=false;
+  switchMode(targetMode,null,true);
+  if(targetMode!=='league'){
+   if(targetMode!=='raid'&&$('region').value!==x.options.reg&&$('region').value!=='all'){$('region').value=x.options.reg;changeList(x.options.id);}
+   if(+val('target')!==x.options.id){
+    const hasOpt=[...$('target').options].some(o=>+o.value===x.options.id);
+    if(!hasOpt&&$('challengeReady')){$('challengeReady').checked=false;changeList(x.options.id);}
+    if([...$('target').options].some(o=>+o.value===x.options.id)){$('target').value=String(x.options.id);setTarget();}
+   }
+  }else if($('region').value!==x.options.reg){$('region').value=x.options.reg;changeList();}
+  pickTier(t);
+  $('panel')?.scrollTo?.({top:0,behavior:'smooth'});
+ }
  function group(parent,items){
   for(const x of items){
    const a=put(parent,'article','','best'),head=put(a,'div','','split');
-   put(head,'b',x.name+' · '+x.options.tier+' 阶');
-   put(head,'strong',Number((x.rate*100).toFixed(2))+'%');
-   put(a,'small',x.region+' · '+(x.when|| (x.night?'夜间':'白天'))+' · '+x.wins+' / '+x.N+' 场'+(x.options.unban?' · 模拟解禁':' · 保留禁招'));
-   put(a,'div',x.gate.label+(x.reward.kind==='gem'?' · '+x.reward.label:''),'tinfo');put(a,'small',[x.gate.why,x.condition].filter(Boolean).join(' · '));put(a,'div',x.team.join(' → '),'pushteam');
-   if(!busy&&x.uids)starBlock(a,{...x.options,night:x.night},x.uids)
+   const title=put(head,'b',x.name+(x.kind==='league'?'':x.shinyCaught?' · 已闪':''));
+   const showShiny=x.shinyRate!=null;
+   const headRate=showShiny?x.shinyRate:x.rate;
+   put(head,'strong',(showShiny?'✦ ':'')+pct1(headRate));
+   const badges=put(a,'div','','pushmeta');
+   if(x.kind==='raid')put(badges,'span','周二 Mega','pushbadge mega');
+   if(x.kind==='drive')put(badges,'span','卡带形态','pushbadge mega');
+   if(x.shinyCaught)put(badges,'span','已抓闪光','pushbadge done');
+   if(x.nextTier!=null&&x.nextRate!=null)put(badges,'span','下一阶 '+tierShort(x.kind,x.nextTier)+' '+pct1(x.nextRate),'pushbadge '+tierCls(x.nextRate));
+   const expRuns=showShiny&&x.shinyRate>0?' · 预计 ~'+Math.ceil(1/(x.shinyRate*0.01))+' 场出闪':'';
+   put(a,'small',x.region+' · '+(x.when||(x.night?'夜间':'白天'))+' · '+x.wins+' / '+x.N+' 场'+expRuns+(x.options.unban?' · 模拟解禁':' · 保留禁招'));
+   if(x.ladder&&x.options.tiers?.length){
+    const lad=put(a,'div','','pushlad');
+    for(const t of x.options.tiers){
+     const row=x.ladder[t];
+     const isDone=x.kind==='raid'?(t===0?x.capDone:t<=x.done):(t>=1&&t<=5?t<=x.done:t===6&&x.shinyCaught);
+     const cls=[row?tierCls(row.rate):'',t===6?'shiny':'',t===x.nextTier?'active':'',isDone?'done':''].filter(Boolean).join(' ');
+     const b=put(lad,'button','',cls);
+     b.type='button';
+     b.title='点击跳转到 '+x.name+' '+tierShort(x.kind,t)+' 详情页并可运行原版复测';
+     put(b,'span',tierShort(x.kind,t)+(isDone?'✓':''));
+     put(b,'b',row?Math.round(row.rate*100)+'%':'-');
+     b.onclick=()=>jumpTo(x,t);
+    }
+   }
+   if(x.gate.why||x.condition)put(a,'small',[x.gate.label,x.gate.why,x.condition].filter(Boolean).join(' · '));
+   put(a,'div',(showShiny?'闪光队：':'推荐队：')+x.team.join(' → '),'pushteam');
+   if(x.nextBest&&x.nextBest.uids?.join('|')!==x.uids?.join('|')){
+    put(a,'div','下一阶('+tierShort(x.kind,x.nextBest.tier)+' '+pct1(x.nextBest.rate)+')：'+x.nextBest.team.join(' → '),'pushteam');
+   }
+   if(!busy&&x.uids)starBlock(a,{...x.options,night:x.night},x.uids);
   }
  }
  group(out,ready);
  if(locked.length){
-  const d=put(out,'details','');put(d,'summary','未解锁 / 条件待确认 · 仅预演 '+locked.length+' 个');group(d,locked)
+  const d=put(out,'details','');put(d,'summary','未解锁 / 条件待确认 · 仅预演 '+locked.length+' 个');group(d,locked);
  }
  if(errors.length)put(out,'p','未算出 '+errors.length+' 个目标（未计作落败） · '+errors.map(x=>x.name).join('、')+'。'+errors[0].error,'hint');
 }
@@ -3693,7 +3893,7 @@ function startPush(){
   const done=jobs.filter(j=>pushMemo.has(j.tag)).length,percent=Math.floor(done*100/jobs.length);
   $('pct').textContent=percent+'%';$('progress').value=percent;
   $('stage').textContent='批量推图 '+done+' / '+jobs.length+' · '+(workers.length?workers.length+' 个本地线程':'主线程');
-  p.min=+val('pMin');renderPush(p,jobs);ui.setMini();
+  p.min=+val('pMin');p.sort=val('pSort')||'shiny';p.hideShiny=!!$('pHideShiny')?.checked;renderPush(p,jobs);ui.setMini();
   if(done===jobs.length){
    stop();renderPush(p,jobs);ui.commit(p)
   }
@@ -4303,7 +4503,7 @@ for(const b of root.querySelectorAll('[data-mode]'))b.onclick=()=>{if(mode!==b.d
 $('next').onclick=()=>pickTier(mode==='league'?record()+1:nextStage());
 $('current').onclick=()=>switchMode('map',null,true);
 for(const el of root.querySelectorAll('select:not(#history),input[type=checkbox]'))el.onchange=()=>{
- if(mode==='push'&&el.id==='pMin'){ui.restore(true);return}
+ if(mode==='push'&&['pMin','pSort','pHideShiny'].includes(el.id)){renderPush(pushConfig());return}
  if(el.id==='uCompare'&&el.checked)$('uManual').open=true;
  if(el.id==='depth')$('samples').value=String(presets[el.value][5]);
  if(el.id==='region')changeList(mode==='catch'?+val('target'):undefined);
@@ -4479,7 +4679,8 @@ function* plan(s,e,opt){
  return value
 }
 function* pcVerifyLegendPlan(s,opt,setEngine){
- const eligible=+opt.tier>0&&['elite','catch'].includes(opt.mode)&&data.elites.some(x=>x.id===opt.id&&!x.special);
+ const isDrive=opt.mode==='catch'&&opt.id>=64901&&opt.id<=64904&&+opt.tier===6;
+ const eligible=(opt.mode==='raid'&&+opt.tier>=0&&data.elites.some(x=>x.id===opt.id&&x.special))||(+opt.tier>0&&['elite','catch'].includes(opt.mode)&&data.elites.some(x=>x.id===opt.id&&!x.special))||isDrive;
  let exactReady=false,error='';
  if(eligible){
   try{yield* pcExactWait(()=>pcInitExact(pcToolRaw,opt,task),'读取原版战斗引擎',0);
@@ -5613,7 +5814,7 @@ function createPanelTools(){
  function commit(opt,result){
   const id=key(),snap=remember(),at=new Date().toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});
   const selected=el=>$(el).selectedOptions[0]?.textContent||'';
-  const what=mode==='push'?'批量推图 · '+selected('pScope')+' · 最低 '+val('pMin')+'%':mode==='world'?(opt.stage==='capture'?'捕获战 · 阿尔宙斯':'盾战 · '+(opt.ctx.preview?'新一天预演':'今日剩余 '+opt.ctx.remaining+' 次')):mode==='under'?selected('uTheme')+' '+opt.start+' → '+opt.goal+' 层'+(opt.today?' 今日':' 预演'):mode==='bloc'?selected('blocId')+' '+selected('taste')+' '+opt.day:mode==='candy'?selected('cType')+' '+opt.end+' 层 '+opt.day:mode==='tower'?opt.week+' · '+opt.end+' 层':selected('target')+(canTier(opt.id)?.special?' '+raidRanks[opt.tier]:opt.tier?' '+rankNames[opt.tier]:'');
+  const what=mode==='push'?'批量推图 · '+selected('pScope')+' · '+selected('pTiers')+' · 最低 '+val('pMin')+'%':mode==='world'?(opt.stage==='capture'?'捕获战 · 阿尔宙斯':'盾战 · '+(opt.ctx.preview?'新一天预演':'今日剩余 '+opt.ctx.remaining+' 次')):mode==='under'?selected('uTheme')+' '+opt.start+' → '+opt.goal+' 层'+(opt.today?' 今日':' 预演'):mode==='bloc'?selected('blocId')+' '+selected('taste')+' '+opt.day:mode==='candy'?selected('cType')+' '+opt.end+' 层 '+opt.day:mode==='tower'?opt.week+' · '+opt.end+' 层':selected('target')+(canTier(opt.id)?.special?' '+raidRanks[opt.tier]:opt.tier?' '+rankNames[opt.tier]:'');
   const regionName=mode==='league'||mode==='map'?selected('region')+' · ':'';
   const scope=opt.road&&!$('road').disabled?' · 全程':opt.resume?' · 续打':opt.shiny?' · 闪光首领':'';
   const label=at+' · '+regionName+what+scope+(opt.low===1?' · 拥有':opt.low?' · Lv.'+opt.low+'+':'')+(opt.unban?' · 解禁':'')+(opt.night?' · 夜间':'')+(mode==='world'&&opt.stage==='shield'?' · 公式计算':opt.mode==='under'&&['daily','bays'].includes(opt.theme)?' · 逐趟排班':opt.samples?' · '+opt.samples+' 次复测':'');
@@ -5644,7 +5845,7 @@ function createPanelTools(){
  });
  $('resetPos').hidden=!online;
  if(online){
-  $('caption').textContent='拖动标题栏移位 · 只读 v2.26.12';
+  $('caption').textContent='拖动标题栏移位 · 只读 v2.26.13';
   grip.title='拖动移动面板，双击标题栏复位';
   grip.ondblclick=ev=>{if(!ev.target.closest('button'))reset()};
   $('resetPos').onclick=reset;
@@ -12675,7 +12876,7 @@ pcToolRenderers.shinyprep=function(body){
  if(pcTargetLast?.snapshot===save)show(pcTargetLast.result);
 };
 
-/* ---------- v2.26.12 离线挂机预测（隔离原版引擎 Adventure.offline + 同源独立页） ---------- */
+/* ---------- v2.26.13 离线挂机预测（隔离原版引擎 Adventure.offline + 同源独立页） ---------- */
 const pcOffPredPage=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
 const pcOfflinePrefs={durationMs:3600*1000,stopMode:'full'};
 let pcOfflineJob=null,pcOfflineLast=null,pcOfflineTimer=0,pcOfflineLiveEvents=[];
@@ -12859,7 +13060,7 @@ function pcMountStandaloneOfflinePage(){
  hd.style.cssText='position:sticky;top:0;z-index:2;background:#123e41;color:#fff;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 16px;';
  const titleWrap=pcToolEl('div');
  const titleB=pcToolEl('b','','离线预测 · 独立页');titleB.style.fontSize='17px';
- const titleS=pcToolEl('small','','PokéCatch · 原版隔离引擎 v2.26.12');titleS.style.cssText='display:block;color:#bdddd6;font-size:11.5px;';
+ const titleS=pcToolEl('small','','PokéCatch · 原版隔离引擎 v2.26.13');titleS.style.cssText='display:block;color:#bdddd6;font-size:11.5px;';
  titleWrap.append(titleB,titleS);
  const backBtn=pcToolBtn('返回游戏',()=>{stopActive();location.href='/';});
  backBtn.style.cssText='flex:none;background:#f6c876;color:#123e41;border:none;border-radius:9px;padding:7px 12px;font-weight:700;font-size:13px;cursor:pointer;';
