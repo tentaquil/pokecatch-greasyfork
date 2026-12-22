@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 全程配队（只读）
-// @version      2.26.18
+// @version      2.26.19
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、地下十趟排班和逐队奖励预测、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速。Mega 团体战排期、闪光 Mega 石预测、游戏城/宝可方块/培育屋/地下奖励/路闪/培养目标预测、全 Box 满级换人对比、最多追加两星、★5 上限试算、精英与周二 Mega 战升阶建议、地下通道原版引擎隔离复测、扩大联合候选搜索、实际等级/满级对照、层数模拟、升阶建议，批量筛选精英阵容，世界首领盾战及捕获战配队、模拟周二 Mega 战、每周对战塔、方块首领、糖果工厂、神兽、章节和联盟，只读。
 // @match        https://pokecatch-online.app/*
@@ -3146,14 +3146,17 @@ nav [aria-pressed=true]{background:#006c62;color:white;box-shadow:0 2px 6px #115
 .pc-off-go strong{color:#006c62;font-size:14px;font-weight:800;font-variant-numeric:tabular-nums}
 .pc-off-card.is-shiny .pc-off-go strong,.pc-off-card.is-shiny-legend .pc-off-go strong{color:#9a5800}
 .pc-off-card.is-gem .pc-off-go strong{color:#5a32a8}
-.pc-off-ctrl{margin:8px 0}
-.pc-off-lbl{display:block;font-size:12.5px;font-weight:700;color:#275356;margin-bottom:5px}
+.pc-off-ctrl{margin:6px 0}
+.pc-off-lbl{display:block;font-size:12.5px;font-weight:700;color:#275356;margin-bottom:4px}
 .pc-off-seg{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .pc-off-seg button{padding:7px 4px;font-size:13px;font-weight:600;border-radius:9px;border:1px solid #c6dcd7;background:#fff;color:#1d484b;cursor:pointer;line-height:1.25;text-align:center}
 .pc-off-seg button b{display:block;font-size:13px;font-weight:700}
 .pc-off-seg button small{display:block;font-size:10.5px;font-weight:500;opacity:.78;margin-top:2px}
 .pc-off-seg button[aria-pressed="true"]{background:#006c62;border-color:#006c62;color:#fff;box-shadow:0 2px 6px #006c622b}
 .pc-off-seg button[aria-pressed="true"] small{opacity:.92}
+.pc-off-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-bottom:8px}
+.pc-off-actions button{margin:0;padding:7px 8px;font-size:13px}
+.pc-off-actions .pc-off-primary{grid-column:1/-1;padding:8px 10px;font-size:14px}
 main,#open{color:#163b42;font:14px/1.55 system-ui,"Microsoft YaHei",sans-serif;pointer-events:auto}
 main{overflow-wrap:anywhere}
 main.float{overflow-x:hidden;scroll-padding-top:76px;overflow-anchor:none;max-height:min(84dvh,900px);overscroll-behavior:contain}
@@ -3402,9 +3405,9 @@ nav [data-mode=under]{grid-column:1/-1}nav [data-mode=under]:not([aria-pressed=t
 }
 </style>
 <div id="copyNotice" role="status" aria-live="polite" hidden></div>
-<button id="open" hidden title="PokeCatch v2.26.18 · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
+<button id="open" hidden title="PokeCatch v2.26.19 · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
 <main id="panel">
-<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>全程配队</b><small id="caption">PokeCatch · 只读 v2.26.18</small></div><div class="tools"><button id="mini" hidden title="只显示计算结果">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
+<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>全程配队</b><small id="caption">PokeCatch · 只读 v2.26.19</small></div><div class="tools"><button id="mini" hidden title="只显示计算结果">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
 <aside>
 <div class="row" id="saveActions"><button id="read" aria-label="读取游戏存档">读取<span>游戏</span>存档</button><button id="copySave" type="button">复制存档</button><button id="fileBtn" aria-label="导入存档文件">导入<span>存档</span>文件</button><button id="pasteBtn">粘贴文本</button><input hidden id="file" type="file" accept=".json,.txt"></div>
 <div id="pasteBox" hidden><textarea id="paste" placeholder="在这里粘贴存档 JSON" spellcheck="false" aria-label="存档文本"></textarea><button id="apply">读取文本</button></div>
@@ -5909,7 +5912,7 @@ function createPanelTools(){
  });
  $('resetPos').hidden=!online;
  if(online){
-  $('caption').textContent='拖动标题栏移位 · 只读 v2.26.18';
+  $('caption').textContent='拖动标题栏移位 · 只读 v2.26.19';
   grip.title='拖动移动面板，双击标题栏复位';
   grip.ondblclick=ev=>{if(!ev.target.closest('button'))reset()};
   $('resetPos').onclick=reset;
@@ -12945,7 +12948,7 @@ pcToolRenderers.shinyprep=function(body){
  if(pcTargetLast?.snapshot===save)show(pcTargetLast.result);
 };
 
-/* ---------- v2.26.18 离线挂机预测（隔离原版引擎 + 同源独立页） ---------- */
+/* ---------- v2.26.19 离线挂机预测（隔离原版引擎 + 同源独立页） ---------- */
 const pcOffPredPage=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
 const PC_OFFLINE_DUR_OPTS=[
  {value:15*60*1000,label:'15 分钟'},
@@ -13264,7 +13267,7 @@ function pcMountStandaloneOfflinePage(){
  hd.style.cssText='position:sticky;top:0;z-index:2;background:#123e41;color:#fff;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 16px;';
  const titleWrap=pcToolEl('div');
  const titleB=pcToolEl('b','','离线预测 · 独立页');titleB.style.fontSize='17px';
- const titleS=pcToolEl('small','','原版隔离引擎 2.26.18');titleS.style.cssText='display:block;color:#bdddd6;font-size:11.5px;';
+ const titleS=pcToolEl('small','','原版隔离引擎 2.26.19');titleS.style.cssText='display:block;color:#bdddd6;font-size:11.5px;';
  titleWrap.append(titleB,titleS);
  const backBtn=pcToolBtn('返回游戏',()=>{stopActive();location.href='/';});
  backBtn.style.cssText='flex:none;background:#f6c876;color:#123e41;border:none;border-radius:9px;padding:7px 12px;font-weight:700;font-size:13px;cursor:pointer;';
@@ -13394,22 +13397,19 @@ pcToolRenderers.offline=function(body){
  const anchorTick=pcOfflineAnchorOf(curSave);
  const kalos=pcOfflineRegionUnlocked(curSave,'kalos');
  const eliteActive=!!(curSave?.adv?.league||(curSave?.adv?.zone?.elite&&!(curSave?.adv?.zone?.chroma>=1)&&!curSave?.adv?.zone?.mcap));
- const ctrl=pcToolCard(body,'离线挂机预测','直接用当前同源原版游戏引擎（本地隔离线程，纯只读）模拟原版离线结算，预测关窗期间的闪光 / 神兽 / 超级进化石与预警。');
- ctrl.append(pcOfflineSegmented('模拟时长',PC_OFFLINE_DUR_OPTS,pcOfflinePrefs.durationMs,v=>{pcOfflinePrefs.durationMs=v;refreshPills()}));
- ctrl.append(pcOfflineSegmented('停止策略',PC_OFFLINE_STOP_OPTS,pcOfflinePrefs.stopMode,v=>{pcOfflinePrefs.stopMode=v}));
- const row=pcToolEl('div','row');ctrl.append(row);
+ const ctrl=pcToolCard(body,'','');ctrl.style.marginTop='2px';
+ const row=pcToolEl('div','pc-off-actions');ctrl.append(row);
  let runBtn;
  if(online){
-  const soloBtn=pcToolBtn('退出游戏并开始预测（推荐）',()=>pcOpenOfflineStandalone('solo'),'starbutton boxtrain');
-  soloBtn.style.width='100%';
-  row.append(soloBtn);
-  row.append(pcToolBtn('新开独立标签页',()=>pcOpenOfflineStandalone('tab'),''));
+  const soloBtn=pcToolBtn('退出游戏并开始预测（推荐）',()=>pcOpenOfflineStandalone('solo'),'starbutton boxtrain pc-off-primary');
   runBtn=pcToolBtn(pcOfflineJob?'停止计算':'当前页试算',onRunClick,'');
-  row.append(runBtn);
+  row.append(soloBtn,pcToolBtn('新开独立标签页',()=>pcOpenOfflineStandalone('tab'),''),runBtn);
  }else{
-  runBtn=pcToolBtn(pcOfflineJob?'停止计算':'开始预测（按当前存档）',onRunClick,'starbutton boxtrain');
+  runBtn=pcToolBtn(pcOfflineJob?'停止计算':'开始预测（按当前存档）',onRunClick,'starbutton boxtrain pc-off-primary');
   row.append(runBtn);
  }
+ ctrl.append(pcOfflineSegmented('模拟时长',PC_OFFLINE_DUR_OPTS,pcOfflinePrefs.durationMs,v=>{pcOfflinePrefs.durationMs=v;refreshPills()}));
+ ctrl.append(pcOfflineSegmented('停止策略',PC_OFFLINE_STOP_OPTS,pcOfflinePrefs.stopMode,v=>{pcOfflinePrefs.stopMode=v}));
  const pills=pcToolEl('div','row');pills.style.marginTop='6px';
  ctrl.append(pills);
  const roamHint=pcToolEl('div','');
@@ -13441,6 +13441,7 @@ pcToolRenderers.offline=function(body){
  if(kalos)pcToolStatusLine(ctrl,'提示：解锁卡洛斯后，野外 2.5% 群战触发使用随机分支（游戏原代码如此），野外结果可能存在几分钟及节点漂移；团体战 / 传说区 / 对战塔 / 糖果工厂完全精确。');
  if(eliteActive)pcToolStatusLine(ctrl,'当前处于精英战或联盟：游戏规则离线不超过 15 分钟不会结算，超过 15 分钟会自动退出并转入野外挂机。');
  pcToolStatusLine(ctrl,'离线规则说明：已进入的周二超级战（捕获 / 闪光阶）与超级章节团战均可离线预测（周二超级战需在巴黎时间周二结束前重进）；游走神兽默认 15 分钟换图（吃嘉珍果为 30 分钟），离线本身不会新遭遇游走本体；野外顺路超级团战离线禁用；存档时间一旦变化，种子彻底改变，绝不能线性平移建议时间。');
+ pcToolStatusLine(ctrl,'引擎说明：直接用当前同源原版游戏引擎（本地隔离线程，纯只读）模拟原版离线结算，预测关窗期间的闪光 / 神兽 / 超级进化石与预警。');
  const progCard=pcToolCard(body,'模拟进度','');
  progCard.hidden=!pcOfflineJob;
  const progText=pcToolStatusLine(progCard,'正在启动原版隔离引擎…','tinfo');
