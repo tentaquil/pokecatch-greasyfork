@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 全程配队（只读）
-// @version      2.26.24
+// @version      2.26.25
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/六洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -13,7 +13,7 @@
 /*
 以下 MIT 声明适用于队伍优化器的相关代码。完整自用版中的游戏数据及其他第三方内容不在此声明范围内。
 存档筛选、异色图鉴、口味计算及汉化名参考或改编自 Poke'Catch 队伍优化器 1.20.4-zh2。
-基础快照 app.95e43dca13.js，按 app.a67a76f50a.js 更新相关规则；2026-12-15 对照 v0.6.248（app.28dc9071b5.js）核对，2026-12-18 仅游戏城老虎机计数与派彩对照 app.a81aa0cb63.js。2026-12-19 交换状态、每日额度及市场行情按 v0.6.29（app.3e8639af06.js）核对。2026-12-21 战斗静态快照从现有 app.2c1dc664ea.js (v0.6.27) 的 Game.DEX.learnAll/Move API 全量导出；线上战斗按当前同源原版引擎动态同步与复测。2026-12-22 离线挂机预测对照 live app.34dfb8a4eb.js 核对 Adventure.offline / awayDice / Horde / ELITE.FREEZE_MS 规则并接入隔离原版引擎。2026-12-23 对照 v0.6.30（app.fc0cd17bac.js）同步电系免麻痹、超级大比鸟数值、对战塔 ABOVE:10 后备与僵局血量判定、未知图腾 28 字母图鉴、阿尔宙斯妖精/皮卡丘形态、好友借用宝可梦（FriendLend）本地兼容与地下掉落加成展示。2026-12-23 v2.26.23：参照 mega_query 以 document-start + unsafeWindow 被动观察好友借出列表（零额外请求、不存令牌/请求头），仅在即时战斗模式可选借用 1 只且严格隔离长线规划；合并神兽/精英为统一入口、顶部导航整理为 8 组并把各模块说明折叠到底部；地下 10 趟待刷新趟次增加六洞推荐与即时切换，地下奖励与在途卡片显示预计回来时间。2026-12-23 v2.26.24：修复 document-start 拆分作用域导致的读档异常（decode/pcHistoryHash/pcLiveRead 无法访问后置函数），仅将零依赖的好友被动观察器置于顶层，其余模块恢复统一作用域并延迟到 DOMContentLoaded 挂载。游戏更新后可能不再适用。
+基础快照 app.95e43dca13.js，按 app.a67a76f50a.js 更新相关规则；2026-12-15 对照 v0.6.248（app.28dc9071b5.js）核对，2026-12-18 仅游戏城老虎机计数与派彩对照 app.a81aa0cb63.js。2026-12-19 交换状态、每日额度及市场行情按 v0.6.29（app.3e8639af06.js）核对。2026-12-21 战斗静态快照从现有 app.2c1dc664ea.js (v0.6.27) 的 Game.DEX.learnAll/Move API 全量导出；线上战斗按当前同源原版引擎动态同步与复测。2026-12-22 离线挂机预测对照 live app.34dfb8a4eb.js 核对 Adventure.offline / awayDice / Horde / ELITE.FREEZE_MS 规则并接入隔离原版引擎。2026-12-23 对照 v0.6.30（app.fc0cd17bac.js）同步电系免麻痹、超级大比鸟数值、对战塔 ABOVE:10 后备与僵局血量判定、未知图腾 28 字母图鉴、阿尔宙斯妖精/皮卡丘形态、好友借用宝可梦（FriendLend）本地兼容与地下掉落加成展示。2026-12-23 v2.26.23：参照 mega_query 以 document-start + unsafeWindow 被动观察好友借出列表（零额外请求、不存令牌/请求头），仅在即时战斗模式可选借用 1 只且严格隔离长线规划；合并神兽/精英为统一入口、顶部导航整理为 8 组并把各模块说明折叠到底部；地下 10 趟待刷新趟次增加六洞推荐与即时切换，地下奖励与在途卡片显示预计回来时间。2026-12-23 v2.26.24：修复 document-start 拆分作用域导致的读档异常（decode/pcHistoryHash/pcLiveRead 无法访问后置函数），仅将零依赖的好友被动观察器置于顶层，其余模块恢复统一作用域并延迟到 DOMContentLoaded 挂载。2026-12-23 v2.26.25：手机端「放大」改为真正 100vw×100dvh 满屏（去除圆角/边距/边框，禁止拖拽偏移），桌面端「放大」更宽更高；「挑战难度」7 档合并为单行（普通/捕获 + I–V + ★）；好友借用开关升级为卡片式拨动开关，全插件复选框统一自定义勾选与胶囊样式；优化二级导航对称网格、紧凑间距与「仅已解锁」位置。游戏更新后可能不再适用。
 MIT License
 Copyright (c) GrumpyOwl, mblicx (Chinese translation)
 Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -3672,11 +3672,66 @@ nav [data-mode=under]{grid-column:1/-1}nav [data-mode=under]:not([aria-pressed=t
  #panel #saveActions button{flex:1 1 auto;font-size:12px;padding:7px 3px;white-space:nowrap}
  #saveActions button span{display:none}
 }
+
+/* v2.26.25: full-screen mobile expand, single-row Roman tiers, custom switches & checkboxes, balanced sub-nav */
+#grip{padding:10px 14px}
+#battleWorkspace{padding:10px 14px}
+#panel.float.wide{width:min(1160px,calc(100vw - 20px));max-width:calc(100vw - 20px);height:calc(100dvh - 20px);max-height:calc(100dvh - 20px);top:10px;right:10px}
+#panel #ranks{display:flex;flex-wrap:nowrap;gap:4px;margin-top:5px}
+#panel #ranks button{flex:1 1 0;min-width:0;max-width:none;flex-basis:0;padding:7px 2px;font-size:13px;font-weight:700;white-space:nowrap;text-align:center;border-radius:8px;letter-spacing:.2px}
+#panel #ranks button[data-rank='0']{flex:1.28 1 0}
+#panel #ranks button[data-rank='6']{color:#9a5800;background:#fffaf0;border-color:#e6cc86;font-size:14px}
+#panel #ranks button[data-rank='6'][aria-pressed=true]{background:#c97b00;border-color:#c97b00;color:#fff}
+#panel input[type="checkbox"]:not(.pc-sw){-webkit-appearance:none;appearance:none;display:inline-grid;place-content:center;width:16px;height:16px;flex:none;margin:0;border-radius:5px;border:1.5px solid #a8c6c1;background:#fff;vertical-align:middle;transition:background .15s,border-color .15s,box-shadow .15s}
+#panel input[type="checkbox"]:not(.pc-sw):hover{border-color:#006c62}
+#panel input[type="checkbox"]:not(.pc-sw):focus-visible{outline:2px solid #ffa943;outline-offset:1px}
+#panel input[type="checkbox"]:not(.pc-sw):checked{background:#006c62 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23fff' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.3 6.2 4.8 8.7 9.7 3.4'/%3E%3C/svg%3E") center/11px 11px no-repeat;border-color:#006c62}
+.pc-chk-pill{display:inline-flex;align-items:center;gap:5px;padding:4px 9px;border-radius:999px;border:1px solid #cde0dc;background:#fff;font-size:12px;font-weight:600;color:#365957;cursor:pointer;user-select:none;line-height:1.25;transition:background .15s,border-color .15s,color .15s}
+.pc-chk-pill:hover{border-color:#8cbdb5}
+.pc-chk-pill:has(input:checked){background:#e5f4ef;border-color:#74b9aa;color:#055c52}
+#mf-workspace .mf-filters .mf-check.pc-chk-pill{padding:5px 10px;align-self:end;margin-bottom:2px}
+.pc-target-head{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin:8px 0 3px}
+.pc-target-head label#targetLabel{margin:0}
+.pc-target-tools{display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-left:auto}
+.pc-target-tools .pc-chk-pill{padding:3px 8px;font-size:11.5px}
+.pc-friend-card{display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;padding:8px 10px;margin:8px 0 2px;border:1px solid #d4e6e2;border-radius:10px;background:#fff;cursor:pointer;user-select:none;transition:background .15s,border-color .15s}
+.pc-friend-card:hover{border-color:#9ac6be}
+.pc-friend-card:has(.pc-sw:checked){background:#eef8f5;border-color:#7ab9aa}
+.pc-friend-copy{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.pc-friend-title{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;font-weight:650;color:#173e40;line-height:1.3}
+.pc-friend-cap{font-size:10.5px;font-weight:700;padding:1px 6px;border-radius:999px;background:#e4f2ee;color:#0b6859}
+.pc-friend-sub{font-size:11.5px;font-weight:500;color:#587577;line-height:1.35}
+input.pc-sw{-webkit-appearance:none;appearance:none;position:relative;flex:none;width:40px;height:22px;margin:0;border-radius:999px;background:#cbd9d7;border:0;cursor:pointer;transition:background .18s ease}
+input.pc-sw::before{content:"";position:absolute;top:2px;left:2px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px #0f363638;transition:transform .18s ease}
+input.pc-sw:checked{background:#006c62}
+input.pc-sw:checked::before{transform:translateX(18px)}
+input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
+#panel .tinfo{padding:7px 10px;margin:7px 0;font-size:12.5px;line-height:1.45}
+#panel #run{margin-top:8px;padding:10px}
+#panel.float:not(.wide) #workspaceSub[data-count="8"],#panel.float:not(.wide) #workspaceSub[data-count="4"]{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+#panel.float:not(.wide) #workspaceSub[data-count="3"]{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
+#panel.float:not(.wide) #workspaceSub[data-count="2"]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
+#panel.float:not(.wide) #workspaceSub[data-count] button{text-align:center;white-space:nowrap;padding:5px 2px;font-size:11.5px}
+@media(max-width:700px){
+ #panel.float:not(.wide){width:calc(100vw - 12px);max-width:calc(100vw - 12px);left:6px;right:6px;top:6px;max-height:74dvh;border-radius:14px}
+ #panel.float.wide{inset:0!important;top:0!important;right:0!important;bottom:0!important;left:0!important;width:100vw!important;max-width:100vw!important;height:100dvh!important;max-height:100dvh!important;border-radius:0!important;border:0!important;box-shadow:none!important;padding-bottom:env(safe-area-inset-bottom,0px)}
+ #panel.float.wide #grip{cursor:default}
+ #panel.float #grip{padding:7px 10px;gap:6px}
+ #panel.float #workspaceNav{grid-template-columns:repeat(4,minmax(0,1fr));padding:5px 7px;gap:3px}
+ #panel.float #workspaceNav button{padding:5px 2px;font-size:12px}
+ #panel.float #workspaceSub{padding:4px 7px;gap:3px}
+ #panel.float #workspaceSub[data-count="8"],#panel.float #workspaceSub[data-count="4"]{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}
+ #panel.float #workspaceSub[data-count="3"]{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}
+ #panel.float #workspaceSub[data-count="2"]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}
+ #panel.float #workspaceSub[data-count] button{text-align:center;white-space:nowrap;padding:5px 2px;font-size:11.5px}
+ #panel.float #battleWorkspace{padding:8px 10px 14px}
+ #panel #ranks button{padding:7px 1px;font-size:12.5px}
+}
 </style>
 <div id="copyNotice" role="status" aria-live="polite" hidden></div>
-<button id="open" hidden title="PokeCatch v2.26.23 · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
+<button id="open" hidden title="PokeCatch v2.26.25 · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
 <main id="panel">
-<div id="workspaceChrome"><header id="grip" style="padding:10px 14px"><span class="mark">⠿</span><div><b>全程配队</b><small id="caption">PokeCatch · 只读 v2.26.23</small></div><div class="tools"><button id="mini" hidden title="只显示计算结果">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
+<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>全程配队</b><small id="caption">PokeCatch · 只读 v2.26.25</small></div><div class="tools"><button id="mini" hidden title="只显示计算结果">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
 <aside>
 <div class="row" id="saveActions"><button id="read" aria-label="读取游戏存档">读取<span>游戏</span>存档</button><button id="copySave" type="button">复制存档</button><button id="fileBtn" aria-label="导入存档文件">导入<span>存档</span>文件</button><button id="pasteBtn">粘贴文本</button><input hidden id="file" type="file" accept=".json,.txt"></div>
 <div id="pasteBox" hidden><textarea id="paste" placeholder="在这里粘贴存档 JSON" spellcheck="false" aria-label="存档文本"></textarea><button id="apply">读取文本</button></div>
@@ -3684,7 +3739,7 @@ nav [data-mode=under]{grid-column:1/-1}nav [data-mode=under]:not([aria-pressed=t
 <select id="history" hidden aria-label="最近计算记录"></select>
 </aside>
 <div id="workspaceTitle" hidden><b id="workspaceName">战斗配队</b><small id="workspaceNote"></small></div>
-<section id="battleWorkspace" style="padding:10px 14px">
+<section id="battleWorkspace">
 <nav aria-label="挑战模式"><button data-mode="catch">神兽 / 精英</button><button data-mode="map">地图章节</button><button data-mode="league">宝可梦联盟</button><button data-mode="elite" hidden>精英挑战</button><button data-mode="tower">每周对战塔</button><button data-mode="bloc">方块首领</button><button data-mode="world">世界首领</button><button data-mode="candy">糖果工厂</button><button id="raidJump" data-mode="raid">周二 Mega 战</button><button data-mode="push">批量推图</button><button data-mode="under">地下通道 · 配队与升阶</button></nav>
 <div id="extras" hidden>
 <div id="worldSettings" hidden>
@@ -3697,7 +3752,7 @@ nav [data-mode=under]{grid-column:1/-1}nav [data-mode=under]:not([aria-pressed=t
 </div><div id="wbCaptureSettings" hidden>
 <div class="grid"><label>搜索强度<select id="wbCapDepth"><option value="fast">快速 · 1,000 场终测</option><option value="standard" selected>标准 · 2,000 场终测</option><option value="deep">深度 · 3,000 场终测</option></select></label>
 <label>战斗时段<select id="wbCapTime"><option value="auto">自动昼夜</option><option value="day">白天</option><option value="night">夜间</option></select></label></div>
-<label><input type="checkbox" id="wbCapUnban">模拟解除禁招</label>
+<label class="pc-chk-pill"><input type="checkbox" id="wbCapUnban">模拟解除禁招</label>
 </div>
 <details id="wbManual" class="pc-adv-fold"><summary>自选阵容 · 对比推荐队</summary>
 <input type="hidden" id="wbPicked" value="[]"><input type="hidden" id="wbPickedCapture" value="[]">
@@ -3724,7 +3779,7 @@ nav [data-mode=under]{grid-column:1/-1}nav [data-mode=under]:not([aria-pressed=t
 <label>配队目标<select id="uObjective"><option value="goal">优先通过目标楼层</option><option value="mean">优先平均到达楼层</option><option value="loot">优先传说 / 至高晶洞收益</option></select></label>
 <label>培养预演<select id="uLow"><option value="compare">实际等级 vs 假设满级</option><option value="1" selected>全部可用 · 实际等级</option><option value="full">假设全员 100 级</option><option value="100">仅已满 100 级</option></select></label>
 </div>
-<div class="pc-friend-row"><label><input type="checkbox" id="uFriend">允许借用好友精灵（每队限 1 只）</label><span id="uFriendHint" class="hint"></span></div>
+<label id="uFriendBox" class="pc-friend-card"><span class="pc-friend-copy"><span class="pc-friend-title">允许借用好友精灵<span class="pc-friend-cap">每队限 1 只</span></span><span id="uFriendHint" class="pc-friend-sub"></span></span><input type="checkbox" id="uFriend" class="pc-sw"></label>
 <details id="uAdv" class="pc-adv-fold"><summary id="uAdvSum">高级参数与自选队</summary>
 <div class="grid">
 <label>计算引擎<select id="uEngine"><option value="exact" selected>原版引擎 · 精确复筛（推荐）</option><option value="fast">本地快速模拟 · 近似</option></select></label>
@@ -3733,9 +3788,9 @@ nav [data-mode=under]{grid-column:1/-1}nav [data-mode=under]:not([aria-pressed=t
 <label>游戏时段<select id="uTime"><option value="day">白天</option><option value="night">夜间</option></select></label>
 <label>每起点独立复测<select id="uSamples"><option value="30" selected>30 趟 · 快速初看</option><option value="100">100 趟 · 常规</option><option value="300">300 趟 · 细算</option><option value="1000">1,000 趟 · 精算</option></select></label>
 </div>
-<div class="row"><label><input id="uGrowth" type="checkbox" checked>比较神兽升阶收益</label><label><input id="uFree" type="checkbox">模拟解禁</label></div>
+<div class="row"><label class="pc-chk-pill"><input id="uGrowth" type="checkbox" checked>比较神兽升阶收益</label><label class="pc-chk-pill"><input id="uFree" type="checkbox">模拟解禁</label></div>
 <details id="uManual"><summary>自选三人，与推荐队对照</summary>
-<label><input type="checkbox" id="uCompare">同时复测这三只</label> <label><input type="checkbox" id="uDirect">只测自选队（跳过搜索）</label>
+<div class="row" style="margin:6px 0"><label class="pc-chk-pill"><input type="checkbox" id="uCompare">同时复测这三只</label><label class="pc-chk-pill"><input type="checkbox" id="uDirect">只测自选队（跳过搜索）</label></div>
 <select id="uOne" aria-label="成员一"></select><select id="uTwo" aria-label="成员二"></select><select id="uThree" aria-label="成员三"></select></details>
 </details>
 </div>
@@ -3747,10 +3802,10 @@ nav [data-mode=under]{grid-column:1/-1}nav [data-mode=under]:not([aria-pressed=t
 <label>最低胜率<select id="pMin"><option value="0" selected>0%（全部）</option><option value="20">20%</option><option value="30">30%</option><option value="35">35%</option><option value="40">40%</option><option value="45">45%</option><option value="50">50%</option><option value="60">60%</option><option value="80">80%</option><option value="90">90%</option></select></label>
 <label>排序方式<select id="pSort"><option value="shiny" selected>按闪光胜率降序</option><option value="next">按下一阶胜率降序</option><option value="region">按地区顺序</option></select></label>
 </div>
-<div class="row" style="flex-wrap:wrap;gap:6px 12px">
-<label><input type="checkbox" id="pMega" checked>含周二 Mega</label>
-<label><input type="checkbox" id="pAccess" checked>仅已解锁</label>
-<label><input type="checkbox" id="pHideShiny">隐藏已闪</label>
+<div class="row" style="flex-wrap:wrap;gap:6px">
+<label class="pc-chk-pill"><input type="checkbox" id="pMega" checked>含周二 Mega</label>
+<label class="pc-chk-pill"><input type="checkbox" id="pAccess" checked>仅已解锁</label>
+<label class="pc-chk-pill"><input type="checkbox" id="pHideShiny">隐藏已闪</label>
 </div>
 <details id="pushAdv" class="pc-adv-fold"><summary>更多筛选与搜索强度</summary>
 <div class="grid">
@@ -3758,7 +3813,7 @@ nav [data-mode=under]{grid-column:1/-1}nav [data-mode=under]:not([aria-pressed=t
 <label>不限时目标按<select id="pTime"><option value="both">昼夜都测，取较高</option><option value="day">白天</option><option value="night">夜间</option></select></label>
 <label style="grid-column:1/-1">搜索强度<select id="pDepth"><option value="fast" selected>快速 · 300 队，全阶 300 / 闪光 2,000 场</option><option value="standard">标准 · 1,000 队，全阶 1,000 / 闪光 10,000 场</option><option value="deep">深度 · 5,000 队，全阶 1,000 / 闪光 10,000 场</option></select></label>
 <label>奖励筛选<select id="pReward"><option value="all" selected>全部目标（推荐）</option><option value="gem">仅下一阶有宝石</option></select></label>
-<label style="align-self:end"><input type="checkbox" id="pFree">模拟解除禁招</label>
+<label class="pc-chk-pill" style="align-self:end"><input type="checkbox" id="pFree">模拟解除禁招</label>
 </div>
 </details>
 </div>
@@ -3774,7 +3829,7 @@ nav [data-mode=under]{grid-column:1/-1}nav [data-mode=under]:not([aria-pressed=t
 <label>游戏时段<select id="cTime"><option value="day">白天</option><option value="night">夜间</option></select></label>
 <label style="grid-column:1/-1">耗时预测速度<select id="cSpeed"><option value="save">沿用存档</option><option value="1">1× 档</option><option value="3">3× 档</option></select></label>
 </div>
-<label><input type="checkbox" id="cFree">模拟解除禁招</label>
+<label class="pc-chk-pill"><input type="checkbox" id="cFree">模拟解除禁招</label>
 <div class="tinfo" id="cInfo"></div>
 </div>
 <div id="towerSettings">
@@ -3797,7 +3852,7 @@ nav [data-mode=under]{grid-column:1/-1}nav [data-mode=under]:not([aria-pressed=t
 <label>挑战日期（巴黎时间）<input id="blocDate" type="date"></label>
 <label>搜索次数<select id="attempts"><option>500</option><option selected>2000</option><option>10000</option></select></label>
 <label>成员等级<select id="blocLow"><option value="1">拥有</option><option value="100">仅 100 级</option></select></label>
-<label style="align-self:center"><input type="checkbox" id="blocFree">模拟解除禁招</label></div>
+<label class="pc-chk-pill" style="align-self:center"><input type="checkbox" id="blocFree">模拟解除禁招</label></div>
 <div id="blocInfo" class="tinfo"></div>
 </div>
 </div>
@@ -3805,18 +3860,14 @@ nav [data-mode=under]{grid-column:1/-1}nav [data-mode=under]:not([aria-pressed=t
 <div class="grid">
 <label id="regionBox">地区地图<select id="region"></select></label>
 <label id="tierBox">难度进阶<select id="tier"><option value="0">普通剧情</option><option value="1">进阶 1</option><option value="2">进阶 2</option><option value="3">进阶 3</option><option value="4">进阶 4</option><option value="5">进阶 5</option><option value="6">闪光挑战 · ★5</option></select></label>
+<label id="lowBox">成员等级<select id="low"><option value="100">仅 100 级</option><option value="1">拥有</option></select></label>
 </div>
-<div class="split"><label id="targetLabel" for="target">挑战目标</label><button id="current">定位当前章节</button><button id="next">下一阶</button></div>
-<label id="challengeFilter" hidden><input type="checkbox" id="challengeReady" checked>仅显示已解锁</label>
+<div class="split pc-target-head"><label id="targetLabel" for="target">挑战目标</label><div class="pc-target-tools"><label id="challengeFilter" class="pc-chk-pill" hidden><input type="checkbox" id="challengeReady" checked>仅已解锁</label><button id="current">定位当前章节</button><button id="next">下一阶</button></div></div>
 <select id="target"></select>
 <div id="rankBox"><div class="split"><b>挑战难度</b><small id="area"></small></div><div id="ranks" role="group" aria-label="挑战难度"></div></div>
 <div id="challengeAccess" class="tinfo" hidden></div>
 <div id="megaTarget" hidden></div>
-<div class="pc-friend-row">
-<label style="min-width:120px">成员等级<select id="low"><option value="100">仅 100 级</option><option value="1">拥有</option></select></label>
-<label id="friendBox"><input type="checkbox" id="useFriend">允许借用好友精灵（每队限 1 只）</label>
-</div>
-<div id="friendHint" class="hint" hidden></div>
+<label id="friendBox" class="pc-friend-card"><span class="pc-friend-copy"><span class="pc-friend-title">允许借用好友精灵<span class="pc-friend-cap">每队限 1 只</span></span><span id="friendHint" class="pc-friend-sub" hidden></span></span><input type="checkbox" id="useFriend" class="pc-sw"></label>
 <details id="basicAdv" class="pc-adv-fold"><summary id="basicAdvSum">高级设置</summary>
 <div class="grid">
 <label>搜索强度<select id="depth"><option value="fast">快速 · 300 队</option><option value="standard" selected>标准 · 1,000 队</option><option value="deep">深度 · 5,000 队</option></select></label>
@@ -3825,7 +3876,7 @@ nav [data-mode=under]{grid-column:1/-1}nav [data-mode=under]:not([aria-pressed=t
 <label>战斗范围<select id="road"><option value="yes">全程含野怪</option><option value="no">满血打首领</option></select></label>
 <label>游戏时段<select id="time"><option value="day">白天</option><option value="night">夜间</option></select></label>
 </div>
-<div class="row"><label><input type="checkbox" id="unban">模拟解除全部禁招</label><label id="shinyBox" hidden><input type="checkbox" id="shiny">闪光首领</label></div>
+<div class="row"><label class="pc-chk-pill"><input type="checkbox" id="unban">模拟解除全部禁招</label><label id="shinyBox" class="pc-chk-pill" hidden><input type="checkbox" id="shiny">闪光首领</label></div>
 </details>
 <div id="directStars"></div>
 </div><button class="primary" id="run">计算推荐队伍</button>
@@ -3885,7 +3936,7 @@ nav [data-mode=under]{grid-column:1/-1}nav [data-mode=under]:not([aria-pressed=t
 <section id="mf-workspace" hidden>
 <div class="wf-slim-bar"><b>Mega 石 · 单章循环</b><button id="mf-refresh" type="button">刷新存档</button></div>
 <div id="mf-status" class="wf-source">请先导入存档</div>
-<div class="mf-filters"><label>来源<select id="mf-filter"><option value="all">全部野外来源</option><option value="wild">野遇掉落</option><option value="spot">调查点解锁</option></select></label><label>搜索<input id="mf-search" placeholder="如 波士可多拉、艾路雷朵"></label><label class="mf-check"><input id="mf-unfinished" type="checkbox" checked>隐藏已双版集齐</label></div>
+<div class="mf-filters"><label>来源<select id="mf-filter"><option value="all">全部野外来源</option><option value="wild">野遇掉落</option><option value="spot">调查点解锁</option></select></label><label>搜索<input id="mf-search" placeholder="如 波士可多拉、艾路雷朵"></label><label class="mf-check pc-chk-pill"><input id="mf-unfinished" type="checkbox" checked>隐藏已双版集齐</label></div>
 <div id="mf-summary" class="wf-source"></div><div id="mf-results"><div class="wf-empty">导入存档后显示石头进度。</div></div>
 <div class="mf-settings"><details class="mf-detail"><summary>可选：手动参考速度（未实测的章节）</summary><div class="grid"><label>野遇速度（次 / 分钟）<input id="mf-wildpace" type="number" min="0.01" step="0.01" placeholder="未测速"></label><label>战斗速度（场 / 分钟）<input id="mf-battlepace" type="number" min="0.01" step="0.01" placeholder="未测速"></label><label>有效调查间隔（分钟，可选）<input id="mf-spotpace" type="number" min="0.01" step="0.01" placeholder="按章节模型估算"></label></div><div class="hint">优先用对应章节实测速度；未挂过的章节暂无实测，不套用其他章节。离线 HTML 可选填参考速度。数据仅保存在当前页面内。</div></details></div>
 <details class="pc-notes-fold"><summary>算法说明与测速状态</summary><div id="mf-compare" class="hint">游戏内自动采样，无需导入旧存档。</div><div class="hint">掉落序号按官方 v0.6.252 软保底及掉落序列计算（含待拾取状态）；地图概率采用 v2.9.1 路线数据。野遇按 mega.n 目标家族总计数与 mega.nd 连空计数，按每个路段的野怪出现概率 × 野遇槽数求和，再除以整章野遇槽数；预计总野遇 = 剩余目标数 ÷ 整章有效出现概率；调查按 mega.q / qd / qb 与15场冷却。掉落序号为模型结果，时间为期望估算；不含动态天气、日夜、失败、换图等；前后台变化会重新采样。只读，不自动挂机。掉落规则已与 v0.6.252 核对；地图时间仍为估算。喷火龙 X/Y 共享计数并在双版齐全后从池中剔除。仅野遇与调查点，不含团体战、晶洞、升阶等。</div></details>
@@ -4544,6 +4595,8 @@ function directStars(opt,z){
 
 const rankNames=['普通','1 阶','2 阶','3 阶','4 阶','5 阶','闪光'];
 const raidRanks=['普通捕获',...rankNames.slice(1,6),'闪光捕获'];
+const rankBtns=['普通','I','II','III','IV','V','★'];
+const raidBtns=['捕获','I','II','III','IV','V','★'];
 function nextStage(id=+val('target'),s=save){
  const target=canTier(id),rec=s?.elite?.[target?.slot??id];
  if(target?.special&&!rec?.mc?.caught&&rec?.got?.[1]!=='capture')return 0;
@@ -4608,7 +4661,7 @@ function pickTier(n){
  $('tier').value=String(n);$('road').value='yes';update()
 }
 rankNames.forEach((name,n)=>{
- const b=document.createElement('button');b.type='button';b.textContent=name;b.dataset.rank=n;
+ const b=document.createElement('button');b.type='button';b.textContent=rankBtns[n];b.title=name;b.setAttribute('aria-label',name);b.dataset.rank=n;
  b.onclick=()=>pickTier(n);$('ranks').append(b)
 });
 function setTarget(){
@@ -4618,7 +4671,9 @@ function setTarget(){
  const available=[!!canNormal,...Array(5).fill(mode==='league'||beasts&&!!target),!!(beasts&&target||mode==='catch'&&id>=64901&&id<=64904)];
  for(const [k,o] of [...$('tier').options].entries()){
   o.disabled=o.hidden=!available[k];
-  $('ranks').children[k].textContent=(raid?raidRanks:rankNames)[k];
+  const full=(raid?raidRanks:rankNames)[k];
+  $('ranks').children[k].textContent=(raid?raidBtns:rankBtns)[k];
+  $('ranks').children[k].title=full;$('ranks').children[k].setAttribute('aria-label',full);
   $('ranks').children[k].hidden=!available[k]
  }
  if(raid)$('tier').value=String(nextStage()??6);
@@ -4640,7 +4695,8 @@ function changeList(id){
   return !!(okNormal||okElite);
  };
  $('regionBox').hidden=raid;$('tierBox').hidden=!league;
- $('regionBox').parentElement.style.gridTemplateColumns=league?'1fr 1fr':'1fr';
+ $('regionBox').parentElement.style.gridTemplateColumns=raid?'1fr':'repeat(2,minmax(0,1fr))';
+ if($('lowBox'))$('lowBox').style.gridColumn=league?'1 / -1':'';
  $('rankBox').hidden=!catching&&!elite&&!raid;
  $('targetLabel').textContent=raid?'实际首领（可改）':map?'地图章节':league?'联盟赛程':elite?'精英对手':'神兽 / 精英与团体战';
  $('current').hidden=!map;
@@ -4857,7 +4913,7 @@ function syncControls(){
  $('area').textContent=data.maps.find(m=>m.reg===z.reg)?.name||'';
  const done=record(),next=mode==='league'?(done<5?done+1:null):nextStage();
  $('next').hidden=!staged||!save||next==null;
- $('next').textContent=target?.special?'定位 · '+(raidRanks[next]||'已完成'):next===6?'闪光挑战':'下一阶 · '+(done+1);
+ $('next').textContent=target?.special?'定位 · '+(raidRanks[next]||'已完成'):next===6?'闪光挑战':'下一阶 · '+(rankBtns[done+1]||done+1);
  $('tierHint').hidden=mode==='map';
  const access=$('challengeAccess');access.hidden=!['catch','elite','league'].includes(mode);
  if(!access.hidden){const target0=mode==='league'?null:(opt.tier?(canTier(opt.id)||ordinary(opt.id)):(ordinary(opt.id)||canTier(opt.id))),gate=challengeGate(save,target0,z.reg,opt.tier,mode==='league'),reward=challengeReward(save,target0,z.reg,opt.tier,mode==='league');access.textContent=gate.label+' · '+gate.why+(challengeCondition(target0)?' · '+challengeCondition(target0):'')+(reward.kind==='gem'&&opt.tier>0?' · '+reward.label:'');
@@ -6104,6 +6160,7 @@ function createPanelTools(){
  }
  function clamp(el,x,y){
   if(!online||el.hidden)return;
+  if(el===panel&&panel.classList.contains('wide')&&innerWidth<=700)return;
   const r=el.getBoundingClientRect(),w=document.documentElement.clientWidth||innerWidth,h=innerHeight;
   const maxX=Math.max(0,w-r.width),maxY=Math.max(0,h-r.height);
   const left=Math.round(Math.min(maxX,Math.max(0,x))),top=Math.round(Math.min(maxY,Math.max(0,y)));
@@ -6115,7 +6172,7 @@ function createPanelTools(){
  function relocate(handle,el){
   let drag=null,block=false;
   handle.addEventListener('pointerdown',ev=>{
-   if(ev.button!==0||ev.isPrimary===false||drag||handle===grip&&(ev.target.closest('button')||panel.classList.contains('toolActive')))return;
+   if(ev.button!==0||ev.isPrimary===false||drag||handle===grip&&(ev.target.closest('button')||panel.classList.contains('toolActive')||(panel.classList.contains('wide')&&innerWidth<=700)))return;
    const rect=el.getBoundingClientRect();
    block=false;
    drag={id:ev.pointerId,x:ev.clientX,y:ev.clientY,left:rect.left,top:rect.top,moved:false};
@@ -6150,7 +6207,8 @@ function createPanelTools(){
  function setWide(enable){
   panel.classList.toggle('wide',enable);
   $('resizeView').setAttribute('aria-pressed',String(enable));$('resizeLabel').textContent=enable?'缩小':'放大';$('resizeView').title=enable?'恢复紧凑窗口':'放大窗口';
-  if(positions.has(panel))adjust();
+  if(enable&&innerWidth<=700){for(const k of ['left','top','right','transform'])panel.style.removeProperty(k)}
+  else if(positions.has(panel))adjust();
  }
  function reset(){
   setWide(false);positions.clear();opener.classList.remove('moved');
@@ -6291,7 +6349,7 @@ function createPanelTools(){
  });
  $('resetPos').hidden=!online;
  if(online){
-  $('caption').textContent='拖动标题栏移位 · 只读 v2.26.23';
+  $('caption').textContent='拖动标题栏移位 · 只读 v2.26.25';
   grip.title='拖动移动面板，双击标题栏复位';
   grip.ondblclick=ev=>{if(!ev.target.closest('button'))reset()};
   $('resetPos').onclick=reset;
@@ -13973,6 +14031,7 @@ function pcOpenWorkspace(groupId,viewId,skipMode=false){
  const top=$('workspaceNav'),sub=$('workspaceSub');top.replaceChildren();sub.replaceChildren();
  for(const g of pcWorkGroups)pcWorkButton(top,g[1],g[0]===groupId,()=>pcOpenWorkspace(g[0]));
  for(const v of group[2])pcWorkButton(sub,v[1],v[0]===view[0],()=>pcOpenWorkspace(groupId,v[0]));
+ sub.dataset.count=String(group[2].length);
  sub.hidden=group[2].length===1;
  $('workspaceTitle').hidden=!busy;
  $('workspaceName').textContent=group[1]+(group[2].length>1?' / '+view[1]:'');
