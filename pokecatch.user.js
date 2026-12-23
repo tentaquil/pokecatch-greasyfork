@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 全程配队（只读）
-// @version      2.26.26
+// @version      2.26.27
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/六洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -13,7 +13,7 @@
 /*
 以下 MIT 声明适用于队伍优化器的相关代码。完整自用版中的游戏数据及其他第三方内容不在此声明范围内。
 存档筛选、异色图鉴、口味计算及汉化名参考或改编自 Poke'Catch 队伍优化器 1.20.4-zh2。
-基础快照 app.95e43dca13.js，按 app.a67a76f50a.js 更新相关规则；2026-12-15 对照 v0.6.248（app.28dc9071b5.js）核对，2026-12-18 仅游戏城老虎机计数与派彩对照 app.a81aa0cb63.js。2026-12-19 交换状态、每日额度及市场行情按 v0.6.29（app.3e8639af06.js）核对。2026-12-21 战斗静态快照从现有 app.2c1dc664ea.js (v0.6.27) 的 Game.DEX.learnAll/Move API 全量导出；线上战斗按当前同源原版引擎动态同步与复测。2026-12-22 离线挂机预测对照 live app.34dfb8a4eb.js 核对 Adventure.offline / awayDice / Horde / ELITE.FREEZE_MS 规则并接入隔离原版引擎。2026-12-23 对照 v0.6.30（app.fc0cd17bac.js）同步电系免麻痹、超级大比鸟数值、对战塔 ABOVE:10 后备与僵局血量判定、未知图腾 28 字母图鉴、阿尔宙斯妖精/皮卡丘形态、好友借用宝可梦（FriendLend）本地兼容与地下掉落加成展示。2026-12-23 v2.26.23：参照 mega_query 以 document-start + unsafeWindow 被动观察好友借出列表（零额外请求、不存令牌/请求头），仅在即时战斗模式可选借用 1 只且严格隔离长线规划；合并神兽/精英为统一入口、顶部导航整理为 8 组并把各模块说明折叠到底部；地下 10 趟待刷新趟次增加六洞推荐与即时切换，地下奖励与在途卡片显示预计回来时间。2026-12-23 v2.26.24：修复 document-start 拆分作用域导致的读档异常（decode/pcHistoryHash/pcLiveRead 无法访问后置函数），仅将零依赖的好友被动观察器置于顶层，其余模块恢复统一作用域并延迟到 DOMContentLoaded 挂载。2026-12-23 v2.26.25：手机端「放大」改为真正 100vw×100dvh 满屏（去除圆角/边距/边框，禁止拖拽偏移），桌面端「放大」更宽更高；「挑战难度」7 档合并为单行（普通/捕获 + I–V + ★）；好友借用开关升级为卡片式拨动开关，全插件复选框统一自定义勾选与胶囊样式；优化二级导航对称网格、紧凑间距与「仅已解锁」位置。2026-12-23 v2.26.26：桌面端「放大」恢复合理浮窗尺寸（不再接近满屏），手机端「放大」保留圆角与自由拖拽并适配安全区；培育屋将「未来蛋 · 闪光预测」置顶为核心卡片并新增亲代/蛋位/果子变化实时联动；宝可方块改为以「目标减项（-什么）」为核心刷口味并配合彩色方块拉满正向 +20%；修复代欧奇希斯四形态集齐、极光船票与每周闪光形态轮换解锁逻辑。游戏更新后可能不再适用。
+基础快照 app.95e43dca13.js，按 app.a67a76f50a.js 更新相关规则；2026-12-15 对照 v0.6.248（app.28dc9071b5.js）核对，2026-12-18 仅游戏城老虎机计数与派彩对照 app.a81aa0cb63.js。2026-12-19 交换状态、每日额度及市场行情按 v0.6.29（app.3e8639af06.js）核对。2026-12-21 战斗静态快照从现有 app.2c1dc664ea.js (v0.6.27) 的 Game.DEX.learnAll/Move API 全量导出；线上战斗按当前同源原版引擎动态同步与复测。2026-12-22 离线挂机预测对照 live app.34dfb8a4eb.js 核对 Adventure.offline / awayDice / Horde / ELITE.FREEZE_MS 规则并接入隔离原版引擎。2026-12-23 对照 v0.6.30（app.fc0cd17bac.js）同步电系免麻痹、超级大比鸟数值、对战塔 ABOVE:10 后备与僵局血量判定、未知图腾 28 字母图鉴、阿尔宙斯妖精/皮卡丘形态、好友借用宝可梦（FriendLend）本地兼容与地下掉落加成展示。2026-12-23 v2.26.23：参照 mega_query 以 document-start + unsafeWindow 被动观察好友借出列表（零额外请求、不存令牌/请求头），仅在即时战斗模式可选借用 1 只且严格隔离长线规划；合并神兽/精英为统一入口、顶部导航整理为 8 组并把各模块说明折叠到底部；地下 10 趟待刷新趟次增加六洞推荐与即时切换，地下奖励与在途卡片显示预计回来时间。2026-12-23 v2.26.24：修复 document-start 拆分作用域导致的读档异常（decode/pcHistoryHash/pcLiveRead 无法访问后置函数），仅将零依赖的好友被动观察器置于顶层，其余模块恢复统一作用域并延迟到 DOMContentLoaded 挂载。2026-12-23 v2.26.25：手机端「放大」改为真正 100vw×100dvh 满屏（去除圆角/边距/边框，禁止拖拽偏移），桌面端「放大」更宽更高；「挑战难度」7 档合并为单行（普通/捕获 + I–V + ★）；好友借用开关升级为卡片式拨动开关，全插件复选框统一自定义勾选与胶囊样式；优化二级导航对称网格、紧凑间距与「仅已解锁」位置。2026-12-23 v2.26.26：桌面端「放大」恢复合理浮窗尺寸（不再接近满屏），手机端「放大」保留圆角与自由拖拽并适配安全区；培育屋将「未来蛋 · 闪光预测」置顶为核心卡片并新增亲代/蛋位/果子变化实时联动；宝可方块改为以「目标减项（-什么）」为核心刷口味并配合彩色方块拉满正向 +20%；修复代欧奇希斯四形态集齐、极光船票与每周闪光形态轮换解锁逻辑。2026-12-23 v2.26.27：交换检测将「当前交换检测结果」置顶为核心卡片，闪光额度压缩为单行胶囊（常见/少见/稀有）；移除交换检测与游戏城中多余的「跟随游戏存档」勾选框并改为自动实时同步；每小时市场行情与空结算日志折叠为次要区块。游戏更新后可能不再适用。
 MIT License
 Copyright (c) GrumpyOwl, mblicx (Chinese translation)
 Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -3737,9 +3737,9 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 }
 </style>
 <div id="copyNotice" role="status" aria-live="polite" hidden></div>
-<button id="open" hidden title="PokeCatch v2.26.26 · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
+<button id="open" hidden title="PokeCatch v2.26.27 · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
 <main id="panel">
-<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>全程配队</b><small id="caption">PokeCatch · 只读 v2.26.26</small></div><div class="tools"><button id="mini" hidden title="只显示计算结果">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
+<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>全程配队</b><small id="caption">PokeCatch · 只读 v2.26.27</small></div><div class="tools"><button id="mini" hidden title="只显示计算结果">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
 <aside>
 <div class="row" id="saveActions"><button id="read" aria-label="读取游戏存档">读取<span>游戏</span>存档</button><button id="copySave" type="button">复制存档</button><button id="fileBtn" aria-label="导入存档文件">导入<span>存档</span>文件</button><button id="pasteBtn">粘贴文本</button><input hidden id="file" type="file" accept=".json,.txt"></div>
 <div id="pasteBox" hidden><textarea id="paste" placeholder="在这里粘贴存档 JSON" spellcheck="false" aria-label="存档文本"></textarea><button id="apply">读取文本</button></div>
@@ -6394,7 +6394,7 @@ function createPanelTools(){
  });
  $('resetPos').hidden=!online;
  if(online){
-  $('caption').textContent='拖动标题栏移位 · 只读 v2.26.26';
+  $('caption').textContent='拖动标题栏移位 · 只读 v2.26.27';
   grip.title='拖动移动面板，双击标题栏复位';
   grip.ondblclick=ev=>{if(!ev.target.closest('button'))reset()};
   $('resetPos').onclick=reset;
@@ -11982,8 +11982,46 @@ function pcTradeMinutes(m){
  const h=Math.floor(m/60),v=Math.round(m%60);return h+' 小时 '+v+' 分';
 }
 function pcTradeRenderPreflight(body,s,r,now){
+ const preview=pcToolCard(body,'指定交换 · 发布前试算','选择已有宝可梦和目标，按新版热门度修正后的价值、逐次检测与行情试算。仅试算，不发布。');
+ preview.append(pcToolCheck('仅显示闪光',pcTradeOnlyShiny,on=>{pcTradeOnlyShiny=on;pcTradePickUid='';pcTradePickTarget='';pcToolRefresh()}));
+ const mons=pcTradeCandidateMons(s,pcTradeOnlyShiny);
+ if(!mons.length){preview.append(pcToolEl('div','hint','没有符合基本筛选的本地宝可梦。'))}
+ else{
+  const own=mons.find(x=>String(x.mon.uid)===pcTradePickUid)||mons[0];pcTradePickUid=String(own.mon.uid);
+  const give=own.mon,targets=pcTradeTargets(s,give);
+  const grid=pcToolEl('div','tgrid trade-pickers');
+  grid.append(pcTradeSearchSelect('give','送出宝可梦',mons.map(x=>pcTradeSearchOption(x.mon.id,x.mon.uid,pcTradeMonName(x.mon)+' · '+pcTradeTierNames[x.row[2]]+(x.where==='盒子'?'':' · '+x.where))),pcTradePickUid,v=>{pcTradePickUid=v;pcTradePickTarget='';pcToolRefresh()}).wrap);
+  if(!targets.length){preview.append(grid,pcToolEl('div','hint','没有符合当前稀有度、地区和图鉴条件的指定目标。'))}
+  else{
+   const want=targets.find(x=>String(x[0])===pcTradePickTarget)||targets[0];pcTradePickTarget=String(want[0]);
+   grid.append(pcTradeSearchSelect('want','希望收到',targets.map(x=>pcTradeSearchOption(x[0],x[0],pcTradeSpeciesName(x[0])+(give.shiny?(pcTradeShinyGot(s,x[0])?' · 已登记闪':' · 未登记闪'):''))),pcTradePickTarget,v=>{pcTradePickTarget=v;pcToolRefresh()}).wrap);
+   preview.append(grid);
+   const est=pcTradeMatch(give,want[0],now);
+   if(!est){preview.append(pcToolEl('div','hint','缺少计算交换价值所需数据。'))}
+   else{
+    const stats=pcToolEl('div','trow');
+    stats.append(pcToolPill('预计成交率 '+pcTradePercent(est.overall),est.overall>0?'':'gold'));
+    if(give.shiny&&est.demand===3)stats.append(pcToolPill('高需求 · 30 分钟内必成交'));
+    preview.append(stats);
+    pcToolRow(preview,'可能成交时间',est.match===0?'无可用检测机会 · 到期退回':pcTradeMinutes(est.min)+' ～ '+pcTradeMinutes(est.max));
+    if(est.mean!=null)pcToolRow(preview,'成交时平均耗时（估算）',pcTradeMinutes(est.mean));
+    pcToolRow(preview,'最长等待',pcTradeMinutes(est.expires));
+    pcToolRow(preview,'交换价值（送出 → 目标）',est.source.toFixed(3)+' → '+est.target.toFixed(3));
+    if(give.shiny){
+     const tier=own.row[2];
+     pcToolRow(preview,'需求等级',['无需求','低需求','中需求','高需求'][est.demand]);
+     if(est.demand>0)pcToolRow(preview,'首次检测概率 / 后续基础间隔',pcTradePercent(pcTradeRules.SHINY_TICK_FIRST[est.demand])+' · '+pcTradeRules.SHINY_TICK[est.demand]+' 分钟（按行情加速）');
+     pcToolRow(preview,'今日可用额度',r.available[tier]+'/'+r.caps[tier]+' · 已成交 '+r.used[tier]+' · 今日挂单 '+r.reserved[tier]);
+     if(r.available[tier]<=0)preview.append(pcToolEl('div','tloss','当前同档额度已用完或被今日挂单暂时占用；到期未成交或撤回后释放挂单占用。主动撤回不退款。'));
+     else if(r.unknownReserved)preview.append(pcToolEl('div','hint','部分挂单稀有度未知，可用额度可能偏高；以游戏界面为准。'));
+    }
+    preview.append(pcToolEl('div','hint','发布前尚未知挂单 ID 与首次等待随机值，成交率按各次检测概率和首次 ±20% 波动估算；高需求强制 30 分钟内成交（仍需有效目标和额度），其他挂单最晚 180 分钟到期退费。主动撤回已发布订单不退费。'));
+   }
+  }
+ }
  const mood=pcTradeMood(now);
- const card=pcToolCard(body,'闪光交换 · 每小时市场行情','每次闪光挂单检测使用当时市场速度；行情不再直接乘到新挂单的单次成交概率。北京时间。');
+ const moodFold=pcToolEl('details','pc-adv-fold');
+ moodFold.append(pcToolEl('summary','','每小时市场行情 · 当前 '+(mood?mood.name+'（'+mood.accept+'× / 速度 '+mood.speed+'×）':'—')));
  const table=pcToolEl('table','tbl'),hr=pcToolEl('tr');
  for(const h of ['时段','行情','公告板倍率','检测速度'])hr.append(pcToolEl('th','',h));
  table.append(hr);
@@ -11994,39 +12032,8 @@ function pcTradeRenderPreflight(body,s,r,now){
   for(const [j,v] of values.entries())tr.append(pcToolEl('td',i===0?'tnum tgain':'tnum',v));
   table.append(tr);
  }
- card.append(table,pcToolEl('div','hint','行情每小时变化；你主动浏览的 Offers 公告板与自己发布的挂单是两套规则。新公告板增加了重复闪光交换、热门物种和更多可接机会。'));
-
- const preview=pcToolCard(body,'指定交换 · 发布前试算','选择已有宝可梦和目标，按新版热门度修正后的价值、逐次检测与行情试算。仅试算，不发布。');
- preview.append(pcToolCheck('仅显示闪光',pcTradeOnlyShiny,on=>{pcTradeOnlyShiny=on;pcTradePickUid='';pcTradePickTarget='';pcToolRefresh()}));
- const mons=pcTradeCandidateMons(s,pcTradeOnlyShiny);
- if(!mons.length){preview.append(pcToolEl('div','hint','没有符合基本筛选的本地宝可梦。'));return}
- const own=mons.find(x=>String(x.mon.uid)===pcTradePickUid)||mons[0];pcTradePickUid=String(own.mon.uid);
- const give=own.mon,targets=pcTradeTargets(s,give);
- const grid=pcToolEl('div','tgrid trade-pickers');
- grid.append(pcTradeSearchSelect('give','送出宝可梦',mons.map(x=>pcTradeSearchOption(x.mon.id,x.mon.uid,pcTradeMonName(x.mon)+' · '+pcTradeTierNames[x.row[2]]+(x.where==='盒子'?'':' · '+x.where))),pcTradePickUid,v=>{pcTradePickUid=v;pcTradePickTarget='';pcToolRefresh()}).wrap);
- if(!targets.length){preview.append(grid,pcToolEl('div','hint','没有符合当前稀有度、地区和图鉴条件的指定目标。'));return}
- const want=targets.find(x=>String(x[0])===pcTradePickTarget)||targets[0];pcTradePickTarget=String(want[0]);
- grid.append(pcTradeSearchSelect('want','希望收到',targets.map(x=>pcTradeSearchOption(x[0],x[0],pcTradeSpeciesName(x[0])+(give.shiny?(pcTradeShinyGot(s,x[0])?' · 已登记闪':' · 未登记闪'):''))),pcTradePickTarget,v=>{pcTradePickTarget=v;pcToolRefresh()}).wrap);
- preview.append(grid);
- const est=pcTradeMatch(give,want[0],now);
- if(!est){preview.append(pcToolEl('div','hint','缺少计算交换价值所需数据。'));return}
- const stats=pcToolEl('div','trow');
- stats.append(pcToolPill('预计成交率 '+pcTradePercent(est.overall),est.overall>0?'':'gold'));
- if(give.shiny&&est.demand===3)stats.append(pcToolPill('高需求 · 30 分钟内必成交'));
- preview.append(stats);
- pcToolRow(preview,'可能成交时间',est.match===0?'无可用检测机会 · 到期退回':pcTradeMinutes(est.min)+' ～ '+pcTradeMinutes(est.max));
- if(est.mean!=null)pcToolRow(preview,'成交时平均耗时（估算）',pcTradeMinutes(est.mean));
- pcToolRow(preview,'最长等待',pcTradeMinutes(est.expires));
- pcToolRow(preview,'交换价值（送出 → 目标）',est.source.toFixed(3)+' → '+est.target.toFixed(3));
- if(give.shiny){
-  const tier=own.row[2];
-  pcToolRow(preview,'需求等级',['无需求','低需求','中需求','高需求'][est.demand]);
-  if(est.demand>0)pcToolRow(preview,'首次检测概率 / 后续基础间隔',pcTradePercent(pcTradeRules.SHINY_TICK_FIRST[est.demand])+' · '+pcTradeRules.SHINY_TICK[est.demand]+' 分钟（按行情加速）');
-  pcToolRow(preview,'今日可用额度',r.available[tier]+'/'+r.caps[tier]+' · 已成交 '+r.used[tier]+' · 今日挂单 '+r.reserved[tier]);
-  if(r.available[tier]<=0)preview.append(pcToolEl('div','tloss','当前同档额度已用完或被今日挂单暂时占用；到期未成交或撤回后释放挂单占用。主动撤回不退款。'));
-  else if(r.unknownReserved)preview.append(pcToolEl('div','hint','部分挂单稀有度未知，可用额度可能偏高；以游戏界面为准。'));
- }
- preview.append(pcToolEl('div','hint','发布前尚未知挂单 ID 与首次等待随机值，成交率按各次检测概率和首次 ±20% 波动估算；高需求强制 30 分钟内成交（仍需有效目标和额度），其他挂单最晚 180 分钟到期退费。主动撤回已发布订单不退费。'));
+ moodFold.append(table,pcToolEl('div','hint','每次闪光挂单检测使用当时市场速度；行情不再直接乘到新挂单的单次成交概率。'));
+ body.append(moodFold);
 }
 
 function pcTradeDay(at){
@@ -12186,7 +12193,7 @@ function pcTradeTick(){
    const panel=$('panel'),top=panel.scrollTop;pcToolRefresh();panel.scrollTop=top;
   }else if(now!=null){
    for(const el of $('toolBody').querySelectorAll('[data-trade-at]'))el.textContent=pcTradeCountdown(+el.dataset.tradeAt,now);
-   const status=$('tradeLocalStamp');if(status)status.textContent='实时读取本地存档 · '+pcTradeTime(view.raw?.updatedAt??view.raw?.lastTick);
+   const status=$('tradeLocalStamp');if(status)status.textContent='实时 · '+pcTradeTime(view.raw?.updatedAt??view.raw?.lastTick);
   }
  }finally{pcTradeArm()}
 }
@@ -12197,36 +12204,36 @@ if(online){
 pcToolRenderers.trade=function(body){
  const view=pcTradeRead(),s=view.raw,now=pcTradeClock(view);
  pcTradeKey=pcTradeDigest(view,now);pcTradeArm();
- const ctrl=pcToolCard(body,'交换检测','');
- const sync=pcToolEl('div','trow');
- if(online)sync.append(pcToolCheck('跟随游戏存档',pcTradeFollow,on=>{pcTradeFollow=on;clearTimeout(pcTradeTimer);pcTradeTimer=0;pcToolRefresh()}));
- const stamp=pcToolEl('span',view.live?'tgain':'tmuted',view.live?'实时读取本地存档 · '+pcTradeTime(s?.updatedAt??s?.lastTick):online&&pcTradeFollow?'等待本地游戏存档':'本地快照 · '+pcTradeTime(now));
- stamp.id='tradeLocalStamp';sync.append(stamp);ctrl.append(sync);
  const meta=$('toolMeta');if(meta)meta.textContent=view.live?'交换检测：实时读取本地存档':'交换检测：本地快照';
- if(!s){pcToolCard(body,'暂无存档','游戏保存后自动刷新；离线版请导入 TXT / JSON。');return}
- if(now==null){pcToolCard(body,'存档缺少时间','无法可靠判断当日额度和倒计时，请重新读取完整游戏存档。');return}
+ if(!s){pcToolCard(body,'当前交换检测','游戏保存后自动刷新；离线版请导入 TXT / JSON。');return}
+ if(now==null){pcToolCard(body,'当前交换检测','存档缺少时间，无法可靠判断当日额度和倒计时。');return}
  const r=pcTradeReport(s,now);
- const current=pcToolCard(body,'今日闪光交换额度','巴黎时间 '+r.day+' · 成交消耗额度；今日未结算的挂单暂占可用额度。');
- const quotaTable=pcToolEl('table','tbl'),quotaHead=pcToolEl('tr');
- for(const h of ['稀有度','已成交 / 上限','今日挂单','剩余额度','可立即使用'])quotaHead.append(pcToolEl('th','',h));
- quotaTable.append(quotaHead);
+ // Core Card #1: active offers + single-line quota pills + live stamp.
+ const pending=pcToolCard(body,'当前交换检测（'+r.offers.length+'）','');
+ const bar=pcToolEl('div','trow end');bar.style.margin='0 0 8px';
+ const quotaRow=pcToolEl('div','trow');quotaRow.style.gap='4px';
  pcTradeTierNames.forEach((n,i)=>{
-  const tr=pcToolEl('tr');
-  for(const [j,v] of [n,r.used[i]+'/'+r.caps[i],String(r.reserved[i]),String(r.remaining[i]),String(r.available[i])].entries())tr.append(pcToolEl('td',j===4?(r.available[i]?'tnum tgain':'tnum tloss'):'tnum',v));
-  quotaTable.append(tr);
- });current.append(quotaTable);
- if(r.resetPending)current.append(pcToolEl('div','hint','未见 12 月 19 日补偿重置标记；此处按新版首次读取额度时将清零的规则预估，未修改存档。旧快照仅作新版模拟。'));
- if(r.unknownReserved)current.append(pcToolEl('div','hint','有挂单的稀有度未知，可用额度可能偏高。'));
- current.append(pcToolEl('div','hint','昨日挂单不占今日额度；今日挂单失败退回后释放占用，不计入成交。'));
- pcTradeRenderPreflight(body,s,r,now);
- const pending=pcToolCard(body,'世界交换 · 等待结算（'+r.offers.length+'）','读取存档挂单，模拟完整检测序列；高需求强制成交，旧版掷值规则继续兼容。');
- if(!r.offers.length)pending.append(pcToolEl('div','hint','暂无挂出的世界交换。发布后游戏保存，结果会自动出现在这里。'));
+  const pill=pcToolPill(n+' '+r.available[i]+'/'+r.caps[i],r.available[i]?'green':'red');
+  pill.style.margin='0';
+  pill.title='巴黎日期 '+r.day+' · 已成交 '+r.used[i]+' · 今日挂单占 '+r.reserved[i]+' · 上限 '+r.caps[i];
+  quotaRow.append(pill);
+ });
+ const stamp=pcToolEl('span',view.live?'tmuted':'tmuted',view.live?'实时 · '+pcTradeTime(s?.updatedAt??s?.lastTick):online?'等待本地存档':'快照 · '+pcTradeTime(now));
+ stamp.id='tradeLocalStamp';stamp.style.fontSize='11.5px';
+ bar.append(quotaRow,stamp);pending.append(bar);
+ if(r.unknownReserved)pending.append(pcToolEl('div','hint','有挂单稀有度未知，可用额度可能偏高。'));
+ if(!r.offers.length)pending.append(pcToolEl('div','tinfo','暂无挂出的世界交换。发布后游戏保存，结果会自动出现在这里。'));
  for(const row of r.offers){
-  const n=row.offer,block=pcToolEl('div','tcard'),line=pcToolEl('div','trow');
+  const n=row.offer,block=pcToolEl('div','tcard'),line=pcToolEl('div','trow end');
   const want=+n.want===0?'随机'+(row.target?' · '+pcTradeSpeciesName(row.target):''):(row.target?pcTradeSpeciesName(row.target):'未知');
   line.append(pcToolEl('b','',pcTradeMonName(n.mon)+' → '+want),
    pcToolEl('b',pcTradeColor(row.kind),row.kind==='return'?'预计失败':row.kind==='success'?'预计成功':'无法确认'));
-  block.append(line,pcToolEl('div','hint',row.reason));
+  block.append(line);
+  if(row.at!=null){
+   const timing=pcToolEl('div','split'),count=pcToolEl('b','tnum',pcTradeCountdown(row.at,now));count.dataset.tradeAt=String(row.at);
+   timing.append(pcToolEl('span','',(row.expiryOnly?'到期退回 ':row.uncertain?'预计匹配（结果未知） ':'预计结算 ')+pcTradeTime(row.at)),count);block.append(timing);
+  }
+  block.append(pcToolEl('div','hint',row.reason));
   if(row.forecast)block.append(pcToolEl('div','hint','新版检测序列：'+row.forecast.checks+' 次'+(row.forecast.forced?' · 强制成交':row.forecast.no?' · 均未命中':' · 命中')));
   if(row.chance!=null&&row.ready>0){
    const m=pcTradeMood(row.ready);
@@ -12234,24 +12241,29 @@ pcToolRenderers.trade=function(body){
   }
   if(row.kind==='return'&&+n.paid>0)block.append(pcToolEl('div','hint','新版未成交预计退回发布费用：'+Math.round(+n.paid).toLocaleString('zh-CN')));
   if(n.mon?.shiny)block.append(pcToolEl('div','hint','额度归属（巴黎日期）：'+(row.postedDay||'旧单未记录 · 按结算日判断')));
-  if(row.at!=null){
-   const timing=pcToolEl('div','split'),count=pcToolEl('b','tnum',pcTradeCountdown(row.at,now));count.dataset.tradeAt=String(row.at);
-   timing.append(pcToolEl('span','',(row.expiryOnly?'到期退回 ':row.uncertain?'预计匹配（结果未知） ':'预计结算 ')+pcTradeTime(row.at)),count);block.append(timing);
-  }
   if(!row.expiryOnly&&row.ready>0&&row.expires)block.append(pcToolEl('div','hint','最晚到期 '+pcTradeTime(row.expires)));
   pending.append(block);
  }
- pending.append(pcToolEl('div','hint','跨巴黎午夜成交不扣结算日额度；同日新交易、撤回、实际结算先后仍可能影响预测。主动撤回已发布挂单不退费；自然到期失败全额退费。游戏未结算前不能当成最终结果，退回的重复宝可梦仍可能转为家族经验。'));
- const hist=pcToolCard(body,'最近世界交换结算记录','只展示游戏已经写入本地的最近日志；没有日志不代表没有进行过交换。');
- if(!r.logs.length)hist.append(pcToolEl('div','hint','本地存档暂无交换日志。'));
- for(const log of r.logs){
-  const [label,kind]=pcTradeLogLabels[log.step]||['待确认（'+String(log.step||'未知')+'）','unknown'];
-  const line=pcToolEl('div','split'),left=pcToolEl('div');left.append(pcToolEl('b','',pcTradeMonName(log)),pcToolEl('div','hint',pcTradeTime(log.at)));
-  line.append(left,pcToolEl('b',pcTradeColor(kind),label));hist.append(line);
+ // Secondary: preflight simulator + collapsed market hours.
+ pcTradeRenderPreflight(body,s,r,now);
+ // Secondary: recent settlement logs.
+ if(r.logs.length){
+  const hist=pcToolCard(body,'最近世界交换结算记录','');
+  for(const log of r.logs){
+   const [label,kind]=pcTradeLogLabels[log.step]||['待确认（'+String(log.step||'未知')+'）','unknown'];
+   const line=pcToolEl('div','split'),left=pcToolEl('div');left.append(pcToolEl('b','',pcTradeMonName(log)),pcToolEl('div','hint',pcTradeTime(log.at)));
+   line.append(left,pcToolEl('b',pcTradeColor(kind),label));hist.append(line);
+  }
+ }else{
+  const histFold=pcToolEl('details','pc-adv-fold');
+  histFold.append(pcToolEl('summary','','最近世界交换结算记录（暂无）'),pcToolEl('div','hint','本地存档暂无交换日志。'));
+  body.append(histFold);
  }
  pcToolNotes(body,[
+  '闪光额度（巴黎日期 '+r.day+'）：常见 '+r.available[0]+'/'+r.caps[0]+'、少见 '+r.available[1]+'/'+r.caps[1]+'、稀有 '+r.available[2]+'/'+r.caps[2]+'；昨日挂单不占今日额度，失败退回释放占用。',
+  ...(r.resetPending?['未见 12 月 19 日补偿重置标记；此处按新版首次读取额度时将清零的规则预估，未修改存档。']:[]),
   '已适配 v0.6.29：按挂单 ID、保存的检测参数和逐次市场速度预测，兼容旧版挂单。只读取设备本地已保存的数据，不查询服务器、不调用交换操作。',
-  '跨巴黎午夜成交不扣结算日额度；主动撤回不退费，自然到期失败全额退费。日志是本地结算事件记录，以游戏界面为准。'
+  '跨巴黎午夜成交不扣结算日额度；主动撤回不退费，自然到期失败全额退费。游戏未结算前不能当成最终结果，退回的重复宝可梦仍可能转为家族经验。'
  ],'规则与说明');
 };
 
@@ -12318,7 +12330,6 @@ pcToolRenderers.casino=function(body){
  grid.append(pcToolSelect('弹珠台道具数',[10,20,50,100].map(n=>({value:n,label:n+' 个'})),mysteryCount,v=>{pcToolUI.casinoMysteryCount=+v;pcToolRefresh()}).wrap);
  ctrl.append(grid);
  const syncRow=pcToolEl('div','trow');
- if(online)syncRow.append(pcToolCheck('跟随游戏存档',pcCasinoFollow,on=>{pcCasinoFollow=on;clearTimeout(pcCasinoTimer);pcCasinoTimer=0;pcToolRefresh()}));
  const syncLabel=pcToolEl('span',view.live?'tgain':'tmuted',pcCasinoStamp(view));syncLabel.id='casinoLiveStatus';
  syncRow.append(syncLabel);ctrl.append(syncRow);
  const meta=$('toolMeta');if(meta)meta.textContent=view.live?'游戏城：实时读取本地存档':'游戏城：本地快照';
