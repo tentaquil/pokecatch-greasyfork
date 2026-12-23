@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 全程配队（只读）
-// @version      2.26.25
+// @version      2.26.26
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/六洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -13,7 +13,7 @@
 /*
 以下 MIT 声明适用于队伍优化器的相关代码。完整自用版中的游戏数据及其他第三方内容不在此声明范围内。
 存档筛选、异色图鉴、口味计算及汉化名参考或改编自 Poke'Catch 队伍优化器 1.20.4-zh2。
-基础快照 app.95e43dca13.js，按 app.a67a76f50a.js 更新相关规则；2026-12-15 对照 v0.6.248（app.28dc9071b5.js）核对，2026-12-18 仅游戏城老虎机计数与派彩对照 app.a81aa0cb63.js。2026-12-19 交换状态、每日额度及市场行情按 v0.6.29（app.3e8639af06.js）核对。2026-12-21 战斗静态快照从现有 app.2c1dc664ea.js (v0.6.27) 的 Game.DEX.learnAll/Move API 全量导出；线上战斗按当前同源原版引擎动态同步与复测。2026-12-22 离线挂机预测对照 live app.34dfb8a4eb.js 核对 Adventure.offline / awayDice / Horde / ELITE.FREEZE_MS 规则并接入隔离原版引擎。2026-12-23 对照 v0.6.30（app.fc0cd17bac.js）同步电系免麻痹、超级大比鸟数值、对战塔 ABOVE:10 后备与僵局血量判定、未知图腾 28 字母图鉴、阿尔宙斯妖精/皮卡丘形态、好友借用宝可梦（FriendLend）本地兼容与地下掉落加成展示。2026-12-23 v2.26.23：参照 mega_query 以 document-start + unsafeWindow 被动观察好友借出列表（零额外请求、不存令牌/请求头），仅在即时战斗模式可选借用 1 只且严格隔离长线规划；合并神兽/精英为统一入口、顶部导航整理为 8 组并把各模块说明折叠到底部；地下 10 趟待刷新趟次增加六洞推荐与即时切换，地下奖励与在途卡片显示预计回来时间。2026-12-23 v2.26.24：修复 document-start 拆分作用域导致的读档异常（decode/pcHistoryHash/pcLiveRead 无法访问后置函数），仅将零依赖的好友被动观察器置于顶层，其余模块恢复统一作用域并延迟到 DOMContentLoaded 挂载。2026-12-23 v2.26.25：手机端「放大」改为真正 100vw×100dvh 满屏（去除圆角/边距/边框，禁止拖拽偏移），桌面端「放大」更宽更高；「挑战难度」7 档合并为单行（普通/捕获 + I–V + ★）；好友借用开关升级为卡片式拨动开关，全插件复选框统一自定义勾选与胶囊样式；优化二级导航对称网格、紧凑间距与「仅已解锁」位置。游戏更新后可能不再适用。
+基础快照 app.95e43dca13.js，按 app.a67a76f50a.js 更新相关规则；2026-12-15 对照 v0.6.248（app.28dc9071b5.js）核对，2026-12-18 仅游戏城老虎机计数与派彩对照 app.a81aa0cb63.js。2026-12-19 交换状态、每日额度及市场行情按 v0.6.29（app.3e8639af06.js）核对。2026-12-21 战斗静态快照从现有 app.2c1dc664ea.js (v0.6.27) 的 Game.DEX.learnAll/Move API 全量导出；线上战斗按当前同源原版引擎动态同步与复测。2026-12-22 离线挂机预测对照 live app.34dfb8a4eb.js 核对 Adventure.offline / awayDice / Horde / ELITE.FREEZE_MS 规则并接入隔离原版引擎。2026-12-23 对照 v0.6.30（app.fc0cd17bac.js）同步电系免麻痹、超级大比鸟数值、对战塔 ABOVE:10 后备与僵局血量判定、未知图腾 28 字母图鉴、阿尔宙斯妖精/皮卡丘形态、好友借用宝可梦（FriendLend）本地兼容与地下掉落加成展示。2026-12-23 v2.26.23：参照 mega_query 以 document-start + unsafeWindow 被动观察好友借出列表（零额外请求、不存令牌/请求头），仅在即时战斗模式可选借用 1 只且严格隔离长线规划；合并神兽/精英为统一入口、顶部导航整理为 8 组并把各模块说明折叠到底部；地下 10 趟待刷新趟次增加六洞推荐与即时切换，地下奖励与在途卡片显示预计回来时间。2026-12-23 v2.26.24：修复 document-start 拆分作用域导致的读档异常（decode/pcHistoryHash/pcLiveRead 无法访问后置函数），仅将零依赖的好友被动观察器置于顶层，其余模块恢复统一作用域并延迟到 DOMContentLoaded 挂载。2026-12-23 v2.26.25：手机端「放大」改为真正 100vw×100dvh 满屏（去除圆角/边距/边框，禁止拖拽偏移），桌面端「放大」更宽更高；「挑战难度」7 档合并为单行（普通/捕获 + I–V + ★）；好友借用开关升级为卡片式拨动开关，全插件复选框统一自定义勾选与胶囊样式；优化二级导航对称网格、紧凑间距与「仅已解锁」位置。2026-12-23 v2.26.26：桌面端「放大」恢复合理浮窗尺寸（不再接近满屏），手机端「放大」保留圆角与自由拖拽并适配安全区；培育屋将「未来蛋 · 闪光预测」置顶为核心卡片并新增亲代/蛋位/果子变化实时联动；宝可方块改为以「目标减项（-什么）」为核心刷口味并配合彩色方块拉满正向 +20%；修复代欧奇希斯四形态集齐、极光船票与每周闪光形态轮换解锁逻辑。游戏更新后可能不再适用。
 MIT License
 Copyright (c) GrumpyOwl, mblicx (Chinese translation)
 Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -3209,6 +3209,15 @@ function pcChapterLabel(c){return pcBadgeNames[c.i]||c.name}
 let pcLiveRaw=null,pcLiveParsed=null,pcResumeLivePoll=null;
 function pcLiveRead(){try{const raw=localStorage.getItem('gachamon-save-v1');if(raw!==pcLiveRaw){pcLiveRaw=raw;pcLiveParsed=raw?pcToolUnwrapRaw(raw):null}return {raw,save:pcLiveParsed}}catch{return {raw:null,save:null}}}
 function pcLiveSig(raw,s){return raw?(raw.length+':'+(s?.updatedAt||s?.lastTick||0)+':'+(s?.wildN||0)):''}
+let pcLastNurserySig='';
+function pcNurserySig(s){
+ const p=s?.pension;if(!p)return '';
+ const mons=(p.mons||[]).map(x=>x?(x.mon?.uid??x.uid??'')+':'+(x.mon?.id??x.id??'')+':'+(x.slot??''):'').join(',');
+ const eggs=(p.eggs||[]).map(e=>e?(e.uid??e.k??'')+':'+(e.id??'')+':'+(e.sp??e.slot??'')+':'+(e.so??'')+':'+(e.bx??'')+':'+(e.hatchAt??''):'').join(',');
+ const bx=p.bx?.n??p.bx??0;
+ const berry=s.items?.['belue-berry']??0;
+ return [p.open?1:0,p.laid??'',p.egg??'',p.eggGoal??'',bx,berry,mons,eggs].join('|');
+}
 function pcReleaseLiveCache(){pcLiveRaw=null;pcLiveParsed=null}
 function pcLiveTickFast(){try{const raw=localStorage.getItem('gachamon-save-v1');if(!raw)return 0;const m=raw.match(/"lastTick"\s*:\s*(\d+(?:\.\d+)?)/)||raw.match(/"updatedAt"\s*:\s*(\d+(?:\.\d+)?)/);return m?Math.round(+m[1]):pcOfflineAnchorOf(pcLiveRead()?.save)}catch{return 0}}
 function pcVisible(id){return !document.hidden&&!$('panel').hidden&&!$('panel').classList.contains('slim')&&!$('toolbox').hidden&&!$(id).hidden}
@@ -3676,7 +3685,7 @@ nav [data-mode=under]{grid-column:1/-1}nav [data-mode=under]:not([aria-pressed=t
 /* v2.26.25: full-screen mobile expand, single-row Roman tiers, custom switches & checkboxes, balanced sub-nav */
 #grip{padding:10px 14px}
 #battleWorkspace{padding:10px 14px}
-#panel.float.wide{width:min(1160px,calc(100vw - 20px));max-width:calc(100vw - 20px);height:calc(100dvh - 20px);max-height:calc(100dvh - 20px);top:10px;right:10px}
+#panel.float.wide{width:min(940px,72vw,calc(100vw - 24px));max-width:calc(100vw - 24px);height:auto;max-height:min(86dvh,880px);top:12px;right:12px}
 #panel #ranks{display:flex;flex-wrap:nowrap;gap:4px;margin-top:5px}
 #panel #ranks button{flex:1 1 0;min-width:0;max-width:none;flex-basis:0;padding:7px 2px;font-size:13px;font-weight:700;white-space:nowrap;text-align:center;border-radius:8px;letter-spacing:.2px}
 #panel #ranks button[data-rank='0']{flex:1.28 1 0}
@@ -3713,9 +3722,8 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 #panel.float:not(.wide) #workspaceSub[data-count="2"]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
 #panel.float:not(.wide) #workspaceSub[data-count] button{text-align:center;white-space:nowrap;padding:5px 2px;font-size:11.5px}
 @media(max-width:700px){
- #panel.float:not(.wide){width:calc(100vw - 12px);max-width:calc(100vw - 12px);left:6px;right:6px;top:6px;max-height:74dvh;border-radius:14px}
- #panel.float.wide{inset:0!important;top:0!important;right:0!important;bottom:0!important;left:0!important;width:100vw!important;max-width:100vw!important;height:100dvh!important;max-height:100dvh!important;border-radius:0!important;border:0!important;box-shadow:none!important;padding-bottom:env(safe-area-inset-bottom,0px)}
- #panel.float.wide #grip{cursor:default}
+ #panel.float:not(.wide){width:calc(100vw - 12px);max-width:calc(100vw - 12px);right:6px;top:6px;max-height:74dvh;border-radius:14px}
+ #panel.float.wide{width:calc(100vw - 8px);max-width:calc(100vw - 8px);max-height:calc(100dvh - 10px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));right:4px;top:calc(4px + env(safe-area-inset-top,0px));border-radius:14px}
  #panel.float #grip{padding:7px 10px;gap:6px}
  #panel.float #workspaceNav{grid-template-columns:repeat(4,minmax(0,1fr));padding:5px 7px;gap:3px}
  #panel.float #workspaceNav button{padding:5px 2px;font-size:12px}
@@ -3729,9 +3737,9 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 }
 </style>
 <div id="copyNotice" role="status" aria-live="polite" hidden></div>
-<button id="open" hidden title="PokeCatch v2.26.25 · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
+<button id="open" hidden title="PokeCatch v2.26.26 · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
 <main id="panel">
-<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>全程配队</b><small id="caption">PokeCatch · 只读 v2.26.25</small></div><div class="tools"><button id="mini" hidden title="只显示计算结果">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
+<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>全程配队</b><small id="caption">PokeCatch · 只读 v2.26.26</small></div><div class="tools"><button id="mini" hidden title="只显示计算结果">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
 <aside>
 <div class="row" id="saveActions"><button id="read" aria-label="读取游戏存档">读取<span>游戏</span>存档</button><button id="copySave" type="button">复制存档</button><button id="fileBtn" aria-label="导入存档文件">导入<span>存档</span>文件</button><button id="pasteBtn">粘贴文本</button><input hidden id="file" type="file" accept=".json,.txt"></div>
 <div id="pasteBox" hidden><textarea id="paste" placeholder="在这里粘贴存档 JSON" spellcheck="false" aria-label="存档文本"></textarea><button id="apply">读取文本</button></div>
@@ -4021,6 +4029,16 @@ function pcLegendLocalGate(s,id,reg,leagueDone,result){
  return null;
 }
 
+const DEOXYS_FORMS=[386,38601,38602,38603];
+function pcDeoxysState(s,now=Date.now()){
+ const meta=s?.challengeMeta||{},dexSet=new Set([...(meta.dexIds||[]),...(s?.owned||[])].map(Number));
+ const ticket=!!meta.items?.auroraticket,curWeek=towerWeek(now);
+ const caught=DEOXYS_FORMS.filter(f=>dexSet.has(f)),missing=DEOXYS_FORMS.filter(f=>!dexSet.has(f));
+ const allCaught=missing.length===0;
+ const shinyWeekId=DEOXYS_FORMS[Math.floor(Date.parse(curWeek)/(7*864e5))%DEOXYS_FORMS.length];
+ const nameOf=id=>data.species[id]?.zh||data.forms?.[id]?.zh||('#'+id);
+ return {dexSet,ticket,curWeek,caught,missing,allCaught,shinyWeekId,missingNames:missing.map(nameOf).join('、'),aurora:meta.aurora,nameOf};
+}
 function challengeGate(s,z,reg,tier=0,league=false){
  if(!s)return {ok:false,label:'待读档',why:'读取存档后判断'};
  const meta=s.challengeMeta||{},badges=meta.badges||[],owned=s.owned||[],id=z?.id, rec=league?s.league?.[reg]:s.elite?.[z?.slot],done=cleared(rec),region=data.maps.find(m=>m.reg===reg),champ=region?.chapters.filter(c=>c.league).at(-1)?.i;
@@ -4029,11 +4047,34 @@ function challengeGate(s,z,reg,tier=0,league=false){
  const result=(ok,label,why)=>({ok,label,why});
  if(league){if(!leagueDone&&!done)return result(false,'未解锁','先通关该地区普通联盟');if(tier>done+1)return result(false,'未解锁','先通过精英 '+(tier-1)+' 阶');return result(true,done>=tier?'已通关':'已解锁','普通联盟已通关');}
  if(z?.mega){const timed=timedRaids.find(x=>x[0]===id);return result(!!s.megaTime?.kalos&&s.unlocked>=timed?.[2],s.megaTime?.kalos&&s.unlocked>=timed?.[2]?'已解锁·等排期':'未解锁','通关卡洛斯并开放对应章节；实际团战需看排期');}
+ if(!league&&DEOXYS_FORMS.includes(id)){
+  const dx=pcDeoxysState(s);
+  if(tier===0){
+   if(dx.dexSet.has(id))return result(true,'已捕获',dx.allCaught?'四形态已集齐，可开启精英与闪光挑战':'图鉴已有该形态记录（已集齐 '+dx.caught.length+'/4，缺：'+dx.missingNames+'）');
+   if(!dx.ticket)return result(false,'未解锁','对战塔 40 层后用 1000 BP 购买极光船票');
+   if(dx.aurora?.week===dx.curWeek){
+    if(dx.aurora.id===id)return result(true,'已解锁·本周形态','持有极光船票，本周诞生之岛轮换为该形态');
+    const curFormName=dx.nameOf(dx.aurora.id);
+    return result(false,'待下周轮换','本周诞生之岛为 '+curFormName+(dx.dexSet.has(dx.aurora.id)?'（本周已捕获，下周一 UTC 刷新）':'（每周轮换 1 个未捕获形态）'));
+   }
+   if(!dx.dexSet.has(386))return id===386?result(true,'已解锁·默认普通形态','持有极光船票，未捕获普通形态前优先出现普通形态'):result(false,'待先捕获普通形态','未捕获普通形态前，诞生之岛会先出现普通形态');
+   return result(false,'待本周刷新','持有极光船票，进入游戏后本周将在剩余未捕获形态中随机轮换');
+  }
+  if(!s.under?.unlocked)return result(false,'未解锁','先解锁神奥地下通道');
+  if(!dx.ticket&&!done)return result(false,'未解锁','先在对战塔 40 层后购买极光船票');
+  if(!dx.allCaught&&!done)return result(false,'未解锁','需先集齐代欧奇希斯全部 4 种形态（当前 '+dx.caught.length+'/4，缺：'+dx.missingNames+'）');
+  if(tier===6){
+   if(done<5)return result(false,'未解锁','先通过代欧奇希斯精英 5 阶');
+   if(id===dx.shinyWeekId)return result(true,'已解锁·本周闪光形态','四形态已集齐且通过精英 5 阶，本周闪光战为该形态');
+   return result(false,'待本周闪光轮换','本周闪光战为 '+dx.nameOf(dx.shinyWeekId)+'（每周一 UTC 按普通→攻击→防御→速度轮换）');
+  }
+  if(tier>done+1)return result(false,'未解锁','先通过精英 '+(tier-1)+' 阶');
+  return result(true,done>=tier?'已通关':'已解锁','极光船票与四形态已集齐');
+ }
  if(tier){if(!s.under?.unlocked)return result(false,'未解锁','先解锁神奥地下通道');if(!captured&&!done)return result(false,'未解锁','先捕获该神兽 / 对应形态');if(tier>done+1)return result(false,'未解锁','先通过精英 '+(tier-1)+' 阶');return result(true,done>=tier?'已通关':'已解锁','已捕获本体或存在精英通关记录');}
  if(captured)return result(true,'已捕获','图鉴已有捕获记录');
  const r=challengeRiddles[id];if(r){const ok=!!meta.doors?.[r[0]];return result(ok,ok?'已解锁':badges.includes(r[1])?'待解谜':'未解锁',r[2]);}
  if(z?.roam)return result(leagueDone,leagueDone?'已解锁·待游走':'未解锁','通关 '+(region?.name||reg)+' 联盟；等待游走');
- if([386,38601,38602,38603].includes(id)){const ticket=!!meta.items?.auroraticket;return result(ticket&&meta.aurora?.id===id,ticket?(meta.aurora?.id===id?'已解锁':'待本周形态'):'未解锁','对战塔40层后1000 BP购买船票；每周轮换形态');}
  if(id===480){const n=(meta.dexIds||[]).filter(x=>x>=387&&x<=493).length;return result(n>=75,n>=75?'已解锁·待天气':'未解锁','神奥图鉴75种（当前 '+n+'）');}
  if(id===482){const n=meta.byReg?.sinnoh?.trainers||0;return result(n>=1000,n>=1000?'已解锁':'未解锁','神奥击败1000名训练家（当前 '+n+'）');}
  const localGate=pcLegendLocalGate(s,id,reg,leagueDone,result);if(localGate)return localGate;
@@ -4108,6 +4149,11 @@ function pushJobs(s,p){
    const has649Shiny=!!s.elite?.[649]?.cx?.caught,hasSelf=ownedSet.has(id)||dexSet.has(id);
    own=!!s.under?.unlocked&&has649Shiny&&hasSelf;
    gate=own?{ok:true,label:shinyCaught?'已闪光':'可抓卡带闪光',why:'已抓闪光盖诺赛克特且持有对应卡带形态'}:{ok:false,label:'未解锁',why:!s.under?.unlocked?'需解锁神奥地下通道':!has649Shiny?'需先抓获闪光盖诺赛克特':'需先持有该卡带形态'};
+  }else if(z.slot===386){
+   const dx=pcDeoxysState(s);
+   own=!!s.under?.unlocked&&(done>0||(dx.ticket&&dx.allCaught));
+   const baseGate=challengeGate(s,z,reg,nextTier??5,false);
+   gate=own?{ok:true,label:shinyCaught?'已闪光':done>=5?'可抓闪光':baseGate.label,why:dx.allCaught?'极光船票与四形态已集齐':'已有精英通关记录'}:baseGate;
   }else{
    const captured=ownedSet.has(id)||dexSet.has(id);
    own=!!s.under?.unlocked&&(captured||done>0);
@@ -6160,7 +6206,6 @@ function createPanelTools(){
  }
  function clamp(el,x,y){
   if(!online||el.hidden)return;
-  if(el===panel&&panel.classList.contains('wide')&&innerWidth<=700)return;
   const r=el.getBoundingClientRect(),w=document.documentElement.clientWidth||innerWidth,h=innerHeight;
   const maxX=Math.max(0,w-r.width),maxY=Math.max(0,h-r.height);
   const left=Math.round(Math.min(maxX,Math.max(0,x))),top=Math.round(Math.min(maxY,Math.max(0,y)));
@@ -6172,7 +6217,7 @@ function createPanelTools(){
  function relocate(handle,el){
   let drag=null,block=false;
   handle.addEventListener('pointerdown',ev=>{
-   if(ev.button!==0||ev.isPrimary===false||drag||handle===grip&&(ev.target.closest('button')||panel.classList.contains('toolActive')||(panel.classList.contains('wide')&&innerWidth<=700)))return;
+   if(ev.button!==0||ev.isPrimary===false||drag||handle===grip&&(ev.target.closest('button')||panel.classList.contains('toolActive')))return;
    const rect=el.getBoundingClientRect();
    block=false;
    drag={id:ev.pointerId,x:ev.clientX,y:ev.clientY,left:rect.left,top:rect.top,moved:false};
@@ -6207,7 +6252,7 @@ function createPanelTools(){
  function setWide(enable){
   panel.classList.toggle('wide',enable);
   $('resizeView').setAttribute('aria-pressed',String(enable));$('resizeLabel').textContent=enable?'缩小':'放大';$('resizeView').title=enable?'恢复紧凑窗口':'放大窗口';
-  if(enable&&innerWidth<=700){for(const k of ['left','top','right','transform'])panel.style.removeProperty(k)}
+  if(enable&&innerWidth<=700){positions.delete(panel);for(const k of ['left','top','right','transform'])panel.style.removeProperty(k)}
   else if(positions.has(panel))adjust();
  }
  function reset(){
@@ -6349,7 +6394,7 @@ function createPanelTools(){
  });
  $('resetPos').hidden=!online;
  if(online){
-  $('caption').textContent='拖动标题栏移位 · 只读 v2.26.25';
+  $('caption').textContent='拖动标题栏移位 · 只读 v2.26.26';
   grip.title='拖动移动面板，双击标题栏复位';
   grip.ondblclick=ev=>{if(!ev.target.closest('button'))reset()};
   $('resetPos').onclick=reset;
@@ -8302,7 +8347,7 @@ function createPanelTools(){
     var targetList = Array.isArray(opts.targets) && opts.targets.length
       ? opts.targets.filter(function (k) { return isStat(k); })
       : suggestTargets(mon, opts);
-    if (mon && mon.taste) targetList = targetList.filter(function (k) { return k !== mon.taste.h; });
+    if (mon && mon.taste && !(Array.isArray(opts.targets) && opts.targets.length)) targetList = targetList.filter(function (k) { return k !== mon.taste.h; });
     var targets = {};
     for (var i = 0; i < targetList.length; i++) {
       var t = targetList[i];
@@ -11365,7 +11410,7 @@ const PC_TOOL_ITEMS={
  "mystery-candy": "彩虹宝可方块"
 };
 /* ===== 2.15 预测工具渲染 ===== */
-const pcToolUI={pbUid:null,pbTarget:null,pbCount:20,underHorizon:24,underOrder:null,underShowAll:false,nurseryCount:10,nurseryMode:'eggs',casinoSlotCount:20,casinoMysteryCount:20,wildRegion:'',wildScan:20000,wildCount:10,wildAdvOpen:false,gpSelected:null,gpGoal:'max',gpFuse:'leftover',gpFilter:'shiny',gpQuery:'',gpCandOpen:false};
+const pcToolUI={pbUid:null,pbHate:null,pbTarget:null,pbCount:20,underHorizon:24,underOrder:null,underShowAll:false,nurseryCount:10,nurseryMode:'eggs',casinoSlotCount:20,casinoMysteryCount:20,wildRegion:'',wildScan:20000,wildCount:10,wildAdvOpen:false,gpSelected:null,gpGoal:'max',gpFuse:'leftover',gpFilter:'shiny',gpQuery:'',gpCandOpen:false};
 function pcToolItemName(id){return (typeof PC_TOOL_ITEMS!=='undefined'&&PC_TOOL_ITEMS&&PC_TOOL_ITEMS[id])||globalThis.PokeCatchCasino?.constants?.ITEM_META?.[id]?.name||id}
 function pcToolTypeName(t){return globalThis.PokeCatchUnderground?.TYPE_ZH?.[t]||t}
 
@@ -11417,49 +11462,59 @@ pcToolRenderers.pokeblock=function(body){
  if(!pcToolUI.pbUid||!mons.some(e=>e.uid===pcToolUI.pbUid))pcToolUI.pbUid=mons[0].uid;
  const e=mons.find(x=>x.uid===pcToolUI.pbUid),mon=e.mon;
  const stats=data.species[mon.id]?.stats||{};
- const suggested=PB.suggestTargets(mon,{baseStats:stats});
- let target=pcToolUI.pbTarget&&suggested.indexOf(pcToolUI.pbTarget)>=0?pcToolUI.pbTarget:suggested[0];
- if(!target){pcToolUI.pbTarget=null;pcToolEmpty(body,'这只宝可梦没有可提升的目标能力（可能全部被讨厌或数据缺失）。');return}
+ const hateNote={atk:'（特攻手常用）',spa:'（物攻手常用）',def:'',spd:'',spe:''};
+ const defaultHate=stats.spa>stats.atk?'atk':'spa';
+ const hateTarget=pcToolUI.pbHate&&PB.ORDER.includes(pcToolUI.pbHate)?pcToolUI.pbHate:defaultHate;
+ pcToolUI.pbHate=hateTarget;
+ const posOptions=PB.ORDER.filter(k=>k!==hateTarget);
+ const defaultPos=hateTarget==='atk'?'spa':hateTarget==='spa'?'atk':(stats.spa>stats.atk?'spa':'atk');
+ const target=pcToolUI.pbTarget&&posOptions.includes(pcToolUI.pbTarget)?pcToolUI.pbTarget:(posOptions.includes(defaultPos)?defaultPos:posOptions[0]);
  pcToolUI.pbTarget=target;
  const count=Math.max(10,Math.min(100,Number(pcToolUI.pbCount)||20));
- const ctrl=pcToolCard(body,'宝可方块预测','');
+ const ctrl=pcToolCard(body,'宝可方块预测 · 刷减项','');
  const grid=pcToolEl('div','tgrid');
- grid.append(pcToolSelect('宝可梦',mons.map(m=>({value:m.uid,label:pcToolMonLabel(m)})),pcToolUI.pbUid,v=>{pcToolUI.pbUid=v;pcToolUI.pbTarget=null;pcToolRefresh()}).wrap);
- grid.append(pcToolSelect('目标能力',suggested.map(k=>({value:k,label:PB.META[k].name+'（'+PB.META[k].flavor+'）'})),target,v=>{pcToolUI.pbTarget=v;pcToolRefresh()}).wrap);
+ grid.append(pcToolSelect('宝可梦',mons.map(m=>({value:m.uid,label:pcToolMonLabel(m)})),pcToolUI.pbUid,v=>{pcToolUI.pbUid=v;pcToolUI.pbHate=null;pcToolUI.pbTarget=null;pcToolRefresh()}).wrap);
+ grid.append(pcToolSelect('目标减项（刷 - 什么）',PB.ORDER.map(k=>({value:k,label:'-'+PB.META[k].name+(hateNote[k]||'')})),hateTarget,v=>{pcToolUI.pbHate=v;if(pcToolUI.pbTarget===v)pcToolUI.pbTarget=null;pcToolRefresh()}).wrap);
+ grid.append(pcToolSelect('拉满正向（+20% 方块）',posOptions.map(k=>({value:k,label:PB.META[k].name+'（'+PB.META[k].block.replace('宝可方块','')+'方块）'})),target,v=>{pcToolUI.pbTarget=v;pcToolRefresh()}).wrap);
  grid.append(pcToolSelect('预测彩虹颗数',[10,20,50,100].map(n=>({value:n,label:n+' 颗'})),count,v=>{pcToolUI.pbCount=+v;pcToolRefresh()}).wrap);
  ctrl.append(grid);
 
  let an;
- try{an=PB.analyzeMon(raw,mon,{forecastCount:count,scanLimit:Math.max(60,count),targets:[target],baseStats:stats,acceptHates:[]})}
+ try{an=PB.analyzeMon(raw,mon,{forecastCount:count,scanLimit:Math.max(60,count),targets:[target],acceptHates:[hateTarget],baseStats:stats})}
  catch(err){pcToolStatusLine(body,'宝可方块分析失败：'+(err?.message||err),'tinfo');return}
  const inv=an.inventory;
+ const hateMeta=PB.META[hateTarget],posMeta=PB.META[target];
  const info=pcToolCard(body,'当前状态与库存','');
  const invRow=pcToolEl('div','trow');
  invRow.append(pcToolPill('彩虹 ×'+inv.rainbow,'gold'));
  for(const k of PB.ORDER)invRow.append(pcToolPill(PB.META[k].block.replace('宝可方块','')+' ×'+(inv.colors[k]||0)));
  invRow.append(pcToolPill('BP '+pcToolFmtNum(inv.bp)));
  info.append(invRow);
- info.append(pcToolEl('div','hint','当前口味：'+(mon.taste?(an.monText||'已开口味'):'尚未吃方块（未开口味）')+'　·　已使用方块计数 td = '+(an.mon?.td??0)+'　·　目标：'+PB.META[target].name+' +20%'));
+ info.append(pcToolEl('div','hint','当前口味：'+(mon.taste?(an.monText||'已开口味'):'尚未吃方块（未开口味）')+'　·　td = '+(an.mon?.td??0)+'　·　目标：刷 -'+hateMeta.name+'，彩色方块拉满 +20% '+posMeta.name));
  for(const w of (an.readiness?.warnings||[]))info.append(pcToolEl('div','tloss',w));
  if(an.readiness?.canPredict===false)info.append(pcToolEl('div','hint','缺少训练家种子或宝可梦 uid，无法预测未来彩虹序列；仍会计算当前口味可直接喂的方案。'));
 
  const t=an.targets?.[target];
  if(!t){pcToolStatusLine(body,'没有该目标的方案。','tinfo')}
  else{
-  const planCard=pcToolCard(body,'喂食方案 · '+PB.META[target].name,'只预演。目标能力最高 +20%；力量/速度等被讨厌时无法靠目标色方块提升。');
+  const planCard=pcToolCard(body,'刷 -'+hateMeta.name+' 方案（拉满 +'+posMeta.name+'）','正向能力可用彩色方块拉满 +20%，仅减项（讨厌项）需用彩虹方块刷新。');
+  if(t.direct)planCard.append(pcToolEl('div','tinfo tgain','当前口味已是 -'+hateMeta.name+'，无需吃彩虹！直接喂 '+t.direct.color+' 颗 '+posMeta.block+' 即可拉满 +20% '+posMeta.name+'。'));
   const allPlans=[];
-  if(t.direct)allPlans.push({label:'当前口味直接喂',plan:t.direct});
+  if(t.direct)allPlans.push({label:'当前已是目标减项 · 直接喂',plan:t.direct});
   for(const p of t.candidates||[])allPlans.push({label:'第 '+p.step+' 颗彩虹后',plan:p});
   const special=[];
-  if(t.bestBp)special.push({label:'最省 BP',plan:t.bestBp});
-  if(t.bestInStock&&(!t.bestBp||t.bestInStock!==t.bestBp))special.push({label:'库存足够',plan:t.bestInStock});
-  if(t.bestAffordable&&(!t.bestBp||t.bestAffordable!==t.bestBp)&&(!t.bestInStock||t.bestAffordable!==t.bestInStock))special.push({label:'补购最少',plan:t.bestAffordable});
+  const pushSpecial=(label,p)=>{if(p&&!special.some(x=>x.plan===p))special.push({label,plan:p})};
+  pushSpecial('当前已是目标减项 · 直接喂',t.direct);
+  pushSpecial('最快刷出 -'+hateMeta.name+'（最少彩虹）',t.bestFewRainbow);
+  pushSpecial('最省总 BP',t.bestBp);
+  pushSpecial('库存足够',t.bestInStock);
+  pushSpecial('补购最少',t.bestAffordable);
   function planLine(label,p){
    const row=pcToolEl('div','titem');
-   const head=pcToolEl('div','trow end');head.append(pcToolEl('b','',label));head.append(pcToolPill(p.kind==='direct'?'直接喂':'彩虹 '+p.rainbow+' 颗',''));
+   const head=pcToolEl('div','trow end');head.append(pcToolEl('b','',label));head.append(pcToolPill(p.kind==='direct'?'直接喂':'彩虹 '+p.rainbow+' 颗',p.kind==='direct'?'green':''));
    row.append(head);
-   if(p.kind==='direct')row.append(pcToolEl('div','', '当前口味已可喂：再喂 '+p.color+' 颗 '+PB.META[target].block+'，花 '+p.totalBp+' BP（按 20 BP/颗计）。'));
-   else row.append(pcToolEl('div','', '共吃 '+p.rainbow+' 颗彩虹方块；第 '+p.step+' 颗为 '+p.nature+'（喜欢 '+PB.META[p.like]?.name+'，讨厌 '+PB.META[p.hate]?.name+'）；随后再喂 '+p.color+' 颗 '+PB.META[target].block+'。'));
+   if(p.kind==='direct')row.append(pcToolEl('div','', '当前口味已是 -'+hateMeta.name+'：再喂 '+p.color+' 颗 '+posMeta.block+'，花 '+p.totalBp+' BP（按 20 BP/颗计）。'));
+   else row.append(pcToolEl('div','', '共吃 '+p.rainbow+' 颗彩虹方块；第 '+p.step+' 颗为 '+p.nature+'（喜欢 '+PB.META[p.like]?.name+'，减项 -'+PB.META[p.hate]?.name+'）；随后再喂 '+p.color+' 颗 '+posMeta.block+'。'));
    const ms=p.milestones||{};const line=[];
    if(ms.p15!=null)line.push('+15% 再 '+ms.p15+' 颗');if(ms.p18!=null)line.push('+18% 再 '+ms.p18+' 颗');if(ms.p20!=null)line.push('+20% 再 '+ms.p20+' 颗');
    row.append(pcToolEl('div','hint','目标色方块里程碑：'+(line.join(' / ')||'—')+'　·　总成本 '+p.totalBp+' BP'));
@@ -11468,36 +11523,37 @@ pcToolRenderers.pokeblock=function(body){
    }
    return row
   }
-  if(!allPlans.length){planCard.append(pcToolEl('div','tinfo','前 '+count+' 颗彩虹内没有可接受的方案，当前口味也不存在可行目标。'))}
+  if(!allPlans.length){planCard.append(pcToolEl('div','tinfo','前 '+count+' 颗彩虹内未刷出 -'+hateMeta.name+'，可调大预测颗数再看。'))}
   else{
    for(const s of special)planCard.append(planLine(s.label,s.plan));
-   if(!special.length)planCard.append(pcToolEl('div','hint','没有可用的直接方案或前 '+count+' 颗内的彩虹方案。'));
    if(t.candidates?.length){
-    const det=pcToolEl('details');det.open=false;det.append(pcToolEl('summary','','查看所有候选方案（前 '+(t.candidates?.length||0)+' 个匹配）'));
-    const tbl=pcToolEl('table','tbl');const hr=pcToolEl('tr');for(const h of ['彩虹颗数','第 N 颗结果','喜欢/讨厌','目标色','总 BP','库存/补购'])hr.append(pcToolEl('th','',h));tbl.append(hr);
+    const det=pcToolEl('details');det.open=false;det.append(pcToolEl('summary','','查看所有命中 -'+hateMeta.name+' 的方案（共 '+(t.candidates?.length||0)+' 个）'));
+    const tbl=pcToolEl('table','tbl');const hr=pcToolEl('tr');for(const h of ['彩虹颗数','第 N 颗结果','喜欢 / 减项','目标色','总 BP','库存/补购'])hr.append(pcToolEl('th','',h));tbl.append(hr);
     for(const p of t.candidates.slice(0,20)){
      const tr=pcToolEl('tr');
-     for(const val of [p.step, '# '+p.step+'：'+p.nature, PB.META[p.like]?.name+' / '+PB.META[p.hate]?.name, p.color+' 颗', p.totalBp, p.stock?.inStock?'足够':('缺'+p.stock?.missRainbow+'彩虹+'+p.stock?.missColor+'色 / '+p.stock?.needBp+'BP')])tr.append(pcToolEl('td','',String(val)));
+     for(const val of [p.step, '#'+p.step+'：'+p.nature, PB.META[p.like]?.name+' / -'+PB.META[p.hate]?.name, p.color+' 颗', p.totalBp, p.stock?.inStock?'足够':('缺'+p.stock?.missRainbow+'彩虹+'+p.stock?.missColor+'色 / '+p.stock?.needBp+'BP')])tr.append(pcToolEl('td','',String(val)));
      tbl.append(tr)
     }
     det.append(tbl);planCard.append(det)
    }
   }
  }
- const seqCard=pcToolCard(body,'未来彩虹方块序列','按存档 current td 往后预测；共 '+count+' 颗。第 N 颗为当前口味在使用后的结果，每颗选择时也会受前一颗影响。');
+ const seqCard=pcToolCard(body,'未来彩虹方块序列','按存档当前 td 往后预测；共 '+count+' 颗。只要减项命中 -'+hateMeta.name+'，正向即可用彩色方块拉满。');
  if(!an.sequence?.length){
   seqCard.append(pcToolEl('div','tinfo',an.readiness?.canPredict===false?'缺少训练家种子或 uid，无法预测。':'没有预测结果。'))
  }else{
-  const tbl=pcToolEl('table','tbl');const hr=pcToolEl('tr');for(const h of ['第几颗','性格','喜欢','讨厌','喜欢项增幅','目标可用'])hr.append(pcToolEl('th','',h));tbl.append(hr);
+  const tbl=pcToolEl('table','tbl');const hr=pcToolEl('tr');for(const h of ['第几颗','减项 (-20%)','喜欢 (+10%)','性格','命中目标'])hr.append(pcToolEl('th','',h));tbl.append(hr);
   for(const row of an.sequence.slice(0,Math.min(count,30))){
-   const tr=pcToolEl('tr');const ok=row.hate!==target;tr.append(pcToolEl('td','',String(row.step)),pcToolEl('td','',row.nature),pcToolEl('td','',PB.META[row.like]?.name||row.like),pcToolEl('td','',PB.META[row.hate]?.name||row.hate),pcToolEl('td','','+'+row.likePct+'%'),pcToolEl('td',ok?'tgain':'tloss',ok?'可用':'讨厌目标'));
+   const tr=pcToolEl('tr');const hit=row.hate===hateTarget;
+   const hitTxt=hit?(row.like===target?'★ 命中 -'+hateMeta.short+'/+'+posMeta.short:'✓ 命中 -'+hateMeta.short):('-'+PB.META[row.hate].short);
+   tr.append(pcToolEl('td','tnum',String(row.step)),pcToolEl('td',hit?'tgain':'','-'+(PB.META[row.hate]?.name||row.hate)),pcToolEl('td','',PB.META[row.like]?.name||row.like),pcToolEl('td','',row.nature),pcToolEl('td',hit?'tgain':'tmuted',hitTxt));
    tbl.append(tr)
   }
   seqCard.append(tbl);
   if(count>30)seqCard.append(pcToolEl('div','hint','只显示前 30 颗。'))
  }
  pcToolNotes(body,[
-  '预测未来彩虹方块会赋予的口味，并比较“直接喂当前口味”与“先吃彩虹再补目标色”的 BP 成本；目标能力最高 +20%，被讨厌时无法靠目标色提升。',
+  '本工具按「刷减项（讨厌项）」逻辑推荐：因为正向能力可通过彩色方块喂到 +20%，只需要用彩虹方块刷出理想的减项（如特攻手刷 -攻击、物攻手刷 -特攻）。',
   '口味功能需推进到合众（adv.unlocked ≥ 66）。预测基于存档里的训练家种子与当前方块使用计数；绑定账号或遇到游戏版本变化时以游戏为准。',
   '模块按 v0.6.247（'+PB.VERSION+'）规则计算；仅本地读取，不会喂食、不会修改存档。'
  ],'规则与说明');
@@ -11505,29 +11561,90 @@ pcToolRenderers.pokeblock=function(body){
 
 /* ---------- 培育屋 ---------- */
 pcToolRenderers.nursery=function(body){
- const N=globalThis.PCC_NURSERY;let raw=pcToolSave();if(online){try{const live=pcToolUnwrapRaw(localStorage.getItem('gachamon-save-v1'));if(live?.pension)raw=live}catch{}}
+ const N=globalThis.PCC_NURSERY;let raw=pcToolSave();if(online){const live=pcLiveRead().save;if(live?.pension)raw=live}
  if(!N||!raw){pcToolEmpty(body,'读取存档后可用培育屋预测。');return}
+ pcLastNurserySig=pcNurserySig(raw);
  const count=Math.max(5,Math.min(30,Number(pcToolUI.nurseryCount)||10));
  const observedAt=Number(raw.updatedAt||raw.pension?.tick);const nurseryNow=online?Date.now():(Number.isFinite(observedAt)&&observedAt>0?observedAt:Date.now());
  let a;try{a=N.analyze(raw,nurseryNow,{count:count,scan:20000})}catch(err){pcToolStatusLine(body,'培育屋分析失败：'+(err?.message||err),'tinfo');return}
  if(!a||a.ok===false){pcToolEmpty(body,a?.why||'培育屋数据不完整。');return}
- const ctrl=pcToolCard(body,'孵化设置','');
- ctrl.append(pcToolSelect('查看未来蛋数',[5,10,20,30].map(n=>({value:n,label:n+' 颗'})),count,v=>{pcToolUI.nurseryCount=+v;pcToolRefresh()}).wrap);
 
- if(!online)ctrl.append(pcToolEl('div','hint','离线估算基准：'+pcToolFmtTime(nurseryNow)+'（存档时间）'));
- for(const w of (a.warnings||[])){if(/已绑定账号|so 尚未回写|孵化器已满/.test(w))continue;ctrl.append(pcToolEl('div',/孵化器已满|扫描上限|eggGoal=/.test(w)?'hint':'tloss',w));}
- const lay=a.laying||{};
- let state='蛋位 '+((a.capacity||{}).eggs??a.eggs?.length??0)+' / '+(a.capacity?.eggsMax??4)+' · 亲代 '+((a.capacity||{}).residents??a.residents?.length??0)+' / '+(a.capacity?.parentSlots??4);
- if(a.hasDitto&&lay.breeding&&!lay.full&&lay.remainingMs!=null)state+=' · 下一颗蛋约 '+pcToolFmtMs(lay.remainingMs)+' 后生成（'+pcToolFmtTime(lay.layAt)+'）';
- else if(a.hasDitto&&lay.full)state+=' · 孵化器已满，下一颗蛋暂停';
- else if(!a.hasDitto)state+=' · 没有百变怪';
- if(a.bx?.stack)state+=' · 靛莓果已叠 '+a.bx.stack+'/'+(a.bx.max||4)+' 层（接下来 '+a.bx.coversNextN+' 颗蛋各带 ×'+(a.bx.perEgg||1)+'）';
- const stateBox=pcToolCard(body,'当前状态','');stateBox.append(pcToolEl('div','tinfo',state));
+ const lay=a.laying||{},fc=a.forecast||{};
+ let state='蛋位 '+((a.capacity||{}).eggs??a.eggs?.length??0)+'/'+(a.capacity?.eggsMax??4)+' · 亲代 '+((a.capacity||{}).residents??a.residents?.length??0)+'/'+(a.capacity?.parentSlots??4);
+ if(a.hasDitto&&lay.breeding&&!lay.full&&lay.remainingMs!=null)state+=' · 下一颗 '+pcToolFmtMs(lay.remainingMs)+' 后（'+pcToolFmtTime(lay.layAt)+'）';
+ else if(a.hasDitto&&lay.full)state+=' · 孵化器已满';
+ else if(!a.hasDitto)state+=' · 无百变怪';
+ if(a.bx?.stack)state+=' · 靛莓果 '+a.bx.stack+'/'+(a.bx.max||4)+' 层';
  const serverCount=(a.eggs||[]).filter(e=>e.shinySource==='server-so').length;
- stateBox.append(pcToolEl('div','hint',(a.cloud?'绑定账号 · ':'')+'已确认 '+serverCount+' 颗服务器定闪，其余为本地预览。'));
 
- // Egg slots / positions.
- const eggCard=pcToolCard(body,'蛋位 · 位置与孵化','共 '+(a.eggs?.length||0)+' 颗蛋 · 按实际蛋位排列');
+ // Card 1 (Core Hero): Future egg shiny forecast on top.
+ const fCard=pcToolCard(body,'未来蛋 · 闪光预测','下一颗 k='+(fc.nextK??'—')+' · 靛莓果已叠 '+(a.bx?.stack||0)+' / 库存 '+(a.berries?.shinyBerry?.count||0)+(a.cloud?' · 已定 '+serverCount+' 颗':''));
+ const topBar=pcToolEl('div','trow end');topBar.style.margin='4px 0 6px';
+ const topLeft=pcToolEl('div','trow');
+ if(online)topLeft.append(pcToolPill('实时联动','green'));
+ const refreshBtn=pcToolEl('button','','刷新');refreshBtn.type='button';refreshBtn.style.cssText='padding:4px 9px;font-size:12px';
+ refreshBtn.onclick=()=>{pcLastNurserySig='';pcToolRefresh()};
+ topLeft.append(refreshBtn);
+ const cntSel=pcToolSelect('未来蛋数',[5,10,20,30].map(n=>({value:n,label:n+' 颗'})),count,v=>{pcToolUI.nurseryCount=+v;pcToolRefresh()}).wrap;
+ cntSel.style.cssText='display:flex;align-items:center;gap:5px;margin:0';
+ const cntSelectEl=cntSel.querySelector('select');if(cntSelectEl)cntSelectEl.style.cssText='width:auto;margin:0;padding:4px 7px;font-size:12px';
+ topBar.append(topLeft,cntSel);
+ fCard.append(topBar,pcToolEl('div','tinfo',state));
+ if(!online)fCard.append(pcToolEl('div','hint','离线估算基准：'+pcToolFmtTime(nurseryNow)+'（存档时间）'));
+
+ const shinyEggs=(a.eggs||[]).filter(e=>e.shiny===true&&(e.shinySource==='server-so'||e.shinySource==='local-hash'||e.shinySource==='local-hash-legacy'||e.shinySource==='legacy-shiny'));
+ for(const se of shinyEggs){
+  const tag=se.shinySource==='server-so'?'服务器已定':'本地预览';
+  fCard.append(pcToolEl('div','tinfo tgain','当前蛋位已有 ✨ 闪光蛋：蛋位 '+(se.slot||'?')+' · '+se.name+'（'+tag+'）'));
+ }
+ const next=fc.nextShiny?.stored,feed=fc.nextShiny?.feedable;
+ if(next)fCard.append(pcToolEl('div','tinfo pc-egg-shiny','本地预览 · 最早闪光：第 '+next.n+' 颗（k='+next.k+'，'+next.eggName+'，来自 '+next.parent?.name+'）'));
+ if(feed&&(!next||feed.k!==next.k))fCard.append(pcToolEl('div','tinfo pc-egg-feed','本地预览 · 用果子可闪：第 '+feed.n+' 颗（k='+feed.k+'，'+feed.eggName+'，来自 '+feed.parent?.name+'）· 每颗叠 1 层靛莓果演示'));
+
+ const ftbl=pcToolEl('table','tbl');const fhr=pcToolEl('tr');for(const h of ['蛋序号','亲代 → 蛋种','闪光预览','预计生成 / 孵化'])fhr.append(pcToolEl('th','',h));ftbl.append(fhr);
+ if(!fc.rows?.length){fCard.append(pcToolEl('div','tinfo',fc.predictable===false?'缺少训练家种子或培育屋数据，无法预测。':'没有可用的未来蛋（可能孵化器已满、没有可生蛋的亲代或未解锁培育屋）。'))}
+ else{
+  for(const row of fc.rows.slice(0,count)){
+   const tr=pcToolEl('tr');
+   const stored=row.shiny?.stored, feedable=row.shiny?.feedable;
+   const flash=stored?'✨ 本地预览：闪光':(feedable?'用果子可闪':(row.shiny?.stored===false?'普通':'—'));
+   const when=pcToolEl('td','eta-cell'),eta=row.eta||{};
+   const valid=eta.layMs!=null&&Number.isFinite(eta.layMs)&&eta.layAt!=null&&Number.isFinite(+eta.layAt)&&+eta.layAt>0;
+   if(valid){when.append(pcToolEl('div','','生成：'+pcToolFmtTime(eta.layAt)+'（'+pcToolFmtMs(eta.layMs)+'）'));when.append(pcToolEl('div','tmuted','孵化：'+(pcToolFmtTime(eta.hatchAt)||'待定')))}
+   else{when.append(pcToolEl('div','','生成：待定'));when.append(pcToolEl('div','tmuted','孵化：待定'));if(a.waiting?.count)when.append(pcToolEl('div','hint','有等待中的赠送蛋'));else if(lay.full)when.append(pcToolEl('div','hint','蛋位满，缺少可用腾位时间'));else if(lay.reason)when.append(pcToolEl('div','hint',lay.reason))}
+   tr.append(pcToolEl('td','tnum','第 '+row.n+' 颗'+(row.k!=null?' · k='+row.k:'')),pcToolEl('td','',(row.parent?.name||'—')+' → '+(row.eggName||'—')),pcToolEl('td',stored?'pc-egg-shiny':feedable?'pc-egg-feed':'',flash),when);
+   ftbl.append(tr)
+  }
+  fCard.append(ftbl);
+ }
+
+ // Card 2: Earliest shiny per current resident species.
+ const inPen=(a.bySpecies||[]).filter(x=>x.inPen);
+ if(inPen.length){
+  const bCard=pcToolCard(body,'各蛋种最早异色（本地预览）','对比当前靛莓果层数和用完库存的本地序列。');
+  const btbl=pcToolEl('table','tbl');const bhr=pcToolEl('tr');for(const h of ['蛋种','现有层数最早闪','用现有果子最早闪','下一颗蛋种'])bhr.append(pcToolEl('th','',h));btbl.append(bhr);
+  for(const x of inPen.slice(0,12)){
+   const c=x.current||{};
+   const fmt=r=>r?'第 '+r.n+' 颗（k='+r.k+'）':'—';
+   const tr=pcToolEl('tr');tr.append(pcToolEl('td','',x.name),pcToolEl('td','',fmt(c.firstShiny)),pcToolEl('td','',fmt(c.firstShinyFeedable)),pcToolEl('td','',fmt(c.firstAny)));btbl.append(tr)
+  }
+  bCard.append(btbl);
+ }
+
+ // Card 3: Parents & lay order (live synced).
+ const parCard=pcToolCard(body,'亲代住客 · 位置与生蛋顺序','亲代位 '+(a.residents?.length||0)+' / '+(a.capacity?.parentSlots||4));
+ const ptbl=pcToolEl('table','tbl');const phr=pcToolEl('tr');for(const h of ['亲代位','宝可梦','等级','角色/备注'])phr.append(pcToolEl('th','',h));ptbl.append(phr);
+ for(const r of a.residents||[]){
+  const li=(a.layers||[]).findIndex(x=>String(x.uid)===String(r.uid));
+  const role=r.eggMaker?'百变怪（配对位）':r.canLay?('可生蛋 · 顺序第 '+(li+1)):(r.why||'不能生蛋');
+  const nm=(r.shiny?'✨':'')+r.name+(r.eggId?' → 蛋：'+r.eggName:'');
+  const tr=pcToolEl('tr');tr.append(pcToolEl('td','tnum',String(r.slot||'')),pcToolEl('td','',nm),pcToolEl('td','tnum','Lv.'+(r.level??'—')),pcToolEl('td','',role));ptbl.append(tr)
+ }
+ parCard.append(ptbl);
+ if(a.layers?.length)parCard.append(pcToolEl('div','hint','可生蛋顺序：'+a.layers.map(x=>'#'+(x.slot||'')+' '+x.name+' → '+x.eggName).join('；')));
+
+ // Card 4: Current egg slots.
+ const eggCard=pcToolCard(body,'当前蛋位 · 位置与孵化','共 '+(a.eggs?.length||0)+' 颗蛋 · 按实际蛋位排列');
  const etbl=pcToolEl('table','tbl');const ehr=pcToolEl('tr');for(const h of ['蛋位','宝可梦 / 来源','闪光状态','孵化'])ehr.append(pcToolEl('th','',h));etbl.append(ehr);
  const eggs=a.eggs||[];
  for(let slot=1;slot<=(a.capacity?.eggsMax||4);slot++){
@@ -11549,68 +11666,18 @@ pcToolRenderers.nursery=function(body){
    else if(e.shinySource==='local-hash')source.push('本地预览 · 待服务器');
    else if(e.shinySource==='local-hash-legacy')source.push('旧版本地哈希');
    const monCell=pcToolEl('td');monCell.append(pcToolEl('div','','#'+e.k+' · '+e.name));if(source.length)monCell.append(pcToolEl('div','tmuted',source.join(' · ')));
-   tr.append(pcToolEl('td','tnum','蛋位 '+slot),
-    monCell,
-    pcToolEl('td',shinyCls,shinyTxt),
-    pcToolEl('td','',e.ready?'可以孵化':e.hatchInMs==null?'孵化时间待定':'约 '+pcToolFmtMs(e.hatchInMs)+' 后 · '+pcToolFmtTime(e.hatchAt)))
+   tr.append(pcToolEl('td','tnum','蛋位 '+slot),monCell,pcToolEl('td',shinyCls,shinyTxt),pcToolEl('td','',e.ready?'可以孵化':e.hatchInMs==null?'孵化时间待定':'约 '+pcToolFmtMs(e.hatchInMs)+' 后 · '+pcToolFmtTime(e.hatchAt)))
   }
   etbl.append(tr)
  }
  eggCard.append(etbl);
 
- // Parents.
- const parCard=pcToolCard(body,'亲代住客','亲代位 '+ (a.residents?.length||0) +' / '+(a.capacity?.parentSlots||4));
- const ptbl=pcToolEl('table','tbl');const phr=pcToolEl('tr');for(const h of ['亲代位','宝可梦','等级','角色/备注'])phr.append(pcToolEl('th','',h));ptbl.append(phr);
- for(const r of a.residents||[]){
-  const li=(a.layers||[]).findIndex(x=>String(x.uid)===String(r.uid));
-  const role=r.eggMaker?'百变怪（配对位）':r.canLay?('可生蛋 · 亲代顺序第 '+(li+1)):(r.why||'不能生蛋');
-  const nm=(r.shiny?'✨':'')+r.name+(r.eggId?' → 蛋：'+r.eggName:'');
-  const tr=pcToolEl('tr');tr.append(pcToolEl('td','tnum',String(r.slot||'')),pcToolEl('td','',nm),pcToolEl('td','tnum','Lv.'+(r.level??'—')),pcToolEl('td','',role));ptbl.append(tr)
- }
- parCard.append(ptbl);
- if(a.layers?.length)parCard.append(pcToolEl('div','hint','可生蛋顺序：'+a.layers.map(x=>'#'+(x.slot||'')+' '+x.name+' → '+x.eggName).join('；')));
-
- // Forecast next eggs.
- const fc=a.forecast||{};
- const fCard=pcToolCard(body,'未来蛋预测（亲代/蛋种按本地抽签）','下一颗 k='+(fc.nextK??'—')+' · 靛莓果：已叠 '+(a.bx?.stack||0)+' / 库存 '+(a.berries?.shinyBerry?.count||0)+' · 闪光仅为本地预览');
- fCard.append(pcToolEl('div','hint','预计时间：孵好即领取、亲代不变、不用加速果；蛋位满则顺延。'));
- const ftbl=pcToolEl('table','tbl');const fhr=pcToolEl('tr');for(const h of ['蛋序号','亲代 → 蛋种','本地预览（待服务器确认）','预计生成 / 孵化'])fhr.append(pcToolEl('th','',h));ftbl.append(fhr);
- if(!fc.rows?.length){fCard.append(pcToolEl('div','tinfo',fc.predictable===false?'缺少训练家种子或培育屋数据，无法预测。':'没有可用的未来蛋（可能孵化器已满、没有可生蛋的亲代或未解锁培育屋）。'))}
- else{
-  for(const row of fc.rows.slice(0,count)){
-   const tr=pcToolEl('tr');
-   const stored=row.shiny?.stored, feedable=row.shiny?.feedable;
-   const flash=stored?'本地预览：闪光':(feedable?'本地预览：用果子可闪':(row.shiny?.stored===false?'本地预览：普通':'—'));
-   const when=pcToolEl('td','eta-cell'),eta=row.eta||{};
-   const valid=eta.layMs!=null&&Number.isFinite(eta.layMs)&&eta.layAt!=null&&Number.isFinite(+eta.layAt)&&+eta.layAt>0;
-   if(valid){when.append(pcToolEl('div','','生成：'+pcToolFmtTime(eta.layAt)+'（'+pcToolFmtMs(eta.layMs)+'）'));when.append(pcToolEl('div','tmuted','孵化：'+(pcToolFmtTime(eta.hatchAt)||'待定')))}
-   else{when.append(pcToolEl('div','','生成：待定'));when.append(pcToolEl('div','tmuted','孵化：待定'));if(a.waiting?.count)when.append(pcToolEl('div','hint','有等待中的赠送蛋'));else if(lay.full)when.append(pcToolEl('div','hint','蛋位满，缺少可用腾位时间'));else if(lay.reason)when.append(pcToolEl('div','hint',lay.reason))}
-
-   tr.append(pcToolEl('td','tnum','第 '+row.n+' 颗'+(row.k!=null?' · k='+row.k:'')),pcToolEl('td','',(row.parent?.name||'—')+' → '+(row.eggName||'—')),pcToolEl('td',stored?'pc-egg-shiny':feedable?'pc-egg-feed':'',flash),when);
-   ftbl.append(tr)
-  }
-  fCard.append(ftbl);
-  const next=fc.nextShiny?.stored, feed=fc.nextShiny?.feedable;
-  if(next)fCard.append(pcToolEl('div','tinfo','本地预览 · 最早闪光：第 '+next.n+' 颗（k='+next.k+'，'+next.eggName+'，来自 '+next.parent?.name+'）按本地种子会是闪光。'));
-  if(feed&&(!next||feed.k!==next.k))fCard.append(pcToolEl('div','tinfo','本地预览（非服务器结果）：把已存层数和背包里的靛莓果都按每颗 1 层用掉，第 '+feed.n+' 颗（k='+feed.k+'，'+feed.eggName+'，来自 '+feed.parent?.name+'）按本地种子会是闪光。这只是本地预算演示，插件不会替你喂果，也不能保证服务器结果。'));
-  const note=pcToolEl('details');note.append(pcToolEl('summary','','闪光预测说明（本地预览并非服务器结果）'));note.append(pcToolEl('div','hint','绑定账号时，未来蛋的闪光由服务器 egg_open 决定；本地预览不能用于决定是否喂果或保留。已出现 so 的蛋才显示确定结果。'));fCard.append(note);
-  if(fc.predictable===false)fCard.append(pcToolEl('div','hint','本地预测不可用：'+(a.cloud?'缺少训练家种子。':'缺少训练家种子。')));
- }
-
- // Current species first shiny among in-pen species.
- const inPen=(a.bySpecies||[]).filter(x=>x.inPen);
- if(inPen.length){
-  const bCard=pcToolCard(body,'各蛋种最早异色（本地预览）','对比当前靛莓果层数和用完库存的本地序列。');
-  const btbl=pcToolEl('table','tbl');const bhr=pcToolEl('tr');for(const h of ['蛋种','本地预览：现有层数最早闪','本地预览：用现有果子最早闪','下一颗蛋种'])bhr.append(pcToolEl('th','',h));btbl.append(bhr);
-  for(const x of inPen.slice(0,12)){
-   const c=x.current||{};
-   const fmt=r=>r?'第 '+r.n+' 颗（k='+r.k+'）':'—';
-   const tr=pcToolEl('tr');tr.append(pcToolEl('td','',x.name),pcToolEl('td','',fmt(c.firstShiny)),pcToolEl('td','',fmt(c.firstShinyFeedable)),pcToolEl('td','',fmt(c.firstAny)));btbl.append(tr)
-  }
-  bCard.append(btbl);
- }
  pcToolNotes(body,[
-  '时间统一为北京时间。蛋的闪光以服务器写回的 so 为准，未出现 so 的整数 k 新蛋仅作本地预览。',
+  '培育屋页打开时每秒监听存档变化，调换亲代位置、进出精灵、生蛋或孵蛋后会自动刷新并保持当前滚动位置。',
+  '预计时间按孵好即领取、亲代不变、不用加速果计算；蛋位满则顺延。',
+  '绑定账号时，未来蛋的闪光由服务器 egg_open 决定；已出现 so 的蛋才显示确定结果，其余均为本地预览，不能用于决定是否喂果或保留。',
+  '时间统一为北京时间。',
+  ...(a.warnings||[]).filter(w=>!/已绑定账号|so 尚未回写|孵化器已满/.test(w)),
   ...(a.notes||[]),
   a.bx?.note||'',
   '模块按 v0.6.247（'+N.SOURCE+'）规则计算；仅本地读取，不修改存档。'
@@ -13274,10 +13341,13 @@ return {accept,show(){reload();render(true)},refresh(sample){reload(sample);rend
 const mergedWild=installMergedWild();
 const mergedFarm=installMergedFarm();
 // Single adaptive poll: stop completely when panel is closed or tab is hidden (zero background JSON.parse).
-if(online){let timer=0,lastFarm=0;function tick(){clearTimeout(timer);timer=0;if(document.hidden||$('panel').hidden)return;let wild=false,farm=false;try{const sample=pcLiveRead();mergedSpeed.poll(sample);mergedWild.historyPoll(sample);
- wild=pcVisible('wf-workspace');farm=pcVisible('mf-workspace');if(wild)mergedWild.refresh(false,sample);if(farm&&Date.now()-lastFarm>=(pcMobile?6000:2000)){lastFarm=Date.now();mergedFarm.refresh(sample)}
- }catch(e){console.warn('PokeCatch planner sampler:',e)}finally{if(!document.hidden&&!$('panel').hidden)timer=setTimeout(tick,(wild||farm)?(pcMobile?6000:2000):15000)}
- }pcResumeLivePoll=()=>{if(!document.hidden&&!$('panel').hidden)tick()};document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('panel').hidden)tick();else{clearTimeout(timer);timer=0}});if(!$('panel').hidden)tick();}
+if(online){let timer=0,lastFarm=0;function tick(){clearTimeout(timer);timer=0;if(document.hidden||$('panel').hidden)return;let wild=false,farm=false,nursery=false;try{const sample=pcLiveRead();mergedSpeed.poll(sample);mergedWild.historyPoll(sample);
+ wild=pcVisible('wf-workspace');farm=pcVisible('mf-workspace');nursery=pcToolState.tab==='nursery'&&pcVisible('toolBody');
+ if(wild)mergedWild.refresh(false,sample);
+ if(farm&&Date.now()-lastFarm>=(pcMobile?6000:2000)){lastFarm=Date.now();mergedFarm.refresh(sample)}
+ if(nursery&&sample.save){const nSig=pcNurserySig(sample.save);if(nSig&&nSig!==pcLastNurserySig){pcLastNurserySig=nSig;const prevTop=$('panel').scrollTop;pcToolRefresh();$('panel').scrollTop=prevTop}}
+ }catch(e){console.warn('PokeCatch planner sampler:',e)}finally{if(!document.hidden&&!$('panel').hidden)timer=setTimeout(tick,nursery?(pcMobile?1200:1000):(wild||farm)?(pcMobile?6000:2000):15000)}
+ }pcResumeLivePoll=()=>{if(!document.hidden&&!$('panel').hidden)tick()};document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('panel').hidden)tick();else{clearTimeout(timer);timer=0}});window.addEventListener('storage',ev=>{if(ev.key==='gachamon-save-v1'&&!document.hidden&&!$('panel').hidden)tick()});if(!$('panel').hidden)tick();}
 
 
 function installPredictorTableLayout(){
