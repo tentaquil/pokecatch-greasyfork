@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 全程配队（只读）
-// @version      2.26.28
+// @version      2.26.29
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/六洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -13,7 +13,7 @@
 /*
 以下 MIT 声明适用于队伍优化器的相关代码。完整自用版中的游戏数据及其他第三方内容不在此声明范围内。
 存档筛选、异色图鉴、口味计算及汉化名参考或改编自 Poke'Catch 队伍优化器 1.20.4-zh2。
-基础快照 app.95e43dca13.js，按 app.a67a76f50a.js 更新相关规则；2026-12-15 对照 v0.6.248（app.28dc9071b5.js）核对，2026-12-18 仅游戏城老虎机计数与派彩对照 app.a81aa0cb63.js。2026-12-19 交换状态、每日额度及市场行情按 v0.6.29（app.3e8639af06.js）核对。2026-12-21 战斗静态快照从现有 app.2c1dc664ea.js (v0.6.27) 的 Game.DEX.learnAll/Move API 全量导出；线上战斗按当前同源原版引擎动态同步与复测。2026-12-22 离线挂机预测对照 live app.34dfb8a4eb.js 核对 Adventure.offline / awayDice / Horde / ELITE.FREEZE_MS 规则并接入隔离原版引擎。2026-12-23 对照 v0.6.30（app.fc0cd17bac.js）同步电系免麻痹、超级大比鸟数值、对战塔 ABOVE:10 后备与僵局血量判定、未知图腾 28 字母图鉴、阿尔宙斯妖精/皮卡丘形态、好友借用宝可梦（FriendLend）本地兼容与地下掉落加成展示。2026-12-23 v2.26.23：参照 mega_query 以 document-start + unsafeWindow 被动观察好友借出列表（零额外请求、不存令牌/请求头），仅在即时战斗模式可选借用 1 只且严格隔离长线规划；合并神兽/精英为统一入口、顶部导航整理为 8 组并把各模块说明折叠到底部；地下 10 趟待刷新趟次增加六洞推荐与即时切换，地下奖励与在途卡片显示预计回来时间。2026-12-23 v2.26.24：修复 document-start 拆分作用域导致的读档异常（decode/pcHistoryHash/pcLiveRead 无法访问后置函数），仅将零依赖的好友被动观察器置于顶层，其余模块恢复统一作用域并延迟到 DOMContentLoaded 挂载。2026-12-23 v2.26.25：手机端「放大」改为真正 100vw×100dvh 满屏（去除圆角/边距/边框，禁止拖拽偏移），桌面端「放大」更宽更高；「挑战难度」7 档合并为单行（普通/捕获 + I–V + ★）；好友借用开关升级为卡片式拨动开关，全插件复选框统一自定义勾选与胶囊样式；优化二级导航对称网格、紧凑间距与「仅已解锁」位置。2026-12-23 v2.26.26：桌面端「放大」恢复合理浮窗尺寸（不再接近满屏），手机端「放大」保留圆角与自由拖拽并适配安全区；培育屋将「未来蛋 · 闪光预测」置顶为核心卡片并新增亲代/蛋位/果子变化实时联动；宝可方块改为以「目标减项（-什么）」为核心刷口味并配合彩色方块拉满正向 +20%；修复代欧奇希斯四形态集齐、极光船票与每周闪光形态轮换解锁逻辑。2026-12-23 v2.26.27：交换检测将「当前交换检测结果」置顶为核心卡片，闪光额度压缩为单行胶囊（常见/少见/稀有）；移除交换检测与游戏城中多余的「跟随游戏存档」勾选框并改为自动实时同步；每小时市场行情与空结算日志折叠为次要区块。2026-12-23 v2.26.28：精简模式隐藏存档栏与 Box/自动换人信息，新增实时路闪剩余次数、果子生效状态、是否需换图与当前刷取 Mega 石剩余次数（普通/异色分开显示）；地下通道规划与奖励布局极简化，突出晶洞/宝石、层数与返回时间，其余明细默认收起；修复交换检测闪光额度显示反转（改为已用/上限）；离线预测记住手动选择的模拟时长与停止策略；修复勾选「允许借用好友」后全 Box 培养对比 / 升阶建议 / 混合阶数推演将借用个体带入自有 Box 查表导致 `sp.stats` 报错。游戏更新后可能不再适用。
+基础快照 app.95e43dca13.js，按 app.a67a76f50a.js 更新相关规则；2026-12-15 对照 v0.6.248（app.28dc9071b5.js）核对，2026-12-18 仅游戏城老虎机计数与派彩对照 app.a81aa0cb63.js。2026-12-19 交换状态、每日额度及市场行情按 v0.6.29（app.3e8639af06.js）核对。2026-12-21 战斗静态快照从现有 app.2c1dc664ea.js (v0.6.27) 的 Game.DEX.learnAll/Move API 全量导出；线上战斗按当前同源原版引擎动态同步与复测。2026-12-22 离线挂机预测对照 live app.34dfb8a4eb.js 核对 Adventure.offline / awayDice / Horde / ELITE.FREEZE_MS 规则并接入隔离原版引擎。2026-12-23 对照 v0.6.30（app.fc0cd17bac.js）同步电系免麻痹、超级大比鸟数值、对战塔 ABOVE:10 后备与僵局血量判定、未知图腾 28 字母图鉴、阿尔宙斯妖精/皮卡丘形态、好友借用宝可梦（FriendLend）本地兼容与地下掉落加成展示。2026-12-23 v2.26.23：参照 mega_query 以 document-start + unsafeWindow 被动观察好友借出列表（零额外请求、不存令牌/请求头），仅在即时战斗模式可选借用 1 只且严格隔离长线规划；合并神兽/精英为统一入口、顶部导航整理为 8 组并把各模块说明折叠到底部；地下 10 趟待刷新趟次增加六洞推荐与即时切换，地下奖励与在途卡片显示预计回来时间。2026-12-23 v2.26.24：修复 document-start 拆分作用域导致的读档异常（decode/pcHistoryHash/pcLiveRead 无法访问后置函数），仅将零依赖的好友被动观察器置于顶层，其余模块恢复统一作用域并延迟到 DOMContentLoaded 挂载。2026-12-23 v2.26.25：手机端「放大」改为真正 100vw×100dvh 满屏（去除圆角/边距/边框，禁止拖拽偏移），桌面端「放大」更宽更高；「挑战难度」7 档合并为单行（普通/捕获 + I–V + ★）；好友借用开关升级为卡片式拨动开关，全插件复选框统一自定义勾选与胶囊样式；优化二级导航对称网格、紧凑间距与「仅已解锁」位置。2026-12-23 v2.26.26：桌面端「放大」恢复合理浮窗尺寸（不再接近满屏），手机端「放大」保留圆角与自由拖拽并适配安全区；培育屋将「未来蛋 · 闪光预测」置顶为核心卡片并新增亲代/蛋位/果子变化实时联动；宝可方块改为以「目标减项（-什么）」为核心刷口味并配合彩色方块拉满正向 +20%；修复代欧奇希斯四形态集齐、极光船票与每周闪光形态轮换解锁逻辑。2026-12-23 v2.26.27：交换检测将「当前交换检测结果」置顶为核心卡片，闪光额度压缩为单行胶囊（常见/少见/稀有）；移除交换检测与游戏城中多余的「跟随游戏存档」勾选框并改为自动实时同步；每小时市场行情与空结算日志折叠为次要区块。2026-12-23 v2.26.28：精简模式隐藏存档栏与 Box/自动换人信息，新增实时路闪剩余次数、果子生效状态、是否需换图与当前刷取 Mega 石剩余次数（普通/异色分开显示）；地下通道规划与奖励布局极简化，突出晶洞/宝石、层数与返回时间，其余明细默认收起；修复交换检测闪光额度显示反转（改为已用/上限）；离线预测记住手动选择的模拟时长与停止策略；修复勾选「允许借用好友」后全 Box 培养对比 / 升阶建议 / 混合阶数推演将借用个体带入自有 Box 查表导致 `sp.stats` 报错。2026-12-24 v2.26.29：主按钮「计算当前阵容」置顶；合并「按现有宝石」与「按目标胜率」为单一折叠抽屉「打不过？看培养规划」，移除无用的 ★0 对照与重复的原队升阶按钮，保留「全员满星上限」折叠项；精简周二 Mega 提示框并将规则收起。游戏更新后可能不再适用。
 MIT License
 Copyright (c) GrumpyOwl, mblicx (Chinese translation)
 Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -3773,11 +3773,17 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 .pc-slim-mega{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:11.5px;margin-top:4px;padding-top:4px;border-top:1px dashed #d4e4df}
 .pc-slim-mega b{color:#173d40;font-weight:700}
 .pc-slim-mega-vals{display:inline-flex;flex-wrap:wrap;gap:4px}
+.pc-train-fold{margin:8px 0 4px}
+.pc-plan-seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;margin:4px 0 8px}
+.pc-plan-seg button{padding:6px 8px;border:1px solid #c5dcd6;border-radius:8px;background:#fff;color:#27534f;font-size:12.5px;font-weight:700;cursor:pointer}
+.pc-plan-seg button[aria-pressed="true"]{background:#006c62;border-color:#006c62;color:#fff}
+.pc-plan-note{font-size:12px;color:#516d6b;margin:0 0 8px;line-height:1.45}
+#panel.slim #directStars{display:none!important}
 </style>
 <div id="copyNotice" role="status" aria-live="polite" hidden></div>
-<button id="open" hidden title="PokeCatch v2.26.28 · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
+<button id="open" hidden title="PokeCatch v2.26.29 · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
 <main id="panel">
-<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>全程配队</b><small id="caption">PokeCatch · 只读 v2.26.28</small></div><div class="tools"><button id="mini" hidden title="精简悬浮监控（路闪 / 果子 / Mega 石）">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
+<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>全程配队</b><small id="caption">PokeCatch · 只读 v2.26.29</small></div><div class="tools"><button id="mini" hidden title="精简悬浮监控（路闪 / 果子 / Mega 石）">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
 <div id="slimHud" aria-live="polite"></div>
 <aside>
 <div class="row" id="saveActions"><button id="read" aria-label="读取游戏存档">读取<span>游戏</span>存档</button><button id="copySave" type="button">复制存档</button><button id="fileBtn" aria-label="导入存档文件">导入<span>存档</span>文件</button><button id="pasteBtn">粘贴文本</button><input hidden id="file" type="file" accept=".json,.txt"></div>
@@ -3925,14 +3931,14 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 </div>
 <div class="row"><label class="pc-chk-pill"><input type="checkbox" id="unban">模拟解除全部禁招</label><label id="shinyBox" class="pc-chk-pill" hidden><input type="checkbox" id="shiny">闪光首领</label></div>
 </details>
+</div><button class="primary" id="run">计算当前阵容</button>
 <div id="directStars"></div>
-</div><button class="primary" id="run">计算推荐队伍</button>
 <div id="work" hidden><div class="split"><span id="stage"></span><b id="pct"></b></div><progress id="progress" max="100"></progress></div>
 <div id="msg" role="alert"></div><div id="cached" class="hint" hidden></div><div id="results" aria-live="polite"></div>
 <div id="battleMeta">
 <div id="raidInfo" class="hint" hidden><b>每周二 · 传说 Mega 团体战</b><div id="raidDate"></div>
-<div id="raidDetails"></div>
-<div>先普通捕获，再打精英 Ⅰ～Ⅴ，最后闪光捕获。Ⅰ、Ⅱ、Ⅳ、Ⅴ 奖励至高宝石，Ⅲ 奖励头像框。捕获阶段每胜一球，每球 1%。</div></div>
+<details class="pc-ug-fold"><summary>资格与奖励规则</summary><div id="raidDetails"></div>
+<div>先普通捕获，再打精英 Ⅰ～Ⅴ，最后闪光捕获。Ⅰ、Ⅱ、Ⅳ、Ⅴ 奖励至高宝石，Ⅲ 奖励头像框。捕获阶段每胜一球，每球 1%。</div></details></div>
 <div class="hint" id="route"></div>
 <div class="hint" id="tierHint"></div>
 <div id="stoneTip" class="hint" hidden></div>
@@ -4453,7 +4459,7 @@ function startPush(){
 
 function stop(){
  pcExactClose();cancelStars();runningPool?.close();runningPool=null;interim=null;
- task++;busy=false;$('work').hidden=true;if($('workspaceTitle'))$('workspaceTitle').hidden=true;$('run').textContent=mode==='under'?'推荐队伍并模拟层数':mode==='tower'?'模拟对战塔':mode==='bloc'?'计算十人阵容':mode==='world'?(wbStage()==='capture'?'计算捕获战胜率':'计算世界首领配队'):'计算推荐队伍'
+ task++;busy=false;$('work').hidden=true;if($('workspaceTitle'))$('workspaceTitle').hidden=true;$('run').textContent=mode==='under'?'推荐队伍并模拟层数':mode==='tower'?'模拟对战塔':mode==='bloc'?'计算十人阵容':mode==='world'?(wbStage()==='capture'?'计算捕获战胜率':'计算世界首领配队'):'计算当前阵容'
 }
 function config(){
  if(mode==='world')return wbConfig();
@@ -4478,7 +4484,7 @@ $('region').insertBefore(allReg,$('region').firstChild);
 const starMemo=new Map();
 let starJob=null;
 function cancelStars(){if(starJob)starJob.cancel()}
-function starBlock(parent,opt,uids,label='固定这六只 · 升阶建议',direct=false){
+function starBlock(parent,opt,uids,label='固定六人升阶建议',direct=false){
  if(!direct)boxTrainingButton(parent,opt,uids);
  const key=JSON.stringify([opt.mode,opt.reg,opt.id,opt.tier,opt.night,!!opt.unban,!!opt.road,!!opt.shiny,uids]);
  const put=(p,tag,text,cls='')=>{const n=document.createElement(tag);n.className=cls;n.textContent=text;p.append(n);return n};
@@ -4544,10 +4550,10 @@ function starBlock(parent,opt,uids,label='固定这六只 · 升阶建议',direc
   tick()
  }
 }
-function boxTrainingButton(parent,opt,uids){
+function boxTrainingButton(parent,opt,uids,customLabel){
  const key='box:'+JSON.stringify([!!opt.zeroBenchmark,!!opt.maxStars,opt.mode,opt.id,opt.reg,opt.tier,!!opt.night,!!opt.unban,!!opt.road,!!opt.shiny,opt.depth,uids]);
  const put=(p,tag,txt,c='')=>{const n=document.createElement(tag);n.textContent=txt;n.className=c;p.append(n);return n};
- const box=put(parent,'div','','starblock'),label=opt.zeroBenchmark?'★0 盲测 · 按满级且无禁招':opt.maxStars?'全 Box ★5 上限 · 只看潜力':'全 Box 培养对比 · 先换人再看升阶';
+ const box=put(parent,'div','','starblock'),label=customLabel||(opt.maxStars?'全员满星上限':'按现有宝石培养');
  const btn=put(box,'button',label,'starbutton boxtrain'),out=put(box,'div','','starout');
  btn.type='button';out.hidden=true;btn.setAttribute('aria-expanded','false');
  const pct=x=>(x*100).toFixed(1)+'%',monName=m=>(m.shiny?'闪光·':'')+m.name;
@@ -4623,9 +4629,9 @@ function boxTrainingButton(parent,opt,uids){
  }
 }
 
-function elitePrepButton(parent,opt){
+function elitePrepButton(parent,opt,customLabel){
  const put=(p,tag,txt='',cls='')=>{const n=document.createElement(tag);n.className=cls;n.textContent=txt;p.append(n);return n};
- const panel=put(parent,'div','','starblock'),bar=put(panel,'div','','row'),btn=put(bar,'button','培养推演 · 混合阶数','starbutton boxtrain'),opts=put(panel,'div','','row'),out=put(panel,'div','','starout');
+ const panel=put(parent,'div','','starblock'),label=customLabel||'反推最低星阶',note=put(panel,'div','不限现有宝石，按目标胜率反推最低星阶与缺口。','pc-plan-note'),opts=put(panel,'div','','row'),bar=put(panel,'div','','row'),btn=put(bar,'button',label,'starbutton boxtrain'),out=put(panel,'div','','starout');
  btn.type='button';out.hidden=true;
  const select=(title,items,def)=>{const label=put(opts,'label',title),sel=put(label,'select');for(const [v,t] of items)sel.add(new Option(t,v));sel.value=def;return sel};
  const stage=opt.mode==='raid'?select('备战阶段',[['0','普通捕获'],['1','精英Ⅰ'],['2','精英Ⅱ'],['3','精英Ⅲ'],['4','精英Ⅳ'],['5','精英Ⅴ'],['6','闪光捕获']],String(opt.tier||5)):null;
@@ -4633,10 +4639,9 @@ function elitePrepButton(parent,opt){
  const scope=select('成员范围',[['shiny','闪光＋普通神兽'],['only','仅闪光'],['all','全部已拥有']],'shiny');
  const taste=select('口味',[['actual','沿用现有'],['attack','攻击口味25（假设）']],'actual');
  const quality=select('推演精度',[['fast','快速'],['standard','标准'],['deep','深入']],pcMobile?'fast':'standard');
- opts.style.flexWrap='wrap'; for(const child of opts.children){child.style.flex='1 1 125px';child.style.minWidth='0'}
- const description=put(panel,'div',(stage?'备战阶段独立于上方当前挑战，可直接预演精英Ⅴ或闪光捕获。':'')+'所有候选按满级推演，不受当前宝石库存限制；按目标胜率反推阶数。使用已拥有的当前形态，包含下矿和培育中成员（返回后）；不代表现在能出战。','hint');
+ opts.style.flexWrap='wrap'; opts.style.marginBottom='8px'; for(const child of opts.children){child.style.flex='1 1 125px';child.style.minWidth='0'}
  const controls=[stage,goal,scope,taste,quality].filter(Boolean);
- const label='培养推演 · 混合阶数',pct=x=>(100*x).toFixed(1)+'%',grades=['普通','少见','稀有','传说','至高'];
+ const pct=x=>(100*x).toFixed(1)+'%',grades=['普通','少见','稀有','传说','至高'];
  const clear=()=>{btn.textContent=label;out.hidden=true;out.replaceChildren();for(const x of controls)x.disabled=false};
  for(const x of controls)x.onchange=()=>{if(starJob?.btn===btn)cancelStars();clear()};
  function show(r){
@@ -4664,18 +4669,43 @@ function elitePrepButton(parent,opt){
  };
 }
 
+let pcTrainPlanTab='gem';
 function directStars(opt,z){
  const box=$('directStars');box.replaceChildren();
- if(!save||!['league','elite','catch','raid'].includes(opt.mode))return;
+ if(!save||!['league','elite','catch','raid'].includes(opt.mode)){box.hidden=true;return}
+ box.hidden=false;
+ const fold=document.createElement('details');fold.className='pc-notes-fold pc-train-fold';
+ const sum=document.createElement('summary');sum.textContent='打不过？看培养规划';fold.append(sum);
+ const allowGoal=opt.mode==='raid'||(['elite','catch'].includes(opt.mode)&&opt.tier>0);
+ const active=allowGoal?pcTrainPlanTab:'gem';
+ const gemPane=document.createElement('div');
+ const gemNote=document.createElement('div');gemNote.className='pc-plan-note';gemNote.textContent='全 Box 按满级换人，只用现有宝石最多补 2 星。';
+ gemPane.append(gemNote);
  const team=engine(save,opt).original;
- if(opt.mode==='raid'||(['elite','catch'].includes(opt.mode)&&opt.tier>0))elitePrepButton(box,opt);
- boxTrainingButton(box,opt,team?.map(m=>m.uid)||[]);
- const tip=document.createElement('div');tip.className='hint';tip.textContent=(team?'对照存档队。':'没有完整存档队，独立搜索。')+'培养对比包含未满级成员，普通配队仍按实际等级计算。';box.append(tip);
- if(team)starBlock(box,opt,team.map(m=>m.uid),'固定存档队 · 只看升阶',true);
- const cap=document.createElement('details'),capSum=document.createElement('summary');cap.className='traincheck';capSum.textContent='上限试算 · 全 Box 按 Lv.100、★5（不看现有宝石）';cap.append(capSum);box.append(cap);
- boxTrainingButton(cap,{...opt,maxStars:true,depth:'deep'},[]);
- const d=document.createElement('details'),sum=document.createElement('summary');d.className='traincheck';sum.textContent='对照测试 · 普通色 ★0，无传说、幻兽和 Mega';d.append(sum);box.append(d);
- boxTrainingButton(d,{...opt,zeroBenchmark:true,unban:true,depth:'deep'},[]);
+ boxTrainingButton(gemPane,opt,team?.map(m=>m.uid)||[],'开始推演');
+ if(allowGoal){
+  const seg=document.createElement('div');seg.className='pc-plan-seg';
+  const goalPane=document.createElement('div');
+  elitePrepButton(goalPane,opt,'开始推演');
+  const setTab=next=>{
+   if(starJob)cancelStars();
+   pcTrainPlanTab=next;
+   gemPane.hidden=next!=='gem';goalPane.hidden=next!=='goal';
+   bGem.setAttribute('aria-pressed',String(next==='gem'));
+   bGoal.setAttribute('aria-pressed',String(next==='goal'));
+  };
+  const bGem=document.createElement('button');bGem.type='button';bGem.textContent='按现有宝石';bGem.onclick=()=>setTab('gem');
+  const bGoal=document.createElement('button');bGoal.type='button';bGoal.textContent='按目标胜率';bGoal.onclick=()=>setTab('goal');
+  seg.append(bGem,bGoal);fold.append(seg,gemPane,goalPane);
+  setTab(active);
+ }else{
+  fold.append(gemPane);
+ }
+ const cap=document.createElement('details'),capSum=document.createElement('summary');
+ cap.className='pc-ug-fold';capSum.textContent='全员满星上限';cap.append(capSum);
+ boxTrainingButton(cap,{...opt,maxStars:true,depth:'deep'},[],'开始试算');
+ fold.append(cap);
+ box.append(fold);
 }
 
 const rankNames=['普通','1 阶','2 阶','3 阶','4 阶','5 阶','闪光'];
@@ -4848,7 +4878,7 @@ function renderRaidTimes(now=Date.now(),force=false){
  $('megaNow').textContent=text+(weekLive?' · 周二战开放':'');
  $('megaWeek').textContent='周二传说战 · '+weekStatus(w,now);
  $('megaPeriod').textContent=bjStamp(w.from)+' 至 '+bjStamp(w.to)+' · 轮换推测 '+canTier(w.id).name+'，实际首领以游戏为准。';
- $('raidDate').textContent=weekStatus(w,now)+'。北京时间 '+w.start+' 至 '+w.end+'。本地轮换推测为'+canTier(w.id).name+'，请按游戏公告选择首领。';
+ $('raidDate').textContent=weekStatus(w,now)+' · '+w.start+' – '+w.end+' · 推测 '+canTier(w.id).name;
  const byId=new Map(rows.map(r=>[r.id,r]));
  const r=mode==='catch'&&byId.get(+val('target'));
  $('megaTarget').hidden=!r;
@@ -4948,6 +4978,7 @@ function syncControls(){
  renderRaidTimes();
  const hideMeta=id=>{const el=$(id);if(el)el.hidden=true};
  for(const id of ['raidInfo','route','tierHint','stoneTip','enemies','wbHint','cHint','towerInfo','blocTip','pHint','pLocks','pushNotes','uDailyFold','uRulesFold'])hideMeta(id);
+ if($('directStars')&&!['league','elite','catch','raid'].includes(mode)){$('directStars').replaceChildren();$('directStars').hidden=true}
  if(mode==='world'){if($('wbHint'))$('wbHint').hidden=false;refreshWorld();return}
  if(mode==='under'){for(const id of ['uDailyFold','uRulesFold'])if($(id))$(id).hidden=false;refreshUnder();return}
  if(mode==='push'){for(const id of ['pHint','pLocks','pushNotes'])if($(id))$(id).hidden=false;renderPush(pushConfig());return;}
@@ -6501,7 +6532,7 @@ function createPanelTools(){
  });
  $('resetPos').hidden=!online;
  if(online){
-  $('caption').textContent='拖动标题栏移位 · 只读 v2.26.28';
+  $('caption').textContent='拖动标题栏移位 · 只读 v2.26.29';
   grip.title='拖动移动面板，双击标题栏复位';
   grip.ondblclick=ev=>{if(!ev.target.closest('button'))reset()};
   $('resetPos').onclick=reset;
@@ -14120,7 +14151,7 @@ function pcMountStandaloneOfflinePage(){
  hd.style.cssText='position:sticky;top:0;z-index:2;background:#123e41;color:#fff;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;';
  const titleWrap=pcToolEl('div');
  const titleB=pcToolEl('b','','离线预测');titleB.style.fontSize='15px';
- const titleS=pcToolEl('small','','v2.26.28');titleS.style.cssText='margin-left:6px;color:#bdddd6;font-size:11px;font-weight:500;';
+ const titleS=pcToolEl('small','','v2.26.29');titleS.style.cssText='margin-left:6px;color:#bdddd6;font-size:11px;font-weight:500;';
  titleWrap.append(titleB,titleS);
  const backAction=()=>{stopActive();location.href='/';};
  const backBtn=pcToolBtn('返回游戏',backAction);
