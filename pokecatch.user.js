@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 全程配队（只读）
-// @version      2.26.29
+// @version      2.26.30
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/六洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -13,7 +13,7 @@
 /*
 以下 MIT 声明适用于队伍优化器的相关代码。完整自用版中的游戏数据及其他第三方内容不在此声明范围内。
 存档筛选、异色图鉴、口味计算及汉化名参考或改编自 Poke'Catch 队伍优化器 1.20.4-zh2。
-基础快照 app.95e43dca13.js，按 app.a67a76f50a.js 更新相关规则；2026-12-15 对照 v0.6.248（app.28dc9071b5.js）核对，2026-12-18 仅游戏城老虎机计数与派彩对照 app.a81aa0cb63.js。2026-12-19 交换状态、每日额度及市场行情按 v0.6.29（app.3e8639af06.js）核对。2026-12-21 战斗静态快照从现有 app.2c1dc664ea.js (v0.6.27) 的 Game.DEX.learnAll/Move API 全量导出；线上战斗按当前同源原版引擎动态同步与复测。2026-12-22 离线挂机预测对照 live app.34dfb8a4eb.js 核对 Adventure.offline / awayDice / Horde / ELITE.FREEZE_MS 规则并接入隔离原版引擎。2026-12-23 对照 v0.6.30（app.fc0cd17bac.js）同步电系免麻痹、超级大比鸟数值、对战塔 ABOVE:10 后备与僵局血量判定、未知图腾 28 字母图鉴、阿尔宙斯妖精/皮卡丘形态、好友借用宝可梦（FriendLend）本地兼容与地下掉落加成展示。2026-12-23 v2.26.23：参照 mega_query 以 document-start + unsafeWindow 被动观察好友借出列表（零额外请求、不存令牌/请求头），仅在即时战斗模式可选借用 1 只且严格隔离长线规划；合并神兽/精英为统一入口、顶部导航整理为 8 组并把各模块说明折叠到底部；地下 10 趟待刷新趟次增加六洞推荐与即时切换，地下奖励与在途卡片显示预计回来时间。2026-12-23 v2.26.24：修复 document-start 拆分作用域导致的读档异常（decode/pcHistoryHash/pcLiveRead 无法访问后置函数），仅将零依赖的好友被动观察器置于顶层，其余模块恢复统一作用域并延迟到 DOMContentLoaded 挂载。2026-12-23 v2.26.25：手机端「放大」改为真正 100vw×100dvh 满屏（去除圆角/边距/边框，禁止拖拽偏移），桌面端「放大」更宽更高；「挑战难度」7 档合并为单行（普通/捕获 + I–V + ★）；好友借用开关升级为卡片式拨动开关，全插件复选框统一自定义勾选与胶囊样式；优化二级导航对称网格、紧凑间距与「仅已解锁」位置。2026-12-23 v2.26.26：桌面端「放大」恢复合理浮窗尺寸（不再接近满屏），手机端「放大」保留圆角与自由拖拽并适配安全区；培育屋将「未来蛋 · 闪光预测」置顶为核心卡片并新增亲代/蛋位/果子变化实时联动；宝可方块改为以「目标减项（-什么）」为核心刷口味并配合彩色方块拉满正向 +20%；修复代欧奇希斯四形态集齐、极光船票与每周闪光形态轮换解锁逻辑。2026-12-23 v2.26.27：交换检测将「当前交换检测结果」置顶为核心卡片，闪光额度压缩为单行胶囊（常见/少见/稀有）；移除交换检测与游戏城中多余的「跟随游戏存档」勾选框并改为自动实时同步；每小时市场行情与空结算日志折叠为次要区块。2026-12-23 v2.26.28：精简模式隐藏存档栏与 Box/自动换人信息，新增实时路闪剩余次数、果子生效状态、是否需换图与当前刷取 Mega 石剩余次数（普通/异色分开显示）；地下通道规划与奖励布局极简化，突出晶洞/宝石、层数与返回时间，其余明细默认收起；修复交换检测闪光额度显示反转（改为已用/上限）；离线预测记住手动选择的模拟时长与停止策略；修复勾选「允许借用好友」后全 Box 培养对比 / 升阶建议 / 混合阶数推演将借用个体带入自有 Box 查表导致 `sp.stats` 报错。2026-12-24 v2.26.29：主按钮「计算当前阵容」置顶；合并「按现有宝石」与「按目标胜率」为单一折叠抽屉「打不过？看培养规划」，移除无用的 ★0 对照与重复的原队升阶按钮，保留「全员满星上限」折叠项；精简周二 Mega 提示框并将规则收起。游戏更新后可能不再适用。
+基础快照 app.95e43dca13.js，按 app.a67a76f50a.js 更新相关规则；2026-12-15 对照 v0.6.248（app.28dc9071b5.js）核对，2026-12-18 仅游戏城老虎机计数与派彩对照 app.a81aa0cb63.js。2026-12-19 交换状态、每日额度及市场行情按 v0.6.29（app.3e8639af06.js）核对。2026-12-21 战斗静态快照从现有 app.2c1dc664ea.js (v0.6.27) 的 Game.DEX.learnAll/Move API 全量导出；线上战斗按当前同源原版引擎动态同步与复测。2026-12-22 离线挂机预测对照 live app.34dfb8a4eb.js 核对 Adventure.offline / awayDice / Horde / ELITE.FREEZE_MS 规则并接入隔离原版引擎。2026-12-23 对照 v0.6.30（app.fc0cd17bac.js）同步电系免麻痹、超级大比鸟数值、对战塔 ABOVE:10 后备与僵局血量判定、未知图腾 28 字母图鉴、阿尔宙斯妖精/皮卡丘形态、好友借用宝可梦（FriendLend）本地兼容与地下掉落加成展示。2026-12-23 v2.26.23：参照 mega_query 以 document-start + unsafeWindow 被动观察好友借出列表（零额外请求、不存令牌/请求头），仅在即时战斗模式可选借用 1 只且严格隔离长线规划；合并神兽/精英为统一入口、顶部导航整理为 8 组并把各模块说明折叠到底部；地下 10 趟待刷新趟次增加六洞推荐与即时切换，地下奖励与在途卡片显示预计回来时间。2026-12-23 v2.26.24：修复 document-start 拆分作用域导致的读档异常（decode/pcHistoryHash/pcLiveRead 无法访问后置函数），仅将零依赖的好友被动观察器置于顶层，其余模块恢复统一作用域并延迟到 DOMContentLoaded 挂载。2026-12-23 v2.26.25：手机端「放大」改为真正 100vw×100dvh 满屏（去除圆角/边距/边框，禁止拖拽偏移），桌面端「放大」更宽更高；「挑战难度」7 档合并为单行（普通/捕获 + I–V + ★）；好友借用开关升级为卡片式拨动开关，全插件复选框统一自定义勾选与胶囊样式；优化二级导航对称网格、紧凑间距与「仅已解锁」位置。2026-12-23 v2.26.26：桌面端「放大」恢复合理浮窗尺寸（不再接近满屏），手机端「放大」保留圆角与自由拖拽并适配安全区；培育屋将「未来蛋 · 闪光预测」置顶为核心卡片并新增亲代/蛋位/果子变化实时联动；宝可方块改为以「目标减项（-什么）」为核心刷口味并配合彩色方块拉满正向 +20%；修复代欧奇希斯四形态集齐、极光船票与每周闪光形态轮换解锁逻辑。2026-12-23 v2.26.27：交换检测将「当前交换检测结果」置顶为核心卡片，闪光额度压缩为单行胶囊（常见/少见/稀有）；移除交换检测与游戏城中多余的「跟随游戏存档」勾选框并改为自动实时同步；每小时市场行情与空结算日志折叠为次要区块。2026-12-23 v2.26.28：精简模式隐藏存档栏与 Box/自动换人信息，新增实时路闪剩余次数、果子生效状态、是否需换图与当前刷取 Mega 石剩余次数（普通/异色分开显示）；地下通道规划与奖励布局极简化，突出晶洞/宝石、层数与返回时间，其余明细默认收起；修复交换检测闪光额度显示反转（改为已用/上限）；离线预测记住手动选择的模拟时长与停止策略；修复勾选「允许借用好友」后全 Box 培养对比 / 升阶建议 / 混合阶数推演将借用个体带入自有 Box 查表导致 `sp.stats` 报错。2026-12-24 v2.26.29：主按钮「计算当前阵容」置顶；合并「按现有宝石」与「按目标胜率」为单一折叠抽屉「打不过？看培养规划」，移除无用的 ★0 对照与重复的原队升阶按钮，保留「全员满星上限」折叠项；精简周二 Mega 提示框并将规则收起。2026-12-24 v2.26.30：大幅下调本机配队历史 localStorage 预算上限（2.1M → 300K，每类保留 10 条）并在加载时自动裁剪旧版超大历史缓存，路闪历史上限调至 30 条，避免移动端挤占 5MB 配额导致游戏静默存盘失败。游戏更新后可能不再适用。
 MIT License
 Copyright (c) GrumpyOwl, mblicx (Chinese translation)
 Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -41,6 +41,7 @@ const online=location.hostname==='pokecatch-online.app';
 const pcOffPredEarly=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
 const pcLoans={list:null,revision:0,seq:0,owner:null,receivedAt:0};
 let pcOnLoansUpdated=null;
+let pcObservedDayFile=null,pcObservedMegaWeek=null,pcOnDayFileUpdated=null;
 function pcUnwrapRawSafe(raw){
  let s=raw;
  try{
@@ -79,6 +80,25 @@ function pcListenLoans(){
    const request=Reflect.apply(original,this,args);
    try{
     const url=String(args[0]?.url||args[0]);
+    if(/^https:\/\/qglircqqrtgdvxawisoz\.supabase\.co\/storage\/v1\/object\/public\/day\/\d{4}-\d{2}-\d{2}\.json(?:\?|$)/.test(url)){
+     request.then(res=>{
+      if(!res?.ok)return;
+      return res.clone().json().then(d=>{
+       if(d&&d.v===1&&typeof d.day==='string'){pcObservedDayFile=d;try{pcOnDayFileUpdated?.()}catch{}}
+      });
+     }).catch(()=>{});
+     return request;
+    }
+    if(/^https:\/\/qglircqqrtgdvxawisoz\.supabase\.co\/rest\/v1\/rpc\/mega_week(?:\?|$)/.test(url)){
+     request.then(res=>{
+      if(!res?.ok)return;
+      return res.clone().json().then(d=>{
+       const row=Array.isArray(d)?d[0]:d;
+       if(row?.week&&+row?.boss){pcObservedMegaWeek={week:String(row.week),boss:+row.boss};try{pcOnDayFileUpdated?.()}catch{}}
+      });
+     }).catch(()=>{});
+     return request;
+    }
     if(!/^https:\/\/qglircqqrtgdvxawisoz\.supabase\.co\/rest\/v1\/rpc\/(?:friends_list|friend_request|friend_remove|friend_respond|friend_gift|friend_gift_open|cloud_load|cloud_sync(?:_p)?)(?:\?|$)/.test(url))return request;
     const seq=++issued;
     request.then(res=>{
@@ -3344,7 +3364,10 @@ nav [data-mode]{grid-column:span 2}
 #raidInfo b{color:#006c62;font-size:14px}
 .slim #raidInfo{display:none}
 @media(max-width:345px){nav [data-mode]{grid-column:span 3}}
-#extras input[type=number],#extras input[type=date]{display:block;width:100%;min-width:0;background:white;border:1px solid #c9dcda;border-radius:9px;padding:8px;color:inherit;font:inherit;margin-top:4px}
+#extras input[type=number],#extras input[type=date]{display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box;min-height:36px;line-height:1.25;background:white;border:1px solid #c9dcda;border-radius:9px;padding:8px;color:inherit;font:inherit;margin-top:4px}
+#extras input[type=date]{-webkit-appearance:none;appearance:none}
+#extras .grid>label,#extras select{min-width:0;max-width:100%;box-sizing:border-box}
+#blocSettings .row button,#candySettings .row button{flex:1 1 0}
 #extras .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 .tinfo{padding:10px 12px;border-radius:10px;background:#e6f2ee;margin:10px 0;font-size:13px}
 .meter{height:6px;border-radius:6px;background:#e4eeeb;margin:6px 0;overflow:hidden}.meter div{height:100%;background:#088577}
@@ -3757,9 +3780,26 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 .pc-ug-fold[open]>summary::before{content:"▾ "}
 .pc-ug-subcard{padding:8px 10px;border:1px solid #dce8e4;border-radius:10px;background:#fafdfb;margin:6px 0}
 #panel.slim > aside{display:none!important}
+#panel.slim #workspaceChrome{display:none!important}
+#panel.float.slim{width:min(286px,calc(100vw - 24px))!important;max-width:calc(100vw - 24px)!important;max-height:min(48dvh,380px)!important;border-radius:12px}
+#panel.slim #battleWorkspace{border-top:1px solid #d5e6e1}
 #panel.slim #battleWorkspace:has(#results:empty){display:none!important}
 #slimHud{display:none}
-#panel.slim #slimHud{display:block;padding:8px 10px;background:#f4faf8;border-bottom:1px solid #d5e6e1;font-size:12px;color:#173d40}
+#panel.slim #slimHud{display:block;padding:7px 9px;background:#f4faf8;border-bottom:none;font-size:12px;color:#173d40;touch-action:none;cursor:grab}
+.pc-slim-acts{display:inline-flex;align-items:center;gap:4px;margin-left:auto;flex:none}
+.pc-slim-btn{padding:2px 7px;border-radius:7px;border:1px solid #bfd7d1;background:#fff;color:#164a46;font-size:11px;font-weight:700;line-height:1.35;cursor:pointer}
+.pc-slim-btn.close{padding:2px 6px;color:#5a7472}
+#panel #toolBody .pc-geo-table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:11.5px;margin:4px 0}
+#panel #toolBody .pc-geo-table th,#panel #toolBody .pc-geo-table td{padding:5px 4px;white-space:normal;overflow-wrap:anywhere;word-break:break-word;vertical-align:top;line-height:1.35}
+#panel #toolBody .pc-geo-table th:nth-child(1),#panel #toolBody .pc-geo-table td:nth-child(1){width:17%;font-variant-numeric:tabular-nums}
+#panel #toolBody .pc-geo-table th:nth-child(2),#panel #toolBody .pc-geo-table td:nth-child(2){width:41%}
+#panel #toolBody .pc-geo-table th:nth-child(3),#panel #toolBody .pc-geo-table td:nth-child(3){width:42%}
+.pc-geo-idx{display:block;font-size:10px;color:#6c8482;font-weight:500}
+.pc-geo-st{display:inline-block;padding:1px 5px;border-radius:999px;font-size:10.5px;font-weight:700;margin-right:4px;background:#eef3f2;color:#556e6c}
+.pc-geo-st.ok{background:#dff5ea;color:#0a6a4e}
+.pc-geo-st.up{background:#fff2d6;color:#91590b}
+.pc-geo-stone{display:block;margin-top:2px;font-size:11px;color:#4a357a;font-weight:600}
+@media(max-width:700px),(pointer:coarse){#panel.pc-online #fileBtn,#panel.pc-online #pasteBtn,#panel.pc-online #pasteBox{display:none!important}}
 .pc-slim-row{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;line-height:1.4}
 .pc-slim-row+.pc-slim-row{margin-top:5px;padding-top:5px;border-top:1px dashed #d4e4df}
 .pc-slim-main{font-size:13.5px;font-weight:800;color:#0e544d;font-variant-numeric:tabular-nums}
@@ -3781,9 +3821,9 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 #panel.slim #directStars{display:none!important}
 </style>
 <div id="copyNotice" role="status" aria-live="polite" hidden></div>
-<button id="open" hidden title="PokeCatch v2.26.29 · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
+<button id="open" hidden title="PokeCatch v2.26.30 · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
 <main id="panel">
-<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>全程配队</b><small id="caption">PokeCatch · 只读 v2.26.29</small></div><div class="tools"><button id="mini" hidden title="精简悬浮监控（路闪 / 果子 / Mega 石）">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
+<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>全程配队</b><small id="caption">PokeCatch · 只读 v2.26.30</small></div><div class="tools"><button id="mini" hidden title="精简悬浮监控（路闪 / 果子 / Mega 石）">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
 <div id="slimHud" aria-live="polite"></div>
 <aside>
 <div class="row" id="saveActions"><button id="read" aria-label="读取游戏存档">读取<span>游戏</span>存档</button><button id="copySave" type="button">复制存档</button><button id="fileBtn" aria-label="导入存档文件">导入<span>存档</span>文件</button><button id="pasteBtn">粘贴文本</button><input hidden id="file" type="file" accept=".json,.txt"></div>
@@ -3800,7 +3840,7 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 <label>世界首领阶段<select id="wbStage"><option value="auto">自动识别当前阶段</option><option value="shield">破盾输出配队</option><option value="capture">捕获战 · 胜率配队</option></select></label>
 <div class="grid">
 <label id="wbShieldScope">配队范围<select id="wbScope"><option value="remaining">当天剩余次数（自动）</option><option value="fresh">新一天 · 3支队伍预演</option></select></label>
-<label>成员等级<select id="wbLow"><option value="1">全部可用成员</option><option value="100">仅100级</option></select></label>
+<label>成员等级<select id="wbLow"><option value="100" selected>仅 100 级</option><option value="1">全部可用成员</option></select></label>
 <label id="wbShieldBoost">护盾伤害倍率<select id="wbBoost"><option value="auto">自动（读缓存）</option><option value="1">1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
 </div><div id="wbCaptureSettings" hidden>
 <div class="grid"><label>搜索强度<select id="wbCapDepth"><option value="fast">快速 · 1,000 场终测</option><option value="standard" selected>标准 · 2,000 场终测</option><option value="deep">深度 · 3,000 场终测</option></select></label>
@@ -3856,13 +3896,13 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 <label>排序方式<select id="pSort"><option value="shiny" selected>按闪光胜率降序</option><option value="next">按下一阶胜率降序</option><option value="region">按地区顺序</option></select></label>
 </div>
 <div class="row" style="flex-wrap:wrap;gap:6px">
-<label class="pc-chk-pill"><input type="checkbox" id="pMega" checked>含周二 Mega</label>
+<label class="pc-chk-pill"><input type="checkbox" id="pMega">含周二 Mega</label>
 <label class="pc-chk-pill"><input type="checkbox" id="pAccess" checked>仅已解锁</label>
-<label class="pc-chk-pill"><input type="checkbox" id="pHideShiny">隐藏已闪</label>
+<label class="pc-chk-pill"><input type="checkbox" id="pHideShiny" checked>隐藏已闪</label>
 </div>
 <details id="pushAdv" class="pc-adv-fold"><summary>更多筛选与搜索强度</summary>
 <div class="grid">
-<label>成员等级<select id="pLow"><option value="100">仅 100 级</option><option value="1">拥有</option></select></label>
+<label>成员等级<select id="pLow"><option value="100" selected>仅 100 级</option><option value="1">拥有</option></select></label>
 <label>不限时目标按<select id="pTime"><option value="both">昼夜都测，取较高</option><option value="day">白天</option><option value="night">夜间</option></select></label>
 <label style="grid-column:1/-1">搜索强度<select id="pDepth"><option value="fast" selected>快速 · 300 队，全阶 300 / 闪光 2,000 场</option><option value="standard">标准 · 1,000 队，全阶 1,000 / 闪光 10,000 场</option><option value="deep">深度 · 5,000 队，全阶 1,000 / 闪光 10,000 场</option></select></label>
 <label>奖励筛选<select id="pReward"><option value="all" selected>全部目标（推荐）</option><option value="gem">仅下一阶有宝石</option></select></label>
@@ -3878,14 +3918,14 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 <label>挑战日期（巴黎时间）<input id="cDate" type="date"></label>
 <label>目标楼层（5～200）<input type="number" id="cEnd" min="5" max="200" value="80"></label>
 <label>每队最终复测<select id="cSamples"><option>100</option><option selected>300</option><option>1000</option></select></label>
-<label>成员等级<select id="cLow"><option value="1">拥有</option><option value="100">仅 100 级</option></select></label>
+<label>成员等级<select id="cLow"><option value="100" selected>仅 100 级</option><option value="1">拥有</option></select></label>
 <label>游戏时段<select id="cTime"><option value="day">白天</option><option value="night">夜间</option></select></label>
 <label style="grid-column:1/-1">耗时预测速度<select id="cSpeed"><option value="save">沿用存档</option><option value="1">1× 档</option><option value="3">3× 档</option></select></label>
 </div>
 <label class="pc-chk-pill"><input type="checkbox" id="cFree">模拟解除禁招</label>
 <div class="tinfo" id="cInfo"></div>
 </div>
-<div id="towerSettings">
+<div id="towerSettings" hidden>
 <div class="grid">
 <label>赛季周（周一起）<select id="week"></select></label>
 <label>模拟起点<select id="start"><option value="fresh">第 1 层 · 新开一局</option><option value="resume">从存档继续</option></select></label>
@@ -3898,14 +3938,16 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 <div class="row"><button id="prevFloor">上一层</button><label style="flex:1">指定楼层<input type="number" min="1" max="500" id="floor" value="90"></label><button id="nextFloor">下一层</button></div>
 <div id="foes" class="tinfo"></div></details>
 </div>
-<div id="blocSettings">
+<div id="blocSettings" hidden>
 <div class="row"><button id="scanBloc">识别当前页面</button><button id="lastBloc">使用上次记录</button></div>
-<div class="grid"><label>首领<select id="blocId"><option value="">选择首领</option></select></label>
+<div class="grid">
+<label>首领<select id="blocId"><option value="">选择首领</option></select></label>
 <label>口味加成<select id="taste"><option value="">选择口味</option></select></label>
 <label>挑战日期（巴黎时间）<input id="blocDate" type="date"></label>
-<label>搜索次数<select id="attempts"><option>500</option><option selected>2000</option><option>10000</option></select></label>
-<label>成员等级<select id="blocLow"><option value="1">拥有</option><option value="100">仅 100 级</option></select></label>
-<label class="pc-chk-pill" style="align-self:center"><input type="checkbox" id="blocFree">模拟解除禁招</label></div>
+<label>成员等级<select id="blocLow"><option value="100" selected>仅 100 级</option><option value="1">拥有</option></select></label>
+<label style="grid-column:1/-1">搜索次数<select id="attempts"><option>500</option><option selected>2000</option><option>10000</option></select></label>
+</div>
+<label class="pc-chk-pill" style="margin-top:8px"><input type="checkbox" id="blocFree">模拟解除禁招</label>
 <div id="blocInfo" class="tinfo"></div>
 </div>
 </div>
@@ -3913,7 +3955,7 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 <div class="grid">
 <label id="regionBox">地区地图<select id="region"></select></label>
 <label id="tierBox">难度进阶<select id="tier"><option value="0">普通剧情</option><option value="1">进阶 1</option><option value="2">进阶 2</option><option value="3">进阶 3</option><option value="4">进阶 4</option><option value="5">进阶 5</option><option value="6">闪光挑战 · ★5</option></select></label>
-<label id="lowBox">成员等级<select id="low"><option value="100">仅 100 级</option><option value="1">拥有</option></select></label>
+<label id="lowBox">成员等级<select id="low"><option value="100" selected>仅 100 级</option><option value="1">拥有</option></select></label>
 </div>
 <div class="split pc-target-head"><label id="targetLabel" for="target">挑战目标</label><div class="pc-target-tools"><label id="challengeFilter" class="pc-chk-pill" hidden><input type="checkbox" id="challengeReady" checked>仅已解锁</label><button id="current">定位当前章节</button><button id="next">下一阶</button></div></div>
 <select id="target"></select>
@@ -4008,7 +4050,7 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 <p>章节以故事战斗为基准，含回复点，使用近似的野怪池和随机训练家。一次性关底按首次挑战计算，忽略可选特殊遭遇、练级、天气轮换和道具。联盟全程固定同一队，每关开始前回复。若只选一关则单独估算。</p>
 <p>总回合按每次出发计算。章节与联盟的关底回合为每次出发累计均值，其他模式的首领回合仅统计抵达首领的场次。主攻招式按满血无异常时估算。轮换形态和解锁条件请以游戏为准。</p></details></footer>
 </main>`;
-$('panel').className=online?'float':'page';
+$('panel').className=online?'float pc-online':'page';
 $('panel').hidden=online;$('open').hidden=$('read').hidden=$('close').hidden=!online;
 for(const type of ['keydown','keyup','click','paste'])root.addEventListener(type,e=>e.stopPropagation());
 const hour=new Date().getHours();$('time').value=hour>=20||hour<8?'night':'day';
@@ -4145,7 +4187,7 @@ function pushShinyCaught(s,id,slot){
  return !!rec?.cx?.caught;
 }
 function pushConfig(){
- return {mode:'push',scope:val('pScope'),tiers:val('pTiers')||'ladder',sort:val('pSort')||'shiny',depth:val('pDepth'),low:+val('pLow'),time:val('pTime'),unban:$('pFree').checked,mega:$('pMega')?$('pMega').checked:true,hideShiny:!!$('pHideShiny')?.checked,min:+val('pMin'),access:$('pAccess').checked?'ready':'all',reward:val('pReward')}
+ return {mode:'push',scope:val('pScope'),tiers:val('pTiers')||'ladder',sort:val('pSort')||'shiny',depth:val('pDepth'),low:+val('pLow'),time:val('pTime'),unban:$('pFree').checked,mega:$('pMega')?$('pMega').checked:false,hideShiny:!!$('pHideShiny')?.checked,min:+val('pMin'),access:$('pAccess').checked?'ready':'all',reward:val('pReward')}
 }
 function pushJobs(s,p){
  const jobs=[];
@@ -4768,7 +4810,7 @@ function stoneTarget(z){
 
 
 // History constants must exist before the initial switchMode()/ui.restore() call.
-const pcHistoryLimit=20,pcHistoryBudget=2100000;
+const pcHistoryLimit=10,pcHistoryBudget=300000;
 const pcHistoryTags=new Set(['div','article','section','p','span','b','strong','i','small','h2','h3','h4','details','summary','button','label','input','select','option','table','tbody','thead','tfoot','tr','th','td','ul','ol','li','hr','em','br']);
 const ui=createPanelTools();
 function pickTier(n){
@@ -4842,15 +4884,54 @@ function changeList(id){
 let lastBeast={id:377,reg:'all',tier:0};
 const raidIds=[71501,73801,73821,77191,71502,73841,73811,73831];
 const raidBase=[150,380,382,719,150,384,381,383];
+let raidManualPick=false;
+const pcParisDayFmt=new Intl.DateTimeFormat('en-CA',{year:'numeric',month:'2-digit',day:'2-digit',timeZone:'Europe/Paris'});
+function pcParisDay(ms){
+ const parts=Object.fromEntries(pcParisDayFmt.formatToParts(ms).map(x=>[x.type,x.value]));
+ return parts.year+'-'+parts.month+'-'+parts.day;
+}
+function pcParisMidnight(ymd){
+ const guess=Date.parse(ymd+'T00:00:00Z');
+ let lo=guess-3*3600000,hi=guess+3*3600000;
+ while(hi-lo>1000){
+  const mid=Math.floor((lo+hi)/2);
+  if(pcParisDay(mid)<ymd)lo=mid;else hi=mid;
+ }
+ return Math.round(hi/60000)*60000;
+}
+function pcReadDayFile(){
+ const candidates=[];
+ if(pcObservedDayFile&&pcObservedDayFile.v===1&&typeof pcObservedDayFile.day==='string')candidates.push(pcObservedDayFile);
+ try{
+  const raw=localStorage.getItem('pokecatch.dayfile');
+  if(raw){const d=JSON.parse(raw);if(d&&d.v===1&&typeof d.day==='string')candidates.push(d)}
+ }catch{}
+ try{
+  const pw=(typeof unsafeWindow!=='undefined'&&unsafeWindow)?unsafeWindow:window;
+  const f=pw?.DayFile?.file;
+  if(f&&f.v===1&&typeof f.day==='string')candidates.push(f);
+ }catch{}
+ if(!candidates.length)return null;
+ candidates.sort((a,b)=>String(b.day).localeCompare(String(a.day)));
+ return candidates[0];
+}
 function weeklyRaid(now=Date.now()){
- const fmt=new Intl.DateTimeFormat('en-CA',{year:'numeric',month:'2-digit',day:'2-digit',timeZone:'Europe/Paris'});
- const parts=Object.fromEntries(fmt.formatToParts(now).map(x=>[x.type,x.value]));
- let t=Date.parse(parts.year+'-'+parts.month+'-'+parts.day+'T00:00Z');
- t+=((9-new Date(t).getUTCDay())%7)*86400000;
- const midnight=d=>d-Number(new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/Paris',hour:'2-digit',hourCycle:'h23'}).format(d))*3600000;
- const stamp=d=>new Date(midnight(d)+8*3600000).toISOString().slice(0,16).replace('T',' ');
- const k=Math.round((t-Date.parse('2026-12-01T00:00Z'))/604800000);
- return {id:raidIds[(k%8+8)%8],from:midnight(t),to:midnight(t+86400000),start:stamp(t),end:stamp(t+86400000)}
+ const todayYmd=pcParisDay(now);
+ const dow=new Date(todayYmd+'T12:00:00Z').getUTCDay();
+ const delta=(2-dow+7)%7;
+ const tueYmd=new Date(Date.parse(todayYmd+'T12:00:00Z')+delta*86400000).toISOString().slice(0,10);
+ const wedYmd=new Date(Date.parse(tueYmd+'T12:00:00Z')+86400000).toISOString().slice(0,10);
+ const from=pcParisMidnight(tueYmd),to=pcParisMidnight(wedYmd);
+ const isLive=now>=from&&now<to;
+ const pick=(obj,source)=>obj&&String(obj.week)===tueYmd&&raidIds.includes(+obj.boss)?{id:+obj.boss,source}:null;
+ const df=pcReadDayFile();
+ const hit=isLive
+  ?(pick(pcObservedMegaWeek,'live')||pick(df?.mega,'live')||pick(df?.megaNext,'tease'))
+  :(pick(df?.megaNext,'tease')||pick(df?.mega,'live')||pick(pcObservedMegaWeek,'live'));
+ const k=Math.round((Date.parse(tueYmd+'T00:00:00Z')-Date.parse('2026-12-01T00:00:00Z'))/604800000);
+ const chosen=hit||{id:raidIds[(k%8+8)%8],source:'guess'};
+ const stamp=ms=>new Date(ms+8*3600000).toISOString().slice(0,16).replace('T',' ');
+ return {id:chosen.id,week:tueYmd,source:chosen.source,from,to,start:stamp(from),end:stamp(to)};
 }
 const bjStamp=ms=>new Date(ms+8*megaHour).toISOString().slice(5,16).replace('T',' ');
 function leftTime(ms){
@@ -4877,8 +4958,9 @@ function renderRaidTimes(now=Date.now(),force=false){
  const text=live.length?'开启中 '+live.map(name).join('、'):preview.length?'当前排期 '+preview.map(name).join('、'):next?'下次 '+name(next)+' '+bjStamp(next.next[0]):'暂无可用章节';
  $('megaNow').textContent=text+(weekLive?' · 周二战开放':'');
  $('megaWeek').textContent='周二传说战 · '+weekStatus(w,now);
- $('megaPeriod').textContent=bjStamp(w.from)+' 至 '+bjStamp(w.to)+' · 轮换推测 '+canTier(w.id).name+'，实际首领以游戏为准。';
- $('raidDate').textContent=weekStatus(w,now)+' · '+w.start+' – '+w.end+' · 推测 '+canTier(w.id).name;
+ const bossLabel=w.source==='live'?('当周首领：'+canTier(w.id).name):w.source==='tease'?('游戏已预告：'+canTier(w.id).name):('本地轮换推测 '+canTier(w.id).name+'（未读到游戏预告，以游戏为准）');
+ $('megaPeriod').textContent=bjStamp(w.from)+' 至 '+bjStamp(w.to)+' · '+bossLabel+'。';
+ $('raidDate').textContent=weekStatus(w,now)+' · '+w.start+' – '+w.end+' · '+bossLabel;
  const byId=new Map(rows.map(r=>[r.id,r]));
  const r=mode==='catch'&&byId.get(+val('target'));
  $('megaTarget').hidden=!r;
@@ -4957,8 +5039,8 @@ function switchMode(next,requested=null,force=false){
  if(mode==='raid'){
   const w=weeklyRaid();
   $('region').value=canTier(w.id).reg;
-  if(snapshot&&(requested||snapshot.week===w.start))ui.apply(snapshot);
-  else changeList(w.id);
+  if(snapshot&&(requested||snapshot.week===(w.week+':'+w.source)))ui.apply(snapshot);
+  else{raidManualPick=false;changeList(w.id)}
   update();return
  }
  if(mode==='map'&&save?.chapter!=null)$('region').value=data.maps.find(m=>m.chapters.some(x=>x.i===save.chapter))?.reg||val('region');
@@ -5075,6 +5157,7 @@ for(const el of root.querySelectorAll('select:not(#history),input[type=checkbox]
  if(el.id==='region')changeList(mode==='catch'?+val('target'):undefined);
  if(el.id==='challengeReady'&&['catch','elite'].includes(mode))changeList(+val('target'));
  if(el.id==='target'){
+  if(mode==='raid')raidManualPick=true;
   setTarget();
  }
  if(el.id==='tier')$('road').value='yes';
@@ -6351,9 +6434,10 @@ function createPanelTools(){
   for(const [el,p] of positions)clamp(el,p.x,p.y)
  }
  function relocate(handle,el){
+  const hasBtns=handle===grip||handle.id==='slimHud';
   let drag=null,block=false;
   handle.addEventListener('pointerdown',ev=>{
-   if(ev.button!==0||ev.isPrimary===false||drag||handle===grip&&(ev.target.closest('button')||panel.classList.contains('toolActive')))return;
+   if(ev.button!==0||ev.isPrimary===false||drag||hasBtns&&ev.target.closest('button')||handle===grip&&panel.classList.contains('toolActive'))return;
    const rect=el.getBoundingClientRect();
    block=false;
    drag={id:ev.pointerId,x:ev.clientX,y:ev.clientY,left:rect.left,top:rect.top,moved:false};
@@ -6380,7 +6464,7 @@ function createPanelTools(){
   }
   for(const type of ['pointerup','pointercancel','lostpointercapture'])handle.addEventListener(type,end);
   handle.addEventListener('click',ev=>{
-   if(!block||handle===grip&&ev.target.closest('button'))return;
+   if(!block||hasBtns&&ev.target.closest('button'))return;
    block=false;
    if(ev.detail!==0){ev.preventDefault();ev.stopImmediatePropagation()}
   },true)
@@ -6421,7 +6505,8 @@ function createPanelTools(){
   if(!val('target')&&mode==='catch')return;
   const fields={};
   for(const el of controls())fields[el.id]=el.type==='checkbox'?el.checked:el.value;
-  settings.set(mode,{mode,fields,week:mode==='raid'?weeklyRaid().start:null,note:mode==='candy'?candyNote:mode==='bloc'?blocNote:''});
+  const rw=mode==='raid'?weeklyRaid():null;
+  settings.set(mode,{mode,fields,week:rw?(rw.week+':'+rw.source):null,note:mode==='candy'?candyNote:mode==='bloc'?blocNote:''});
   return settings.get(mode)
  }
  function apply(snapshot){
@@ -6449,16 +6534,18 @@ function createPanelTools(){
  function persist(){
   if(!account||account.startsWith('session:'))return;
   let budget=pcHistoryBudget;
-  while(budget>=100000){
+  while(budget>=40000){
    try{const all=pcHistoryPack(cache,budget);localStorage.setItem('pc-route-planner-team-history-v1:'+account,JSON.stringify(all));persistedIds.clear();for(const x of all)persistedIds.add(x.id);persistent=true;return}catch{budget=Math.floor(budget*.6)}
   }
   persistent=false;
  }
  function loadHistory(){
   if(!account||account.startsWith('session:'))return;
+  const storeKey='pc-route-planner-team-history-v1:'+account;
+  let text='[]';
   try{
-   const text=localStorage.getItem('pc-route-planner-team-history-v1:'+account)||'[]';
-   if(text.length>pcHistoryBudget+10000)return;
+   text=localStorage.getItem(storeKey)||'[]';
+   if(text.length>2500000){try{localStorage.removeItem(storeKey)}catch{}return}
    const rows=JSON.parse(text);
    if(!Array.isArray(rows))return;
    for(const r of rows.sort((a,b)=>Number(a.id)-Number(b.id))){
@@ -6467,7 +6554,14 @@ function createPanelTools(){
     serial=Math.max(serial,r.id);
    }
    persistent=true;
-  }catch{persistent=false}
+   if(text.length>pcHistoryBudget+10000){
+    persist();
+    if(!persistent){try{localStorage.removeItem(storeKey)}catch{}}
+   }
+  }catch{
+   if(text.length>pcHistoryBudget+10000){try{localStorage.removeItem(storeKey)}catch{}}
+   persistent=false;
+  }
  }
  function showEntry(item,current,force=false){
   if(!item){
@@ -6532,13 +6626,21 @@ function createPanelTools(){
  });
  $('resetPos').hidden=!online;
  if(online){
-  $('caption').textContent='拖动标题栏移位 · 只读 v2.26.29';
+  $('caption').textContent='拖动标题栏移位 · 只读 v2.26.30';
   grip.title='拖动移动面板，双击标题栏复位';
   grip.ondblclick=ev=>{if(!ev.target.closest('button'))reset()};
   $('resetPos').onclick=reset;
   $('resizeView').hidden=false;$('resizeView').onclick=()=>{if(panel.classList.contains('slim'))compact(false);setWide(!panel.classList.contains('wide'))};
   $('mini').onclick=()=>compact(!panel.classList.contains('slim'));
-  relocate(grip,panel);relocate(opener,opener);
+  relocate(grip,panel);relocate($('slimHud'),panel);relocate(opener,opener);
+  pcOnDayFileUpdated=()=>{
+   renderRaidTimes(Date.now(),true);
+   if(mode==='raid'&&!raidManualPick&&!busy&&!starJob){
+    const w=weeklyRaid();
+    if(+val('target')!==w.id){$('region').value=canTier(w.id).reg;changeList(w.id);update()}
+   }
+  };
+  window.addEventListener('storage',e=>{if(e.key==='pokecatch.dayfile')pcOnDayFileUpdated?.()});
   window.addEventListener('resize',adjust);
   window.visualViewport?.addEventListener('resize',adjust);
   if(typeof ResizeObserver==='function'){
@@ -12461,12 +12563,12 @@ pcToolRenderers.casino=function(body){
  const C=globalThis.PokeCatchCasino,view=pcCasinoRead(),raw=view.raw;
  pcCasinoLastKey=pcCasinoKey(view);pcCasinoArm();
  if(!C||!raw){pcToolEmpty(body,'尚未读取游戏存档；在线页面将自动等待并刷新。');return}
- const slotCount=[10,20,50].includes(+pcToolUI.casinoSlotCount)?+pcToolUI.casinoSlotCount:20;
+ const slotCount=[10,20,50,100,200].includes(+pcToolUI.casinoSlotCount)?+pcToolUI.casinoSlotCount:20;
  const mysteryCount=[10,20,50,100].includes(+pcToolUI.casinoMysteryCount)?+pcToolUI.casinoMysteryCount:20;
  let r;try{r=C.casinoReport(raw,{slotCount,mysteryCount})}catch(err){pcToolStatusLine(body,'游戏城分析失败：'+(err?.message||err),'tinfo');return}
  const ctrl=pcToolCard(body,'游戏城预测','');
  const grid=pcToolEl('div','tgrid');
- grid.append(pcToolSelect('老虎机预测转数',[10,20,50].map(n=>({value:n,label:n+' 转'})),slotCount,v=>{pcToolUI.casinoSlotCount=+v;pcToolRefresh()}).wrap);
+ grid.append(pcToolSelect('老虎机预测转数',[10,20,50,100,200].map(n=>({value:n,label:n+' 转'})),slotCount,v=>{pcToolUI.casinoSlotCount=+v;pcToolRefresh()}).wrap);
  grid.append(pcToolSelect('弹珠台道具数',[10,20,50,100].map(n=>({value:n,label:n+' 个'})),mysteryCount,v=>{pcToolUI.casinoMysteryCount=+v;pcToolRefresh()}).wrap);
  ctrl.append(grid);
  const syncRow=pcToolEl('div','trow');
@@ -12486,7 +12588,7 @@ pcToolRenderers.casino=function(body){
  const progress=pcToolEl('tr','pc-slot-counter');progress.append(pcToolEl('td','','已转'));
  for(const m of C.constants.SLOT_MULTS)progress.append(pcToolEl('td','tnum',String(C.slotCounter(raw,m))));
  tbl.append(progress);
- const maxSteps=Math.min(slotCount,50);
+ const maxSteps=Math.min(slotCount,200);
  for(let i=1;i<=maxSteps;i++){
   const tr=pcToolEl('tr',i===1?'pc-slot-next':'');tr.append(pcToolEl('td','tnum',String(i)));
   for(const m of C.constants.SLOT_MULTS){
@@ -12682,10 +12784,20 @@ pcToolRenderers.under=function(body){
     item.append(pcToolEl('div','pc-ug-ret','下颗：'+nextRow.name+(nextRow.up?'（升阶）':'')+(nextRow.stone?' · '+pcToolItemName(nextRow.stone.key)+(nextRow.stone.shiny?'✨':''):'')));
     const det=pcToolEl('details','pc-ug-fold');
     det.append(pcToolEl('summary','','展开未来 '+rows.length+' 颗明细'));
-    const tbl=pcToolEl('table','tbl');const hr=pcToolEl('tr');for(const h of ['第几颗','序号','结果','升阶/晶洞石','库存'])hr.append(pcToolEl('th','',h));tbl.append(hr);
+    const tbl=pcToolEl('table','tbl pc-geo-table');const hr=pcToolEl('tr');for(const h of ['颗','结果','状态 / 晶洞石'])hr.append(pcToolEl('th','',h));tbl.append(hr);
     for(const row of rows){
      const tr=pcToolEl('tr');
-     tr.append(pcToolEl('td','tnum',String(row.n)),pcToolEl('td','tnum',String(row.index)),pcToolEl('td','',row.name),pcToolEl('td','',(row.up?'升阶 · ':'')+(row.stone?(pcToolItemName(row.stone.key)+(row.stone.shiny?'（闪光）':'')):'—')+(row.stoneRate!=null?' · '+(row.stoneRate*100).toFixed(1)+'% / 连空 '+row.stoneDry:'') ),pcToolEl('td','',row.inStock?'可开':'未来'));
+     const c1=pcToolEl('td','tnum');
+     const nb=pcToolEl('b','',String(row.n));
+     const ix=pcToolEl('span','pc-geo-idx','#'+row.index);
+     c1.append(nb,ix);
+     const c2=pcToolEl('td','',row.name);
+     const c3=pcToolEl('td');
+     c3.append(pcToolEl('span','pc-geo-st'+(row.inStock?' ok':''),row.inStock?'可开':'未来'));
+     if(row.up)c3.append(pcToolEl('span','pc-geo-st up','升阶'));
+     if(row.stone)c3.append(pcToolEl('span','pc-geo-stone',pcToolItemName(row.stone.key)+(row.stone.shiny?'✨':'')));
+     if(row.stoneRate!=null)c3.append(pcToolEl('span','pc-geo-idx',(row.stoneRate*100).toFixed(1)+'% · 连空'+row.stoneDry));
+     tr.append(c1,c2,c3);
      tbl.append(tr)
     }
     det.append(tbl);item.append(det);
@@ -13180,7 +13292,7 @@ function historyObserve(s){
  const oldIds=p.uids;const fresh=(s.mons||[]).filter(m=>m.shiny&&!oldIds.has(m.uid)&&!m.egg&&!m.how&&!m.ot).map(m=>m.id);
  const same=p.adv?.chapter===s.adv?.chapter,chapter=same?s.adv?.chapter:null,reg=allCh.find(c=>c.i===chapter)?.reg;
  const row={from:p.wildN,to:s.wildN,at:s.updatedAt||Date.now(),chapter,points,seen,caught,fresh,gold:p.buffs?.capture?.until>p.updatedAt&&s.buffs?.capture?.until>s.updatedAt,shiny:p.buffs?.shiny?.until>p.updatedAt&&s.buffs?.shiny?.until>s.updatedAt};
- historyRows=[row,...historyRows].slice(0,80);if(online)try{const all=JSON.parse(localStorage.getItem(historyStorage)||'{}');all[account]=historyRows;localStorage.setItem(historyStorage,JSON.stringify(all))}catch{}
+ historyRows=[row,...historyRows].slice(0,30);if(online)try{const all=JSON.parse(localStorage.getItem(historyStorage)||'{}');all[account]=historyRows;localStorage.setItem(historyStorage,JSON.stringify(all))}catch{}
 }
 function historyPoll(sample=pcLiveRead()){if(!online)return;try{const {raw,save:s}=sample;if(!raw||!s)return;const sig=pcLiveSig(raw,s);if(sig!==historySig){historySig=sig;historyObserve(s)}}catch{}}
 let historyOpen=false;function historyRender(dest,add){const box=add(dest,'details','','wf-card');box.open=historyOpen;box.addEventListener('toggle',()=>{historyOpen=box.open});add(box,'summary','已经过的潜在闪点 · 本地记录（'+historyRows.length+' 段）');if(!historyRows.length){add(box,'div','从本版开始采样；过去未记录的捕获失败不能恢复。','hint');return}for(const r of historyRows.slice(0,20)){const c=add(box,'div','','titem');add(c,'b',time(r.at)+' · '+r.from+' → '+r.to);add(c,'div',r.points.map(x=>x.n+'（门槛 '+fmt(x.q)+'）').join('、'));add(c,'small',(r.chapter==null?'期间地图可能变化':'第 '+(r.chapter+1)+' 章（区间端点相同）')+' · 金果 '+(r.gold?'两端有效':'未确认全程有效')+' · 星桃果 '+(r.shiny?'两端有效':'未确认全程有效'));add(c,'div','新增目击：'+(r.seen.map(fmtSpecies).join('、')||'无新增登记')+'；新增闪光图鉴：'+(r.caught.map(fmtSpecies).join('、')||'无')+'；可能新增野捕：'+(r.fresh.map(fmtSpecies).join('、')||'无'));add(c,'small','潜在闪点并不等于实际出闪；无新增登记不能证明抓捕失败，不对多个闪点强行匹配。')}}
@@ -13595,17 +13707,24 @@ function pcRenderSlimHud(sample){
  if(!s)s=pcToolRaw;
  host.replaceChildren();
  const mk=(p,tag,txt,cls='')=>{const el=document.createElement(tag);if(cls)el.className=cls;if(txt!=null)el.textContent=txt;p.append(el);return el};
- if(!s){mk(host,'div','等待读取存档…','pc-slim-row');return}
- const w=mergedWild.slimSummary(s);
  const r1=mk(host,'div','','pc-slim-row');
+ const addActs=()=>{
+  const acts=mk(r1,'span','','pc-slim-acts');
+  const exp=mk(acts,'button','展开','pc-slim-btn');exp.type='button';exp.onclick=()=>$('mini').click();
+  const cls=mk(acts,'button','×','pc-slim-btn close');cls.type='button';cls.setAttribute('aria-label','收起面板');cls.onclick=()=>$('close').click();
+ };
+ if(!s){mk(r1,'span','等待读取存档…','pc-slim-main');addActs();return}
+ const w=mergedWild.slimSummary(s);
  if(w.ok){
   mk(r1,'span','路闪 剩 '+w.left.toLocaleString('zh-CN')+' 次','pc-slim-main'+(w.near?' bad':w.left<=30?' warn':''));
-  mk(r1,'span',w.switchText,'pc-slim-tag'+(w.switchTone?' '+w.switchTone:''));
+  addActs();
   const tags=mk(host,'div','','pc-slim-tags');
-  mk(tags,'span',w.starfActive?('星桃生效 '+w.starfMin+'分'):(w.needStarf?'星桃未开(需)':'星桃未开'),'pc-slim-tag'+(w.starfActive?' ok':w.needStarf?' bad':''));
-  mk(tags,'span',w.goldActive?('金果生效 '+w.goldMin+'分'):(w.needGold?'金果未开(需)':'金果未开'),'pc-slim-tag'+(w.goldActive?' ok':w.needGold?' warn':''));
+  mk(tags,'span',w.switchText,'pc-slim-tag'+(w.switchTone?' '+w.switchTone:''));
+  mk(tags,'span',w.starfActive?('星桃 '+w.starfMin+'分'):(w.needStarf?'星桃未开(需)':'星桃未开'),'pc-slim-tag'+(w.starfActive?' ok':w.needStarf?' bad':''));
+  mk(tags,'span',w.goldActive?('金果 '+w.goldMin+'分'):(w.needGold?'金果未开(需)':'金果未开'),'pc-slim-tag'+(w.goldActive?' ok':w.needGold?' warn':''));
  }else{
   mk(r1,'span','路闪数据暂不可用','pc-slim-tag');
+  addActs();
  }
  const stones=mergedFarm.activeStones(s);
  if(stones.length){
@@ -13635,7 +13754,7 @@ if(online){let timer=0,lastFarm=0;function tick(){clearTimeout(timer);timer=0;if
 function installPredictorTableLayout(){
  const box=$('toolbox');if(!box)return;let scheduled=false;
  function layout(){scheduled=false;if(box.hidden||$('panel').hidden)return;
-  for(const table of box.querySelectorAll('table:not(.pc-slot-table)')){
+  for(const table of box.querySelectorAll('table:not(.pc-slot-table):not(.pc-geo-table)')){
    let wrap=table.parentElement;
    if(!wrap.matches('.wf-table-wrap,.pc-table-scroll')){wrap=document.createElement('div');wrap.className='pc-table-scroll';table.before(wrap);wrap.append(table)}
    if(wrap.classList.contains('wf-table-wrap')){wrap.previousElementSibling?.classList.contains('pc-table-hint')&&wrap.previousElementSibling.remove();continue;}
@@ -14151,7 +14270,7 @@ function pcMountStandaloneOfflinePage(){
  hd.style.cssText='position:sticky;top:0;z-index:2;background:#123e41;color:#fff;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;';
  const titleWrap=pcToolEl('div');
  const titleB=pcToolEl('b','','离线预测');titleB.style.fontSize='15px';
- const titleS=pcToolEl('small','','v2.26.29');titleS.style.cssText='margin-left:6px;color:#bdddd6;font-size:11px;font-weight:500;';
+ const titleS=pcToolEl('small','','v2.26.30');titleS.style.cssText='margin-left:6px;color:#bdddd6;font-size:11px;font-weight:500;';
  titleWrap.append(titleB,titleS);
  const backAction=()=>{stopActive();location.href='/';};
  const backBtn=pcToolBtn('返回游戏',backAction);
