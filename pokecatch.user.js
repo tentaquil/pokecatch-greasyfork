@@ -1,6 +1,6 @@
 // ==UserScript==
-// @name         PokeCatch · 全程配队（只读）
-// @version      2.26.30
+// @name         PokeCatch · 工具箱
+// @version      2.26.31
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/六洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -3648,6 +3648,9 @@ nav [data-mode=under]{grid-column:1/-1}nav [data-mode=under]:not([aria-pressed=t
 #panel.float:not(.wide) #battleWorkspace,#panel.float:not(.wide) #toolbox,#panel.float:not(.wide) #megaPane{padding:7px 10px 12px}
 #panel.float:not(.wide) .wf-controls .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 #panel.float:not(.wide) #toolBody .tcard{padding:10px 11px}
+#grip .tools .pc-hdr-icon{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;padding:0;flex:none}
+#grip .tools .pc-hdr-icon svg{width:15px;height:15px;flex:none}
+#grip .tools .pc-hdr-icon:disabled{opacity:.55;cursor:default}
 #panel.float #resizeView{display:flex;align-items:center;gap:4px}
 #panel.float #resizeView svg{width:14px;height:14px;flex:none}
 #open,#open.moved{position:fixed;top:auto;right:14px;bottom:16px;transform:none;display:flex;align-items:center;gap:7px;padding:8px 12px;border:1px solid #d2e4de;border-radius:12px;background:#f7fbfa;color:#123e41;box-shadow:0 4px 15px #0f363629}
@@ -3699,7 +3702,6 @@ nav [data-mode=under]{grid-column:1/-1}nav [data-mode=under]:not([aria-pressed=t
  #wf-panel .wf-card{padding:9px!important;margin-bottom:6px}#wf-panel .wf-buffs{margin:4px 0;gap:4px}#wf-panel .wf-buff{padding:4px 6px;font-size:11px}
  #wf-panel .wf-window-species{line-height:1.4;font-size:12px}#wf-panel .wf-recommend-name{font-size:13px}
 }
-#copySave{color:var(--teal);border-color:#86bdb5;background:#e1f5ee}
 #copyNotice{position:fixed;z-index:2147483647;bottom:calc(24px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);max-width:calc(100vw - 28px);width:max-content;background:#134c46;color:white;border-radius:10px;box-shadow:0 4px 18px #0002;padding:10px 15px;pointer-events:none;font:14px/1.5 system-ui}
 #copyNotice[data-error="true"]{background:#903722}
 #panel.float:not(.wide) #saveActions{gap:4px}
@@ -3799,7 +3801,7 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 .pc-geo-st.ok{background:#dff5ea;color:#0a6a4e}
 .pc-geo-st.up{background:#fff2d6;color:#91590b}
 .pc-geo-stone{display:block;margin-top:2px;font-size:11px;color:#4a357a;font-weight:600}
-@media(max-width:700px),(pointer:coarse){#panel.pc-online #fileBtn,#panel.pc-online #pasteBtn,#panel.pc-online #pasteBox{display:none!important}}
+@media(max-width:700px),(pointer:coarse){#panel.pc-online #saveActions,#panel.pc-online #fileBtn,#panel.pc-online #pasteBtn,#panel.pc-online #pasteBox{display:none!important}}
 .pc-slim-row{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;line-height:1.4}
 .pc-slim-row+.pc-slim-row{margin-top:5px;padding-top:5px;border-top:1px dashed #d4e4df}
 .pc-slim-main{font-size:13.5px;font-weight:800;color:#0e544d;font-variant-numeric:tabular-nums}
@@ -3821,12 +3823,12 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 #panel.slim #directStars{display:none!important}
 </style>
 <div id="copyNotice" role="status" aria-live="polite" hidden></div>
-<button id="open" hidden title="PokeCatch v2.26.30 · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
+<button id="open" hidden title="PokeCatch 工具箱 v2.26.31 · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具箱"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
 <main id="panel">
-<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>全程配队</b><small id="caption">PokeCatch · 只读 v2.26.30</small></div><div class="tools"><button id="mini" hidden title="精简悬浮监控（路闪 / 果子 / Mega 石）">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
+<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>工具箱</b><small id="caption">PokeCatch · 只读 v2.26.31</small></div><div class="tools"><button id="read" class="pc-hdr-icon" type="button" title="读取 / 刷新游戏存档" aria-label="读取或刷新游戏存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button id="copySave" class="pc-hdr-icon" type="button" title="复制完整存档 JSON" aria-label="复制完整存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><button id="mini" hidden title="精简悬浮监控（路闪 / 果子 / Mega 石）">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
 <div id="slimHud" aria-live="polite"></div>
 <aside>
-<div class="row" id="saveActions"><button id="read" aria-label="读取游戏存档">读取<span>游戏</span>存档</button><button id="copySave" type="button">复制存档</button><button id="fileBtn" aria-label="导入存档文件">导入<span>存档</span>文件</button><button id="pasteBtn">粘贴文本</button><input hidden id="file" type="file" accept=".json,.txt"></div>
+<div class="row" id="saveActions"><button id="fileBtn" aria-label="导入存档文件">导入<span>存档</span>文件</button><button id="pasteBtn">粘贴文本</button><input hidden id="file" type="file" accept=".json,.txt"></div>
 <div id="pasteBox" hidden><textarea id="paste" placeholder="在这里粘贴存档 JSON" spellcheck="false" aria-label="存档文本"></textarea><button id="apply">读取文本</button></div>
 <div id="source" role="status">请导入游戏导出的 JSON 或 TXT 文件。数据仅在本页处理。</div>
 <select id="history" hidden aria-label="最近计算记录"></select>
@@ -5283,7 +5285,7 @@ $('open').onclick=showPlanner;
 $('close').onclick=()=>{$('paste').value='';$('pasteBox').hidden=true;ui.hide();pcReleaseLiveCache()};
 if(online){
  if(typeof GM_registerMenuCommand==='function'){
-  GM_registerMenuCommand('打开全程配队（只读）',showPlanner);
+  GM_registerMenuCommand('打开 PokeCatch 工具箱（只读）',showPlanner);
   GM_registerMenuCommand('复制游戏存档（含训练家信息）',pcCopySave);
  }
  window.addEventListener('keydown',ev=>{
@@ -6626,7 +6628,7 @@ function createPanelTools(){
  });
  $('resetPos').hidden=!online;
  if(online){
-  $('caption').textContent='拖动标题栏移位 · 只读 v2.26.30';
+  $('caption').textContent='拖动标题栏移位 · 只读 v2.26.31';
   grip.title='拖动移动面板，双击标题栏复位';
   grip.ondblclick=ev=>{if(!ev.target.closest('button'))reset()};
   $('resetPos').onclick=reset;
@@ -14270,7 +14272,7 @@ function pcMountStandaloneOfflinePage(){
  hd.style.cssText='position:sticky;top:0;z-index:2;background:#123e41;color:#fff;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;';
  const titleWrap=pcToolEl('div');
  const titleB=pcToolEl('b','','离线预测');titleB.style.fontSize='15px';
- const titleS=pcToolEl('small','','v2.26.30');titleS.style.cssText='margin-left:6px;color:#bdddd6;font-size:11px;font-weight:500;';
+ const titleS=pcToolEl('small','','v2.26.31');titleS.style.cssText='margin-left:6px;color:#bdddd6;font-size:11px;font-weight:500;';
  titleWrap.append(titleB,titleS);
  const backAction=()=>{stopActive();location.href='/';};
  const backBtn=pcToolBtn('返回游戏',backAction);
