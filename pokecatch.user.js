@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.26.45
+// @version      2.26.46
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/六洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -13,7 +13,7 @@
 /*
 以下 MIT 声明适用于队伍优化器的相关代码。完整自用版中的游戏数据及其他第三方内容不在此声明范围内。
 存档筛选、异色图鉴、口味计算及汉化名参考或改编自 Poke'Catch 队伍优化器 1.20.4-zh2。
-基础快照 app.95e43dca13.js，按 app.a67a76f50a.js 更新相关规则；2026-12-15 对照 v0.6.248（app.28dc9071b5.js）核对，2026-12-18 仅游戏城老虎机计数与派彩对照 app.a81aa0cb63.js。2026-12-19 交换状态、每日额度及市场行情按 v0.6.29（app.3e8639af06.js）核对。2026-12-21 战斗静态快照从现有 app.2c1dc664ea.js (v0.6.27) 的 Game.DEX.learnAll/Move API 全量导出；线上战斗按当前同源原版引擎动态同步与复测。2026-12-22 离线挂机预测对照 live app.34dfb8a4eb.js 核对 Adventure.offline / awayDice / Horde / ELITE.FREEZE_MS 规则并接入隔离原版引擎。2026-12-23 对照 v0.6.30（app.fc0cd17bac.js）同步电系免麻痹、超级大比鸟数值、对战塔 ABOVE:10 后备与僵局血量判定、未知图腾 28 字母图鉴、阿尔宙斯妖精/皮卡丘形态、好友借用宝可梦（FriendLend）本地兼容与地下掉落加成展示。2026-12-23 v2.26.23：参照 mega_query 以 document-start + unsafeWindow 被动观察好友借出列表（零额外请求、不存令牌/请求头），仅在即时战斗模式可选借用 1 只且严格隔离长线规划；合并神兽/精英为统一入口、顶部导航整理为 8 组并把各模块说明折叠到底部；地下 10 趟待刷新趟次增加六洞推荐与即时切换，地下奖励与在途卡片显示预计回来时间。2026-12-23 v2.26.24：修复 document-start 拆分作用域导致的读档异常（decode/pcHistoryHash/pcLiveRead 无法访问后置函数），仅将零依赖的好友被动观察器置于顶层，其余模块恢复统一作用域并延迟到 DOMContentLoaded 挂载。2026-12-23 v2.26.25：手机端「放大」改为真正 100vw×100dvh 满屏（去除圆角/边距/边框，禁止拖拽偏移），桌面端「放大」更宽更高；「挑战难度」7 档合并为单行（普通/捕获 + I–V + ★）；好友借用开关升级为卡片式拨动开关，全插件复选框统一自定义勾选与胶囊样式；优化二级导航对称网格、紧凑间距与「仅已解锁」位置。2026-12-23 v2.26.26：桌面端「放大」恢复合理浮窗尺寸（不再接近满屏），手机端「放大」保留圆角与自由拖拽并适配安全区；培育屋将「未来蛋 · 闪光预测」置顶为核心卡片并新增亲代/蛋位/果子变化实时联动；宝可方块改为以「目标减项（-什么）」为核心刷口味并配合彩色方块拉满正向 +20%；修复代欧奇希斯四形态集齐、极光船票与每周闪光形态轮换解锁逻辑。2026-12-23 v2.26.27：交换检测将「当前交换检测结果」置顶为核心卡片，闪光额度压缩为单行胶囊（常见/少见/稀有）；移除交换检测与游戏城中多余的「跟随游戏存档」勾选框并改为自动实时同步；每小时市场行情与空结算日志折叠为次要区块。2026-12-23 v2.26.28：精简模式隐藏存档栏与 Box/自动换人信息，新增实时路闪剩余次数、果子生效状态、是否需换图与当前刷取 Mega 石剩余次数（普通/异色分开显示）；地下通道规划与奖励布局极简化，突出晶洞/宝石、层数与返回时间，其余明细默认收起；修复交换检测闪光额度显示反转（改为已用/上限）；离线预测记住手动选择的模拟时长与停止策略；修复勾选「允许借用好友」后全 Box 培养对比 / 升阶建议 / 混合阶数推演将借用个体带入自有 Box 查表导致 `sp.stats` 报错。2026-12-24 v2.26.29：主按钮「计算当前阵容」置顶；合并「按现有宝石」与「按目标胜率」为单一折叠抽屉「打不过？看培养规划」，移除无用的 ★0 对照与重复的原队升阶按钮，保留「全员满星上限」折叠项；精简周二 Mega 提示框并将规则收起。2026-12-24 v2.26.30：大幅下调本机配队历史 localStorage 预算上限（2.1M → 300K，每类保留 10 条）并在加载时自动裁剪旧版超大历史缓存，路闪历史上限调至 30 条，避免移动端挤占 5MB 配额导致游戏静默存盘失败。2026-12-25 v2.26.36：地下十趟排班升级为「全量本地初筛 + 胜出方案多线程原版引擎复测」两阶段流水线（默认 3 组种子），并在隔离 Worker 内接入无损 `levelCap` 缓存，大幅缩短耗时并保持胜出方案官方内核验证；批量推图勾选「隐藏已闪」时直接跳过已闪神兽不再计算。2026-12-25 v2.26.37：修复地下排班历史刷新丢失（移除冗余 `themeOptions` 并压缩浮点精度，体积降约 8 倍，预算 300K → 400K 且优先保留最新计算结果）；历史栏新增一键「清空全部」按钮清除所有玩法缓存（不影响游戏存档）。2026-12-25 v2.26.38：移除精简条冗余的「移顶 / 移底」按钮，默认避开手机刘海与顶部按钮栏（仍可自由拖动）。2026-12-25 v2.26.39：将「清空全部历史」移至表头工具栏（垃圾桶图标），释放历史栏区域，无当前玩法历史时自动隐藏下拉框。2026-12-25 v2.26.40：为口味预测（宝可方块）、闪光神兽备战、神兽/精英/章节、方块首领、世界首领与地下自选成员等所有宝可梦下拉框统一接入模糊搜索（支持中文/英文/编号/子序列与多关键词，渲染上限 80 条保证流畅）。2026-12-25 v2.26.41：新增「交换推荐（补图鉴）」标签页，按地区冲档缺口、单链最优进化净解锁数、稀有度额度与跨地区加分极简排序，自动剪枝被低阶祖先覆盖的进化型并支持一键带入试算。2026-12-25 v2.26.42：导航栏新增日常/周常未完成右上角数字角标（糖果工厂、方块首领、地下通道可领/剩余、世界首领、每周对战塔及战斗配队父级提示点）；糖果工厂与方块首领支持从 dayfile/RPC/游戏内存被动自动读取当日信息，无需切页点识别；糖果工厂移除目标层数上限，改为模拟至全队自然倒下并统计平均/中位/80% 区间与里程碑。2026-12-25 v2.26.43：「路闪接闪」升级为「路闪 / 团战」并新增纯只读「异色团战」预测（按 dayfile 种子确定性预测重抽必得地区、标注本体及进化链未闪/未解锁数与保底，未完成挂角标 `1`）；精简模式改为 `fit-content` 贴内容紧排 `路闪 · 地下 · 蛋`（换图/≤10次红字，可领/可孵绿字），保留果子与 Mega 石并适配 PC 略大字号；修复隐藏 `#results` 非空误藏 `#slimHud` 与误拉宽精简框的 CSS bug。2026-12-25 v2.26.44：修复异色团战图鉴解锁判断（误用 2 参调用 `pcTradeDexHas` 导致全标「未解锁」，并统一改为按永久 `s.dex` 与同物种全形态 `pcTradeBaseShinyGot` 判断拥有过的异色/普通图鉴，单链进化优先按未闪增量选优）。2026-12-25 v2.26.45：修复原版地下引擎沙盒（Underground.simulate）中好友借用宝可梦（FriendLend.mon）在新建状态未携带 fl.copies 时返回 null 导致借宠未参战、预测层数偏低约 100 层的 bug。游戏更新后可能不再适用。
+基础快照 app.95e43dca13.js，按 app.a67a76f50a.js 更新相关规则；2026-12-15 对照 v0.6.248（app.28dc9071b5.js）核对，2026-12-18 仅游戏城老虎机计数与派彩对照 app.a81aa0cb63.js。2026-12-19 交换状态、每日额度及市场行情按 v0.6.29（app.3e8639af06.js）核对。2026-12-21 战斗静态快照从现有 app.2c1dc664ea.js (v0.6.27) 的 Game.DEX.learnAll/Move API 全量导出；线上战斗按当前同源原版引擎动态同步与复测。2026-12-22 离线挂机预测对照 live app.34dfb8a4eb.js 核对 Adventure.offline / awayDice / Horde / ELITE.FREEZE_MS 规则并接入隔离原版引擎。2026-12-23 对照 v0.6.30（app.fc0cd17bac.js）同步电系免麻痹、超级大比鸟数值、对战塔 ABOVE:10 后备与僵局血量判定、未知图腾 28 字母图鉴、阿尔宙斯妖精/皮卡丘形态、好友借用宝可梦（FriendLend）本地兼容与地下掉落加成展示。2026-12-23 v2.26.23：参照 mega_query 以 document-start + unsafeWindow 被动观察好友借出列表（零额外请求、不存令牌/请求头），仅在即时战斗模式可选借用 1 只且严格隔离长线规划；合并神兽/精英为统一入口、顶部导航整理为 8 组并把各模块说明折叠到底部；地下 10 趟待刷新趟次增加六洞推荐与即时切换，地下奖励与在途卡片显示预计回来时间。2026-12-23 v2.26.24：修复 document-start 拆分作用域导致的读档异常（decode/pcHistoryHash/pcLiveRead 无法访问后置函数），仅将零依赖的好友被动观察器置于顶层，其余模块恢复统一作用域并延迟到 DOMContentLoaded 挂载。2026-12-23 v2.26.25：手机端「放大」改为真正 100vw×100dvh 满屏（去除圆角/边距/边框，禁止拖拽偏移），桌面端「放大」更宽更高；「挑战难度」7 档合并为单行（普通/捕获 + I–V + ★）；好友借用开关升级为卡片式拨动开关，全插件复选框统一自定义勾选与胶囊样式；优化二级导航对称网格、紧凑间距与「仅已解锁」位置。2026-12-23 v2.26.26：桌面端「放大」恢复合理浮窗尺寸（不再接近满屏），手机端「放大」保留圆角与自由拖拽并适配安全区；培育屋将「未来蛋 · 闪光预测」置顶为核心卡片并新增亲代/蛋位/果子变化实时联动；宝可方块改为以「目标减项（-什么）」为核心刷口味并配合彩色方块拉满正向 +20%；修复代欧奇希斯四形态集齐、极光船票与每周闪光形态轮换解锁逻辑。2026-12-23 v2.26.27：交换检测将「当前交换检测结果」置顶为核心卡片，闪光额度压缩为单行胶囊（常见/少见/稀有）；移除交换检测与游戏城中多余的「跟随游戏存档」勾选框并改为自动实时同步；每小时市场行情与空结算日志折叠为次要区块。2026-12-23 v2.26.28：精简模式隐藏存档栏与 Box/自动换人信息，新增实时路闪剩余次数、果子生效状态、是否需换图与当前刷取 Mega 石剩余次数（普通/异色分开显示）；地下通道规划与奖励布局极简化，突出晶洞/宝石、层数与返回时间，其余明细默认收起；修复交换检测闪光额度显示反转（改为已用/上限）；离线预测记住手动选择的模拟时长与停止策略；修复勾选「允许借用好友」后全 Box 培养对比 / 升阶建议 / 混合阶数推演将借用个体带入自有 Box 查表导致 `sp.stats` 报错。2026-12-24 v2.26.29：主按钮「计算当前阵容」置顶；合并「按现有宝石」与「按目标胜率」为单一折叠抽屉「打不过？看培养规划」，移除无用的 ★0 对照与重复的原队升阶按钮，保留「全员满星上限」折叠项；精简周二 Mega 提示框并将规则收起。2026-12-24 v2.26.30：大幅下调本机配队历史 localStorage 预算上限（2.1M → 300K，每类保留 10 条）并在加载时自动裁剪旧版超大历史缓存，路闪历史上限调至 30 条，避免移动端挤占 5MB 配额导致游戏静默存盘失败。2026-12-25 v2.26.36：地下十趟排班升级为「全量本地初筛 + 胜出方案多线程原版引擎复测」两阶段流水线（默认 3 组种子），并在隔离 Worker 内接入无损 `levelCap` 缓存，大幅缩短耗时并保持胜出方案官方内核验证；批量推图勾选「隐藏已闪」时直接跳过已闪神兽不再计算。2026-12-25 v2.26.37：修复地下排班历史刷新丢失（移除冗余 `themeOptions` 并压缩浮点精度，体积降约 8 倍，预算 300K → 400K 且优先保留最新计算结果）；历史栏新增一键「清空全部」按钮清除所有玩法缓存（不影响游戏存档）。2026-12-25 v2.26.38：移除精简条冗余的「移顶 / 移底」按钮，默认避开手机刘海与顶部按钮栏（仍可自由拖动）。2026-12-25 v2.26.39：将「清空全部历史」移至表头工具栏（垃圾桶图标），释放历史栏区域，无当前玩法历史时自动隐藏下拉框。2026-12-25 v2.26.40：为口味预测（宝可方块）、闪光神兽备战、神兽/精英/章节、方块首领、世界首领与地下自选成员等所有宝可梦下拉框统一接入模糊搜索（支持中文/英文/编号/子序列与多关键词，渲染上限 80 条保证流畅）。2026-12-25 v2.26.41：新增「交换推荐（补图鉴）」标签页，按地区冲档缺口、单链最优进化净解锁数、稀有度额度与跨地区加分极简排序，自动剪枝被低阶祖先覆盖的进化型并支持一键带入试算。2026-12-25 v2.26.42：导航栏新增日常/周常未完成右上角数字角标（糖果工厂、方块首领、地下通道可领/剩余、世界首领、每周对战塔及战斗配队父级提示点）；糖果工厂与方块首领支持从 dayfile/RPC/游戏内存被动自动读取当日信息，无需切页点识别；糖果工厂移除目标层数上限，改为模拟至全队自然倒下并统计平均/中位/80% 区间与里程碑。2026-12-25 v2.26.43：「路闪接闪」升级为「路闪 / 团战」并新增纯只读「异色团战」预测（按 dayfile 种子确定性预测重抽必得地区、标注本体及进化链未闪/未解锁数与保底，未完成挂角标 `1`）；精简模式改为 `fit-content` 贴内容紧排 `路闪 · 地下 · 蛋`（换图/≤10次红字，可领/可孵绿字），保留果子与 Mega 石并适配 PC 略大字号；修复隐藏 `#results` 非空误藏 `#slimHud` 与误拉宽精简框的 CSS bug。2026-12-25 v2.26.44：修复异色团战图鉴解锁判断（误用 2 参调用 `pcTradeDexHas` 导致全标「未解锁」，并统一改为按永久 `s.dex` 与同物种全形态 `pcTradeBaseShinyGot` 判断拥有过的异色/普通图鉴，单链进化优先按未闪增量选优）。2026-12-25 v2.26.45：修复原版地下引擎沙盒（Underground.simulate）中好友借用宝可梦（FriendLend.mon）在新建状态未携带 fl.copies 时返回 null 导致借宠未参战、预测层数偏低约 100 层的 bug。2026-12-25 v2.26.46：修复 SOLO 模式下刷新页面及 iOS 隔离环境下好友列表长期显示「未同步」的问题——新增只读读取游戏原生 sessionStorage（pokecatch-cloud-kept）快照，并按巴黎日自动持久化到本机缓存（pc-friend-loans-v1），同日内刷新页面与重开标签页均保持已同步状态。游戏更新后可能不再适用。
 MIT License
 Copyright (c) GrumpyOwl, mblicx (Chinese translation)
 Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -39,9 +39,15 @@ SOFTWARE.
 const online=location.hostname==='pokecatch-online.app';
 /* ---------- v2.26.23 被动观察好友借出精灵（零额外请求，仅限即时战斗） ---------- */
 const pcOffPredEarly=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
-const pcLoans={list:null,revision:0,seq:0,owner:null,receivedAt:0};
+const PC_LOANS_STORAGE='pc-friend-loans-v1',PC_CLOUD_KEPT_KEY='pokecatch-cloud-kept';
+const pcLoans={list:null,revision:0,seq:0,owner:null,receivedAt:0,day:null,source:null};
 let pcOnLoansUpdated=null;
 let pcObservedDayFile=null,pcObservedMegaWeek=null,pcObservedCandyDay=null,pcObservedBlocDay=null,pcOnDayFileUpdated=null;
+const pcLoansDayFmt=(()=>{try{return new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Paris',year:'numeric',month:'2-digit',day:'2-digit'})}catch{return null}})();
+function pcLoansDay(ts=Date.now()){
+ try{if(pcLoansDayFmt)return pcLoansDayFmt.format(ts)}catch{}
+ return new Date(ts).toISOString().slice(0,10);
+}
 function pcUnwrapRawSafe(raw){
  let s=raw;
  try{
@@ -52,8 +58,7 @@ function pcUnwrapRawSafe(raw){
  return s&&typeof s==='object'?s:null;
 }
 const pcTrainerKey=s=>(s?.trainer?.id!=null||s?.trainer?.since!=null)?JSON.stringify([s?.trainer?.id,s?.trainer?.since]):null;
-function pcAcceptFriends(rows,seq,owner){
- if(!Array.isArray(rows)||seq<pcLoans.seq)return;
+function pcNormalizeFriends(rows){
  const clean=[];
  for(const f of rows){
   if(f?.status!=='accepted'||!f.uid||!Array.isArray(f.lend))continue;
@@ -62,81 +67,145 @@ function pcAcceptFriends(rows,seq,owner){
   }));
   if(lend.length)clean.push({status:'accepted',uid:String(f.uid),name:String(f.name||'好友').split('#')[0].slice(0,45),since:f.since,pts:+f.pts||0,fpIn:Array.isArray(f.fpIn)?f.fpIn.slice(0,2):null,lend});
  }
- pcLoans.seq=seq;pcLoans.receivedAt=Date.now();
- if(pcLoans.owner===owner&&JSON.stringify(clean)===JSON.stringify(pcLoans.list))return;
- pcLoans.list=clean;pcLoans.owner=owner;pcLoans.revision++;
- try{pcOnLoansUpdated?.()}catch{}
+ return clean;
+}
+function pcSaveLoansCache(){
+ if(!online||pcOffPredEarly||!Array.isArray(pcLoans.list)||!pcLoans.day)return;
+ try{
+  localStorage.setItem(PC_LOANS_STORAGE,JSON.stringify({v:1,owner:pcLoans.owner||null,day:pcLoans.day,at:pcLoans.receivedAt||Date.now(),list:pcLoans.list}));
+ }catch{}
+}
+function pcLoadLoansCache(){
+ if(!online||pcOffPredEarly)return false;
+ try{
+  const raw=localStorage.getItem(PC_LOANS_STORAGE);if(!raw)return false;
+  const d=JSON.parse(raw),today=pcLoansDay();
+  if(d?.v!==1||!Array.isArray(d.list)||d.day!==today)return false;
+  const at=Number.isFinite(+d.at)&&+d.at>0?+d.at:0;
+  if(pcLoans.list!==null&&pcLoans.day===today&&at<=pcLoans.receivedAt)return false;
+  const clean=pcNormalizeFriends(d.list);
+  const changed=pcLoans.list===null||pcLoans.owner!==(d.owner||null)||pcLoans.day!==d.day||JSON.stringify(clean)!==JSON.stringify(pcLoans.list);
+  pcLoans.list=clean;pcLoans.owner=d.owner||null;pcLoans.day=d.day;pcLoans.receivedAt=at;pcLoans.source='cache';
+  if(changed)pcLoans.revision++;
+  return true;
+ }catch{return false}
+}
+function pcAcceptFriends(rows,seq,owner,receivedAt=Date.now(),source='fetch'){
+ if(!Array.isArray(rows))return;
+ if(source==='fetch'&&seq<pcLoans.seq)return;
+ const at=Number.isFinite(+receivedAt)&&+receivedAt>0?+receivedAt:Date.now();
+ const day=pcLoansDay(at),today=pcLoansDay();
+ if(day!==today)return;
+ if(source!=='fetch'&&pcLoans.list!==null&&pcLoans.day===day&&at<=pcLoans.receivedAt)return;
+ const clean=pcNormalizeFriends(rows);
+ pcLoans.seq=Math.max(pcLoans.seq,seq||0);pcLoans.receivedAt=Math.max(pcLoans.day===day?pcLoans.receivedAt:0,at);pcLoans.day=day;pcLoans.source=source;
+ const nextOwner=owner||pcLoans.owner||null;
+ const changed=pcLoans.list===null||pcLoans.owner!==nextOwner||JSON.stringify(clean)!==JSON.stringify(pcLoans.list);
+ pcLoans.list=clean;pcLoans.owner=nextOwner;
+ pcSaveLoansCache();
+ if(changed){pcLoans.revision++;try{pcOnLoansUpdated?.()}catch{}}
+}
+function pcSyncSessionFriends(fallbackOwner=null){
+ if(!online||pcOffPredEarly)return false;
+ try{
+  const raw=sessionStorage.getItem(PC_CLOUD_KEPT_KEY);if(!raw)return false;
+  const kept=JSON.parse(raw);
+  if(!Array.isArray(kept?.friends))return false;
+  const at=Number.isFinite(+kept.at)&&+kept.at>0?+kept.at:Date.now();
+  const today=pcLoansDay();
+  if(pcLoansDay(at)!==today)return false;
+  if(pcLoans.list!==null&&pcLoans.day===today&&at<=pcLoans.receivedAt)return false;
+  const owner=fallbackOwner||pcTrainerKey(pcUnwrapRawSafe(localStorage.getItem('gachamon-save-v1')));
+  pcAcceptFriends(kept.friends,pcLoans.seq,owner,at,'session');
+  return true;
+ }catch{return false}
 }
 function pcListenLoans(){
  if(!online||pcOffPredEarly)return;
- const pageWin=(typeof unsafeWindow!=='undefined'&&unsafeWindow)?unsafeWindow:window;
- if(!pageWin||pageWin.__pcLoansHooked)return;
- const original=pageWin.fetch;
- if(typeof original!=='function')return;
- pageWin.__pcLoansHooked=true;
+ pcLoadLoansCache();
+ pcSyncSessionFriends();
  let issued=0;
+ const hookFetch=win=>{
+  if(!win||win.__pcLoansHooked)return;
+  const original=win.fetch;
+  if(typeof original!=='function')return;
+  win.__pcLoansHooked=true;
+  try{
+   win.fetch=function(...args){
+    const request=Reflect.apply(original,this,args);
+    try{
+     const url=String(args[0]?.url||args[0]);
+     if(/^https:\/\/qglircqqrtgdvxawisoz\.supabase\.co\/storage\/v1\/object\/public\/day\/\d{4}-\d{2}-\d{2}\.json(?:\?|$)/.test(url)){
+      request.then(res=>{
+       if(!res?.ok)return;
+       return res.clone().json().then(d=>{
+        if(d&&d.v===1&&typeof d.day==='string'){pcObservedDayFile=d;try{pcOnDayFileUpdated?.()}catch{}}
+       });
+      }).catch(()=>{});
+      return request;
+     }
+     if(/^https:\/\/qglircqqrtgdvxawisoz\.supabase\.co\/rest\/v1\/rpc\/mega_week(?:\?|$)/.test(url)){
+      request.then(res=>{
+       if(!res?.ok)return;
+       return res.clone().json().then(d=>{
+        const row=Array.isArray(d)?d[0]:d;
+        if(row?.week&&+row?.boss){pcObservedMegaWeek={week:String(row.week),boss:+row.boss};try{pcOnDayFileUpdated?.()}catch{}}
+       });
+      }).catch(()=>{});
+      return request;
+     }
+     if(/^https:\/\/qglircqqrtgdvxawisoz\.supabase\.co\/rest\/v1\/rpc\/candy_day(?:\?|$)/.test(url)){
+      request.then(res=>{
+       if(!res?.ok)return;
+       return res.clone().json().then(d=>{
+        const row=Array.isArray(d)?d[0]:d;
+        if(row?.day&&row?.type){pcObservedCandyDay={day:String(row.day),type:String(row.type)};try{pcOnDayFileUpdated?.()}catch{}}
+       });
+      }).catch(()=>{});
+      return request;
+     }
+     if(/^https:\/\/qglircqqrtgdvxawisoz\.supabase\.co\/rest\/v1\/rpc\/bloc_day(?:\?|$)/.test(url)){
+      request.then(res=>{
+       if(!res?.ok)return;
+       return res.clone().json().then(d=>{
+        const row=Array.isArray(d)?d[0]:d;
+        if(row?.day&&+row?.boss&&row?.taste){pcObservedBlocDay={day:String(row.day),boss:+row.boss,taste:String(row.taste)};try{pcOnDayFileUpdated?.()}catch{}}
+       });
+      }).catch(()=>{});
+      return request;
+     }
+     if(!/^https:\/\/qglircqqrtgdvxawisoz\.supabase\.co\/rest\/v1\/rpc\/(?:friends_list|friend_request|friend_remove|friend_respond|friend_gift|friend_gift_open|cloud_load|cloud_sync(?:_p)?)(?:\?|$)/.test(url))return request;
+     const seq=++issued;
+     request.then(res=>{
+      if(!res?.ok)return;
+      return res.clone().json().then(data=>{
+       const rows=Array.isArray(data)?data:data?.flist??data?.friends??data?.list;
+       if(!Array.isArray(rows))return;
+       let owner=null;
+       try{
+        const s=data?.save?.trainer?data.save:pcUnwrapRawSafe(localStorage.getItem('gachamon-save-v1'));
+        owner=pcTrainerKey(s);
+       }catch{}
+       pcAcceptFriends(rows,seq,owner,Date.now(),'fetch');
+      });
+     }).catch(()=>{});
+    }catch{}
+    return request;
+   };
+  }catch{}
+ };
+ const pageWin=(typeof unsafeWindow!=='undefined'&&unsafeWindow)?unsafeWindow:window;
+ hookFetch(pageWin);
+ if(typeof window!=='undefined'&&window!==pageWin)hookFetch(window);
  try{
-  pageWin.fetch=function(...args){
-   const request=Reflect.apply(original,this,args);
-   try{
-    const url=String(args[0]?.url||args[0]);
-    if(/^https:\/\/qglircqqrtgdvxawisoz\.supabase\.co\/storage\/v1\/object\/public\/day\/\d{4}-\d{2}-\d{2}\.json(?:\?|$)/.test(url)){
-     request.then(res=>{
-      if(!res?.ok)return;
-      return res.clone().json().then(d=>{
-       if(d&&d.v===1&&typeof d.day==='string'){pcObservedDayFile=d;try{pcOnDayFileUpdated?.()}catch{}}
-      });
-     }).catch(()=>{});
-     return request;
-    }
-    if(/^https:\/\/qglircqqrtgdvxawisoz\.supabase\.co\/rest\/v1\/rpc\/mega_week(?:\?|$)/.test(url)){
-     request.then(res=>{
-      if(!res?.ok)return;
-      return res.clone().json().then(d=>{
-       const row=Array.isArray(d)?d[0]:d;
-       if(row?.week&&+row?.boss){pcObservedMegaWeek={week:String(row.week),boss:+row.boss};try{pcOnDayFileUpdated?.()}catch{}}
-      });
-     }).catch(()=>{});
-     return request;
-    }
-    if(/^https:\/\/qglircqqrtgdvxawisoz\.supabase\.co\/rest\/v1\/rpc\/candy_day(?:\?|$)/.test(url)){
-     request.then(res=>{
-      if(!res?.ok)return;
-      return res.clone().json().then(d=>{
-       const row=Array.isArray(d)?d[0]:d;
-       if(row?.day&&row?.type){pcObservedCandyDay={day:String(row.day),type:String(row.type)};try{pcOnDayFileUpdated?.()}catch{}}
-      });
-     }).catch(()=>{});
-     return request;
-    }
-    if(/^https:\/\/qglircqqrtgdvxawisoz\.supabase\.co\/rest\/v1\/rpc\/bloc_day(?:\?|$)/.test(url)){
-     request.then(res=>{
-      if(!res?.ok)return;
-      return res.clone().json().then(d=>{
-       const row=Array.isArray(d)?d[0]:d;
-       if(row?.day&&+row?.boss&&row?.taste){pcObservedBlocDay={day:String(row.day),boss:+row.boss,taste:String(row.taste)};try{pcOnDayFileUpdated?.()}catch{}}
-      });
-     }).catch(()=>{});
-     return request;
-    }
-    if(!/^https:\/\/qglircqqrtgdvxawisoz\.supabase\.co\/rest\/v1\/rpc\/(?:friends_list|friend_request|friend_remove|friend_respond|friend_gift|friend_gift_open|cloud_load|cloud_sync(?:_p)?)(?:\?|$)/.test(url))return request;
-    const seq=++issued;
-    request.then(res=>{
-     if(!res?.ok)return;
-     return res.clone().json().then(data=>{
-      const rows=Array.isArray(data)?data:data?.flist??data?.friends??data?.list;
-      if(!Array.isArray(rows))return;
-      let owner=null;
-      try{
-       const s=data?.save?.trainer?data.save:pcUnwrapRawSafe(localStorage.getItem('gachamon-save-v1'));
-       owner=pcTrainerKey(s);
-      }catch{}
-      pcAcceptFriends(rows,seq,owner);
-     });
-    }).catch(()=>{});
-   }catch{}
-   return request;
-  };
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)pcSyncSessionFriends()});
+  window.addEventListener('storage',e=>{
+   if(e.key===PC_LOANS_STORAGE){
+    const prev=pcLoans.revision;
+    pcLoadLoansCache();
+    if(pcLoans.revision!==prev)try{pcOnLoansUpdated?.()}catch{}
+   }
+  });
  }catch{}
 }
 pcListenLoans();
@@ -3502,8 +3571,12 @@ function pcMonRegion(id){
  return 'kalos';
 }
 function pcFriends(s){
- if(pcLoans.list&&!pcLoans.owner&&s?.trainerKey)pcLoans.owner=s.trainerKey;
- return (s?.trainerKey&&pcLoans.owner===s.trainerKey)?pcLoans.list:null;
+ const today=pcLoansDay();
+ if(pcLoans.day&&pcLoans.day!==today){pcLoans.list=null;pcLoans.day=null;pcLoans.receivedAt=0;pcLoans.owner=null;pcLoans.source=null;}
+ pcSyncSessionFriends(s?.trainerKey);
+ if(!pcLoans.list)pcLoadLoansCache();
+ if(pcLoans.list&&!pcLoans.owner&&s?.trainerKey){pcLoans.owner=s.trainerKey;pcSaveLoansCache();}
+ return (s?.trainerKey&&pcLoans.owner===s.trainerKey&&pcLoans.day===today)?pcLoans.list:null;
 }
 function pcFriendRoster(s,opts={}){
  const {targetReg=null,today=true,day=blocDay(),forUnder=false,low=1}=opts||{};
@@ -3534,12 +3607,12 @@ function pcFriendRoster(s,opts={}){
 function pcFriendHint(s,opts={},now=Date.now()){
  if(opts?.targetReg&&opts.targetReg!=='all'&&!pcRegionDone(s,opts.targetReg))return {level:'locked',count:0,text:'需先通关该地区联盟才可借用好友精灵'};
  const friends=pcFriends(s);
- if(!friends)return {level:'missing',count:0,text:'好友未同步 · 请到游戏「好友」页点「刷新」（5分钟冷却），当前仅用自有精灵。'};
+ if(!friends)return {level:'missing',count:0,text:'好友未同步 · 请到「好友」页点「刷新」，或切出游戏再切回后点顶部刷新图标（同日自动缓存）。'};
  const offers=pcFriendRoster(s,opts),at=pcLoans.receivedAt,age=Math.max(0,now-at);
  const d=new Date(at),clock=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
  const time=(d.toDateString()===new Date(now).toDateString()?'':(d.getMonth()+1)+'/'+d.getDate()+' ')+clock;
  const summary=offers.length?('可借 '+offers.length+' 只'+(opts.forUnder&&offers[0].fb?' · 物资最高 +'+Math.round(offers[0].fb*100)+'%':'')):'暂无符合条件的借用候选';
- if(age>=15*60000)return {level:'old',count:offers.length,text:'好友同步于 '+time+' · '+summary+'（超 15 分钟，建议到「好友」页点「刷新」）'};
+ if(age>=15*60000)return {level:'fresh',count:offers.length,text:'好友已同步 '+time+'（今日有效）· '+summary};
  return {level:'fresh',count:offers.length,text:'好友已同步 '+time+' · '+summary};
 }
 function pcFriendBadgeText(m,forUnder=false){
@@ -4194,9 +4267,9 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 #panel.slim #directStars{display:none!important}
 </style>
 <div id="copyNotice" role="status" aria-live="polite" hidden></div>
-<button id="open" hidden title="PokeCatch 工具箱 v2.26.45 · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具箱"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
+<button id="open" hidden title="PokeCatch 工具箱 v2.26.46 · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具箱"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
 <main id="panel">
-<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>工具箱</b><small id="caption">PokeCatch · 只读 v2.26.45</small></div><div class="tools"><button id="read" class="pc-hdr-icon" type="button" title="读取 / 刷新游戏存档" aria-label="读取或刷新游戏存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button id="copySave" class="pc-hdr-icon" type="button" title="复制完整存档 JSON" aria-label="复制完整存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><button id="clearHistory" class="pc-hdr-icon" type="button" hidden title="清空全部历史计算（不影响游戏存档）" aria-label="清空全部历史计算"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 11v6M14 11v6"/></svg></button><button id="mini" hidden title="精简悬浮监控（路闪 / 果子 / Mega 石）">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
+<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>工具箱</b><small id="caption">PokeCatch · 只读 v2.26.46</small></div><div class="tools"><button id="read" class="pc-hdr-icon" type="button" title="读取 / 刷新游戏存档" aria-label="读取或刷新游戏存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button id="copySave" class="pc-hdr-icon" type="button" title="复制完整存档 JSON" aria-label="复制完整存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><button id="clearHistory" class="pc-hdr-icon" type="button" hidden title="清空全部历史计算（不影响游戏存档）" aria-label="清空全部历史计算"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 11v6M14 11v6"/></svg></button><button id="mini" hidden title="精简悬浮监控（路闪 / 果子 / Mega 石）">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
 <div id="slimBar" aria-live="polite"></div>
 <div id="slimHud" aria-live="polite"></div>
 <aside>
@@ -5583,7 +5656,7 @@ function game(){
 }
 function showPlanner(){
  mount();if(!$('panel').hidden)return;
- ui.show();pcResumeLivePoll?.();renderRaidTimes();if(!save)game();else if(online&&source==='游戏存档'&&!busy&&!starJob&&!$('battleWorkspace').hidden&&['catch','elite'].includes(mode))game();else if(pcVisible('wf-workspace'))mergedWild.refresh(true);else if(pcVisible('mf-workspace'))mergedFarm.show();else if(['casino','offline'].includes(pcToolState.tab)&&pcVisible('toolBody'))pcToolRefresh()
+ ui.show();pcResumeLivePoll?.();renderRaidTimes();if(!save)game();else if(online&&source==='游戏存档'&&!busy&&!starJob&&!$('battleWorkspace').hidden&&['catch','elite'].includes(mode))game();else if(save&&!$('battleWorkspace').hidden&&mode==='under')refreshUnder();else if(pcVisible('wf-workspace'))mergedWild.refresh(true);else if(pcVisible('mf-workspace'))mergedFarm.show();else if(['casino','offline'].includes(pcToolState.tab)&&pcVisible('toolBody'))pcToolRefresh()
 }
 // BEGIN MIT: clipboard integration, v2.26.6
 /*
@@ -7140,7 +7213,7 @@ function createPanelTools(){
  if(clearHistoryBtn)clearHistoryBtn.onclick=clearAllHistory;
  $('resetPos').hidden=!online;
  if(online){
-  $('caption').textContent='拖动标题栏移位 · 只读 v2.26.45';
+  $('caption').textContent='拖动标题栏移位 · 只读 v2.26.46';
   grip.title='拖动移动面板，双击标题栏复位';
   grip.ondblclick=ev=>{if(!ev.target.closest('button'))reset()};
   $('resetPos').onclick=reset;
