@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.26.41
+// @version      2.26.42
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/六洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -13,7 +13,7 @@
 /*
 以下 MIT 声明适用于队伍优化器的相关代码。完整自用版中的游戏数据及其他第三方内容不在此声明范围内。
 存档筛选、异色图鉴、口味计算及汉化名参考或改编自 Poke'Catch 队伍优化器 1.20.4-zh2。
-基础快照 app.95e43dca13.js，按 app.a67a76f50a.js 更新相关规则；2026-12-15 对照 v0.6.248（app.28dc9071b5.js）核对，2026-12-18 仅游戏城老虎机计数与派彩对照 app.a81aa0cb63.js。2026-12-19 交换状态、每日额度及市场行情按 v0.6.29（app.3e8639af06.js）核对。2026-12-21 战斗静态快照从现有 app.2c1dc664ea.js (v0.6.27) 的 Game.DEX.learnAll/Move API 全量导出；线上战斗按当前同源原版引擎动态同步与复测。2026-12-22 离线挂机预测对照 live app.34dfb8a4eb.js 核对 Adventure.offline / awayDice / Horde / ELITE.FREEZE_MS 规则并接入隔离原版引擎。2026-12-23 对照 v0.6.30（app.fc0cd17bac.js）同步电系免麻痹、超级大比鸟数值、对战塔 ABOVE:10 后备与僵局血量判定、未知图腾 28 字母图鉴、阿尔宙斯妖精/皮卡丘形态、好友借用宝可梦（FriendLend）本地兼容与地下掉落加成展示。2026-12-23 v2.26.23：参照 mega_query 以 document-start + unsafeWindow 被动观察好友借出列表（零额外请求、不存令牌/请求头），仅在即时战斗模式可选借用 1 只且严格隔离长线规划；合并神兽/精英为统一入口、顶部导航整理为 8 组并把各模块说明折叠到底部；地下 10 趟待刷新趟次增加六洞推荐与即时切换，地下奖励与在途卡片显示预计回来时间。2026-12-23 v2.26.24：修复 document-start 拆分作用域导致的读档异常（decode/pcHistoryHash/pcLiveRead 无法访问后置函数），仅将零依赖的好友被动观察器置于顶层，其余模块恢复统一作用域并延迟到 DOMContentLoaded 挂载。2026-12-23 v2.26.25：手机端「放大」改为真正 100vw×100dvh 满屏（去除圆角/边距/边框，禁止拖拽偏移），桌面端「放大」更宽更高；「挑战难度」7 档合并为单行（普通/捕获 + I–V + ★）；好友借用开关升级为卡片式拨动开关，全插件复选框统一自定义勾选与胶囊样式；优化二级导航对称网格、紧凑间距与「仅已解锁」位置。2026-12-23 v2.26.26：桌面端「放大」恢复合理浮窗尺寸（不再接近满屏），手机端「放大」保留圆角与自由拖拽并适配安全区；培育屋将「未来蛋 · 闪光预测」置顶为核心卡片并新增亲代/蛋位/果子变化实时联动；宝可方块改为以「目标减项（-什么）」为核心刷口味并配合彩色方块拉满正向 +20%；修复代欧奇希斯四形态集齐、极光船票与每周闪光形态轮换解锁逻辑。2026-12-23 v2.26.27：交换检测将「当前交换检测结果」置顶为核心卡片，闪光额度压缩为单行胶囊（常见/少见/稀有）；移除交换检测与游戏城中多余的「跟随游戏存档」勾选框并改为自动实时同步；每小时市场行情与空结算日志折叠为次要区块。2026-12-23 v2.26.28：精简模式隐藏存档栏与 Box/自动换人信息，新增实时路闪剩余次数、果子生效状态、是否需换图与当前刷取 Mega 石剩余次数（普通/异色分开显示）；地下通道规划与奖励布局极简化，突出晶洞/宝石、层数与返回时间，其余明细默认收起；修复交换检测闪光额度显示反转（改为已用/上限）；离线预测记住手动选择的模拟时长与停止策略；修复勾选「允许借用好友」后全 Box 培养对比 / 升阶建议 / 混合阶数推演将借用个体带入自有 Box 查表导致 `sp.stats` 报错。2026-12-24 v2.26.29：主按钮「计算当前阵容」置顶；合并「按现有宝石」与「按目标胜率」为单一折叠抽屉「打不过？看培养规划」，移除无用的 ★0 对照与重复的原队升阶按钮，保留「全员满星上限」折叠项；精简周二 Mega 提示框并将规则收起。2026-12-24 v2.26.30：大幅下调本机配队历史 localStorage 预算上限（2.1M → 300K，每类保留 10 条）并在加载时自动裁剪旧版超大历史缓存，路闪历史上限调至 30 条，避免移动端挤占 5MB 配额导致游戏静默存盘失败。2026-12-25 v2.26.36：地下十趟排班升级为「全量本地初筛 + 胜出方案多线程原版引擎复测」两阶段流水线（默认 3 组种子），并在隔离 Worker 内接入无损 `levelCap` 缓存，大幅缩短耗时并保持胜出方案官方内核验证；批量推图勾选「隐藏已闪」时直接跳过已闪神兽不再计算。2026-12-25 v2.26.37：修复地下排班历史刷新丢失（移除冗余 `themeOptions` 并压缩浮点精度，体积降约 8 倍，预算 300K → 400K 且优先保留最新计算结果）；历史栏新增一键「清空全部」按钮清除所有玩法缓存（不影响游戏存档）。2026-12-25 v2.26.38：移除精简条冗余的「移顶 / 移底」按钮，默认避开手机刘海与顶部按钮栏（仍可自由拖动）。2026-12-25 v2.26.39：将「清空全部历史」移至表头工具栏（垃圾桶图标），释放历史栏区域，无当前玩法历史时自动隐藏下拉框。2026-12-25 v2.26.40：为口味预测（宝可方块）、闪光神兽备战、神兽/精英/章节、方块首领、世界首领与地下自选成员等所有宝可梦下拉框统一接入模糊搜索（支持中文/英文/编号/子序列与多关键词，渲染上限 80 条保证流畅）。2026-12-25 v2.26.41：新增「交换推荐（补图鉴）」标签页，按地区冲档缺口、单链最优进化净解锁数、稀有度额度与跨地区加分极简排序，自动剪枝被低阶祖先覆盖的进化型并支持一键带入试算。游戏更新后可能不再适用。
+基础快照 app.95e43dca13.js，按 app.a67a76f50a.js 更新相关规则；2026-12-15 对照 v0.6.248（app.28dc9071b5.js）核对，2026-12-18 仅游戏城老虎机计数与派彩对照 app.a81aa0cb63.js。2026-12-19 交换状态、每日额度及市场行情按 v0.6.29（app.3e8639af06.js）核对。2026-12-21 战斗静态快照从现有 app.2c1dc664ea.js (v0.6.27) 的 Game.DEX.learnAll/Move API 全量导出；线上战斗按当前同源原版引擎动态同步与复测。2026-12-22 离线挂机预测对照 live app.34dfb8a4eb.js 核对 Adventure.offline / awayDice / Horde / ELITE.FREEZE_MS 规则并接入隔离原版引擎。2026-12-23 对照 v0.6.30（app.fc0cd17bac.js）同步电系免麻痹、超级大比鸟数值、对战塔 ABOVE:10 后备与僵局血量判定、未知图腾 28 字母图鉴、阿尔宙斯妖精/皮卡丘形态、好友借用宝可梦（FriendLend）本地兼容与地下掉落加成展示。2026-12-23 v2.26.23：参照 mega_query 以 document-start + unsafeWindow 被动观察好友借出列表（零额外请求、不存令牌/请求头），仅在即时战斗模式可选借用 1 只且严格隔离长线规划；合并神兽/精英为统一入口、顶部导航整理为 8 组并把各模块说明折叠到底部；地下 10 趟待刷新趟次增加六洞推荐与即时切换，地下奖励与在途卡片显示预计回来时间。2026-12-23 v2.26.24：修复 document-start 拆分作用域导致的读档异常（decode/pcHistoryHash/pcLiveRead 无法访问后置函数），仅将零依赖的好友被动观察器置于顶层，其余模块恢复统一作用域并延迟到 DOMContentLoaded 挂载。2026-12-23 v2.26.25：手机端「放大」改为真正 100vw×100dvh 满屏（去除圆角/边距/边框，禁止拖拽偏移），桌面端「放大」更宽更高；「挑战难度」7 档合并为单行（普通/捕获 + I–V + ★）；好友借用开关升级为卡片式拨动开关，全插件复选框统一自定义勾选与胶囊样式；优化二级导航对称网格、紧凑间距与「仅已解锁」位置。2026-12-23 v2.26.26：桌面端「放大」恢复合理浮窗尺寸（不再接近满屏），手机端「放大」保留圆角与自由拖拽并适配安全区；培育屋将「未来蛋 · 闪光预测」置顶为核心卡片并新增亲代/蛋位/果子变化实时联动；宝可方块改为以「目标减项（-什么）」为核心刷口味并配合彩色方块拉满正向 +20%；修复代欧奇希斯四形态集齐、极光船票与每周闪光形态轮换解锁逻辑。2026-12-23 v2.26.27：交换检测将「当前交换检测结果」置顶为核心卡片，闪光额度压缩为单行胶囊（常见/少见/稀有）；移除交换检测与游戏城中多余的「跟随游戏存档」勾选框并改为自动实时同步；每小时市场行情与空结算日志折叠为次要区块。2026-12-23 v2.26.28：精简模式隐藏存档栏与 Box/自动换人信息，新增实时路闪剩余次数、果子生效状态、是否需换图与当前刷取 Mega 石剩余次数（普通/异色分开显示）；地下通道规划与奖励布局极简化，突出晶洞/宝石、层数与返回时间，其余明细默认收起；修复交换检测闪光额度显示反转（改为已用/上限）；离线预测记住手动选择的模拟时长与停止策略；修复勾选「允许借用好友」后全 Box 培养对比 / 升阶建议 / 混合阶数推演将借用个体带入自有 Box 查表导致 `sp.stats` 报错。2026-12-24 v2.26.29：主按钮「计算当前阵容」置顶；合并「按现有宝石」与「按目标胜率」为单一折叠抽屉「打不过？看培养规划」，移除无用的 ★0 对照与重复的原队升阶按钮，保留「全员满星上限」折叠项；精简周二 Mega 提示框并将规则收起。2026-12-24 v2.26.30：大幅下调本机配队历史 localStorage 预算上限（2.1M → 300K，每类保留 10 条）并在加载时自动裁剪旧版超大历史缓存，路闪历史上限调至 30 条，避免移动端挤占 5MB 配额导致游戏静默存盘失败。2026-12-25 v2.26.36：地下十趟排班升级为「全量本地初筛 + 胜出方案多线程原版引擎复测」两阶段流水线（默认 3 组种子），并在隔离 Worker 内接入无损 `levelCap` 缓存，大幅缩短耗时并保持胜出方案官方内核验证；批量推图勾选「隐藏已闪」时直接跳过已闪神兽不再计算。2026-12-25 v2.26.37：修复地下排班历史刷新丢失（移除冗余 `themeOptions` 并压缩浮点精度，体积降约 8 倍，预算 300K → 400K 且优先保留最新计算结果）；历史栏新增一键「清空全部」按钮清除所有玩法缓存（不影响游戏存档）。2026-12-25 v2.26.38：移除精简条冗余的「移顶 / 移底」按钮，默认避开手机刘海与顶部按钮栏（仍可自由拖动）。2026-12-25 v2.26.39：将「清空全部历史」移至表头工具栏（垃圾桶图标），释放历史栏区域，无当前玩法历史时自动隐藏下拉框。2026-12-25 v2.26.40：为口味预测（宝可方块）、闪光神兽备战、神兽/精英/章节、方块首领、世界首领与地下自选成员等所有宝可梦下拉框统一接入模糊搜索（支持中文/英文/编号/子序列与多关键词，渲染上限 80 条保证流畅）。2026-12-25 v2.26.41：新增「交换推荐（补图鉴）」标签页，按地区冲档缺口、单链最优进化净解锁数、稀有度额度与跨地区加分极简排序，自动剪枝被低阶祖先覆盖的进化型并支持一键带入试算。2026-12-25 v2.26.42：导航栏新增日常/周常未完成右上角数字角标（糖果工厂、方块首领、地下通道可领/剩余、世界首领、每周对战塔及战斗配队父级提示点）；糖果工厂与方块首领支持从 dayfile/RPC/游戏内存被动自动读取当日信息，无需切页点识别；糖果工厂移除目标层数上限，改为模拟至全队自然倒下并统计平均/中位/80% 区间与里程碑。游戏更新后可能不再适用。
 MIT License
 Copyright (c) GrumpyOwl, mblicx (Chinese translation)
 Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -41,7 +41,7 @@ const online=location.hostname==='pokecatch-online.app';
 const pcOffPredEarly=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
 const pcLoans={list:null,revision:0,seq:0,owner:null,receivedAt:0};
 let pcOnLoansUpdated=null;
-let pcObservedDayFile=null,pcObservedMegaWeek=null,pcOnDayFileUpdated=null;
+let pcObservedDayFile=null,pcObservedMegaWeek=null,pcObservedCandyDay=null,pcObservedBlocDay=null,pcOnDayFileUpdated=null;
 function pcUnwrapRawSafe(raw){
  let s=raw;
  try{
@@ -95,6 +95,26 @@ function pcListenLoans(){
       return res.clone().json().then(d=>{
        const row=Array.isArray(d)?d[0]:d;
        if(row?.week&&+row?.boss){pcObservedMegaWeek={week:String(row.week),boss:+row.boss};try{pcOnDayFileUpdated?.()}catch{}}
+      });
+     }).catch(()=>{});
+     return request;
+    }
+    if(/^https:\/\/qglircqqrtgdvxawisoz\.supabase\.co\/rest\/v1\/rpc\/candy_day(?:\?|$)/.test(url)){
+     request.then(res=>{
+      if(!res?.ok)return;
+      return res.clone().json().then(d=>{
+       const row=Array.isArray(d)?d[0]:d;
+       if(row?.day&&row?.type){pcObservedCandyDay={day:String(row.day),type:String(row.type)};try{pcOnDayFileUpdated?.()}catch{}}
+      });
+     }).catch(()=>{});
+     return request;
+    }
+    if(/^https:\/\/qglircqqrtgdvxawisoz\.supabase\.co\/rest\/v1\/rpc\/bloc_day(?:\?|$)/.test(url)){
+     request.then(res=>{
+      if(!res?.ok)return;
+      return res.clone().json().then(d=>{
+       const row=Array.isArray(d)?d[0]:d;
+       if(row?.day&&+row?.boss&&row?.taste){pcObservedBlocDay={day:String(row.day),boss:+row.boss,taste:String(row.taste)};try{pcOnDayFileUpdated?.()}catch{}}
       });
      }).catch(()=>{});
      return request;
@@ -1110,7 +1130,7 @@ function towerSave(s,mons){
    if(!v)return [];
    return [{...v,hp:m.hp,status:m.status,bit:m.bit,lost:m.lost,sleep:m.sleep,forms:m.forms}]
   })}:null;
- return {all,run,best:{week:s.tower?.best?.week,floor:Math.max(0,+s.tower?.best?.floor||0)}}
+ return {all,run,top:Math.max(0,+s.tower?.top||0),best:{week:s.tower?.best?.week,floor:Math.max(0,+s.tower?.best?.floor||0)}}
 }
 function towerRng(str){
  let n=2166136261;
@@ -1367,13 +1387,17 @@ function candySeconds(steps,speed){
 }
 function* candySearch(s,opt){
  if(!opt.day||!towerTypes.includes(opt.type))throw Error('糖果工厂需要选择当日属性和日期。');
- if(!Number.isInteger(opt.end)||opt.end<5||opt.end>200)throw Error('糖果工厂目标楼层须在 5～200 之间。');
+ const maxFloor=300;
  const {unit,member,duel,legal,efficiency,profile,reseed}=engine(s,{mode:'tower',night:opt.night,unban:opt.unban});
  const ids=candyPool(opt.type,s.candy.region);
- const floors=Array.from({length:opt.end},(_,i)=>{
-  const f=candyFloor(opt.day,i+1,ids);
-  return {...f,type:'trainer',minLevel:1,scale:1,power:data.battleRules.trainer,group:f.ids.map(id=>unit({id,level:f.level,rank:f.rank,statMult:f.statMult},true))}
- });
+ const floorCache=[];
+ const floorAt=n=>{
+  if(!floorCache[n]){
+   const f=candyFloor(opt.day,n,ids);
+   floorCache[n]={...f,type:'trainer',minLevel:1,scale:1,power:data.battleRules.trainer,group:f.ids.map(id=>unit({id,level:f.level,rank:f.rank,statMult:f.statMult},true))};
+  }
+  return floorCache[n];
+ };
  const mons=s.mons.filter(m=>m.id!==132&&(!s.link||m.reg!==s.link)).map(m=>unit({...m,statMult:1}));
  const saved=(s.eventTeams.candy||[]).map(id=>mons.find(v=>v.uid===id)).filter(Boolean);
  const opponents=ids.map(id=>member(unit({id,level:100},true)));
@@ -1422,31 +1446,37 @@ function* candySearch(s,opt){
  function* batch(list,N,offset,span,label,seed){
   const results=[];let done=0;
   for(const team of list){
-   const passed=Array(opt.end+1).fill(0),stops=Array(opt.end+1).fill(0);
-   const cumulative=Array(opt.end+1).fill(0),durations=[];
-   let sum=0,candies=0,turns=0;
+   const passed=[],stops=[],cumulative=[],durations=[],reached=[];
+   let sum=0,candies=0,turns=0,topFloor=0;
    const speed=opt.speed||s.candy.speed;
    for(let i=0;i<N;i++){
     reseed(Math.imul(i+1,0x9e3779b1)^seed);
     let party=team.map(v=>member(v)),last=0,steps=0;
-    for(const f of floors){
-     if(f.floor%5===0){party=team.map(v=>member(v));steps++}
+    for(let n=1;n<=maxFloor;n++){
+     const f=floorAt(n);
+     if(n%5===0){party=team.map(v=>member(v));steps++}
      else{
       const r=duel(party,f);turns+=r.turn;steps+=r.steps;
-      if(!r.win){stops[f.floor]++;break}
+      if(!r.win){stops[n]=(stops[n]||0)+1;break}
      }
-     last=f.floor;passed[last]++;cumulative[last]+=candySeconds(steps,speed)
+     last=n;passed[n]=(passed[n]||0)+1;cumulative[n]=(cumulative[n]||0)+candySeconds(steps,speed)
     }
+    if(last>topFloor)topFloor=last;
+    reached.push(last);
     durations.push(candySeconds(steps,speed));
     sum+=last;candies+=rareCandyCount(last);done++;
     if(i%3===0||i===N-1)yield {percent:Math.floor(offset+span*done/(N*list.length)),label}
    }
    durations.sort((a,b)=>a-b);
-   const elapsed=cumulative.map((n,i)=>passed[i]?n/passed[i]:null);
-   results.push({team,N,passed,stops,mean:sum/N,rare:candies/N,turns:turns/N,wins:passed[opt.end],speed,elapsed,
+   reached.sort((a,b)=>a-b);
+   const elapsed=Array(topFloor+1).fill(null);
+   for(let i=1;i<=topFloor;i++)if(passed[i])elapsed[i]=cumulative[i]/passed[i];
+   const median=reached[Math.floor((N-1)/2)]||0;
+   const floorLo=reached[Math.floor(.1*(N-1))]||0,floorHi=reached[Math.floor(.9*(N-1))]||0;
+   results.push({team,N,passed,stops,mean:sum/N,median,floorLo,floorHi,maxFloor:topFloor,rare:candies/N,turns:turns/N,speed,elapsed,
     duration:durations.reduce((a,b)=>a+b,0)/N,lo:durations[Math.floor(.1*(N-1))],hi:durations[Math.floor(.9*(N-1))]})
   }
-  return results.sort((x,y)=>y.wins-x.wins||y.mean-x.mean||y.rare-x.rare||x.turns-y.turns)
+  return results.sort((x,y)=>y.mean-x.mean||y.rare-x.rare||y.median-x.median||x.turns-y.turns)
  }
  const first=yield* batch([...teams.values()],4,0,20,'糖果工厂 · 初筛 '+teams.size+' 队',594247);
  const second=yield* batch(first.slice(0,9).map(x=>x.team),20,20,25,'复筛 · 每五层补给',168203);
@@ -1455,7 +1485,7 @@ function* candySearch(s,opt){
  if(original&&!finalists.some(t=>key(t)===key(saved)))finalists.push(saved);
  const result=yield* batch(finalists,opt.samples,45,55,'糖果工厂 · 独立复测',174201);
  const best=result.find(x=>x.team.length===6&&x.team.every(v=>v.level>=opt.low));
- return {best,original:original?result.find(x=>key(x.team)===key(saved)):null,teams:teams.size,floors}
+ return {best,original:original?result.find(x=>key(x.team)===key(saved)):null,teams:teams.size,floors:floorCache.filter(Boolean),unlimited:true}
 }
 
 // A private simulation realm: no real document, network or storage, no game UI boot.
@@ -3844,10 +3874,21 @@ nav [data-mode=under]{grid-column:1/-1}nav [data-mode=under]:not([aria-pressed=t
 
 /* v2.22: compact workspace hierarchy and consistent cards */
 #workspaceChrome{background:#fff}
-#workspaceNav{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;padding:7px 10px;background:#edf3f2}
-#workspaceNav button{padding:7px 4px;border-radius:8px;font-size:12px;}
-#workspaceSub{padding:5px 10px;gap:5px;min-height:0}
-#workspaceSub button{border-radius:7px;padding:4px 8px;font-size:12px;}
+#workspaceNav{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;padding:9px 10px 7px;background:#edf3f2;overflow:visible}
+#workspaceNav button{position:relative;overflow:visible;padding:7px 4px;border-radius:8px;font-size:12px;--pc-ring:#edf3f2}
+#workspaceNav button[aria-pressed=true]{--pc-ring:#006c62}
+#workspaceSub{padding:8px 10px 6px;gap:5px;min-height:0;overflow:visible}
+#workspaceSub button{position:relative;overflow:visible;border-radius:7px;padding:4px 8px;font-size:12px;--pc-ring:#fff}
+#workspaceSub button[aria-pressed=true]{--pc-ring:#e3f1ed}
+.pc-nav-badge{position:absolute;top:-5px;right:-3px;min-width:16px;height:16px;padding:0 4px;border-radius:999px;font-size:10.5px;font-weight:700;line-height:16px;text-align:center;font-variant-numeric:tabular-nums;pointer-events:none;z-index:2;box-shadow:0 0 0 1.5px var(--pc-ring,#edf3f2)}
+.pc-nav-badge.amber{background:#d97706;color:#fff}
+.pc-nav-badge.emerald{background:#059669;color:#fff}
+.pc-nav-badge.muted{background:#64748b;color:#fff}
+.pc-nav-dot{position:absolute;top:3px;right:3px;width:7px;height:7px;border-radius:999px;pointer-events:none;z-index:2;box-shadow:0 0 0 1.5px var(--pc-ring,#edf3f2)}
+.pc-nav-dot.amber{background:#f59e0b}
+.pc-nav-dot.gold{background:#fbbf24}
+.pc-nav-dot.emerald{background:#10b981}
+.pc-nav-dot.muted{background:#94a3b8}
 #workspaceTitle{padding:6px 14px 2px}
 #panel>aside{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;padding:6px 12px;background:#f8faf9}
 #panel>aside #source{flex:1 1 220px;margin:0;text-align:right;min-width:0}
@@ -3999,9 +4040,9 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
  #panel.float:not(.wide){width:calc(100vw - 12px);max-width:calc(100vw - 12px);right:6px;top:6px;max-height:74dvh;border-radius:14px}
  #panel.float.wide{width:calc(100vw - 8px);max-width:calc(100vw - 8px);max-height:calc(100dvh - 10px - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));right:4px;top:calc(4px + env(safe-area-inset-top,0px));border-radius:14px}
  #panel.float #grip{padding:7px 10px;gap:6px}
- #panel.float #workspaceNav{grid-template-columns:repeat(4,minmax(0,1fr));padding:5px 7px;gap:3px}
+ #panel.float #workspaceNav{grid-template-columns:repeat(4,minmax(0,1fr));padding:8px 7px 6px;gap:4px 3px}
  #panel.float #workspaceNav button{padding:5px 2px;font-size:12px}
- #panel.float #workspaceSub{padding:4px 7px;gap:3px}
+ #panel.float #workspaceSub{padding:8px 7px 5px;gap:4px 3px}
  #panel.float #workspaceSub[data-count="8"],#panel.float #workspaceSub[data-count="4"]{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}
  #panel.float #workspaceSub[data-count="3"]{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}
  #panel.float #workspaceSub[data-count="2"]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}
@@ -4111,7 +4152,7 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 <div id="copyNotice" role="status" aria-live="polite" hidden></div>
 <button id="open" hidden title="PokeCatch 工具箱 v2.26.41 · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具箱"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
 <main id="panel">
-<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>工具箱</b><small id="caption">PokeCatch · 只读 v2.26.41</small></div><div class="tools"><button id="read" class="pc-hdr-icon" type="button" title="读取 / 刷新游戏存档" aria-label="读取或刷新游戏存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button id="copySave" class="pc-hdr-icon" type="button" title="复制完整存档 JSON" aria-label="复制完整存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><button id="clearHistory" class="pc-hdr-icon" type="button" hidden title="清空全部历史计算（不影响游戏存档）" aria-label="清空全部历史计算"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 11v6M14 11v6"/></svg></button><button id="mini" hidden title="精简悬浮监控（路闪 / 果子 / Mega 石）">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
+<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>工具箱</b><small id="caption">PokeCatch · 只读 v2.26.42</small></div><div class="tools"><button id="read" class="pc-hdr-icon" type="button" title="读取 / 刷新游戏存档" aria-label="读取或刷新游戏存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button id="copySave" class="pc-hdr-icon" type="button" title="复制完整存档 JSON" aria-label="复制完整存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><button id="clearHistory" class="pc-hdr-icon" type="button" hidden title="清空全部历史计算（不影响游戏存档）" aria-label="清空全部历史计算"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 11v6M14 11v6"/></svg></button><button id="mini" hidden title="精简悬浮监控（路闪 / 果子 / Mega 石）">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
 <div id="slimBar" aria-live="polite"></div>
 <div id="slimHud" aria-live="polite"></div>
 <aside>
@@ -4203,15 +4244,14 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 </div>
 
 <div id="candySettings" hidden>
-<div class="row"><button id="scanCandy">识别当前页面</button><button id="lastCandy">使用上次记录</button></div>
+<div class="row"><button id="scanCandy">自动读取今日</button><button id="lastCandy">使用上次记录</button></div>
 <div class="grid">
 <label>当日属性<select id="cType"><option value="">请选择属性</option></select></label>
 <label>挑战日期（巴黎时间）<input id="cDate" type="date"></label>
-<label>目标楼层（5～200）<input type="number" id="cEnd" min="5" max="200" value="80"></label>
 <label>每队最终复测<select id="cSamples"><option>100</option><option selected>300</option><option>1000</option></select></label>
 <label>成员等级<select id="cLow"><option value="100" selected>仅 100 级</option><option value="1">拥有</option></select></label>
 <label>游戏时段<select id="cTime"><option value="day">白天</option><option value="night">夜间</option></select></label>
-<label style="grid-column:1/-1">耗时预测速度<select id="cSpeed"><option value="save">沿用存档</option><option value="1">1× 档</option><option value="3">3× 档</option></select></label>
+<label>耗时预测速度<select id="cSpeed"><option value="save">沿用存档</option><option value="1">1× 档</option><option value="3">3× 档</option></select></label>
 </div>
 <label class="pc-chk-pill"><input type="checkbox" id="cFree">模拟解除禁招</label>
 <div class="tinfo" id="cInfo"></div>
@@ -4230,7 +4270,7 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 <div id="foes" class="tinfo"></div></details>
 </div>
 <div id="blocSettings" hidden>
-<div class="row"><button id="scanBloc">识别当前页面</button><button id="lastBloc">使用上次记录</button></div>
+<div class="row"><button id="scanBloc">自动读取今日</button><button id="lastBloc">使用上次记录</button></div>
 <div class="grid">
 <label>首领<select id="blocId"><option value="">选择首领</option></select></label>
 <label>口味加成<select id="taste"><option value="">选择口味</option></select></label>
@@ -5486,9 +5526,11 @@ function loadSave(raw,name){
  ui.readSave(save,name);renderStones();renderRaidTimes(Date.now(),true);if($('toolbox')&&!$('toolbox').hidden)pcToolScheduleRefresh();
  if(['raid','elite','catch'].includes(mode)&&+val('target')===id&&stageChanged(id))$('tier').value=String(nextStage(id)??6);
  if(mode==='catch'&&+val('target')===id&&stoneChanged(id))$('shiny').checked=!!ordinary(id).shiny||save.gemFound.includes(id);
+ if(mode==='candy'&&!candyManualPick&&!val('cType'))scanFactory();
+ if(mode==='bloc'&&!blocManualPick&&(!val('blocId')||!val('taste')))scanBoss();
  $('paste').value='';$('pasteBox').hidden=true;
  if(mode==='tower'&&!sameSource&&save.tower.run?.week===val('week'))$('start').value='resume';
- update();return true
+ update();pcSyncNavBadges();return true
 }
 function game(){
  readSeq++;
@@ -5768,26 +5810,68 @@ $('run').onclick=()=>{
 for(const id of Object.keys(blocMoves))addOption($('blocId'),data.species[id].zh,id);
 for(const [kind,name]of Object.entries(blocTaste))addOption($('taste'),name,kind);
 $('blocDate').value=blocDay();$('towerTime').value=$('time').value;
-let blocNote='',weekAnchor='';
-let candyNote='';
+let blocNote='',weekAnchor='',blocManualPick=false,blocAutoDay='';
+let candyNote='',candyManualPick=false,candyAutoDay='';
 towerTypes.forEach((t,i)=>addOption($('cType'),towerZh[i],t));
 $('cTime').value=$('time').value;$('cDate').value=blocDay();
-function scanFactory(){
- const page=online&&document.querySelector('#candy-root .cr-type [data-type]');
- const today=blocDay(),c=save?.candy;
+function pcReadCandyDay(today=blocDay()){
+ const df=pcReadDayFile();
+ if(df?.candy&&(df.candy.day||df.day)===today&&towerTypes.includes(df.candy.type))return {day:today,type:df.candy.type,source:'dayfile'};
+ if(pcObservedCandyDay?.day===today&&towerTypes.includes(pcObservedCandyDay.type))return {day:today,type:pcObservedCandyDay.type,source:'rpc'};
+ try{
+  const pw=(typeof unsafeWindow!=='undefined'&&unsafeWindow)?unsafeWindow:window;
+  const ct=pw?.CandyRun?.today?.();
+  if(ct?.day===today&&towerTypes.includes(ct.type))return {day:today,type:ct.type,source:'memory'};
+ }catch{}
+ if(online){
+  const page=document.querySelector('#candy-root .cr-type [data-type]');
+  if(towerTypes.includes(page?.dataset?.type))return {day:today,type:page.dataset.type,source:'page'};
+ }
+ const c=save?.candy;
  const fromSave=c?.run?.day===today?c.run.type:c?.last?.day===today?c.last.type:null;
- const type=page?.dataset?.type||fromSave;
- $('cType').value=towerTypes.includes(type)?type:'';
- $('cDate').value=today;
- candyNote=val('cType')?(page?'已从工厂页面读取属性，请核对。':'使用存档中当日工厂的属性。'):'请按照糖果工厂的「当日属性」选择。'
+ if(towerTypes.includes(fromSave))return {day:today,type:fromSave,source:'save'};
+ return null;
 }
-$('scanCandy').onclick=()=>{scanFactory();update()};
+function pcReadBlocDay(today=blocDay()){
+ const ok=(b,t)=>!!(blocMoves[+b]&&blocTaste[t]);
+ const df=pcReadDayFile();
+ if(df?.bloc&&(df.bloc.day||df.day)===today&&ok(df.bloc.boss,df.bloc.taste))return {day:today,boss:String(+df.bloc.boss),taste:String(df.bloc.taste),source:'dayfile'};
+ if(pcObservedBlocDay?.day===today&&ok(pcObservedBlocDay.boss,pcObservedBlocDay.taste))return {day:today,boss:String(+pcObservedBlocDay.boss),taste:String(pcObservedBlocDay.taste),source:'rpc'};
+ try{
+  const pw=(typeof unsafeWindow!=='undefined'&&unsafeWindow)?unsafeWindow:window;
+  const bt=pw?.BlocBoss?.today?.();
+  if(bt?.day===today&&ok(bt.boss,bt.taste))return {day:today,boss:String(+bt.boss),taste:String(bt.taste),source:'memory'};
+ }catch{}
+ if(online){
+  const board=document.querySelector('#bloc-root .bb-view');
+  if(board){
+   const color=board.style.getPropertyValue('--tc').trim().toLowerCase();
+   const taste=/没有偏爱的口味|掉落所有颜色|无偏爱/.test(board.querySelector('.bb-rule')?.textContent||'')?'all':{'#ff5a4e':'atk','#ffd23f':'def','#4ea3ff':'spa','#4fd16b':'spd','#ff8ad1':'spe','#d9a8ff':'all'}[color];
+   const src=board.querySelector('.bb-boss img')?.getAttribute('src')||'';
+   const name=(board.querySelector('.bb-rule')?.textContent||'');
+   const boss=Object.keys(blocMoves).find(id=>name.includes(data.species[id].zh)||new RegExp('(?:^|/)0*'+id+'(?:[.?/]|$)').test(src));
+   if(ok(boss,taste))return {day:today,boss:String(+boss),taste,source:'page'};
+  }
+ }
+ const last=save?.bloc?.last;
+ if(last?.day===today&&ok(last.boss,last.taste))return {day:today,boss:String(+last.boss),taste:String(last.taste),source:'save'};
+ return null;
+}
+function scanFactory(){
+ const today=blocDay(),hit=pcReadCandyDay(today);
+ candyAutoDay=today;
+ const srcLabel={dayfile:'已自动读取今日排期文件',rpc:'已自动捕获今日接口',memory:'已从游戏内存自动读取',page:'已从工厂页面读取',save:'已从存档今日记录读取'};
+ $('cType').value=hit?hit.type:'';
+ $('cDate').value=today;
+ candyNote=hit?srcLabel[hit.source]+'（'+towerZh[towerTypes.indexOf(hit.type)]+'）。':'暂未捕获今日糖果工厂数据，可稍候自动刷新或手选属性。'
+}
+$('scanCandy').onclick=()=>{candyManualPick=false;scanFactory();update()};
 $('lastCandy').onclick=()=>{
  const last=save?.candy.last;if(!last)return;
+ candyManualPick=true;
  $('cDate').value=last.day;$('cType').value=last.type;candyNote='上次记录 · 用当前 Box 从第 1 层试算。';update()
 };
-for(const id of ['cDate','cType'])$(id).onchange=()=>{candyNote='使用手选的日期和属性。';update()};
-$('cEnd').oninput=update;
+for(const id of ['cDate','cType'])$(id).onchange=()=>{candyManualPick=true;candyNote='使用手选的日期和属性。';update()};
 function openExtra(){
  $('worldSettings').hidden=mode!=='world';
  $('underSettings').hidden=mode!=='under';
@@ -5797,7 +5881,7 @@ function openExtra(){
  if(mode==='push'||mode==='under'||mode==='world')return;
  if(mode==='candy'){
   $('scanCandy').hidden=!online;
-  if(!val('cType'))scanFactory();
+  if(!candyManualPick||!val('cType')||candyAutoDay!==blocDay()){candyManualPick=false;scanFactory()}
   return
  }
  if(tower){
@@ -5810,11 +5894,11 @@ function openExtra(){
   }
  }else{
   $('scanBloc').hidden=!online;
-  if(!val('blocId'))scanBoss()
+  if(!blocManualPick||!val('blocId')||!val('taste')||blocAutoDay!==blocDay()){blocManualPick=false;scanBoss()}
  }
 }
 function extraConfig(){
- if(mode==='candy')return {mode,type:val('cType'),speed:val('cSpeed')==='save'?(save?.candy.speed||1):+val('cSpeed'),day:val('cDate'),low:+val('cLow'),night:val('cTime')==='night',unban:$('cFree').checked,end:+val('cEnd'),samples:+val('cSamples')};
+ if(mode==='candy')return {mode,type:val('cType'),speed:val('cSpeed')==='save'?(save?.candy.speed||1):+val('cSpeed'),day:val('cDate'),low:+val('cLow'),night:val('cTime')==='night',unban:$('cFree').checked,samples:+val('cSamples')};
  if(mode==='tower')return {mode,week:val('week'),end:+val('end'),samples:+val('runs'),resume:val('start')==='resume',auto:val('switch')==='save'?save?.autoSwitch:val('switch')==='yes',night:val('towerTime')==='night'};
  return {mode,day:val('blocDate'),boss:+val('blocId'),taste:val('taste'),low:+val('blocLow'),samples:+val('attempts'),unban:$('blocFree').checked}
 }
@@ -5825,26 +5909,20 @@ function displayFloor(){
  $('foes').textContent='第 '+n+' 层'+(f.boss?' · 首领':'')+'　'+f.theme+'　Lv.'+f.level+'　'+f.team.map(v=>data.species[v.id].zh+' ★'+v.rank).join('、')+(f.statMult>1?'　额外能力 ×'+Number(f.statMult.toFixed(2)):'')+'　我方门槛 Lv.'+f.minLevel
 }
 function scanBoss(){
- const board=online&&document.querySelector('#bloc-root .bb-view');
- if(board){
-  const color=board.style.getPropertyValue('--tc').trim().toLowerCase();
-  const taste=/没有偏爱的口味|掉落所有颜色|无偏爱/.test(board.querySelector('.bb-rule')?.textContent||'')?'all':{'#ff5a4e':'atk','#ffd23f':'def','#4ea3ff':'spa','#4fd16b':'spd','#ff8ad1':'spe','#d9a8ff':'all'}[color];
-  const src=board.querySelector('.bb-boss img')?.getAttribute('src')||'';
-  const name=(board.querySelector('.bb-rule')?.textContent||'');
-  const boss=Object.keys(blocMoves).find(id=>name.includes(data.species[id].zh)||new RegExp('(?:^|/)0*'+id+'(?:[.?/]|$)').test(src));
-  if(boss&&taste){
-   $('blocId').value=boss;$('taste').value=taste;$('blocDate').value=blocDay();
-   blocNote='已从方块首领页面识别，请核对首领和口味。';return
-  }
+ const today=blocDay(),hit=pcReadBlocDay(today);
+ blocAutoDay=today;
+ const srcLabel={dayfile:'已自动读取今日排期文件',rpc:'已自动捕获今日接口',memory:'已从游戏内存自动读取',page:'已从方块首领页面识别',save:'已从存档今日记录读取'};
+ if(hit){
+  $('blocId').value=hit.boss;$('taste').value=hit.taste;$('blocDate').value=today;
+  blocNote=srcLabel[hit.source]+'（'+data.species[hit.boss].zh+' · '+blocTaste[hit.taste]+'）。';return
  }
- const last=save?.bloc.last;
- if(last?.day===blocDay()&&blocMoves[last.boss]&&blocTaste[last.taste]){loadPrevious();return}
- $('blocId').value='';$('taste').value='';$('blocDate').value=blocDay();
- blocNote=online?'请打开游戏内的宝可方块首领页面，再点「识别当前页面」，或手选首领和口味。':'请按游戏画面选择首领和口味，也可以用存档里的上次记录试算。'
+ $('blocId').value='';$('taste').value='';$('blocDate').value=today;
+ blocNote=online?'暂未捕获今日方块首领数据，可稍候自动刷新或手选首领和口味。':'请按游戏画面选择首领和口味，也可以用存档里的上次记录试算。'
 }
 function loadPrevious(){
  const last=save?.bloc.last;
  if(!last)return;
+ blocManualPick=true;
  $('blocId').value=String(last.boss);$('taste').value=last.taste;$('blocDate').value=last.day;
  blocNote='已选上次记录，沿用当前 Box 重新试算。'
 }
@@ -5882,11 +5960,11 @@ function refreshExtra(){
    (last&&blocMoves[last.boss]?'存档上次挑战 '+last.day+' · '+data.species[last.boss].zh+' · '+Number(last.dmg).toLocaleString()+' 伤害。':'')+'首领和口味以游戏当天显示为准。'
  }
 }
-$('scanBloc').onclick=()=>{scanBoss();update()};
+$('scanBloc').onclick=()=>{blocManualPick=false;scanBoss();update()};
 $('lastBloc').onclick=()=>{loadPrevious();update()};
 $('floor').oninput=displayFloor;
 for(const [id,n] of [['prevFloor',-1],['nextFloor',1]])$(id).onclick=()=>{$('floor').value=String(Math.min(500,Math.max(1,+val('floor')+n)));displayFloor()};
-for(const id of ['blocId','taste','blocDate'])$(id).onchange=()=>{blocNote='手动选择 · 按所选日期和口味预演。';update()};
+for(const id of ['blocId','taste','blocDate'])$(id).onchange=()=>{blocManualPick=true;blocNote='手动选择 · 按所选日期和口味预演。';update()};
 $('end').oninput=update;
 $('cSpeed').onchange=()=>{if(mode==='candy')refreshTimes()};
 function refreshTimes(){
@@ -5916,10 +5994,15 @@ function drawExtra(r,opt){
   const node=add(parent,'div','','split');add(node,'b',l);add(node,'b',r);return node
  }
  if(opt.mode==='candy'){
-  const b=r.best,theme=towerZh[towerTypes.indexOf(opt.type)];
+  const b=r.best,theme=towerZh[towerTypes.indexOf(opt.type)],legacyEnd=!r.unlimited&&opt.end?opt.end:0;
   add(a,'small',opt.day+' · '+theme+'属性 · 初筛 '+r.teams+' 队 · 入围队各测 '+b.N+' 局');
-  row(a,'通过第 '+opt.end+' 层',pct(b.wins/b.N));
-  stats([['平均通关层',b.mean.toFixed(1)],['平均神奇糖果',b.rare.toFixed(1)],['目标通过局数',b.wins]]);
+  if(legacyEnd){
+   row(a,'通过第 '+legacyEnd+' 层',pct((b.wins||0)/b.N));
+   stats([['平均通关层',b.mean.toFixed(1)],['平均神奇糖果',b.rare.toFixed(1)],['目标通过局数',b.wins||0]]);
+  }else{
+   row(a,'平均通关层数',b.mean.toFixed(1)+' 层');
+   stats([['平均神奇糖果',b.rare.toFixed(1)],['中位层数',(b.median??Math.round(b.mean))+' 层'],['中间 80% 区间',(b.floorLo??0)+'～'+(b.floorHi??b.maxFloor??0)+' 层']]);
+  }
   const timing=add(a,'div','','tinfo');
   function time(parent,n){
    const span=add(parent,'span',prettyDuration(n));
@@ -5927,33 +6010,35 @@ function drawExtra(r,opt){
    return span
   }
   time(row(timing,'预计每局耗时','').lastChild,b.duration);
-  time(row(timing,'成功通过第 '+opt.end+' 层平均耗时','').lastChild,b.elapsed[opt.end]);
+  if(legacyEnd)time(row(timing,'成功通过第 '+legacyEnd+' 层平均耗时','').lastChild,b.elapsed[legacyEnd]);
   const range=add(timing,'small');
   add(range,'span','','pace');range.append(' · 中间 80% 的局用时 ');
   time(range,b.lo);range.append('～');time(range,b.hi);
-  range.append('。每局计至通过目标层或全队倒下。切换速度可直接换算。');
+  range.append(legacyEnd?'。每局计至通过目标层或全队倒下。切换速度可直接换算。':'。每局模拟至全队自然倒下（不设目标层上限），切换速度可直接换算。');
   if(r.original){
-   const compare=add(a,'div','原队 '+r.original.team.length+' 只，平均通过 '+r.original.mean.toFixed(1)+' 层，目标通过率 '+pct(r.original.wins/b.N)+'，每局约 ','tinfo');
+   const diff=b.mean-r.original.mean;
+   const compare=add(a,'div','原队 '+r.original.team.length+' 只，平均通过 '+r.original.mean.toFixed(1)+' 层（平均 '+r.original.rare.toFixed(1)+' 颗糖果）'+(legacyEnd?'，目标通过率 '+pct((r.original.wins||0)/b.N):'，比推荐队'+(diff>=0?'少 ':'多 ')+Math.abs(diff).toFixed(1)+' 层')+'，每局约 ','tinfo');
    time(compare,r.original.duration);compare.append('。')
   }
-  add(a,'h4',b.wins?'推荐阵容':'平均层数最高的试算队伍');
+  add(a,'h4',legacyEnd?(b.wins?'推荐阵容':'平均层数最高的试算队伍'):'推荐极限推层阵容');
   b.team.forEach((v,i)=>{
    const line=add(a,'div','','unit');add(line,'i',i+1);add(line,'b',named(v));add(line,'span','Lv.'+v.level+' · ★'+v.rank)
   });
-  if(!b.wins)add(a,'div','这批试算队伍未能通过目标层。可降低目标，查看更低层数的通过率。','hint');
+  if(legacyEnd&&!b.wins)add(a,'div','这批试算队伍未能通过目标层。可降低目标，查看更低层数的通过率。','hint');
   add(a,'h4','最容易止步的楼层');
-  const hard=r.floors.filter(f=>b.stops[f.floor]).sort((x,y)=>b.stops[y.floor]-b.stops[x.floor]).slice(0,3);
+  const hard=r.floors.filter(f=>f&&b.stops[f.floor]).sort((x,y)=>b.stops[y.floor]-b.stops[x.floor]).slice(0,3);
   if(!hard.length)add(a,'small','样本全部过关，可以提高目标层。');
   for(const f of hard){
    const box=add(a,'div','','round');
    row(box,'第 '+f.floor+' 层 · Lv.'+f.level+' ★'+f.rank,b.stops[f.floor]+' 局止步');
    add(box,'small',f.ids.map(id=>data.species[id].zh).join('、'))
   }
-  add(a,'h4','累计糖果、通过率与成功局平均耗时');
-  for(let i=1;i<=opt.end;i++)if((i%10===0&&b.passed[i-10||1])||i===opt.end){
-   const line=row(a,'第 '+i+' 层 · '+rareCandyCount(i)+' 颗',pct(b.passed[i]/b.N)).lastChild;
+  add(a,'h4',legacyEnd?'累计糖果、通过率与成功局平均耗时':'各里程碑通过率、累计糖果与耗时');
+  const topM=legacyEnd||Math.max(10,Math.ceil((b.maxFloor||0)/10)*10);
+  for(let i=1;i<=topM;i++)if((i%10===0&&b.passed[i])||(legacyEnd&&i===legacyEnd)){
+   const line=row(a,'第 '+i+' 层 · '+rareCandyCount(i)+' 颗',pct((b.passed[i]||0)/b.N)).lastChild;
    if(b.passed[i]){line.append(' · ');time(line,b.elapsed[i])}
-   add(add(a,'div','','meter'),'div').style.width=pct(b.passed[i]/b.N)
+   add(add(a,'div','','meter'),'div').style.width=pct((b.passed[i]||0)/b.N)
   }
   refreshTimes()
  }else if(opt.mode==='tower'){
@@ -6979,7 +7064,7 @@ function createPanelTools(){
  function commit(opt,result){
   const id=key(),snap=remember(),at=new Date().toLocaleString('zh-CN',{month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false});
   const selected=el=>$(el).selectedOptions[0]?.textContent||'';
-  const what=mode==='push'?'批量推图 · '+selected('pScope')+' · '+selected('pTiers')+' · 最低 '+val('pMin')+'%':mode==='world'?(opt.stage==='capture'?'捕获战 · 阿尔宙斯':'盾战 · '+(opt.ctx.preview?'新一天预演':'今日剩余 '+opt.ctx.remaining+' 次')):mode==='under'?selected('uTheme')+' '+opt.start+' → '+opt.goal+' 层'+(opt.today?' 今日':' 预演'):mode==='bloc'?selected('blocId')+' '+selected('taste')+' '+opt.day:mode==='candy'?selected('cType')+' '+opt.end+' 层 '+opt.day:mode==='tower'?opt.week+' · '+opt.end+' 层':selected('target')+(canTier(opt.id)?.special?' '+raidRanks[opt.tier]:opt.tier?' '+rankNames[opt.tier]:'');
+  const what=mode==='push'?'批量推图 · '+selected('pScope')+' · '+selected('pTiers')+' · 最低 '+val('pMin')+'%':mode==='world'?(opt.stage==='capture'?'捕获战 · 阿尔宙斯':'盾战 · '+(opt.ctx.preview?'新一天预演':'今日剩余 '+opt.ctx.remaining+' 次')):mode==='under'?selected('uTheme')+' '+opt.start+' → '+opt.goal+' 层'+(opt.today?' 今日':' 预演'):mode==='bloc'?selected('blocId')+' '+selected('taste')+' '+opt.day:mode==='candy'?selected('cType')+' · 极限推层 '+opt.day:mode==='tower'?opt.week+' · '+opt.end+' 层':selected('target')+(canTier(opt.id)?.special?' '+raidRanks[opt.tier]:opt.tier?' '+rankNames[opt.tier]:'');
   const regionName=mode==='league'||mode==='map'?selected('region')+' · ':'';
   const scope=opt.road&&!$('road').disabled?' · 全程':opt.resume?' · 续打':opt.shiny?' · 闪光首领':'';
   const label=at+' · '+regionName+what+scope+(opt.low===1?' · 拥有':opt.low?' · Lv.'+opt.low+'+':'')+(opt.unban?' · 解禁':'')+(opt.night?' · 夜间':'')+(mode==='world'&&opt.stage==='shield'?' · 公式计算':opt.mode==='under'&&['daily','bays'].includes(opt.theme)?' · 逐趟排班':opt.samples?' · '+opt.samples+' 次复测':'');
@@ -7011,7 +7096,7 @@ function createPanelTools(){
  if(clearHistoryBtn)clearHistoryBtn.onclick=clearAllHistory;
  $('resetPos').hidden=!online;
  if(online){
-  $('caption').textContent='拖动标题栏移位 · 只读 v2.26.41';
+  $('caption').textContent='拖动标题栏移位 · 只读 v2.26.42';
   grip.title='拖动移动面板，双击标题栏复位';
   grip.ondblclick=ev=>{if(!ev.target.closest('button'))reset()};
   $('resetPos').onclick=reset;
@@ -7023,6 +7108,10 @@ function createPanelTools(){
    if(mode==='raid'&&!raidManualPick&&!busy&&!starJob){
     const w=weeklyRaid();
     if(+val('target')!==w.id){$('region').value=canTier(w.id).reg;changeList(w.id);update()}
+   }else if(mode==='candy'&&!candyManualPick&&!busy&&!starJob){
+    const prev=val('cType');scanFactory();if(val('cType')!==prev)update();else refreshExtra();
+   }else if(mode==='bloc'&&!blocManualPick&&!busy&&!starJob){
+    const prev=val('blocId')+'|'+val('taste');scanBoss();if(val('blocId')+'|'+val('taste')!==prev)update();else refreshExtra();
    }
   };
   window.addEventListener('storage',e=>{if(e.key==='pokecatch.dayfile')pcOnDayFileUpdated?.()});
@@ -14522,6 +14611,7 @@ if(online){let timer=0,lastFarm=0;function tick(){clearTimeout(timer);timer=0;if
  slim=$('panel').classList.contains('slim');
  wild=pcVisible('wf-workspace');farm=pcVisible('mf-workspace');nursery=pcToolState.tab==='nursery'&&pcVisible('toolBody');
  if(slim)pcRenderSlimHud(sample);
+ else pcSyncNavBadges();
  if(wild)mergedWild.refresh(false,sample);
  if(farm&&Date.now()-lastFarm>=(pcMobile?6000:2000)){lastFarm=Date.now();mergedFarm.refresh(sample)}
  if(nursery&&sample.save){const nSig=pcNurserySig(sample.save);if(nSig&&nSig!==pcLastNurserySig){pcLastNurserySig=nSig;const prevTop=$('panel').scrollTop;pcToolRefresh();$('panel').scrollTop=prevTop}}
@@ -15286,6 +15376,101 @@ pcToolRenderers.offline=function(body){
  }
 };
 
+let pcLastNavBadgeSig='';
+function pcDailyBadges(now=Date.now()){
+ const groups={},views={};
+ const liveRaw=(online&&source==='游戏存档')?pcLiveRead()?.save:null;
+ const s=liveRaw||save;
+ if(!s)return {groups,views};
+ const effectiveNow=(online&&source==='游戏存档')?now:(Number(save?.updatedAt||s.updatedAt)||now);
+ const today=pcParisDay(effectiveNow),curWeek=towerWeek(effectiveNow);
+ const badges=liveRaw?(liveRaw.adv?.badges||[]):(save?.challengeMeta?.badges||[]);
+ const unlocked=Number(liveRaw?liveRaw.adv?.unlocked:save?.unlocked)||0;
+ const leagueEnd=reg=>data.maps.find(m=>m.reg===reg)?.chapters.filter(c=>c.league).at(-1)?.i??Infinity;
+ const hasKalos=badges.includes('Maître Kalos')||unlocked>leagueEnd('kalos');
+ const candy=liveRaw?liveRaw.candy:save?.candy;
+ const bloc=liveRaw?liveRaw.bloc:save?.bloc;
+ const under=liveRaw?liveRaw.under:save?.under;
+ const wb=liveRaw?liveRaw.wb:save?.worldBoss;
+ const tower=liveRaw?liveRaw.tower:save?.tower;
+ // 糖果工厂
+ if(badges.includes('Maître Hoenn')||candy?.played||Number(candy?.best)>0){
+  const limit=hasKalos?2:1;
+  const used=candy?.played===today?Math.max(0,Number(candy.runs??1)||0):0;
+  const remain=Math.max(0,limit-used);
+  if(remain>0)views['battle:candy']={kind:'badge',text:String(remain),tone:'amber',title:'糖果工厂 · 今日剩余 '+remain+'/'+limit+' 次'};
+  else if(candy?.run&&(!candy.run.day||candy.run.day===today))views['battle:candy']={kind:'badge',text:'中',tone:'emerald',title:'糖果工厂 · 进行中（第 '+(candy.run.floor||1)+' 层）'};
+ }
+ // 方块首领
+ if(badges.includes('Maître Unys')||bloc?.played||bloc?.best!=null&&Number(bloc.best)>=0){
+  const limit=hasKalos?2:1;
+  const used=bloc?.played===today?Math.max(0,Number(bloc.runs??1)||0):0;
+  const remain=Math.max(0,limit-used);
+  if(remain>0)views['battle:bloc']={kind:'badge',text:String(remain),tone:'amber',title:'方块首领 · 今日剩余 '+remain+'/'+limit+' 次'};
+ }
+ // 地下通道
+ if(badges.includes('Forêt')||under?.unlocked){
+  const bought=Math.min(3,Math.max(0,Number(under?.extra)||0));
+  const limit=Number.isFinite(under?.limit)?under.limit:(8+Math.min(2,bought));
+  const sent=under?.day===today?Math.max(0,Number(under.sent)||0):0;
+  const remain=Math.max(0,limit-sent);
+  const slotEnds=Array.isArray(under?.slots)?under.slots.map(x=>Number(x?.end)||0):Object.values(under?.ends||{}).map(Number);
+  const ready=slotEnds.filter(t=>t>0&&t<=effectiveNow).length;
+  if(ready>0)groups.under={kind:'badge',text:'领',tone:'emerald',title:'地下通道 · '+ready+' 趟可领取'+(remain>0?'，今日剩余 '+remain+'/'+limit+' 趟':'')};
+  else if(remain>0)groups.under={kind:'badge',text:String(remain),tone:'amber',title:'地下通道 · 今日剩余 '+remain+'/'+limit+' 趟'};
+  if(remain>0)views['under:under']={kind:'badge',text:String(remain),tone:'amber',title:'今日剩余 '+remain+'/'+limit+' 趟'};
+  if(ready>0)views['under:loot']={kind:'badge',text:'领',tone:'emerald',title:ready+' 趟探险已完成，可领取奖励'};
+ }
+ // 世界首领
+ if(badges.includes('Maître Sinnoh')||unlocked>leagueEnd('sinnoh')){
+  const ctx=wbContext({worldBoss:wb||{}},wbSnapshot(),effectiveNow,'remaining','auto');
+  if(ctx.phase==='capture'&&wb?.caught!==ctx.edition){
+   views['battle:world']={kind:'badge',text:'捕',tone:'emerald',title:'世界首领 · 捕获期开启（尚未捕获）'};
+  }else if(ctx.phase==='shield'){
+   const used=(wb?.ed===ctx.edition&&wb?.day===ctx.day)?Math.max(0,Math.floor(Number(wb.n)||0)):0;
+   const wbRemain=Math.max(0,3-used);
+   if(wbRemain>0)views['battle:world']={kind:'badge',text:String(wbRemain),tone:'muted',title:'世界首领 · 护盾期今日剩余 '+wbRemain+'/3 次'};
+  }
+ }
+ // 每周对战塔
+ if(badges.includes('Maître Hoenn')||Number(tower?.top)>0||Number(tower?.best?.floor)>0){
+  const bestFloor=tower?.best?.week===curWeek?Math.max(0,Number(tower?.best?.floor)||0):0;
+  const top=Math.max(0,Number(tower?.top)||0);
+  if(tower?.run?.week===curWeek)views['battle:tower']={kind:'badge',text:'中',tone:'emerald',title:'每周对战塔 · 本周进行中（第 '+(tower.run.floor||1)+' 层）'};
+  else if(bestFloor<10)views['battle:tower']={kind:'badge',text:'周',tone:'muted',title:'每周对战塔 · 本周尚未通关 10 层'+(bestFloor>0?'（当前第 '+bestFloor+' 层）':'')};
+  else if(top>=100&&bestFloor<100)views['battle:tower']={kind:'badge',text:'周',tone:'muted',title:'每周对战塔 · 本周已达 '+bestFloor+'/100 层'};
+ }
+ // 父级：战斗配队提示点
+ const childKeys=['battle:candy','battle:bloc','battle:world','battle:tower'];
+ const children=childKeys.map(k=>views[k]).filter(Boolean);
+ if(children.length){
+  const hasCore=views['battle:candy']?.tone==='amber'||views['battle:bloc']?.tone==='amber';
+  const hasLive=views['battle:world']?.tone==='emerald'||views['battle:candy']?.tone==='emerald'||views['battle:tower']?.tone==='emerald';
+  const tone=hasCore?(pcWorkGroup==='battle'?'gold':'amber'):hasLive?'emerald':'muted';
+  groups.battle={kind:'dot',text:'',tone,title:children.map(c=>c.title).join('；')};
+ }
+ return {groups,views};
+}
+function pcSyncNavBadges(now=Date.now()){
+ const top=$('workspaceNav'),sub=$('workspaceSub');
+ if(!top||top.dataset.ready!=='1')return;
+ const {groups,views}=pcDailyBadges(now);
+ const sig=JSON.stringify([pcWorkGroup,pcWorkView,groups,views]);
+ if(sig===pcLastNavBadgeSig)return;
+ pcLastNavBadgeSig=sig;
+ const apply=(btn,info)=>{
+  btn.querySelectorAll('.pc-nav-badge,.pc-nav-dot').forEach(n=>n.remove());
+  if(!info){btn.removeAttribute('title');return}
+  btn.title=info.title||'';
+  const sp=document.createElement('span');
+  sp.className=(info.kind==='dot'?'pc-nav-dot ':'pc-nav-badge ')+info.tone;
+  if(info.kind!=='dot')sp.textContent=info.text;
+  sp.setAttribute('aria-hidden','true');
+  btn.append(sp);
+ };
+ for(const b of top.querySelectorAll('button[data-group]'))apply(b,groups[b.dataset.group]);
+ for(const b of sub.querySelectorAll('button[data-view]'))apply(b,views[b.dataset.view]);
+}
 const pcWorkGroups=[
  ['offline','离线预测',[['offline','离线预测','tool','offline']]],
  ['battle','战斗配队',[['catch','神兽 / 精英','mode','catch'],['push','批量推图','mode','push'],['league','宝可梦联盟','mode','league'],['map','地图章节','mode','map'],['world','世界首领','mode','world'],['tower','每周对战塔','mode','tower'],['candy','糖果工厂','mode','candy'],['bloc','方块首领','mode','bloc']]],
@@ -15303,13 +15488,14 @@ function pcOpenWorkspace(groupId,viewId,skipMode=false){
  const group=pcWorkGroups.find(g=>g[0]===groupId);if(!group)return;
  const view=group[2].find(v=>v[0]===(viewId||pcWorkLast.get(groupId)))||group[2][0];
  if(view[2]==='mode'&&mode!==view[3]&&(busy||starJob)&&!skipMode){$('workspaceNote').textContent='当前计算仍在进行，请先完成或暂停后切换配队目标。';return}
- pcWorkGroup=groupId;pcWorkView=view[0];pcWorkLast.set(groupId,view[0]);
+ pcWorkGroup=groupId;pcWorkView=view[0];pcLastNavBadgeSig='';pcWorkLast.set(groupId,view[0]);
  const panel=$('panel');if(panel.classList.contains('slim'))$('mini').click();
  const top=$('workspaceNav'),sub=$('workspaceSub');top.replaceChildren();sub.replaceChildren();
- for(const g of pcWorkGroups)pcWorkButton(top,g[1],g[0]===groupId,()=>pcOpenWorkspace(g[0]));
- for(const v of group[2])pcWorkButton(sub,v[1],v[0]===view[0],()=>pcOpenWorkspace(groupId,v[0]));
+ for(const g of pcWorkGroups){const b=pcWorkButton(top,g[1],g[0]===groupId,()=>pcOpenWorkspace(g[0]));b.dataset.group=g[0]}
+ for(const v of group[2]){const b=pcWorkButton(sub,v[1],v[0]===view[0],()=>pcOpenWorkspace(groupId,v[0]));b.dataset.view=groupId+':'+v[0]}
  sub.dataset.count=String(group[2].length);
  sub.hidden=group[2].length===1;
+ pcSyncNavBadges();
  $('workspaceTitle').hidden=!busy;
  $('workspaceName').textContent=group[1]+(group[2].length>1?' / '+view[1]:'');
  $('workspaceNote').textContent=busy?'配队计算中 · 可以查看预测':'本地只读 · 共享当前存档';
