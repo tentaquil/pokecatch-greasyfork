@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.26.56
+// @version      2.26.57
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/六洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -13,7 +13,7 @@
 /*
 以下 MIT 声明适用于队伍优化器的相关代码。完整自用版中的游戏数据及其他第三方内容不在此声明范围内。
 存档筛选、异色图鉴、口味计算及汉化名参考或改编自 Poke'Catch 队伍优化器 1.20.4-zh2。
-基础快照 app.95e43dca13.js，按 app.a67a76f50a.js 更新相关规则；2026-12-15 对照 v0.6.248（app.28dc9071b5.js）核对，2026-12-18 仅游戏城老虎机计数与派彩对照 app.a81aa0cb63.js。2026-12-19 交换状态、每日额度及市场行情按 v0.6.29（app.3e8639af06.js）核对。2026-12-21 战斗静态快照从现有 app.2c1dc664ea.js (v0.6.27) 的 Game.DEX.learnAll/Move API 全量导出；线上战斗按当前同源原版引擎动态同步与复测。2026-12-22 离线挂机预测对照 live app.34dfb8a4eb.js 核对 Adventure.offline / awayDice / Horde / ELITE.FREEZE_MS 规则并接入隔离原版引擎。2026-12-23 对照 v0.6.30（app.fc0cd17bac.js）同步电系免麻痹、超级大比鸟数值、对战塔 ABOVE:10 后备与僵局血量判定、未知图腾 28 字母图鉴、阿尔宙斯妖精/皮卡丘形态、好友借用宝可梦（FriendLend）本地兼容与地下掉落加成展示。2026-12-23 v2.26.23：参照 mega_query 以 document-start + unsafeWindow 被动观察好友借出列表（零额外请求、不存令牌/请求头），仅在即时战斗模式可选借用 1 只且严格隔离长线规划；合并神兽/精英为统一入口、顶部导航整理为 8 组并把各模块说明折叠到底部；地下 10 趟待刷新趟次增加六洞推荐与即时切换，地下奖励与在途卡片显示预计回来时间。2026-12-23 v2.26.24：修复 document-start 拆分作用域导致的读档异常（decode/pcHistoryHash/pcLiveRead 无法访问后置函数），仅将零依赖的好友被动观察器置于顶层，其余模块恢复统一作用域并延迟到 DOMContentLoaded 挂载。2026-12-23 v2.26.25：手机端「放大」改为真正 100vw×100dvh 满屏（去除圆角/边距/边框，禁止拖拽偏移），桌面端「放大」更宽更高；「挑战难度」7 档合并为单行（普通/捕获 + I–V + ★）；好友借用开关升级为卡片式拨动开关，全插件复选框统一自定义勾选与胶囊样式；优化二级导航对称网格、紧凑间距与「仅已解锁」位置。2026-12-23 v2.26.26：桌面端「放大」恢复合理浮窗尺寸（不再接近满屏），手机端「放大」保留圆角与自由拖拽并适配安全区；培育屋将「未来蛋 · 闪光预测」置顶为核心卡片并新增亲代/蛋位/果子变化实时联动；宝可方块改为以「目标减项（-什么）」为核心刷口味并配合彩色方块拉满正向 +20%；修复代欧奇希斯四形态集齐、极光船票与每周闪光形态轮换解锁逻辑。2026-12-23 v2.26.27：交换检测将「当前交换检测结果」置顶为核心卡片，闪光额度压缩为单行胶囊（常见/少见/稀有）；移除交换检测与游戏城中多余的「跟随游戏存档」勾选框并改为自动实时同步；每小时市场行情与空结算日志折叠为次要区块。2026-12-23 v2.26.28：精简模式隐藏存档栏与 Box/自动换人信息，新增实时路闪剩余次数、果子生效状态、是否需换图与当前刷取 Mega 石剩余次数（普通/异色分开显示）；地下通道规划与奖励布局极简化，突出晶洞/宝石、层数与返回时间，其余明细默认收起；修复交换检测闪光额度显示反转（改为已用/上限）；离线预测记住手动选择的模拟时长与停止策略；修复勾选「允许借用好友」后全 Box 培养对比 / 升阶建议 / 混合阶数推演将借用个体带入自有 Box 查表导致 `sp.stats` 报错。2026-12-24 v2.26.29：主按钮「计算当前阵容」置顶；合并「按现有宝石」与「按目标胜率」为单一折叠抽屉「打不过？看培养规划」，移除无用的 ★0 对照与重复的原队升阶按钮，保留「全员满星上限」折叠项；精简周二 Mega 提示框并将规则收起。2026-12-24 v2.26.30：大幅下调本机配队历史 localStorage 预算上限（2.1M → 300K，每类保留 10 条）并在加载时自动裁剪旧版超大历史缓存，路闪历史上限调至 30 条，避免移动端挤占 5MB 配额导致游戏静默存盘失败。2026-12-25 v2.26.36：地下十趟排班升级为「全量本地初筛 + 胜出方案多线程原版引擎复测」两阶段流水线（默认 3 组种子），并在隔离 Worker 内接入无损 `levelCap` 缓存，大幅缩短耗时并保持胜出方案官方内核验证；批量推图勾选「隐藏已闪」时直接跳过已闪神兽不再计算。2026-12-25 v2.26.37：修复地下排班历史刷新丢失（移除冗余 `themeOptions` 并压缩浮点精度，体积降约 8 倍，预算 300K → 400K 且优先保留最新计算结果）；历史栏新增一键「清空全部」按钮清除所有玩法缓存（不影响游戏存档）。2026-12-25 v2.26.38：移除精简条冗余的「移顶 / 移底」按钮，默认避开手机刘海与顶部按钮栏（仍可自由拖动）。2026-12-25 v2.26.39：将「清空全部历史」移至表头工具栏（垃圾桶图标），释放历史栏区域，无当前玩法历史时自动隐藏下拉框。2026-12-25 v2.26.40：为口味预测（宝可方块）、闪光神兽备战、神兽/精英/章节、方块首领、世界首领与地下自选成员等所有宝可梦下拉框统一接入模糊搜索（支持中文/英文/编号/子序列与多关键词，渲染上限 80 条保证流畅）。2026-12-25 v2.26.41：新增「交换推荐（补图鉴）」标签页，按地区冲档缺口、单链最优进化净解锁数、稀有度额度与跨地区加分极简排序，自动剪枝被低阶祖先覆盖的进化型并支持一键带入试算。2026-12-25 v2.26.42：导航栏新增日常/周常未完成右上角数字角标（糖果工厂、方块首领、地下通道可领/剩余、世界首领、每周对战塔及战斗配队父级提示点）；糖果工厂与方块首领支持从 dayfile/RPC/游戏内存被动自动读取当日信息，无需切页点识别；糖果工厂移除目标层数上限，改为模拟至全队自然倒下并统计平均/中位/80% 区间与里程碑。2026-12-25 v2.26.43：「路闪接闪」升级为「路闪 / 团战」并新增纯只读「异色团战」预测（按 dayfile 种子确定性预测重抽必得地区、标注本体及进化链未闪/未解锁数与保底，未完成挂角标 `1`）；精简模式改为 `fit-content` 贴内容紧排 `路闪 · 地下 · 蛋`（换图/≤10次红字，可领/可孵绿字），保留果子与 Mega 石并适配 PC 略大字号；修复隐藏 `#results` 非空误藏 `#slimHud` 与误拉宽精简框的 CSS bug。2026-12-25 v2.26.44：修复异色团战图鉴解锁判断（误用 2 参调用 `pcTradeDexHas` 导致全标「未解锁」，并统一改为按永久 `s.dex` 与同物种全形态 `pcTradeBaseShinyGot` 判断拥有过的异色/普通图鉴，单链进化优先按未闪增量选优）。2026-12-25 v2.26.45：修复原版地下引擎沙盒（Underground.simulate）中好友借用宝可梦（FriendLend.mon）在新建状态未携带 fl.copies 时返回 null 导致借宠未参战、预测层数偏低约 100 层的 bug。2026-12-25 v2.26.46：修复 SOLO 模式下刷新页面及 iOS 隔离环境下好友列表长期显示「未同步」的问题——新增只读读取游戏原生 sessionStorage（pokecatch-cloud-kept）快照，并按巴黎日自动持久化到本机缓存（pc-friend-loans-v1），同日内刷新页面与重开标签页均保持已同步状态。2026-12-25 v2.26.47：升级原版引擎 Cache Storage 版本至 pc-helper-engine-v6（清理 v5）并为缓存键自动附带 exactWorker 内容哈希，彻底修复更新 v2.26.45 后浏览器仍命中旧版缓存 Worker 导致借宠未参战、层数偏低约 100 层的问题。2026-12-25 v2.26.48：统一地下晶洞与洞窟译名以对齐游戏界面（普通/少见/稀有/传说/至尊晶洞；水淹/火山/水晶/幽暗/远古/坑道）。2026-12-25 v2.26.49：移动端默认打开与放大面板下移避开顶部刘海 / 灵动岛与挖孔区（默认顶部留白 max(56px, safe-area + 14px)，复位同样生效，PC 端不变）。2026-12-25 v2.26.50：移动端/触屏下统一将面板内搜索下拉框、输入框与选择框字号设为 16px（placeholder 维持 13.5px），彻底避免 iOS Safari 聚焦输入时自动放大网页（PC 端不变）。2026-12-25 v2.26.51：离线预测退出/返回改为 location.replace 避免 iOS Safari BFCache 恢复旧页导致 Gr 与 lastTick 种子不一致；等待页监听 visibilitychange/pageshow 切回前台立即校验存档与恢复被杀 Worker，返回前二次校验种子，并为离线隔离引擎补传 pokecatch.dayfile 与好友借宠列表。2026-12-25 v2.26.52：移除 PC/移动端全部「导入存档文件」「粘贴文本」与 `<aside>` 存档栏（统一由表头刷新/复制图标操作），精简「路闪接闪」「野外石挂机」与「培育屋」顶部黄金区域（去掉重复刷新按钮、果子状态压为单行紧凑胶囊、挂机设置默认收起、存档/测速状态移至底部折叠区）。2026-12-26 v2.26.53：地下奖励新增「化石出闪序列」预测（按 fossilN 与五地区满图鉴 1/2048→1/1024 闪率）、在途闪光化石高亮及多槽位最优领取顺序一键切换；培育屋新增「刺耳皮丘 · 孵蛋预测」（按 egg k|2 < 0.01 本地确定性判定、绑定账号同样有效，含亲代放位提示、皮丘陷阱预警与本地闪光刺耳节点，并将 17201 中文名统一为「刺耳皮丘」）。2026-12-26 v2.26.54：路闪接闪接入同源原版引擎实时 wildsp 精准推演（含实时天气、当前挂图逐关必出物种、全图最值点菜 Top 推荐、蕉香/墨莓/樱子果预演与目标宝可梦跨闪点精准锁定）。2026-12-26 v2.26.55：移除「精准必出推演」中冗余的 4+2 折叠（「其余 2 个必出推荐」），6 个推荐直接平铺展示；捕获标签统一改为「必抓 / 金果必抓 / 必跑」消除歧义。2026-12-26 v2.26.56：精简精准推演卡片结构——线上模式彻底隐藏旧版静态块（推荐接闪/更多地图/重挑战区间/详细判定），只保留单一「最值必出推荐（选 1 只去接）」列表与底部折叠「不换图？查看当前挂图」；移除易误解的只读「切图」按钮，后续闪点改为按需点击「推演这一闪」；新闪权重优先确保未闪排在已闪前面；修正按时段过滤后的中文路段名对齐与性别/季节形态译名，并移除每行重复的「需星桃果」文案。游戏更新后可能不再适用。
+基础快照 app.95e43dca13.js，按 app.a67a76f50a.js 更新相关规则；2026-12-15 对照 v0.6.248（app.28dc9071b5.js）核对，2026-12-18 仅游戏城老虎机计数与派彩对照 app.a81aa0cb63.js。2026-12-19 交换状态、每日额度及市场行情按 v0.6.29（app.3e8639af06.js）核对。2026-12-21 战斗静态快照从现有 app.2c1dc664ea.js (v0.6.27) 的 Game.DEX.learnAll/Move API 全量导出；线上战斗按当前同源原版引擎动态同步与复测。2026-12-22 离线挂机预测对照 live app.34dfb8a4eb.js 核对 Adventure.offline / awayDice / Horde / ELITE.FREEZE_MS 规则并接入隔离原版引擎。2026-12-23 对照 v0.6.30（app.fc0cd17bac.js）同步电系免麻痹、超级大比鸟数值、对战塔 ABOVE:10 后备与僵局血量判定、未知图腾 28 字母图鉴、阿尔宙斯妖精/皮卡丘形态、好友借用宝可梦（FriendLend）本地兼容与地下掉落加成展示。2026-12-23 v2.26.23：参照 mega_query 以 document-start + unsafeWindow 被动观察好友借出列表（零额外请求、不存令牌/请求头），仅在即时战斗模式可选借用 1 只且严格隔离长线规划；合并神兽/精英为统一入口、顶部导航整理为 8 组并把各模块说明折叠到底部；地下 10 趟待刷新趟次增加六洞推荐与即时切换，地下奖励与在途卡片显示预计回来时间。2026-12-23 v2.26.24：修复 document-start 拆分作用域导致的读档异常（decode/pcHistoryHash/pcLiveRead 无法访问后置函数），仅将零依赖的好友被动观察器置于顶层，其余模块恢复统一作用域并延迟到 DOMContentLoaded 挂载。2026-12-23 v2.26.25：手机端「放大」改为真正 100vw×100dvh 满屏（去除圆角/边距/边框，禁止拖拽偏移），桌面端「放大」更宽更高；「挑战难度」7 档合并为单行（普通/捕获 + I–V + ★）；好友借用开关升级为卡片式拨动开关，全插件复选框统一自定义勾选与胶囊样式；优化二级导航对称网格、紧凑间距与「仅已解锁」位置。2026-12-23 v2.26.26：桌面端「放大」恢复合理浮窗尺寸（不再接近满屏），手机端「放大」保留圆角与自由拖拽并适配安全区；培育屋将「未来蛋 · 闪光预测」置顶为核心卡片并新增亲代/蛋位/果子变化实时联动；宝可方块改为以「目标减项（-什么）」为核心刷口味并配合彩色方块拉满正向 +20%；修复代欧奇希斯四形态集齐、极光船票与每周闪光形态轮换解锁逻辑。2026-12-23 v2.26.27：交换检测将「当前交换检测结果」置顶为核心卡片，闪光额度压缩为单行胶囊（常见/少见/稀有）；移除交换检测与游戏城中多余的「跟随游戏存档」勾选框并改为自动实时同步；每小时市场行情与空结算日志折叠为次要区块。2026-12-23 v2.26.28：精简模式隐藏存档栏与 Box/自动换人信息，新增实时路闪剩余次数、果子生效状态、是否需换图与当前刷取 Mega 石剩余次数（普通/异色分开显示）；地下通道规划与奖励布局极简化，突出晶洞/宝石、层数与返回时间，其余明细默认收起；修复交换检测闪光额度显示反转（改为已用/上限）；离线预测记住手动选择的模拟时长与停止策略；修复勾选「允许借用好友」后全 Box 培养对比 / 升阶建议 / 混合阶数推演将借用个体带入自有 Box 查表导致 `sp.stats` 报错。2026-12-24 v2.26.29：主按钮「计算当前阵容」置顶；合并「按现有宝石」与「按目标胜率」为单一折叠抽屉「打不过？看培养规划」，移除无用的 ★0 对照与重复的原队升阶按钮，保留「全员满星上限」折叠项；精简周二 Mega 提示框并将规则收起。2026-12-24 v2.26.30：大幅下调本机配队历史 localStorage 预算上限（2.1M → 300K，每类保留 10 条）并在加载时自动裁剪旧版超大历史缓存，路闪历史上限调至 30 条，避免移动端挤占 5MB 配额导致游戏静默存盘失败。2026-12-25 v2.26.36：地下十趟排班升级为「全量本地初筛 + 胜出方案多线程原版引擎复测」两阶段流水线（默认 3 组种子），并在隔离 Worker 内接入无损 `levelCap` 缓存，大幅缩短耗时并保持胜出方案官方内核验证；批量推图勾选「隐藏已闪」时直接跳过已闪神兽不再计算。2026-12-25 v2.26.37：修复地下排班历史刷新丢失（移除冗余 `themeOptions` 并压缩浮点精度，体积降约 8 倍，预算 300K → 400K 且优先保留最新计算结果）；历史栏新增一键「清空全部」按钮清除所有玩法缓存（不影响游戏存档）。2026-12-25 v2.26.38：移除精简条冗余的「移顶 / 移底」按钮，默认避开手机刘海与顶部按钮栏（仍可自由拖动）。2026-12-25 v2.26.39：将「清空全部历史」移至表头工具栏（垃圾桶图标），释放历史栏区域，无当前玩法历史时自动隐藏下拉框。2026-12-25 v2.26.40：为口味预测（宝可方块）、闪光神兽备战、神兽/精英/章节、方块首领、世界首领与地下自选成员等所有宝可梦下拉框统一接入模糊搜索（支持中文/英文/编号/子序列与多关键词，渲染上限 80 条保证流畅）。2026-12-25 v2.26.41：新增「交换推荐（补图鉴）」标签页，按地区冲档缺口、单链最优进化净解锁数、稀有度额度与跨地区加分极简排序，自动剪枝被低阶祖先覆盖的进化型并支持一键带入试算。2026-12-25 v2.26.42：导航栏新增日常/周常未完成右上角数字角标（糖果工厂、方块首领、地下通道可领/剩余、世界首领、每周对战塔及战斗配队父级提示点）；糖果工厂与方块首领支持从 dayfile/RPC/游戏内存被动自动读取当日信息，无需切页点识别；糖果工厂移除目标层数上限，改为模拟至全队自然倒下并统计平均/中位/80% 区间与里程碑。2026-12-25 v2.26.43：「路闪接闪」升级为「路闪 / 团战」并新增纯只读「异色团战」预测（按 dayfile 种子确定性预测重抽必得地区、标注本体及进化链未闪/未解锁数与保底，未完成挂角标 `1`）；精简模式改为 `fit-content` 贴内容紧排 `路闪 · 地下 · 蛋`（换图/≤10次红字，可领/可孵绿字），保留果子与 Mega 石并适配 PC 略大字号；修复隐藏 `#results` 非空误藏 `#slimHud` 与误拉宽精简框的 CSS bug。2026-12-25 v2.26.44：修复异色团战图鉴解锁判断（误用 2 参调用 `pcTradeDexHas` 导致全标「未解锁」，并统一改为按永久 `s.dex` 与同物种全形态 `pcTradeBaseShinyGot` 判断拥有过的异色/普通图鉴，单链进化优先按未闪增量选优）。2026-12-25 v2.26.45：修复原版地下引擎沙盒（Underground.simulate）中好友借用宝可梦（FriendLend.mon）在新建状态未携带 fl.copies 时返回 null 导致借宠未参战、预测层数偏低约 100 层的 bug。2026-12-25 v2.26.46：修复 SOLO 模式下刷新页面及 iOS 隔离环境下好友列表长期显示「未同步」的问题——新增只读读取游戏原生 sessionStorage（pokecatch-cloud-kept）快照，并按巴黎日自动持久化到本机缓存（pc-friend-loans-v1），同日内刷新页面与重开标签页均保持已同步状态。2026-12-25 v2.26.47：升级原版引擎 Cache Storage 版本至 pc-helper-engine-v6（清理 v5）并为缓存键自动附带 exactWorker 内容哈希，彻底修复更新 v2.26.45 后浏览器仍命中旧版缓存 Worker 导致借宠未参战、层数偏低约 100 层的问题。2026-12-25 v2.26.48：统一地下晶洞与洞窟译名以对齐游戏界面（普通/少见/稀有/传说/至尊晶洞；水淹/火山/水晶/幽暗/远古/坑道）。2026-12-25 v2.26.49：移动端默认打开与放大面板下移避开顶部刘海 / 灵动岛与挖孔区（默认顶部留白 max(56px, safe-area + 14px)，复位同样生效，PC 端不变）。2026-12-25 v2.26.50：移动端/触屏下统一将面板内搜索下拉框、输入框与选择框字号设为 16px（placeholder 维持 13.5px），彻底避免 iOS Safari 聚焦输入时自动放大网页（PC 端不变）。2026-12-25 v2.26.51：离线预测退出/返回改为 location.replace 避免 iOS Safari BFCache 恢复旧页导致 Gr 与 lastTick 种子不一致；等待页监听 visibilitychange/pageshow 切回前台立即校验存档与恢复被杀 Worker，返回前二次校验种子，并为离线隔离引擎补传 pokecatch.dayfile 与好友借宠列表。2026-12-25 v2.26.52：移除 PC/移动端全部「导入存档文件」「粘贴文本」与 `<aside>` 存档栏（统一由表头刷新/复制图标操作），精简「路闪接闪」「野外石挂机」与「培育屋」顶部黄金区域（去掉重复刷新按钮、果子状态压为单行紧凑胶囊、挂机设置默认收起、存档/测速状态移至底部折叠区）。2026-12-26 v2.26.53：地下奖励新增「化石出闪序列」预测（按 fossilN 与五地区满图鉴 1/2048→1/1024 闪率）、在途闪光化石高亮及多槽位最优领取顺序一键切换；培育屋新增「刺耳皮丘 · 孵蛋预测」（按 egg k|2 < 0.01 本地确定性判定、绑定账号同样有效，含亲代放位提示、皮丘陷阱预警与本地闪光刺耳节点，并将 17201 中文名统一为「刺耳皮丘」）。2026-12-26 v2.26.54：路闪接闪接入同源原版引擎实时 wildsp 精准推演（含实时天气、当前挂图逐关必出物种、全图最值点菜 Top 推荐、蕉香/墨莓/樱子果预演与目标宝可梦跨闪点精准锁定）。2026-12-26 v2.26.55：移除「精准必出推演」中冗余的 4+2 折叠（「其余 2 个必出推荐」），6 个推荐直接平铺展示；捕获标签统一改为「必抓 / 金果必抓 / 必跑」消除歧义。2026-12-26 v2.26.56：精简精准推演卡片结构——线上模式彻底隐藏旧版静态块（推荐接闪/更多地图/重挑战区间/详细判定），只保留单一「最值必出推荐（选 1 只去接）」列表与底部折叠「不换图？查看当前挂图」；移除易误解的只读「切图」按钮，后续闪点改为按需点击「推演这一闪」；新闪权重优先确保未闪排在已闪前面；修正按时段过滤后的中文路段名对齐与性别/季节形态译名，并移除每行重复的「需星桃果」文案。2026-12-26 v2.26.57：修复路闪精准推演缓存键误含当前 wildN 导致每次遇怪重复触发后台重算（改为按闪点编号 + 1小时天气槽缓存，0ms 复用）；Mega 专区新增「全部获取」页签，完整补全全部 42 颗 Mega 石与 8 只周二传说 Mega 的获取方式、前置条件与存档实时进度（补齐地下晶洞 3 颗、满星升阶 3 颗、培育屋 2 颗、对战塔 1 颗、游戏城 1 颗及布拉塔诺研究所/可尔妮剧情赠送说明）。游戏更新后可能不再适用。
 MIT License
 Copyright (c) GrumpyOwl, mblicx (Chinese translation)
 Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -343,7 +343,7 @@ function stoneForecast(s){
  const seed=t.since+':'+t.id+'|',roll=(prefix,i,c)=>stoneRoll(seed+prefix+'|'+i+'|'+c);
  const num=n=>Number.isSafeInteger(Math.floor(+n))&&n>0?Math.floor(+n):0;
  const has=(table,k)=>Array.isArray(table?.[k])&&table[k].slice(0,2).some(num);
- const list=[],meta={"venusaurite":[70031,"关都 · 常青森林 · 妙蛙种子/妙蛙草/妙蛙花"],"charizardite-x":[70061,"关都 · 3 或 9 号道路 · 夜间 · 小火龙/火恐龙/喷火龙"],"charizardite-y":[70062,"关都 · 3 或 9 号道路 · 夜间 · 小火龙/火恐龙/喷火龙"],"blastoisinite":[70091,"关都 · 1 号道路或金球大桥 · 雨天 · 杰尼龟/卡咪龟/水箭龟"],"beedrillite":[70151,"关都 · 常青森林 · 白天 · 独角虫/铁壳蛹/大针蜂"],"pinsirite":[71271,"城都自然公园或狩猎地带 · 白天 · 凯罗斯"],"scizorite":[72121,"城都 · 自然公园 · 白天 · 飞天螳螂/巨钳螳螂"],"heracronite":[72141,"城都 · 33 或 42 号道路 · 白天 · 赫拉克罗斯"],"houndoominite":[72291,"任意地点 · 夜间 · 戴鲁比/黑鲁加"],"tyranitarite":[72481,"任意地点 · 幼基拉斯/沙基拉斯/班基拉斯"],"sceptilite":[72541,"丰缘 · 101 或 119 号道路 · 木守宫/森林蜥蜴/蜥蜴王"],"blazikenite":[72571,"丰缘 · 102–103 号道路 · 夜间 · 火稚鸡/力壮鸡/火焰鸡"],"swampertite":[72601,"丰缘 · 104 号道路 · 雨天 · 水跃鱼/沼跃鱼/巨沼怪"],"mawilite":[73031,"任意地点 · 大嘴娃"],"aggronite":[73061,"丰缘 · 石之洞窟 · 可可多拉/可多拉/波士可多拉"],"lopunnite":[74281,"神奥 · 互动广场或花苑花田 · 卷卷耳/长耳兔"],"gengarite":[70941,"关都 · 宝可梦塔 · 携带耿鬼"],"ampharosite":[71811,"城都 · 浅葱灯塔 · 携带电龙"],"medichamite":[73081,"丰缘 · 送神山山顶 · 雾天 · 携带恰雷姆"],"cameruptite":[73231,"丰缘 · 112 号道路 · 晴天 · 携带喷火驼"],"banettite":[73541,"丰缘 · 送神山山顶 · 夜间 · 携带诅咒娃娃"],"galladite":[74751,"神奥 · 209 号道路 · 携带艾路雷朵和沙奈朵"],"slowbronite":[70801,"关都 · 粉红徽章 · 12-13号道路 · 雨天"],"gyaradosite":[71301,"城都 · 愤怒之湖 · 雷暴"],"absolite":[73591,"丰缘 · 羽毛徽章 · 120号道路 · 雷暴"],"abomasite":[74601,"神奥 · 冰河徽章 · 216号道路 / 217号道路 · 暴风雪"],"pidgeotite":[70181,"关都 · 灰色徽章 · 1号道路 / 2号道路 · 强风"],"manectite":[73101,"丰缘 · 发电徽章 · 110号道路 · 雷暴"],"altarianite":[73341,"丰缘 · 烟囱山 · 114号道路 · 强风"],"glalitite":[73621,"丰缘 · 送神山 · 送神山山顶 · 下雪"],"sharpedonite":[73191,"丰缘 · 心灵徽章 · 124号道路 · 雨天"],"lucarionite":[74481,"卡洛斯 · 植物徽章 · 精练之塔 · 可尔妮"]};
+ const list=[],meta={"venusaurite":[70031,"关都 · 常青森林 · 妙蛙种子/妙蛙草/妙蛙花（卡洛斯研究所选妙蛙种子可获普通石）"],"charizardite-x":[70061,"关都 · 3 或 9 号道路 · 夜间 · 小火龙/火恐龙/喷火龙（卡洛斯研究所选小火龙可二选一普通石）"],"charizardite-y":[70062,"关都 · 3 或 9 号道路 · 夜间 · 小火龙/火恐龙/喷火龙（卡洛斯研究所选小火龙可二选一普通石）"],"blastoisinite":[70091,"关都 · 1 号道路或金球大桥 · 雨天 · 杰尼龟/卡咪龟/水箭龟（卡洛斯研究所选杰尼龟可获普通石）"],"beedrillite":[70151,"关都 · 常青森林 · 白天 · 独角虫/铁壳蛹/大针蜂"],"pinsirite":[71271,"城都自然公园或狩猎地带 · 白天 · 凯罗斯"],"scizorite":[72121,"城都 · 自然公园 · 白天 · 飞天螳螂/巨钳螳螂"],"heracronite":[72141,"城都 · 33 或 42 号道路 · 白天 · 赫拉克罗斯"],"houndoominite":[72291,"任意地点 · 夜间 · 戴鲁比/黑鲁加"],"tyranitarite":[72481,"任意地点 · 幼基拉斯/沙基拉斯/班基拉斯"],"sceptilite":[72541,"丰缘 · 101 或 119 号道路 · 木守宫/森林蜥蜴/蜥蜴王"],"blazikenite":[72571,"丰缘 · 102–103 号道路 · 夜间 · 火稚鸡/力壮鸡/火焰鸡"],"swampertite":[72601,"丰缘 · 104 号道路 · 雨天 · 水跃鱼/沼跃鱼/巨沼怪"],"mawilite":[73031,"任意地点 · 大嘴娃"],"aggronite":[73061,"丰缘 · 石之洞窟 · 可可多拉/可多拉/波士可多拉"],"lopunnite":[74281,"神奥 · 互动广场或花苑花田 · 卷卷耳/长耳兔"],"gengarite":[70941,"关都 · 宝可梦塔 · 携带耿鬼"],"ampharosite":[71811,"城都 · 浅葱灯塔 · 携带电龙"],"medichamite":[73081,"丰缘 · 送神山山顶 · 雾天 · 携带恰雷姆"],"cameruptite":[73231,"丰缘 · 112 号道路 · 晴天 · 携带喷火驼"],"banettite":[73541,"丰缘 · 送神山山顶 · 夜间 · 携带诅咒娃娃"],"galladite":[74751,"神奥 · 209 号道路 · 携带艾路雷朵和沙奈朵"],"slowbronite":[70801,"关都 · 粉红徽章 · 12-13号道路 · 雨天"],"gyaradosite":[71301,"城都 · 愤怒之湖 · 雷暴"],"absolite":[73591,"丰缘 · 羽毛徽章 · 120号道路 · 雷暴"],"abomasite":[74601,"神奥 · 冰河徽章 · 216号道路 / 217号道路 · 暴风雪"],"pidgeotite":[70181,"关都 · 灰色徽章 · 1号道路 / 2号道路 · 强风"],"manectite":[73101,"丰缘 · 发电徽章 · 110号道路 · 雷暴"],"altarianite":[73341,"丰缘 · 烟囱山 · 114号道路 · 强风"],"glalitite":[73621,"丰缘 · 送神山 · 送神山山顶 · 下雪"],"sharpedonite":[73191,"丰缘 · 心灵徽章 · 124号道路 · 雨天"],"lucarionite":[74481,"卡洛斯 · 植物徽章 · 精练之塔 · 可尔妮（剧情赠普通石，团战必掉闪光石）"]};
  function entry(mode,k,start){
   const [id,where]=meta[k],name=data.species[id].zh.replace(/^(?:Mega\s*|超级)/,'');
   const r={mode,k,name,id,where,start,normal:has(m.g,k)?0:null,shiny:has(m.s,k)?0:null};
@@ -4373,6 +4373,7 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 #panel .tinfo{padding:7px 10px;margin:7px 0;font-size:12.5px;line-height:1.45}
 #panel #run{margin-top:8px;padding:10px}
 #panel.float:not(.wide) #workspaceSub[data-count="8"],#panel.float:not(.wide) #workspaceSub[data-count="4"]{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+#panel.float:not(.wide) #workspaceSub[data-count="5"]{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}
 #panel.float:not(.wide) #workspaceSub[data-count="3"]{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px}
 #panel.float:not(.wide) #workspaceSub[data-count="2"]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px}
 #panel.float:not(.wide) #workspaceSub[data-count] button{text-align:center;white-space:nowrap;padding:5px 2px;font-size:11.5px}
@@ -4384,6 +4385,8 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
  #panel.float #workspaceNav button{padding:5px 2px;font-size:12px}
  #panel.float #workspaceSub{padding:8px 7px 5px;gap:4px 3px}
  #panel.float #workspaceSub[data-count="8"],#panel.float #workspaceSub[data-count="4"]{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}
+ #panel.float #workspaceSub[data-count="5"]{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px}
+ #panel.float #workspaceSub[data-count="5"] button{font-size:10.5px;padding:5px 1px}
  #panel.float #workspaceSub[data-count="3"]{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px}
  #panel.float #workspaceSub[data-count="2"]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px}
  #panel.float #workspaceSub[data-count] button{text-align:center;white-space:nowrap;padding:5px 2px;font-size:11.5px}
@@ -4539,9 +4542,9 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 }
 </style>
 <div id="copyNotice" role="status" aria-live="polite" hidden></div>
-<button id="open" hidden title="PokeCatch 工具箱 v2.26.56 · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具箱"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
+<button id="open" hidden title="PokeCatch 工具箱 v2.26.57 · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具箱"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
 <main id="panel">
-<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>工具箱</b><small id="caption">PokeCatch · 只读 v2.26.56</small></div><div class="tools"><button id="read" class="pc-hdr-icon" type="button" title="读取 / 刷新游戏存档" aria-label="读取或刷新游戏存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button id="copySave" class="pc-hdr-icon" type="button" title="复制完整存档 JSON" aria-label="复制完整存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><button id="clearHistory" class="pc-hdr-icon" type="button" hidden title="清空全部历史计算（不影响游戏存档）" aria-label="清空全部历史计算"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 11v6M14 11v6"/></svg></button><button id="mini" hidden title="精简悬浮监控（路闪 / 果子 / Mega 石）">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
+<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>工具箱</b><small id="caption">PokeCatch · 只读 v2.26.57</small></div><div class="tools"><button id="read" class="pc-hdr-icon" type="button" title="读取 / 刷新游戏存档" aria-label="读取或刷新游戏存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button id="copySave" class="pc-hdr-icon" type="button" title="复制完整存档 JSON" aria-label="复制完整存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><button id="clearHistory" class="pc-hdr-icon" type="button" hidden title="清空全部历史计算（不影响游戏存档）" aria-label="清空全部历史计算"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 11v6M14 11v6"/></svg></button><button id="mini" hidden title="精简悬浮监控（路闪 / 果子 / Mega 石）">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
 <div id="slimBar" aria-live="polite"></div>
 <div id="slimHud" aria-live="polite"></div>
 <aside hidden><div id="source" role="status"></div><select id="history" hidden aria-label="最近计算记录"></select></aside>
@@ -7468,7 +7471,7 @@ function createPanelTools(){
  if(clearHistoryBtn)clearHistoryBtn.onclick=clearAllHistory;
  $('resetPos').hidden=!online;
  if(online){
-  $('caption').textContent='拖动标题栏移位 · 只读 v2.26.56';
+  $('caption').textContent='拖动标题栏移位 · 只读 v2.26.57';
   grip.title='拖动移动面板，双击标题栏复位';
   grip.ondblclick=ev=>{if(!ev.target.closest('button'))reset()};
   $('resetPos').onclick=reset;
@@ -12458,7 +12461,7 @@ function createPanelTools(){
 });
 
 /* ===== 2.15 预测工具箱（只读） ===== */
-const pcToolTabs=[['casino','游戏城'],['pokeblock','宝可方块'],['nursery','培育屋'],['under','地下奖励'],['wildplus','路闪 · 接闪'],['offline','离线预测'],['megafarm','Mega 石挂机'],['gemplan','培养目标']];
+const pcToolTabs=[['casino','游戏城'],['pokeblock','宝可方块'],['nursery','培育屋'],['under','地下奖励'],['wildplus','路闪 · 接闪'],['offline','离线预测'],['megafarm','Mega 石挂机'],['megaguide','全部获取'],['gemplan','培养目标']];
 const pcToolState={tab:'offline'};
 const pcToolRenderers=Object.create(null);
 let pcToolScroll=0;
@@ -15275,7 +15278,8 @@ function refresh(force=false,sample=null){
  const evalLimit=targetId!=null?Math.min(points.length,20):Math.min(points.length,3);
  const evalPoints=points.slice(0,evalLimit).map(p=>{const left=p.n-n+1,eta=pace>0?now+left*pace*1000:null;return {n:p.n,v:p.v,q:p.q,atMs:eta??now}});
  const shinyDexCount=Object.keys(s.dex||{}).filter(k=>s.dex[k]?.shiny).length;
- const exactCacheKey=online&&evalPoints.length?JSON.stringify([seedOf(s),n,evalPoints.map(x=>x.n+':'+Math.floor(x.atMs/1800000)).join(','),unlocked(s),el('phase').value,weatherRaw,rareOverride,onlyNew,targetId,c.i,actualChapter?.i??-1,shinyDexCount]):'';
+ const dexUntil=Number(s.buffs?.dex?.until)||0,dexKey=dexUntil>now&&!(s.buffs.dex.side==='from'&&s.link?.side==='to')?s.buffs.dex.key:'';
+ const exactCacheKey=online&&evalPoints.length?JSON.stringify([seedOf(s),evalPoints.map(x=>x.n+':'+Math.floor(x.atMs/3600000)).join(','),unlocked(s),phase,el('phase').value,weatherRaw,rareKey,dexKey,rareOverride,onlyNew,targetId,c.i,actualChapter?.i??-1,shinyDexCount]):'';
  const cachedExact=exactCacheKey?exactWildCache.get(exactCacheKey):null;
  const exactByN=new Map((cachedExact?.results||[]).map(r=>[r.n,r]));
  if(targetBanner&&cachedExact?.results)renderTargetBanner(targetBanner,cachedExact.results,s,n,targetId,add);
@@ -16207,7 +16211,7 @@ function pcMountStandaloneOfflinePage(){
  hd.style.cssText='position:sticky;top:0;z-index:2;background:#123e41;color:#fff;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;';
  const titleWrap=pcToolEl('div');
  const titleB=pcToolEl('b','','离线预测');titleB.style.fontSize='15px';
- const titleS=pcToolEl('small','','v2.26.56');titleS.style.cssText='margin-left:6px;color:#bdddd6;font-size:11px;font-weight:500;';
+ const titleS=pcToolEl('small','','v2.26.57');titleS.style.cssText='margin-left:6px;color:#bdddd6;font-size:11px;font-weight:500;';
  titleWrap.append(titleB,titleS);
  const backAction=()=>{
   if(phase==='done'&&lastRes){
@@ -16582,10 +16586,187 @@ function pcSyncNavBadges(now=Date.now()){
  for(const b of top.querySelectorAll('button[data-group]'))apply(b,groups[b.dataset.group]);
  for(const b of sub.querySelectorAll('button[data-view]'))apply(b,views[b.dataset.view]);
 }
+const PC_MEGA_GUIDE_CATS=[
+ ['all','全部来源'],['wild','野外掉落 (16)'],['raid','章节团战 (10)'],['spot','调查点 (6)'],
+ ['geode','地下晶洞 (3)'],['rank','满星升阶 (3)'],['nursery','培育屋 (2)'],
+ ['tower','对战塔 (1)'],['casino','游戏城 (1)'],['tuesday','周二传说 (8)']
+];
+const PC_MEGA_GUIDE_CAT_ZH={wild:'野外掉落',raid:'章节团战',spot:'调查点',geode:'地下晶洞',rank:'满星升阶',nursery:'培育屋',tower:'对战塔',casino:'游戏城',tuesday:'周二传说'};
+const PC_MEGA_GUIDE_ITEMS=[
+ // 野外掉落 (16)
+ {key:'venusaurite',id:70031,name:'妙蛙花石',cat:'wild',where:'关都 · 常青森林 · 妙蛙种子/妙蛙草/妙蛙花',extra:'卡洛斯布拉塔诺研究所选妙蛙种子赠普通石；需通关卡洛斯后野外掉落（基础1%，第100次起保底）'},
+ {key:'charizardite-x',id:70061,name:'喷火龙石 X',cat:'wild',where:'关都 · 3或9号道路 · 夜间 · 小火龙/火恐龙/喷火龙',extra:'与 Y 共用掉落计数；卡洛斯研究所选小火龙可二选一普通石（基础1%，第100次起保底）'},
+ {key:'charizardite-y',id:70062,name:'喷火龙石 Y',cat:'wild',where:'关都 · 3或9号道路 · 夜间 · 小火龙/火恐龙/喷火龙',extra:'与 X 共用掉落计数；卡洛斯研究所选小火龙可二选一普通石（基础1%，第100次起保底）'},
+ {key:'blastoisinite',id:70091,name:'水箭龟石',cat:'wild',where:'关都 · 1号道路或金球大桥 · 雨天 · 杰尼龟/卡咪龟/水箭龟',extra:'卡洛斯研究所选杰尼龟赠普通石（基础1%，第100次起保底）'},
+ {key:'beedrillite',id:70151,name:'大针蜂石',cat:'wild',where:'关都 · 常青森林 · 白天 · 独角虫/铁壳蛹/大针蜂',extra:'基础1%，第100次起每空 +0.5%'},
+ {key:'pinsirite',id:71271,name:'凯罗斯石',cat:'wild',where:'城都自然公园或狩猎地带 · 白天 · 凯罗斯',extra:'基础3%，第50次起每空 +0.5%'},
+ {key:'scizorite',id:72121,name:'巨钳螳螂石',cat:'wild',where:'城都 · 自然公园 · 白天 · 飞天螳螂/巨钳螳螂',extra:'基础3%，第50次起每空 +0.5%'},
+ {key:'heracronite',id:72141,name:'赫拉克罗斯石',cat:'wild',where:'城都 · 33或42号道路 · 白天 · 赫拉克罗斯',extra:'基础3%，第50次起每空 +0.5%'},
+ {key:'houndoominite',id:72291,name:'黑鲁加石',cat:'wild',where:'任意地点 · 夜间 · 戴鲁比/黑鲁加',extra:'基础1.5%，第75次起每空 +0.5%'},
+ {key:'tyranitarite',id:72481,name:'班基拉斯石',cat:'wild',where:'任意地点 · 幼基拉斯/沙基拉斯/班基拉斯',extra:'基础3%，第50次起每空 +0.5%'},
+ {key:'sceptilite',id:72541,name:'蜥蜴王石',cat:'wild',where:'丰缘 · 101或119号道路 · 木守宫/森林蜥蜴/蜥蜴王',extra:'基础1%，第100次起每空 +0.5%'},
+ {key:'blazikenite',id:72571,name:'火焰鸡石',cat:'wild',where:'丰缘 · 102–103号道路 · 夜间 · 火稚鸡/力壮鸡/火焰鸡',extra:'基础1%，第100次起每空 +0.5%'},
+ {key:'swampertite',id:72601,name:'巨沼怪石',cat:'wild',where:'丰缘 · 104号道路 · 雨天 · 水跃鱼/沼跃鱼/巨沼怪',extra:'基础1%，第100次起每空 +0.5%'},
+ {key:'mawilite',id:73031,name:'大嘴娃石',cat:'wild',where:'任意地点 · 大嘴娃',extra:'基础3%，第50次起每空 +0.5%'},
+ {key:'aggronite',id:73061,name:'波士可多拉石',cat:'wild',where:'丰缘 · 石之洞窟 · 可可多拉/可多拉/波士可多拉',extra:'基础1%，第100次起每空 +0.5%'},
+ {key:'lopunnite',id:74281,name:'长耳兔石',cat:'wild',where:'神奥 · 互动广场或花苑花田 · 卷卷耳/长耳兔',extra:'基础1%，第100次起每空 +0.5%'},
+ // 章节团战 (10)
+ {key:'pidgeotite',id:70181,name:'大比鸟石',cat:'raid',where:'关都 · 灰色徽章 · 1/2号道路 · 强风',extra:'章节团战 BOSS；普/闪起始3%，普30/闪10场保底'},
+ {key:'slowbronite',id:70801,name:'呆壳兽石',cat:'raid',where:'关都 · 粉红徽章 · 12-13号道路 · 雨天',extra:'章节团战 BOSS；普/闪起始3%，普30/闪10场保底'},
+ {key:'gyaradosite',id:71301,name:'暴鲤龙石',cat:'raid',where:'城都 · 愤怒之湖 · 雷暴',extra:'章节团战 BOSS；普/闪起始3%，普30/闪10场保底'},
+ {key:'manectite',id:73101,name:'雷电兽石',cat:'raid',where:'丰缘 · 发电徽章 · 110号道路 · 雷暴',extra:'章节团战 BOSS；普/闪起始3%，普30/闪10场保底'},
+ {key:'altarianite',id:73341,name:'七夕青鸟石',cat:'raid',where:'丰缘 · 烟囱山 · 114号道路 · 强风',extra:'章节团战 BOSS；普/闪起始3%，普30/闪10场保底'},
+ {key:'absolite',id:73591,name:'阿勃梭鲁石',cat:'raid',where:'丰缘 · 羽毛徽章 · 120号道路 · 雷暴',extra:'章节团战 BOSS；普/闪起始3%，普30/闪10场保底'},
+ {key:'glalitite',id:73621,name:'冰鬼护石',cat:'raid',where:'丰缘 · 送神山 · 送神山山顶 · 下雪',extra:'章节团战 BOSS；普/闪起始3%，普30/闪10场保底'},
+ {key:'sharpedonite',id:73191,name:'巨牙鲨石',cat:'raid',where:'丰缘 · 心灵徽章 · 124号道路 · 雨天',extra:'章节团战 BOSS；普/闪起始3%，普30/闪10场保底'},
+ {key:'abomasite',id:74601,name:'暴雪王石',cat:'raid',where:'神奥 · 冰河徽章 · 216/217号道路 · 暴风雪',extra:'章节团战 BOSS；普/闪起始3%，普30/闪10场保底'},
+ {key:'lucarionite',id:74481,name:'路卡利欧石',cat:'raid',where:'卡洛斯 · 植物徽章 · 精练之塔 · 可尔妮',extra:'剧情赠送普通石；章节团战可尔妮必掉闪光石'},
+ // 调查点 (6)
+ {key:'gengarite',id:70941,name:'耿鬼石',cat:'spot',where:'关都 · 宝可梦塔 · 队伍携带耿鬼',extra:'每15战冷却，起始1%，第35次起保底'},
+ {key:'ampharosite',id:71811,name:'电龙石',cat:'spot',where:'城都 · 浅葱灯塔 · 队伍携带电龙',extra:'每15战冷却，起始1%，第35次起保底'},
+ {key:'medichamite',id:73081,name:'恰雷姆石',cat:'spot',where:'丰缘 · 送神山山顶 · 雾天 · 携带恰雷姆',extra:'每15战冷却，起始1%，第35次起保底'},
+ {key:'cameruptite',id:73231,name:'喷火驼石',cat:'spot',where:'丰缘 · 112号道路 · 晴天 · 携带喷火驼',extra:'每15战冷却，起始1%，第35次起保底'},
+ {key:'banettite',id:73541,name:'诅咒娃娃石',cat:'spot',where:'丰缘 · 送神山山顶 · 夜间 · 携带诅咒娃娃',extra:'每15战冷却，起始1%，第35次起保底'},
+ {key:'galladite',id:74751,name:'艾路雷朵石',cat:'spot',where:'神奥 · 209号道路 · 同时携带艾路雷朵和沙奈朵',extra:'每15战冷却，起始1%，第35次起保底'},
+ // 地下晶洞 (3)
+ {key:'aerodactylite',id:71421,name:'化石翼龙石',cat:'geode',where:'地下通道 · 开启「至尊晶洞」（4档）副掉落',extra:'与大钢蛇石/勾魂眼石共享池；基础10%，连空第10颗起每次 +2.5% 保底'},
+ {key:'steelixite',id:72081,name:'大钢蛇石',cat:'geode',where:'地下通道 · 开启「至尊晶洞」（4档）副掉落',extra:'与化石翼龙石/勾魂眼石共享池；基础10%，连空第10颗起每次 +2.5% 保底'},
+ {key:'sablenite',id:73021,name:'勾魂眼石',cat:'geode',where:'地下通道 · 开启「至尊晶洞」（4档）副掉落',extra:'与化石翼龙石/大钢蛇石共享池；基础10%，连空第10颗起每次 +2.5% 保底'},
+ // 满星升阶 (3)
+ {key:'gardevoirite',id:72821,name:'沙奈朵石',cat:'rank',base:282,where:'满星升阶 · 拥有 ★5 沙奈朵自动解锁',extra:'需通关卡洛斯；普通 ★5 给普通石，闪光 ★5 给闪光石'},
+ {key:'salamencite',id:73731,name:'暴飞龙石',cat:'rank',base:373,where:'满星升阶 · 拥有 ★5 暴飞龙自动解锁',extra:'需通关卡洛斯；普通 ★5 给普通石，闪光 ★5 给闪光石'},
+ {key:'garchompite',id:74451,name:'烈咬陆鲨石',cat:'rank',base:445,where:'满星升阶 · 拥有 ★5 烈咬陆鲨自动解锁',extra:'需通关卡洛斯；普通 ★5 给普通石，闪光 ★5 给闪光石'},
+ // 培育屋 (2)
+ {key:'kangaskhanite',id:71151,name:'袋兽石',cat:'nursery',base:115,where:'培育屋 · 孵出普通/闪光袋兽自动解锁',extra:'需通关卡洛斯；普通蛋给普通石，闪光蛋给闪光石'},
+ {key:'audinite',id:75311,name:'差不多娃娃石',cat:'nursery',base:531,where:'培育屋 · 差不多娃娃当护工见证 25 次孵蛋',extra:'需通关卡洛斯；同栏需有其他非百变怪宝可梦，普通/闪光分开计数'},
+ // 对战塔 (1)
+ {key:'metagrossite',id:73761,name:'巨金怪石',cat:'tower',where:'每周对战塔 · 历史最高层数达标自动解锁',extra:'需通关卡洛斯；165 层解锁普通石，200 层解锁闪光石'},
+ // 游戏城 (1)
+ {key:'alakazite',id:70651,name:'胡地石',cat:'casino',where:'游戏城 · 推币机平台大奖槽推落',extra:'普/闪均未集齐前会出现在推币机大奖槽'},
+ // 周二传说 (8)
+ {key:'tue-71501',id:71501,name:'超级超梦 X',cat:'tuesday',where:'每周二传说 Mega 团体战轮换（无独立石头道具）',extra:'普通捕获 → 精英 I–V → 闪光捕获'},
+ {key:'tue-71502',id:71502,name:'超级超梦 Y',cat:'tuesday',where:'每周二传说 Mega 团体战轮换（无独立石头道具）',extra:'普通捕获 → 精英 I–V → 闪光捕获'},
+ {key:'tue-73801',id:73801,name:'超级拉帝亚斯',cat:'tuesday',where:'每周二传说 Mega 团体战轮换（无独立石头道具）',extra:'普通捕获 → 精英 I–V → 闪光捕获'},
+ {key:'tue-73811',id:73811,name:'超级拉帝欧斯',cat:'tuesday',where:'每周二传说 Mega 团体战轮换（无独立石头道具）',extra:'普通捕获 → 精英 I–V → 闪光捕获'},
+ {key:'tue-73821',id:73821,name:'原始盖欧卡',cat:'tuesday',where:'每周二传说 Mega 团体战轮换（无独立石头道具）',extra:'普通捕获 → 精英 I–V → 闪光捕获'},
+ {key:'tue-73831',id:73831,name:'原始固拉多',cat:'tuesday',where:'每周二传说 Mega 团体战轮换（无独立石头道具）',extra:'普通捕获 → 精英 I–V → 闪光捕获'},
+ {key:'tue-73841',id:73841,name:'超级烈空坐',cat:'tuesday',where:'每周二传说 Mega 团体战轮换（无独立石头道具）',extra:'普通捕获 → 精英 I–V → 闪光捕获'},
+ {key:'tue-77191',id:77191,name:'超级蒂安希',cat:'tuesday',where:'每周二传说 Mega 团体战轮换（无独立石头道具）',extra:'普通捕获 → 精英 I–V → 闪光捕获'}
+];
+const pcMegaGuideState={cat:'all',q:'',onlyMissing:true};
+pcToolRenderers.megaguide=function(body){
+ let s=pcToolRaw||save;
+ if(online){try{const liveS=pcLiveRead().save;if(liveS)s=liveS}catch{}}
+ if(!s){pcToolCard(body,'还没有可用存档','请点击顶部刷新图标载入存档。');return}
+ const hasStone=(tbl,k)=>Array.isArray(tbl?.[k])&&tbl[k].slice(0,2).some(v=>+v>0);
+ const forecasts=stoneForecast(s)||[];
+ const fcMap=new Map(forecasts.map(x=>[x.k,x]));
+ const allOwnMons=[...(s.mons||[]),...(s.under?.slots||[]).flatMap(x=>x.mons||[]),...(s.pension?.mons||[]).map(x=>x.mon)].filter(m=>m&&!m.lent);
+ const stoneDry=Math.max(0,Math.floor(+s.under?.stoneDry||0));
+ const geodeRate=Math.min(1,0.1+Math.max(0,stoneDry+2-10)*0.025);
+ const geodeStock=Math.max(0,Math.floor(+s.under?.geodes?.[4]||0));
+ const towerTop=Math.max(0,Math.floor(+s.tower?.top||0));
+ const au=Array.isArray(s.mega?.au)?s.mega.au:[0,0];
+ const statusOf=item=>{
+  if(item.cat==='tuesday'){
+   const rec=s.elite?.[item.id];
+   const hasN=!!(rec?.mc?.caught||rec?.got?.[1]==='capture'||s.dex?.[item.id]);
+   const hasS=!!(rec?.cx?.caught||s.dex?.[item.id]?.shiny);
+   const done=typeof cleared==='function'?cleared(rec):0;
+   return {hasN,hasS,prog:`精英进度 ${done}/5`};
+  }
+  const hasN=hasStone(s.mega?.g,item.key),hasS=hasStone(s.mega?.s,item.key);
+  let prog='';
+  if(item.cat==='wild'||item.cat==='raid'||item.cat==='spot'){
+   const r=fcMap.get(item.key);
+   if(r){
+    const fmt=v=>v===0?'已获得':v===-1?'待拾取':v==null?'范围外':r.mode==='raid'?'再胜 '+v+' 场':'第 '+v+' 次';
+    prog=`普通 ${fmt(r.normal)} · 闪光 ${fmt(r.shiny)}`;
+   }
+  }else if(item.cat==='geode'){
+   prog=`当前至尊晶洞库存 ${geodeStock} 颗 · 连空 ${stoneDry} 颗 · 下次副掉率 ${(geodeRate*100).toFixed(1)}%`;
+  }else if(item.cat==='rank'){
+   let rn=-1,rs=-1;
+   for(const m of allOwnMons){
+    if(m.id===item.base||m.id===item.id){
+     const rk=Math.max(0,Math.floor(+m.rank||0));
+     if(m.shiny)rs=Math.max(rs,rk);else rn=Math.max(rn,rk);
+    }
+   }
+   prog=`当前最高：普通 ${rn>=0?'★'+rn:'未拥有'} / 闪光 ${rs>=0?'★'+rs:'未拥有'}（需 ★5）`;
+  }else if(item.cat==='nursery'){
+   if(item.key==='audinite')prog=`护工见证：普通 ${Math.max(0,Math.floor(+au[0]||0))}/25 · 闪光 ${Math.max(0,Math.floor(+au[1]||0))}/25`;
+   else{
+    let ownN=false,ownS=false;
+    for(const m of allOwnMons){if(m.id===item.base||m.id===item.id){if(m.shiny)ownS=true;else ownN=true}}
+    prog=`当前袋兽：普通 ${ownN?'已拥有':'未拥有'} / 闪光 ${ownS?'已拥有':'未拥有'}（培育屋孵出即解锁）`;
+   }
+  }else if(item.cat==='tower'){
+   prog=`当前最高第 ${towerTop} 层（普通需 165 / 闪光需 200）`;
+  }else if(item.cat==='casino'){
+   prog='游戏城推币机平台大奖槽刷新（普/闪未齐前出现）';
+  }
+  return {hasN,hasS,prog};
+ };
+ const stoneItems=PC_MEGA_GUIDE_ITEMS.filter(x=>x.cat!=='tuesday');
+ const tueItems=PC_MEGA_GUIDE_ITEMS.filter(x=>x.cat==='tuesday');
+ const nCnt=stoneItems.filter(x=>statusOf(x).hasN).length;
+ const sCnt=stoneItems.filter(x=>statusOf(x).hasS).length;
+ const tnCnt=tueItems.filter(x=>statusOf(x).hasN).length;
+ const tsCnt=tueItems.filter(x=>statusOf(x).hasS).length;
+ const topCard=pcToolCard(body,'Mega 全部获取总览',`普通石 ${nCnt}/42 · 闪光石 ${sCnt}/42 · 周二传说 普 ${tnCnt}/8 · 闪 ${tsCnt}/8`);
+ const filterRow=pcToolEl('div','mf-filters');
+ const lCat=pcToolEl('label','','来源');
+ const selCat=pcToolEl('select');
+ for(const [k,lbl] of PC_MEGA_GUIDE_CATS)selCat.append(new Option(lbl,k));
+ selCat.value=pcMegaGuideState.cat;
+ lCat.append(selCat);
+ const lQ=pcToolEl('label','','搜索');
+ const inpQ=pcToolEl('input');inpQ.placeholder='如 巨金怪、胡地、晶洞';inpQ.value=pcMegaGuideState.q;
+ lQ.append(inpQ);
+ const lMiss=pcToolEl('label','mf-check pc-chk-pill');
+ const chkMiss=pcToolEl('input');chkMiss.type='checkbox';chkMiss.checked=pcMegaGuideState.onlyMissing;
+ lMiss.append(chkMiss,document.createTextNode('隐藏已集齐'));
+ filterRow.append(lCat,lQ,lMiss);
+ topCard.append(filterRow);
+ const listBox=pcToolEl('div');
+ body.append(listBox);
+ const renderList=()=>{
+  listBox.replaceChildren();
+  const cat=pcMegaGuideState.cat,q=pcMegaGuideState.q.trim().toLowerCase(),miss=pcMegaGuideState.onlyMissing;
+  const rows=PC_MEGA_GUIDE_ITEMS.map(item=>({item,st:statusOf(item)})).filter(({item,st})=>{
+   if(cat!=='all'&&item.cat!==cat)return false;
+   if(miss&&st.hasN&&st.hasS)return false;
+   if(q&&![item.name,item.key,item.where,item.extra,PC_MEGA_GUIDE_CAT_ZH[item.cat]].some(t=>String(t||'').toLowerCase().includes(q)))return false;
+   return true;
+  });
+  if(!rows.length){listBox.append(pcToolEl('div','wf-empty','当前筛选下没有未集齐的 Mega 石或传说。'));return}
+  for(const {item,st} of rows){
+   const card=pcToolEl('div','tcard');
+   const head=pcToolEl('div','split');
+   const title=pcToolEl('b','',item.name);
+   const pills=pcToolEl('span');pills.style.cssText='display:inline-flex;gap:4px;flex-wrap:wrap;align-items:center';
+   pills.append(pcToolPill(PC_MEGA_GUIDE_CAT_ZH[item.cat]||item.cat));
+   pills.append(pcToolPill(st.hasN?'普✓':'缺普',st.hasN?'ok':'warn'));
+   pills.append(pcToolPill(st.hasS?'闪✓':'缺闪',st.hasS?'ok':'bad'));
+   head.append(title,pills);
+   card.append(head);
+   const w=pcToolEl('div','tinfo',item.where);w.style.marginTop='4px';
+   card.append(w);
+   if(st.prog){const p=pcToolEl('div','hint',st.prog);p.style.color='#0b5f56';card.append(p)}
+   if(item.extra)card.append(pcToolEl('div','hint',item.extra));
+   listBox.append(card);
+  }
+ };
+ selCat.onchange=()=>{pcMegaGuideState.cat=selCat.value;renderList()};
+ inpQ.oninput=()=>{pcMegaGuideState.q=inpQ.value;renderList()};
+ chkMiss.onchange=()=>{pcMegaGuideState.onlyMissing=chkMiss.checked;renderList()};
+ renderList();
+};
 const pcWorkGroups=[
  ['offline','离线预测',[['offline','离线预测','tool','offline']]],
  ['battle','战斗配队',[['catch','神兽 / 精英','mode','catch'],['push','批量推图','mode','push'],['league','宝可梦联盟','mode','league'],['map','地图章节','mode','map'],['world','世界首领','mode','world'],['tower','每周对战塔','mode','tower'],['candy','糖果工厂','mode','candy'],['bloc','方块首领','mode','bloc']]],
- ['mega','Mega 专区',[['schedule','团战排期','schedule'],['raid','周二 Mega','mode','raid'],['raidstones','章节团战石','raidstones'],['farm','野外石挂机','tool','megafarm']]],
+ ['mega','Mega 专区',[['schedule','团战排期','schedule'],['raid','周二 Mega','mode','raid'],['raidstones','章节团战石','raidstones'],['farm','野外石挂机','tool','megafarm'],['guide','全部获取','tool','megaguide']]],
  ['under','地下通道',[['under','探险配队','mode','under'],['loot','奖励 / 晶洞','tool','under']]],
  ['wild','路闪 / 团战',[['wild','路闪接闪','tool','wildplus'],['raid','异色团战','tool','dailyraid']]],
  ['nursery','培育屋',[['nursery','培育屋','tool','nursery']]],
