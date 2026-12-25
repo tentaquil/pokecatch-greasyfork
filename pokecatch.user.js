@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.26.39
+// @version      2.26.40
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/六洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -13,7 +13,7 @@
 /*
 以下 MIT 声明适用于队伍优化器的相关代码。完整自用版中的游戏数据及其他第三方内容不在此声明范围内。
 存档筛选、异色图鉴、口味计算及汉化名参考或改编自 Poke'Catch 队伍优化器 1.20.4-zh2。
-基础快照 app.95e43dca13.js，按 app.a67a76f50a.js 更新相关规则；2026-12-15 对照 v0.6.248（app.28dc9071b5.js）核对，2026-12-18 仅游戏城老虎机计数与派彩对照 app.a81aa0cb63.js。2026-12-19 交换状态、每日额度及市场行情按 v0.6.29（app.3e8639af06.js）核对。2026-12-21 战斗静态快照从现有 app.2c1dc664ea.js (v0.6.27) 的 Game.DEX.learnAll/Move API 全量导出；线上战斗按当前同源原版引擎动态同步与复测。2026-12-22 离线挂机预测对照 live app.34dfb8a4eb.js 核对 Adventure.offline / awayDice / Horde / ELITE.FREEZE_MS 规则并接入隔离原版引擎。2026-12-23 对照 v0.6.30（app.fc0cd17bac.js）同步电系免麻痹、超级大比鸟数值、对战塔 ABOVE:10 后备与僵局血量判定、未知图腾 28 字母图鉴、阿尔宙斯妖精/皮卡丘形态、好友借用宝可梦（FriendLend）本地兼容与地下掉落加成展示。2026-12-23 v2.26.23：参照 mega_query 以 document-start + unsafeWindow 被动观察好友借出列表（零额外请求、不存令牌/请求头），仅在即时战斗模式可选借用 1 只且严格隔离长线规划；合并神兽/精英为统一入口、顶部导航整理为 8 组并把各模块说明折叠到底部；地下 10 趟待刷新趟次增加六洞推荐与即时切换，地下奖励与在途卡片显示预计回来时间。2026-12-23 v2.26.24：修复 document-start 拆分作用域导致的读档异常（decode/pcHistoryHash/pcLiveRead 无法访问后置函数），仅将零依赖的好友被动观察器置于顶层，其余模块恢复统一作用域并延迟到 DOMContentLoaded 挂载。2026-12-23 v2.26.25：手机端「放大」改为真正 100vw×100dvh 满屏（去除圆角/边距/边框，禁止拖拽偏移），桌面端「放大」更宽更高；「挑战难度」7 档合并为单行（普通/捕获 + I–V + ★）；好友借用开关升级为卡片式拨动开关，全插件复选框统一自定义勾选与胶囊样式；优化二级导航对称网格、紧凑间距与「仅已解锁」位置。2026-12-23 v2.26.26：桌面端「放大」恢复合理浮窗尺寸（不再接近满屏），手机端「放大」保留圆角与自由拖拽并适配安全区；培育屋将「未来蛋 · 闪光预测」置顶为核心卡片并新增亲代/蛋位/果子变化实时联动；宝可方块改为以「目标减项（-什么）」为核心刷口味并配合彩色方块拉满正向 +20%；修复代欧奇希斯四形态集齐、极光船票与每周闪光形态轮换解锁逻辑。2026-12-23 v2.26.27：交换检测将「当前交换检测结果」置顶为核心卡片，闪光额度压缩为单行胶囊（常见/少见/稀有）；移除交换检测与游戏城中多余的「跟随游戏存档」勾选框并改为自动实时同步；每小时市场行情与空结算日志折叠为次要区块。2026-12-23 v2.26.28：精简模式隐藏存档栏与 Box/自动换人信息，新增实时路闪剩余次数、果子生效状态、是否需换图与当前刷取 Mega 石剩余次数（普通/异色分开显示）；地下通道规划与奖励布局极简化，突出晶洞/宝石、层数与返回时间，其余明细默认收起；修复交换检测闪光额度显示反转（改为已用/上限）；离线预测记住手动选择的模拟时长与停止策略；修复勾选「允许借用好友」后全 Box 培养对比 / 升阶建议 / 混合阶数推演将借用个体带入自有 Box 查表导致 `sp.stats` 报错。2026-12-24 v2.26.29：主按钮「计算当前阵容」置顶；合并「按现有宝石」与「按目标胜率」为单一折叠抽屉「打不过？看培养规划」，移除无用的 ★0 对照与重复的原队升阶按钮，保留「全员满星上限」折叠项；精简周二 Mega 提示框并将规则收起。2026-12-24 v2.26.30：大幅下调本机配队历史 localStorage 预算上限（2.1M → 300K，每类保留 10 条）并在加载时自动裁剪旧版超大历史缓存，路闪历史上限调至 30 条，避免移动端挤占 5MB 配额导致游戏静默存盘失败。2026-12-25 v2.26.36：地下十趟排班升级为「全量本地初筛 + 胜出方案多线程原版引擎复测」两阶段流水线（默认 3 组种子），并在隔离 Worker 内接入无损 `levelCap` 缓存，大幅缩短耗时并保持胜出方案官方内核验证；批量推图勾选「隐藏已闪」时直接跳过已闪神兽不再计算。2026-12-25 v2.26.37：修复地下排班历史刷新丢失（移除冗余 `themeOptions` 并压缩浮点精度，体积降约 8 倍，预算 300K → 400K 且优先保留最新计算结果）；历史栏新增一键「清空全部」按钮清除所有玩法缓存（不影响游戏存档）。2026-12-25 v2.26.38：移除精简条冗余的「移顶 / 移底」按钮，默认避开手机刘海与顶部按钮栏（仍可自由拖动）。2026-12-25 v2.26.39：将「清空全部历史」移至表头工具栏（垃圾桶图标），释放历史栏区域，无当前玩法历史时自动隐藏下拉框。游戏更新后可能不再适用。
+基础快照 app.95e43dca13.js，按 app.a67a76f50a.js 更新相关规则；2026-12-15 对照 v0.6.248（app.28dc9071b5.js）核对，2026-12-18 仅游戏城老虎机计数与派彩对照 app.a81aa0cb63.js。2026-12-19 交换状态、每日额度及市场行情按 v0.6.29（app.3e8639af06.js）核对。2026-12-21 战斗静态快照从现有 app.2c1dc664ea.js (v0.6.27) 的 Game.DEX.learnAll/Move API 全量导出；线上战斗按当前同源原版引擎动态同步与复测。2026-12-22 离线挂机预测对照 live app.34dfb8a4eb.js 核对 Adventure.offline / awayDice / Horde / ELITE.FREEZE_MS 规则并接入隔离原版引擎。2026-12-23 对照 v0.6.30（app.fc0cd17bac.js）同步电系免麻痹、超级大比鸟数值、对战塔 ABOVE:10 后备与僵局血量判定、未知图腾 28 字母图鉴、阿尔宙斯妖精/皮卡丘形态、好友借用宝可梦（FriendLend）本地兼容与地下掉落加成展示。2026-12-23 v2.26.23：参照 mega_query 以 document-start + unsafeWindow 被动观察好友借出列表（零额外请求、不存令牌/请求头），仅在即时战斗模式可选借用 1 只且严格隔离长线规划；合并神兽/精英为统一入口、顶部导航整理为 8 组并把各模块说明折叠到底部；地下 10 趟待刷新趟次增加六洞推荐与即时切换，地下奖励与在途卡片显示预计回来时间。2026-12-23 v2.26.24：修复 document-start 拆分作用域导致的读档异常（decode/pcHistoryHash/pcLiveRead 无法访问后置函数），仅将零依赖的好友被动观察器置于顶层，其余模块恢复统一作用域并延迟到 DOMContentLoaded 挂载。2026-12-23 v2.26.25：手机端「放大」改为真正 100vw×100dvh 满屏（去除圆角/边距/边框，禁止拖拽偏移），桌面端「放大」更宽更高；「挑战难度」7 档合并为单行（普通/捕获 + I–V + ★）；好友借用开关升级为卡片式拨动开关，全插件复选框统一自定义勾选与胶囊样式；优化二级导航对称网格、紧凑间距与「仅已解锁」位置。2026-12-23 v2.26.26：桌面端「放大」恢复合理浮窗尺寸（不再接近满屏），手机端「放大」保留圆角与自由拖拽并适配安全区；培育屋将「未来蛋 · 闪光预测」置顶为核心卡片并新增亲代/蛋位/果子变化实时联动；宝可方块改为以「目标减项（-什么）」为核心刷口味并配合彩色方块拉满正向 +20%；修复代欧奇希斯四形态集齐、极光船票与每周闪光形态轮换解锁逻辑。2026-12-23 v2.26.27：交换检测将「当前交换检测结果」置顶为核心卡片，闪光额度压缩为单行胶囊（常见/少见/稀有）；移除交换检测与游戏城中多余的「跟随游戏存档」勾选框并改为自动实时同步；每小时市场行情与空结算日志折叠为次要区块。2026-12-23 v2.26.28：精简模式隐藏存档栏与 Box/自动换人信息，新增实时路闪剩余次数、果子生效状态、是否需换图与当前刷取 Mega 石剩余次数（普通/异色分开显示）；地下通道规划与奖励布局极简化，突出晶洞/宝石、层数与返回时间，其余明细默认收起；修复交换检测闪光额度显示反转（改为已用/上限）；离线预测记住手动选择的模拟时长与停止策略；修复勾选「允许借用好友」后全 Box 培养对比 / 升阶建议 / 混合阶数推演将借用个体带入自有 Box 查表导致 `sp.stats` 报错。2026-12-24 v2.26.29：主按钮「计算当前阵容」置顶；合并「按现有宝石」与「按目标胜率」为单一折叠抽屉「打不过？看培养规划」，移除无用的 ★0 对照与重复的原队升阶按钮，保留「全员满星上限」折叠项；精简周二 Mega 提示框并将规则收起。2026-12-24 v2.26.30：大幅下调本机配队历史 localStorage 预算上限（2.1M → 300K，每类保留 10 条）并在加载时自动裁剪旧版超大历史缓存，路闪历史上限调至 30 条，避免移动端挤占 5MB 配额导致游戏静默存盘失败。2026-12-25 v2.26.36：地下十趟排班升级为「全量本地初筛 + 胜出方案多线程原版引擎复测」两阶段流水线（默认 3 组种子），并在隔离 Worker 内接入无损 `levelCap` 缓存，大幅缩短耗时并保持胜出方案官方内核验证；批量推图勾选「隐藏已闪」时直接跳过已闪神兽不再计算。2026-12-25 v2.26.37：修复地下排班历史刷新丢失（移除冗余 `themeOptions` 并压缩浮点精度，体积降约 8 倍，预算 300K → 400K 且优先保留最新计算结果）；历史栏新增一键「清空全部」按钮清除所有玩法缓存（不影响游戏存档）。2026-12-25 v2.26.38：移除精简条冗余的「移顶 / 移底」按钮，默认避开手机刘海与顶部按钮栏（仍可自由拖动）。2026-12-25 v2.26.39：将「清空全部历史」移至表头工具栏（垃圾桶图标），释放历史栏区域，无当前玩法历史时自动隐藏下拉框。2026-12-25 v2.26.40：为口味预测（宝可方块）、闪光神兽备战、神兽/精英/章节、方块首领、世界首领与地下自选成员等所有宝可梦下拉框统一接入模糊搜索（支持中文/英文/编号/子序列与多关键词，渲染上限 80 条保证流畅）。游戏更新后可能不再适用。
 MIT License
 Copyright (c) GrumpyOwl, mblicx (Chinese translation)
 Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -3714,19 +3714,27 @@ nav [data-mode=under]{grid-column:1/-1}nav [data-mode=under]:not([aria-pressed=t
 #toolBody select,#toolBody input[type=number],#toolBody input[type=text]{display:block;width:100%;min-width:0;background:#fff;border:1px solid #c9dcda;border-radius:9px;padding:7px 9px;font:inherit;margin-top:3px}
 #toolBody label{font-size:12.5px}
 #toolBody .tgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:8px 0}
-#toolBody .trade-pickers{grid-template-columns:minmax(0,1fr)}
-#toolBody .trade-picker{position:relative;min-width:0}
-#toolBody .trade-picker-label{display:block;font-size:12.5px;font-weight:650}
-#toolBody .trade-picker-line{display:flex;align-items:center;gap:4px;margin-top:3px}
-#toolBody .trade-picker-line input{box-sizing:border-box;flex:1;min-width:0;margin:0;cursor:text;padding:9px 10px;font-size:14px}
-#toolBody .trade-picker-line button{flex:0 0 34px;padding:6px 4px;align-self:stretch;font-size:13px}
-#toolBody .trade-picker-menu{margin-top:4px;border:1px solid #c9dcda;border-radius:9px;background:#fff;overflow:hidden}
-#toolBody .trade-picker-count{color:#577275;font-size:11px;padding:5px 8px;background:#f4f9f8;border-bottom:1px solid #e3eeeb}
-#toolBody .trade-picker-list{max-height:230px;overflow:auto;overscroll-behavior:contain;display:grid;gap:0}
-#toolBody .trade-picker-list button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #e3eeeb;border-radius:0;padding:9px 10px;color:inherit;background:white;font-size:13px;font-weight:500;line-height:1.35;overflow-wrap:anywhere}
-#toolBody .trade-picker-list button[aria-selected="true"]{font-weight:700;color:#006c62}
-#toolBody .trade-picker-list button[data-active="true"]{background:#e0f2ed;outline:0}
-#toolBody .trade-picker-empty{padding:12px 10px;color:#577275;font-size:12px}
+#panel .trade-pickers{grid-template-columns:minmax(0,1fr)}
+#panel .trade-picker{position:relative;min-width:0}
+#panel .trade-picker-label{display:block;font-size:12.5px;font-weight:650}
+#panel .trade-picker-line{display:flex;align-items:center;gap:4px;margin-top:3px}
+#panel .trade-picker-line input{box-sizing:border-box;flex:1;min-width:0;margin:0;cursor:text;padding:9px 10px;font-size:14px;background:#fff;border:1px solid #c9dcda;border-radius:9px;font-weight:400}
+#panel .trade-picker-line button{flex:0 0 34px;padding:6px 4px;align-self:stretch;font-size:13px;background:#fff;border:1px solid #c9dcda;border-radius:9px;color:#175e57}
+#panel .trade-picker-menu{margin-top:4px;border:1px solid #c9dcda;border-radius:9px;background:#fff;overflow:hidden}
+#panel .trade-picker-count{color:#577275;font-size:11px;padding:5px 8px;background:#f4f9f8;border-bottom:1px solid #e3eeeb}
+#panel .trade-picker-list{max-height:230px;overflow:auto;overscroll-behavior:contain;display:grid;gap:0}
+#panel .trade-picker-list button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #e3eeeb;border-radius:0;padding:9px 10px;color:inherit;background:white;font-size:13px;font-weight:500;line-height:1.35;overflow-wrap:anywhere}
+#panel .trade-picker-list button[aria-selected="true"]{font-weight:700;color:#006c62}
+#panel .trade-picker-list button[data-active="true"]{background:#e0f2ed;outline:0}
+#panel .trade-picker-list button:disabled{opacity:.48;cursor:default}
+#panel .trade-picker-empty{padding:12px 10px;color:#577275;font-size:12px}
+#panel .trade-picker.pc-sel-picker{width:100%;margin-top:3px}
+#panel .trade-picker.pc-sel-picker .trade-picker-line{margin-top:0}
+#panel .trade-picker.pc-sel-picker .trade-picker-line input{padding:7px 9px;font-size:13px}
+#panel .trade-picker.pc-sel-picker .trade-picker-line button{flex:0 0 32px;padding:4px}
+#panel .trade-picker.pc-full{grid-column:1 / -1}
+#panel .row > .trade-picker.pc-sel-picker{flex:1;min-width:0;margin-top:0}
+#uManual .trade-picker.pc-sel-picker{margin-top:6px}
 #toolBody .tlist{display:grid;gap:5px;margin:6px 0}
 #toolBody .trow{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
 #toolBody .trow.end{justify-content:space-between}
@@ -4077,9 +4085,9 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 #panel.slim #directStars{display:none!important}
 </style>
 <div id="copyNotice" role="status" aria-live="polite" hidden></div>
-<button id="open" hidden title="PokeCatch 工具箱 v2.26.39 · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具箱"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
+<button id="open" hidden title="PokeCatch 工具箱 v2.26.40 · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具箱"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
 <main id="panel">
-<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>工具箱</b><small id="caption">PokeCatch · 只读 v2.26.39</small></div><div class="tools"><button id="read" class="pc-hdr-icon" type="button" title="读取 / 刷新游戏存档" aria-label="读取或刷新游戏存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button id="copySave" class="pc-hdr-icon" type="button" title="复制完整存档 JSON" aria-label="复制完整存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><button id="clearHistory" class="pc-hdr-icon" type="button" hidden title="清空全部历史计算（不影响游戏存档）" aria-label="清空全部历史计算"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 11v6M14 11v6"/></svg></button><button id="mini" hidden title="精简悬浮监控（路闪 / 果子 / Mega 石）">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
+<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>工具箱</b><small id="caption">PokeCatch · 只读 v2.26.40</small></div><div class="tools"><button id="read" class="pc-hdr-icon" type="button" title="读取 / 刷新游戏存档" aria-label="读取或刷新游戏存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button id="copySave" class="pc-hdr-icon" type="button" title="复制完整存档 JSON" aria-label="复制完整存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><button id="clearHistory" class="pc-hdr-icon" type="button" hidden title="清空全部历史计算（不影响游戏存档）" aria-label="清空全部历史计算"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 11v6M14 11v6"/></svg></button><button id="mini" hidden title="精简悬浮监控（路闪 / 果子 / Mega 石）">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
 <div id="slimBar" aria-live="polite"></div>
 <div id="slimHud" aria-live="polite"></div>
 <aside>
@@ -6748,7 +6756,7 @@ function createPanelTools(){
  const panel=$('panel'),opener=$('open'),grip=$('grip'),box=$('results'),history=$('history'),clearHistoryBtn=$('clearHistory');
  const totalHistoryCount=()=>[...cache.values()].reduce((sum,m)=>sum+m.size,0);
  const cache=new Map(),settings=new Map(),positions=new Map(),viewed=new Map();
- const controls=()=>[...root.querySelectorAll((['tower','bloc','candy','push','under','world'].includes(mode)?'#'+mode+'Settings':'#basic')+' :is(input,select)')].filter(x=>x.id);
+ const controls=()=>[...root.querySelectorAll((['tower','bloc','candy','push','under','world'].includes(mode)?'#'+mode+'Settings':'#basic')+' :is(input,select)')].filter(x=>x.id&&!x.dataset.tradeSearch);
  let signature='',account='',persistent=false,previous='',serial=0,pendingResult=false,offset=0,expandedTop=0,hiddenTop=0;
  const persistedIds=new Set();
  const key=()=>{const options=config();delete options.speed;return pcHistoryHash([mode,signature,options])};
@@ -6979,7 +6987,7 @@ function createPanelTools(){
  if(clearHistoryBtn)clearHistoryBtn.onclick=clearAllHistory;
  $('resetPos').hidden=!online;
  if(online){
-  $('caption').textContent='拖动标题栏移位 · 只读 v2.26.39';
+  $('caption').textContent='拖动标题栏移位 · 只读 v2.26.40';
   grip.title='拖动移动面板，双击标题栏复位';
   grip.ondblclick=ev=>{if(!ev.target.closest('button'))reset()};
   $('resetPos').onclick=reset;
@@ -12066,7 +12074,13 @@ pcToolRenderers.pokeblock=function(body){
  const count=Math.max(10,Math.min(100,Number(pcToolUI.pbCount)||20));
  const ctrl=pcToolCard(body,'宝可方块预测 · 刷减项','');
  const grid=pcToolEl('div','tgrid');
- grid.append(pcToolSelect('宝可梦',mons.map(m=>({value:m.uid,label:pcToolMonLabel(m)})),pcToolUI.pbUid,v=>{pcToolUI.pbUid=v;pcToolUI.pbHate=null;pcToolUI.pbTarget=null;pcToolRefresh()}).wrap);
+ grid.append(pcTradeSearchSelect(
+  'pb-mon','宝可梦',
+  mons.map(m=>pcTradeSearchOption(m.mon.id,m.uid,pcToolMonLabel(m))),
+  pcToolUI.pbUid,
+  v=>{pcToolUI.pbUid=v;pcToolUI.pbHate=null;pcToolUI.pbTarget=null;pcToolRefresh()},
+  {placeholder:'搜索宝可梦（中文/英文/编号/闪光）',unit:'只',fullWidth:true}
+ ).wrap);
  grid.append(pcToolSelect('目标减项（刷 - 什么）',PB.ORDER.map(k=>({value:k,label:'-'+PB.META[k].name+(hateNote[k]||'')})),hateTarget,v=>{pcToolUI.pbHate=v;if(pcToolUI.pbTarget===v)pcToolUI.pbTarget=null;pcToolRefresh()}).wrap);
  grid.append(pcToolSelect('拉满正向（+20% 方块）',posOptions.map(k=>({value:k,label:PB.META[k].name+'（'+PB.META[k].block.replace('宝可方块','')+'方块）'})),target,v=>{pcToolUI.pbTarget=v;pcToolRefresh()}).wrap);
  grid.append(pcToolSelect('预测彩虹颗数',[10,20,50,100].map(n=>({value:n,label:n+' 颗'})),count,v=>{pcToolUI.pbCount=+v;pcToolRefresh()}).wrap);
@@ -12479,11 +12493,13 @@ function pcTradeSearchRank(o,query){
  if(!q)return 0;
  const names=(o.names||[]).map(pcTradeSearchNorm),label=pcTradeSearchNorm(o.label),id=String(o.id||'');
  const parts=q.split(/\s+/).filter(Boolean);let total=0;
+ const isSubseq=(hay,needle)=>{let pos=0;for(const c of needle){const found=hay.indexOf(c,pos);if(found<0)return false;pos=found+1}return true};
  for(const part of parts){
   if(/^#?\d+$/.test(part)){
    const n=part.replace('#','');
    if(id===n)continue;
    if(id.startsWith(n)){total+=2;continue}
+   if(label.includes(n)){total+=4;continue}
    return Infinity;
   }
   const term=pcTradeSearchNorm(part);
@@ -12493,9 +12509,10 @@ function pcTradeSearchRank(o,query){
    if(name===term)best=Math.min(best,0);
    else if(name.startsWith(term))best=Math.min(best,1);
    else if(name.includes(term))best=Math.min(best,2);
-   else if(term.length>=2){let pos=0;for(const c of term){const found=name.indexOf(c,pos);if(found<0){pos=-1;break}pos=found+1}if(pos>=0)best=Math.min(best,5);}
+   else if(term.length>=2&&isSubseq(name,term))best=Math.min(best,5);
   }
   if(label.includes(term))best=Math.min(best,3);
+  else if(term.length>=2&&isSubseq(label,term))best=Math.min(best,6);
   if(!Number.isFinite(best))return Infinity;
   total+=best;
  }
@@ -12505,21 +12522,24 @@ function pcTradeSearchFilter(options,query){
  return options.map((o,i)=>({o,i,rank:pcTradeSearchRank(o,query)})).filter(x=>Number.isFinite(x.rank)).sort((a,b)=>a.rank-b.rank||a.i-b.i).map(x=>x.o);
 }
 function pcTradeSearchEditing(){
- return pcToolState.tab==='trade'&&!!root.activeElement?.dataset?.tradeSearch;
+ return !!root.activeElement?.dataset?.tradeSearch;
 }
-function pcTradeSearchSelect(key,label,options,value,onChange){
- const wrap=pcToolEl('div','trade-picker'),heading=pcToolEl('label','trade-picker-label',label);
+function pcTradeSearchSelect(key,label,options,value,onChange,opts={}){
+ const maxShow=opts.maxShow||80,unit=opts.unit||'只';
+ const wrap=pcToolEl('div','trade-picker'+(opts.fullWidth?' pc-full':''));
  const row=pcToolEl('div','trade-picker-line'),input=pcToolEl('input'),toggle=pcToolEl('button','','⌄');
  const menu=pcToolEl('div','trade-picker-menu'),count=pcToolEl('div','trade-picker-count'),list=pcToolEl('div','trade-picker-list');
  const chosen=options.find(o=>o.value===String(value)),chosenLabel=chosen?.label||'';
- input.type='text';input.id='pc-trade-search-'+key;heading.htmlFor=input.id;input.dataset.tradeSearch=key;
- input.placeholder='搜索名称、英文或图鉴编号';input.autocomplete='off';input.spellcheck=false;
+ input.type='text';input.id='pc-trade-search-'+key;input.dataset.tradeSearch=key;
+ input.placeholder=opts.placeholder||'搜索名称、英文或图鉴编号';input.autocomplete='off';input.spellcheck=false;
  input.setAttribute('role','combobox');input.setAttribute('aria-autocomplete','list');input.setAttribute('aria-expanded','false');
  list.id=input.id+'-list';list.setAttribute('role','listbox');input.setAttribute('aria-controls',list.id);
- toggle.type='button';toggle.setAttribute('aria-label','展开或收起'+label);toggle.setAttribute('aria-expanded','false');
+ toggle.type='button';toggle.setAttribute('aria-label','展开或收起'+(label||'下拉列表'));toggle.setAttribute('aria-expanded','false');
  count.setAttribute('aria-live','polite');menu.hidden=true;input.value=chosenLabel;input.title=chosenLabel;
- row.append(input,toggle);menu.append(count,list);wrap.append(heading,row,menu);
- let opened=false,active=-1,matches=[],buttons=[];
+ row.append(input,toggle);menu.append(count,list);
+ if(label){const heading=pcToolEl('label','trade-picker-label',label);heading.htmlFor=input.id;wrap.append(heading)}
+ wrap.append(row,menu);
+ let opened=false,active=-1,matches=[],shown=[],buttons=[];
  function mark(scroll=false){
   buttons.forEach((b,i)=>b.dataset.active=i===active?'true':'false');
   if(active>=0&&buttons[active]){
@@ -12527,39 +12547,141 @@ function pcTradeSearchSelect(key,label,options,value,onChange){
    if(scroll)buttons[active].scrollIntoView({block:'nearest'});
   }else input.removeAttribute('aria-activedescendant');
  }
- function choose(o){if(!o)return;close();onChange(o.value)}
+ function choose(o){if(!o||o.disabled)return;close();onChange(o.value)}
  function render(){
-  matches=pcTradeSearchFilter(options,input.value);buttons=[];list.replaceChildren();
-  count.textContent=matches.length+' / '+options.length+' 只'+(input.value?'匹配':'可选');
-  if(!matches.length)list.append(pcToolEl('div','trade-picker-empty','没有匹配结果，请换个名称或编号'));
-  matches.forEach((o,i)=>{
+  matches=pcTradeSearchFilter(options,input.value);shown=matches.slice(0,maxShow);buttons=[];list.replaceChildren();
+  if(matches.length>shown.length)count.textContent='显示前 '+shown.length+' / '+matches.length+' '+unit+'（共 '+options.length+' '+unit+'，输入关键词缩小范围）';
+  else count.textContent=matches.length+' / '+options.length+' '+unit+(input.value?'匹配':'可选');
+  if(!shown.length)list.append(pcToolEl('div','trade-picker-empty','没有匹配结果，请换个名称或编号'));
+  shown.forEach((o,i)=>{
    const b=pcToolEl('button','',o.label);b.type='button';b.id=list.id+'-'+i;b.tabIndex=-1;
+   if(o.disabled)b.disabled=true;
    b.setAttribute('role','option');b.setAttribute('aria-selected',String(o.value===String(value)));
    b.onpointerdown=e=>e.preventDefault();b.onclick=()=>choose(o);list.append(b);buttons.push(b);
   });
-  active=matches.length?(input.value?0:Math.max(0,matches.findIndex(o=>o.value===String(value)))):-1;
+  active=shown.length?(input.value?Math.max(0,shown.findIndex(o=>!o.disabled)):Math.max(0,shown.findIndex(o=>o.value===String(value)&&!o.disabled))):-1;
   mark(false);list.scrollTop=0;
  }
  function open(){
-  if(opened)return;opened=true;input.value='';input.title='';menu.hidden=false;toggle.textContent='⌃';
+  if(opened||input.disabled)return;opened=true;input.value='';input.title='';menu.hidden=false;toggle.textContent='⌃';
   input.setAttribute('aria-expanded','true');toggle.setAttribute('aria-expanded','true');render();
  }
  function close(){
   if(!opened)return;opened=false;menu.hidden=true;input.value=chosenLabel;input.title=chosenLabel;toggle.textContent='⌄';
   input.setAttribute('aria-expanded','false');toggle.setAttribute('aria-expanded','false');input.removeAttribute('aria-activedescendant');
  }
+ input.onchange=e=>e.stopPropagation();
  input.onfocus=open;input.onclick=open;input.oninput=()=>{if(!opened){let q=input.value;open();input.value=q}render()};
  input.onkeydown=e=>{
   if(e.isComposing||e.keyCode===229)return;
   if(e.key==='ArrowDown'||e.key==='ArrowUp'){
    e.preventDefault();if(!opened){open();return}
-   if(matches.length){active=Math.max(0,Math.min(matches.length-1,active+(e.key==='ArrowDown'?1:-1)));mark(true)}
-  }else if(e.key==='Enter'&&opened){e.preventDefault();if(active>=0)choose(matches[active])}
+   if(shown.length){active=Math.max(0,Math.min(shown.length-1,active+(e.key==='ArrowDown'?1:-1)));mark(true)}
+  }else if(e.key==='Enter'&&opened){e.preventDefault();if(active>=0)choose(shown[active])}
   else if(e.key==='Escape'&&opened){e.preventDefault();close();input.blur()}
  };
- toggle.onpointerdown=e=>e.preventDefault();toggle.onclick=()=>{if(opened){close();input.blur()}else{open();input.focus()}};
+ toggle.onpointerdown=e=>e.preventDefault();toggle.onclick=e=>{e.preventDefault();e.stopPropagation();if(opened){close();input.blur()}else{open();input.focus()}};
  wrap.addEventListener('focusout',e=>{if(!e.relatedTarget||!wrap.contains(e.relatedTarget))close()});
- return {wrap};
+ return {wrap,input,toggle,setDisabled(v){const dis=!!v;input.disabled=dis;toggle.disabled=dis;if(dis)close()}};
+}
+function pcEnhanceSelect(sel,opts={}){
+ if(!sel||sel.__pcSearchEnhanced)return null;
+ sel.__pcSearchEnhanced=true;
+ const maxShow=opts.maxShow||80,unit=opts.unit||'只',key=opts.key||sel.id||'sel';
+ const protoVal=typeof HTMLSelectElement!=='undefined'?Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value'):null;
+ const readVal=()=>protoVal?.get?protoVal.get.call(sel):sel.value;
+ const writeVal=v=>{if(protoVal?.set)protoVal.set.call(sel,v);else sel.value=v};
+ const wrap=pcToolEl('div','trade-picker pc-sel-picker'+(opts.fullWidth?' pc-full':''));
+ const row=pcToolEl('div','trade-picker-line'),input=pcToolEl('input'),toggle=pcToolEl('button','','⌄');
+ const menu=pcToolEl('div','trade-picker-menu'),count=pcToolEl('div','trade-picker-count'),list=pcToolEl('div','trade-picker-list');
+ input.type='text';input.dataset.tradeSearch=key;
+ input.placeholder=opts.placeholder||'搜索名称、英文或编号';input.autocomplete='off';input.spellcheck=false;
+ input.setAttribute('role','combobox');input.setAttribute('aria-autocomplete','list');input.setAttribute('aria-expanded','false');
+ const listId='pc-sel-list-'+key;list.id=listId;list.setAttribute('role','listbox');input.setAttribute('aria-controls',listId);
+ if(sel.getAttribute('aria-label'))input.setAttribute('aria-label',sel.getAttribute('aria-label'));
+ toggle.type='button';toggle.setAttribute('aria-label','展开或收起'+(sel.getAttribute('aria-label')||'下拉列表'));toggle.setAttribute('aria-expanded','false');
+ count.setAttribute('aria-live','polite');menu.hidden=true;
+ row.append(input,toggle);menu.append(count,list);wrap.append(row,menu);
+ sel.after(wrap);sel.hidden=true;
+ let opened=false,active=-1,matches=[],shown=[],buttons=[],curLabel='';
+ function buildOptions(){
+  const out=[];
+  for(const o of [...sel.options]){
+   const label=o.textContent||'',spId=opts.getSpeciesId?opts.getSpeciesId(o):'';
+   const item=spId?pcTradeSearchOption(spId,o.value,label):{value:String(o.value),label,id:'',names:[label]};
+   const grp=o.parentElement?.tagName==='OPTGROUP'?o.parentElement.label:'';
+   if(grp)item.names=[...(item.names||[]),grp];
+   if(o.disabled)item.disabled=true;
+   out.push(item);
+  }
+  return out;
+ }
+ function sync(){
+  const cur=readVal();
+  const chosen=[...sel.options].find(o=>o.value===cur);
+  curLabel=chosen?chosen.textContent:'';
+  const dis=!!sel.disabled||!sel.options.length;
+  input.disabled=dis;toggle.disabled=dis;
+  if(dis)close();
+  if(!opened){input.value=curLabel;input.title=curLabel}
+ }
+ function mark(scroll=false){
+  buttons.forEach((b,i)=>b.dataset.active=i===active?'true':'false');
+  if(active>=0&&buttons[active]){
+   input.setAttribute('aria-activedescendant',buttons[active].id);
+   if(scroll)buttons[active].scrollIntoView({block:'nearest'});
+  }else input.removeAttribute('aria-activedescendant');
+ }
+ function render(){
+  const all=buildOptions(),cur=String(readVal());
+  matches=pcTradeSearchFilter(all,input.value);shown=matches.slice(0,maxShow);buttons=[];list.replaceChildren();
+  if(matches.length>shown.length)count.textContent='显示前 '+shown.length+' / '+matches.length+' '+unit+'（共 '+all.length+' '+unit+'，输入关键词缩小范围）';
+  else count.textContent=matches.length+' / '+all.length+' '+unit+(input.value?'匹配':'可选');
+  if(!shown.length)list.append(pcToolEl('div','trade-picker-empty','没有匹配结果，请换个名称或编号'));
+  shown.forEach((o,i)=>{
+   const b=pcToolEl('button','',o.label);b.type='button';b.id=listId+'-'+i;b.tabIndex=-1;
+   if(o.disabled)b.disabled=true;
+   b.setAttribute('role','option');b.setAttribute('aria-selected',String(o.value===cur));
+   b.onpointerdown=e=>e.preventDefault();
+   b.onclick=()=>{if(o.disabled)return;close();writeVal(o.value);sync();sel.dispatchEvent(new Event('change',{bubbles:true}))};
+   list.append(b);buttons.push(b);
+  });
+  active=shown.length?(input.value?Math.max(0,shown.findIndex(o=>!o.disabled)):Math.max(0,shown.findIndex(o=>o.value===cur&&!o.disabled))):-1;
+  mark(false);list.scrollTop=0;
+ }
+ function open(){
+  if(opened||input.disabled)return;opened=true;input.value='';input.title='';menu.hidden=false;toggle.textContent='⌃';
+  input.setAttribute('aria-expanded','true');toggle.setAttribute('aria-expanded','true');render();
+ }
+ function close(){
+  if(!opened)return;opened=false;menu.hidden=true;input.value=curLabel;input.title=curLabel;toggle.textContent='⌄';
+  input.setAttribute('aria-expanded','false');toggle.setAttribute('aria-expanded','false');input.removeAttribute('aria-activedescendant');
+ }
+ input.onchange=e=>e.stopPropagation();
+ input.onfocus=open;input.onclick=open;input.oninput=()=>{if(!opened){let q=input.value;open();input.value=q}render()};
+ input.onkeydown=e=>{
+  if(e.isComposing||e.keyCode===229)return;
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+   e.preventDefault();if(!opened){open();return}
+   if(shown.length){active=Math.max(0,Math.min(shown.length-1,active+(e.key==='ArrowDown'?1:-1)));mark(true)}
+  }else if(e.key==='Enter'&&opened){
+   e.preventDefault();const picked=active>=0?shown[active]:null;
+   if(picked&&!picked.disabled){close();writeVal(picked.value);sync();sel.dispatchEvent(new Event('change',{bubbles:true}))}
+  }else if(e.key==='Escape'&&opened){e.preventDefault();close();input.blur()}
+ };
+ toggle.onpointerdown=e=>e.preventDefault();
+ toggle.onclick=e=>{e.preventDefault();e.stopPropagation();if(opened){close();input.blur()}else{open();input.focus()}};
+ wrap.addEventListener('focusout',e=>{if(!e.relatedTarget||!wrap.contains(e.relatedTarget))close()});
+ sel.addEventListener('change',sync);
+ if(protoVal){
+  try{Object.defineProperty(sel,'value',{get(){return protoVal.get.call(this)},set(v){protoVal.set.call(this,v);sync()},configurable:true})}catch{}
+ }
+ try{sel.focus=o=>input.focus(o)}catch{}
+ if(typeof MutationObserver==='function'){
+  new MutationObserver(sync).observe(sel,{childList:true,subtree:true,attributes:true,attributeFilter:['disabled']});
+ }
+ sync();
+ return {wrap,input,toggle,sync};
 }
 let pcTradePickUid='',pcTradePickTarget='',pcTradeOnlyShiny=true;
 function pcTradePreflightKey(s){
@@ -14201,9 +14323,11 @@ async function pcTargetPlan(snapshot,raw,pref,guard,progress){
 pcToolRenderers.shinyprep=function(body){
  const card=pcToolCard(body,'闪光神兽备战','');
  const settings=pcToolEl('div','grid');card.append(settings);
- const choices=data.elites.filter(z=>!z.special).map(z=>({value:z.id,label:z.name+' · '+(data.maps.find(m=>m.reg===z.reg)?.name||z.reg||'')}));
+ const targetOpts=data.elites.filter(z=>!z.special).map(z=>pcTradeSearchOption(z.id,z.id,z.name+' · '+(data.maps.find(m=>m.reg===z.reg)?.name||z.reg||'')));
+ const targetCtrl=pcTradeSearchSelect('shinyprep-target','目标神兽',targetOpts,pcTargetPrefs.id,v=>{pcTargetPrefs.id=+v;pcTargetLast=null;out.replaceChildren();pcToolRefresh()},{placeholder:'搜索神兽名称、地区或编号',unit:'只',fullWidth:true});
+ settings.append(targetCtrl.wrap);
  const select=(name,items,key)=>{const {wrap,sel}=pcToolSelect(name,items,pcTargetPrefs[key],v=>{pcTargetPrefs[key]=typeof pcTargetPrefs[key]==='number'?+v:v;pcTargetLast=null;out.replaceChildren();});settings.append(wrap);return sel};
- const target=select('目标神兽',choices,'id'),goal=select('目标单场胜率',[{value:.6,label:'60% · 能凹'},{value:.8,label:'80% · 推荐'},{value:.9,label:'90% · 稳定'},{value:.95,label:'95% · 更稳'}],'goal');
+ const goal=select('目标单场胜率',[{value:.6,label:'60% · 能凹'},{value:.8,label:'80% · 推荐'},{value:.9,label:'90% · 稳定'},{value:.95,label:'95% · 更稳'}],'goal');
  const scope=select('成员策略',[{value:'compare',label:'两种同时比较'},{value:'only',label:'仅闪光'},{value:'shiny',label:'闪光＋普通神兽'}],'scope');
  const samples=select('原版复测场数',[{value:30,label:'30 · 初筛'},{value:60,label:'60 · 常规'},{value:120,label:'120 · 细算'}],'samples');
  const quality=select('候选搜索',[{value:'fast',label:'快速'},{value:'standard',label:'标准'},{value:'deep',label:'深入'}],'quality');
@@ -14212,7 +14336,7 @@ pcToolRenderers.shinyprep=function(body){
  if(preview)pcToolStatusLine(card,'自有候选：Box '+preview.box+' · 地下通道 '+preview.under+' · 培育屋 '+preview.nursery+(preview.invalid?' · 未识别 '+preview.invalid:''));
  const status=pcToolStatusLine(card,'准备就绪');
  const out=pcToolEl('div');body.append(out);
- function clear(){for(const x of [target,goal,scope,samples,quality])x.disabled=false;btn.textContent='计算培养方案'}
+ function clear(){targetCtrl.setDisabled(false);for(const x of [goal,scope,samples,quality])x.disabled=false;btn.textContent='计算培养方案'}
  function show(r){
   out.replaceChildren();const summary=pcToolCard(out,r.target+' · 闪光挑战','已完成精英 '+r.done+'/5 · 原版 v'+r.version+' · 复测 '+r.verified+' 套阶数组合 · 目标 '+pcTargetPct(r.goal));
   if(r.pool)pcToolStatusLine(summary,'候选来源（策略过滤前）：Box '+r.pool.box+' · 地下通道 '+r.pool.under+' · 培育屋 '+r.pool.nursery+(r.pool.invalid?' · 未识别 '+r.pool.invalid:''));
@@ -14241,7 +14365,7 @@ pcToolRenderers.shinyprep=function(body){
   if(busy||starJob){status.textContent='请先停止其他计算。';return}
   const snap=save,raw=pcToolRaw,pref={...pcTargetPrefs};
   if(!snap||!raw){status.textContent='请先读取完整存档。';return}
-  for(const x of [target,goal,scope,samples,quality])x.disabled=true;
+  targetCtrl.setDisabled(true);for(const x of [goal,scope,samples,quality])x.disabled=true;
   out.replaceChildren();btn.textContent='停止计算';let cancelled=false;
   const job={btn,cancel(){cancelled=true;pcExactClose();if(starJob===job)starJob=null;clear();status.textContent='已停止计算。'}};
   starJob=job;
@@ -14915,6 +15039,19 @@ function pcSyncWorkspaceMode(next){
  // Keep a single shared save source / history strip, no secondary import buttons.
  $('toolRead').hidden=true;$('toolFileBtn').hidden=true;$('toolBack').hidden=true;
  const history=$('history');$('battleWorkspace').insertBefore(history,$('battleWorkspace').firstChild);
+ const uidToSpeciesId=o=>{
+  const u=String(o.value||'');if(!u)return '';
+  const m=save?.mons?.find(x=>String(x.uid)===u);if(m)return m.id;
+  const fl=save?.fl?.copies?.[u];if(fl)return fl.id;
+  const p=(typeof pcLoans!=='undefined'&&pcLoans.list)?pcLoans.list.flatMap(f=>f.lend||[]).find(x=>u.endsWith(':'+x.u)):null;
+  return p?p.id:'';
+ };
+ pcEnhanceSelect($('target'),{key:'target',placeholder:'搜索神兽 / 章节 / 地区或编号',unit:'项',getSpeciesId:o=>(['catch','elite','raid'].includes(mode)&&+o.value>0)?+o.value:''});
+ pcEnhanceSelect($('blocId'),{key:'blocId',placeholder:'搜索方块首领（中文/英文/编号）',unit:'只',getSpeciesId:o=>+o.value>0?+o.value:''});
+ pcEnhanceSelect($('wbManualSelect'),{key:'wbManual',placeholder:'搜索自选成员（中文/英文/编号）',unit:'只',getSpeciesId:uidToSpeciesId});
+ pcEnhanceSelect($('uOne'),{key:'uOne',placeholder:'搜索成员一（中文/英文/编号）',unit:'只',getSpeciesId:uidToSpeciesId});
+ pcEnhanceSelect($('uTwo'),{key:'uTwo',placeholder:'搜索成员二（中文/英文/编号）',unit:'只',getSpeciesId:uidToSpeciesId});
+ pcEnhanceSelect($('uThree'),{key:'uThree',placeholder:'搜索成员三（中文/英文/编号）',unit:'只',getSpeciesId:uidToSpeciesId});
  pcOnLoansUpdated=()=>{
   try{
    if(!save||$('panel').hidden)return;
