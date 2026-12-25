@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.26.34
+// @version      2.26.35
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/六洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -3822,6 +3822,45 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 #panel.slim #slimHud:empty{display:none}
 #slimHud .pc-slim-tags:first-child{margin-top:0}
 #slimHud .pc-slim-mega:first-child{margin-top:0;padding-top:0;border-top:none}
+#panel.float.slim:has(#results:not(:empty)){width:calc(100vw - 12px)!important;max-width:min(480px,calc(100vw - 12px))!important;max-height:min(148px,23dvh)!important;top:4px;right:6px;border-radius:11px;box-shadow:0 4px 16px #0f363638}
+@media(min-width:701px){#panel.float.slim:has(#results:not(:empty)){max-height:min(210px,32dvh)!important}}
+#panel.float.slim.slim-bottom{top:auto!important;bottom:calc(8px + env(safe-area-inset-bottom,0px))!important;left:auto!important;right:6px!important;transform:none!important}
+#panel.slim:has(#results:not(:empty)) #slimHud{display:none!important}
+#panel.slim #slimBar{padding:4px 8px}
+#panel.slim #battleWorkspace{padding:4px 6px 6px!important}
+#panel.slim #results > .hint,
+#panel.slim #results > details,
+#panel.slim #results article.pc-ug-summary,
+#panel.slim #results:has(article.best) article:not(.best),
+#panel.slim #results article .pc-ug-chips,
+#panel.slim #results article .pc-ug-ret,
+#panel.slim #results article .pc-ug-fold,
+#panel.slim #results article .pc-train-fold,
+#panel.slim #results article .grid,
+#panel.slim #results article .stats,
+#panel.slim #results article .ladder,
+#panel.slim #results article .round,
+#panel.slim #results article .tinfo,
+#panel.slim #results article .hint,
+#panel.slim #results article h4,
+#panel.slim #results article > small,
+#panel.slim #results article details{display:none!important}
+#panel.slim #results article{padding:5px 8px;margin:3px 0;border-radius:8px;box-shadow:none}
+#panel.slim #results article .pc-ug-card-head{font-size:12px;gap:4px}
+#panel.slim #results article .pc-ug-floor{font-size:12px}
+#panel.slim #results article .pushteam{margin-top:2px;font-size:12.5px;line-height:1.4;font-weight:700;color:#123e41}
+#panel.slim #results article .split{gap:6px}
+#panel.slim #results article .badge{font-size:11px;padding:1px 6px}
+#panel.slim #results article strong{font-size:13px}
+#panel.slim #results article:has(.unit){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 5px}
+#panel.slim #results article:has(.unit) > .split{grid-column:1 / -1;margin-bottom:1px}
+#panel.slim #results article .unit{padding:3px 5px;gap:5px;border:1px solid #dfece9;border-radius:7px;background:#f7fbfa;min-width:0}
+#panel.slim #results article .unit i{width:17px;height:17px;font-size:10.5px;line-height:17px}
+#panel.slim #results article .unit > div{min-width:0;overflow:hidden}
+#panel.slim #results article .unit b{font-size:11.5px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#panel.slim #results article .unit .pc-friend-tag{font-size:9.5px;padding:0 4px;margin-left:3px}
+#panel.slim #results article .unit small{font-size:10px;line-height:1.2}
+#panel.slim #results article .unit > span{display:none}
 .pc-slim-acts{display:inline-flex;align-items:center;gap:4px;margin-left:auto;flex:none}
 .pc-slim-btn{padding:2px 7px;border-radius:7px;border:1px solid #bfd7d1;background:#fff;color:#164a46;font-size:11px;font-weight:700;line-height:1.35;cursor:pointer}
 .pc-slim-btn.close{padding:2px 6px;color:#5a7472}
@@ -3857,9 +3896,9 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 #panel.slim #directStars{display:none!important}
 </style>
 <div id="copyNotice" role="status" aria-live="polite" hidden></div>
-<button id="open" hidden title="PokeCatch 工具箱 v2.26.34 · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具箱"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
+<button id="open" hidden title="PokeCatch 工具箱 v2.26.35 · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具箱"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
 <main id="panel">
-<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>工具箱</b><small id="caption">PokeCatch · 只读 v2.26.34</small></div><div class="tools"><button id="read" class="pc-hdr-icon" type="button" title="读取 / 刷新游戏存档" aria-label="读取或刷新游戏存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button id="copySave" class="pc-hdr-icon" type="button" title="复制完整存档 JSON" aria-label="复制完整存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><button id="mini" hidden title="精简悬浮监控（路闪 / 果子 / Mega 石）">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
+<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>工具箱</b><small id="caption">PokeCatch · 只读 v2.26.35</small></div><div class="tools"><button id="read" class="pc-hdr-icon" type="button" title="读取 / 刷新游戏存档" aria-label="读取或刷新游戏存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button id="copySave" class="pc-hdr-icon" type="button" title="复制完整存档 JSON" aria-label="复制完整存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><button id="mini" hidden title="精简悬浮监控（路闪 / 果子 / Mega 石）">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
 <div id="slimBar" aria-live="polite"></div>
 <div id="slimHud" aria-live="polite"></div>
 <aside>
@@ -5944,7 +5983,7 @@ function drawCaveDaily(r,opt,initialChoices={}){
  const crystal=v=>['常','少','稀','传','至'].map((k,i)=>k+' '+f(v[i+3])).join(' / ');
  const details=new Map(),timeline=new Map(),floorBadges=new Map(),chipHosts=new Map();
  const goalText=x=>x.from>opt.goal?'跳过目标':r.schedule&&x.N===1?(x.rate?'通过':'未通过'):pct(x.rate);
- const header=el(box,'article','','best');
+ const header=el(box,'article','','best pc-ug-summary');
  const hTop=el(header,'div','','pc-ug-card-head');
  el(hTop,'h3',r.schedule?'推荐排班 · 预计总收获':'所选方案总收获');
  const span=el(hTop,'span','','pc-ug-ret');
@@ -6092,7 +6131,7 @@ function drawCaveComparison(r,opt,initialChoices={}){
  const f=n=>Number(n).toFixed(1),num=n=>Math.round(n).toLocaleString(),pct=n=>f(n*100)+'%',sign=n=>(n>0?'+':'')+f(n);
  const options=x=>x?.options||[x].filter(Boolean),id=x=>r.actual.joint?'slot:'+x.index:'key:'+x.key;
  const cur=new Map(r.actual.results.map(x=>[id(x),x])),future=new Map(r.projected.results.map(x=>[id(x),x])),pairs=[...new Set([...cur.keys(),...future.keys()])];
- const header=el(box,'article','','best');
+ const header=el(box,'article','','best pc-ug-summary');
  el(header,'h3','实际阵容 vs 练满后的阵容');
  el(header,'div',(opt.today?'今日可派':'重置后预演')+' · '+(opt.night?'夜间':'白天')+' · 目标 '+opt.goal+' 层 · '+(opt.objective==='loot'?'传说 / 至高晶洞收益优先':'目标层通过率优先'),'tinfo');
  el(header,'div','相同存档与派遣限制、星阶、口味、禁招；只把可用成员的等级设为100。分别搜索并复测，两个方案不能混合派遣；候选搜索非穷举。','hint');
@@ -6496,6 +6535,7 @@ function createPanelTools(){
    if(!drag.moved&&Math.hypot(dx,dy)<5)return;
    drag.moved=true;handle.classList.add('dragging');
    if(el===opener)el.classList.add('moved');
+   if(el===panel){el.classList.remove('slim-bottom');el.style.removeProperty('bottom')}
    const p={x:drag.left+dx,y:drag.top+dy};
    clamp(el,p.x,p.y);
    const rect=el.getBoundingClientRect();
@@ -6534,6 +6574,7 @@ function createPanelTools(){
  }
  function compact(enable){
   if(enable)expandedTop=panel.scrollTop;
+  else{panel.classList.remove('slim-bottom');panel.style.removeProperty('bottom')}
   panel.classList.toggle('slim',enable);
   $('mini').textContent=enable?'展开':'精简';$('mini').title=enable?'展开完整面板':'精简悬浮监控（路闪 / 果子 / Mega 石）';
   $('mini').setAttribute('aria-pressed',String(enable));
@@ -6672,7 +6713,7 @@ function createPanelTools(){
  });
  $('resetPos').hidden=!online;
  if(online){
-  $('caption').textContent='拖动标题栏移位 · 只读 v2.26.34';
+  $('caption').textContent='拖动标题栏移位 · 只读 v2.26.35';
   grip.title='拖动移动面板，双击标题栏复位';
   grip.ondblclick=ev=>{if(!ev.target.closest('button'))reset()};
   $('resetPos').onclick=reset;
@@ -13755,6 +13796,15 @@ function pcRenderSlimHud(sample){
  const mk=(p,tag,txt,cls='')=>{const el=document.createElement(tag);if(cls)el.className=cls;if(txt!=null)el.textContent=txt;p.append(el);return el};
  const addActs=()=>{
   const acts=mk(bar,'span','','pc-slim-acts');
+  const isBot=$('panel')?.classList.contains('slim-bottom');
+  const dock=mk(acts,'button',isBot?'移顶':'移底','pc-slim-btn');dock.type='button';dock.title=isBot?'贴靠顶部':'移到屏幕底部，避开上方队伍槽与搜索框';
+  dock.onclick=()=>{
+   const p=$('panel'),next=!p.classList.contains('slim-bottom');
+   p.classList.toggle('slim-bottom',next);
+   for(const k of ['top','left','right','bottom','transform'])p.style.removeProperty(k);
+   dock.textContent=next?'移顶':'移底';
+   dock.title=next?'贴靠顶部':'移到屏幕底部，避开上方队伍槽与搜索框';
+  };
   const exp=mk(acts,'button','展开','pc-slim-btn');exp.type='button';exp.onclick=()=>$('mini').click();
   const cls=mk(acts,'button','×','pc-slim-btn close');cls.type='button';cls.setAttribute('aria-label','收起面板');cls.onclick=()=>$('close').click();
  };
@@ -14315,7 +14365,7 @@ function pcMountStandaloneOfflinePage(){
  hd.style.cssText='position:sticky;top:0;z-index:2;background:#123e41;color:#fff;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;';
  const titleWrap=pcToolEl('div');
  const titleB=pcToolEl('b','','离线预测');titleB.style.fontSize='15px';
- const titleS=pcToolEl('small','','v2.26.34');titleS.style.cssText='margin-left:6px;color:#bdddd6;font-size:11px;font-weight:500;';
+ const titleS=pcToolEl('small','','v2.26.35');titleS.style.cssText='margin-left:6px;color:#bdddd6;font-size:11px;font-weight:500;';
  titleWrap.append(titleB,titleS);
  const backAction=()=>{stopActive();location.href='/';};
  const backBtn=pcToolBtn('返回游戏',backAction);
