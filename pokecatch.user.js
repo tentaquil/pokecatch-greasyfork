@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.26.33
+// @version      2.26.34
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/六洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -2674,7 +2674,7 @@ function* pcMineSchedule({s,opt,pool,slots,plans,models,keys,requested,choices})
   if(rows.length===all.length)add('*',rows)
  }
  const clock=pcMineWindow(Date.now(),opt.today),bays=pcMineBays(u,opt,clock.begin);
- if(!bays.length)throw Error(opt.excludeDeep?'当前可用槽位均为远古 / 幽暗，已按「排除远古 / 幽暗洞窟」跳过；请取消勾选该开关后再计算。':'地下通道当前没有可用槽位。');
+ if(!bays.length)throw Error(opt.excludeDeep?'地下通道：当前可用槽位均为远古 / 幽暗，已按「排除远古 / 幽暗洞窟」跳过；请取消勾选该开关后再计算。':'地下通道当前没有可用槽位。');
  const {winner,visited}=yield* pcMineBeam(rounds,bays,clock,opt,pinned);
  if(!winner.moves.length)throw Error('地下通道重置前没有可用槽位，请改选重置后预演。');
  const firstTrip=opt.today&&u.day===opt.day?u.sent+1:1;
@@ -2710,7 +2710,7 @@ function* pcMineSchedule({s,opt,pool,slots,plans,models,keys,requested,choices})
 
 function* caveDailySearch(s,opt,choices){
  const allKeys=caveActiveKeys(opt),requested=caveJointSlots(s,opt),models={},profiles={};
- if(!requested.length)throw Error(opt.excludeDeep?'当前可用槽位均为远古 / 幽暗，已按「排除远古 / 幽暗洞窟」跳过；请取消勾选该开关后再计算。':'地下通道没有读到可用槽位的主题，请手选洞窟。');
+ if(!requested.length)throw Error(opt.excludeDeep?'地下通道：当前可用槽位均为远古 / 幽暗，已按「排除远古 / 幽暗洞窟」跳过；请取消勾选该开关后再计算。':'地下通道没有读到可用槽位的主题，请手选洞窟。');
  // There must be two non-Megas per group. Do not manufacture unavailable teams.
  let count=Math.min(requested.length,Math.floor(choices.length/3),Math.floor(choices.filter(m=>!data.forms[m.id]?.mega).length/2));
  const groups=new Map();for(const m of choices){const g=caveGroup(m);groups.set(g,(groups.get(g)||0)+1)}
@@ -3857,9 +3857,9 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 #panel.slim #directStars{display:none!important}
 </style>
 <div id="copyNotice" role="status" aria-live="polite" hidden></div>
-<button id="open" hidden title="PokeCatch 工具箱 v2.26.33 · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具箱"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
+<button id="open" hidden title="PokeCatch 工具箱 v2.26.34 · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具箱"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
 <main id="panel">
-<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>工具箱</b><small id="caption">PokeCatch · 只读 v2.26.33</small></div><div class="tools"><button id="read" class="pc-hdr-icon" type="button" title="读取 / 刷新游戏存档" aria-label="读取或刷新游戏存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button id="copySave" class="pc-hdr-icon" type="button" title="复制完整存档 JSON" aria-label="复制完整存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><button id="mini" hidden title="精简悬浮监控（路闪 / 果子 / Mega 石）">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
+<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>工具箱</b><small id="caption">PokeCatch · 只读 v2.26.34</small></div><div class="tools"><button id="read" class="pc-hdr-icon" type="button" title="读取 / 刷新游戏存档" aria-label="读取或刷新游戏存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button id="copySave" class="pc-hdr-icon" type="button" title="复制完整存档 JSON" aria-label="复制完整存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><button id="mini" hidden title="精简悬浮监控（路闪 / 果子 / Mega 石）">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
 <div id="slimBar" aria-live="polite"></div>
 <div id="slimHud" aria-live="polite"></div>
 <aside>
@@ -5505,7 +5505,7 @@ $('run').onclick=()=>{
    $('stage').textContent=r.value.label;$('pct').textContent=r.value.percent+'%';$('progress').value=r.value.percent;ui.updateBadge();
    setTimeout(step,r.value.wait||pcExactPending?40:0)
   }catch(err){
-   stop();ui.restore(true);$('msg').textContent=/^(可用成员|方块首领|对战塔|糖果工厂|地下通道)/.test(err.message)?err.message:'无法模拟这份存档。请检查游戏版本和已选目标。';ui.updateBadge()
+   stop();ui.restore(true);$('msg').textContent=/^(可用成员|方块首领|对战塔|糖果工厂|地下通道|离线原版引擎|当前浏览器|内置引擎|无法自动读取|未找到当前游戏引擎|原版)/.test(err.message)?err.message:'无法模拟这份存档。请检查游戏版本和已选目标。';ui.updateBadge()
   }
  }
  setTimeout(step,0)
@@ -5819,7 +5819,8 @@ let lastCavePool='';
 function refreshUnder(){
  pcRenderUnderDaily();
  const u=save?.under;
- $('uEngine').options[0].textContent=online?'原版引擎 · 自动读取当前游戏':'原版引擎 · 内置 v0.6.27';
+ const embVer=document.getElementById('pcExactEmbedded')?.dataset?.version;
+ $('uEngine').options[0].textContent=online?'原版引擎 · 自动读取当前游戏':(embVer?('原版引擎 · 内置 v'+embVer):'原版引擎 · 未内置（请切近似模拟）');
  $('uDirect').disabled=['daily','bays','all'].includes(val('uTheme'));
  $('uManual').hidden=['bays','daily'].includes(val('uTheme'));$('uGrowth').disabled=['bays','daily'].includes(val('uTheme'));
  if(!u){$('uInfo').textContent='请先读取游戏存档或导入文件。';return}
@@ -6671,7 +6672,7 @@ function createPanelTools(){
  });
  $('resetPos').hidden=!online;
  if(online){
-  $('caption').textContent='拖动标题栏移位 · 只读 v2.26.33';
+  $('caption').textContent='拖动标题栏移位 · 只读 v2.26.34';
   grip.title='拖动移动面板，双击标题栏复位';
   grip.ondblclick=ev=>{if(!ev.target.closest('button'))reset()};
   $('resetPos').onclick=reset;
@@ -14314,7 +14315,7 @@ function pcMountStandaloneOfflinePage(){
  hd.style.cssText='position:sticky;top:0;z-index:2;background:#123e41;color:#fff;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;';
  const titleWrap=pcToolEl('div');
  const titleB=pcToolEl('b','','离线预测');titleB.style.fontSize='15px';
- const titleS=pcToolEl('small','','v2.26.33');titleS.style.cssText='margin-left:6px;color:#bdddd6;font-size:11px;font-weight:500;';
+ const titleS=pcToolEl('small','','v2.26.34');titleS.style.cssText='margin-left:6px;color:#bdddd6;font-size:11px;font-weight:500;';
  titleWrap.append(titleB,titleS);
  const backAction=()=>{stopActive();location.href='/';};
  const backBtn=pcToolBtn('返回游戏',backAction);
