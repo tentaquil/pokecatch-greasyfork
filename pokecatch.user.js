@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.26.38
+// @version      2.26.39
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/六洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -13,7 +13,7 @@
 /*
 以下 MIT 声明适用于队伍优化器的相关代码。完整自用版中的游戏数据及其他第三方内容不在此声明范围内。
 存档筛选、异色图鉴、口味计算及汉化名参考或改编自 Poke'Catch 队伍优化器 1.20.4-zh2。
-基础快照 app.95e43dca13.js，按 app.a67a76f50a.js 更新相关规则；2026-12-15 对照 v0.6.248（app.28dc9071b5.js）核对，2026-12-18 仅游戏城老虎机计数与派彩对照 app.a81aa0cb63.js。2026-12-19 交换状态、每日额度及市场行情按 v0.6.29（app.3e8639af06.js）核对。2026-12-21 战斗静态快照从现有 app.2c1dc664ea.js (v0.6.27) 的 Game.DEX.learnAll/Move API 全量导出；线上战斗按当前同源原版引擎动态同步与复测。2026-12-22 离线挂机预测对照 live app.34dfb8a4eb.js 核对 Adventure.offline / awayDice / Horde / ELITE.FREEZE_MS 规则并接入隔离原版引擎。2026-12-23 对照 v0.6.30（app.fc0cd17bac.js）同步电系免麻痹、超级大比鸟数值、对战塔 ABOVE:10 后备与僵局血量判定、未知图腾 28 字母图鉴、阿尔宙斯妖精/皮卡丘形态、好友借用宝可梦（FriendLend）本地兼容与地下掉落加成展示。2026-12-23 v2.26.23：参照 mega_query 以 document-start + unsafeWindow 被动观察好友借出列表（零额外请求、不存令牌/请求头），仅在即时战斗模式可选借用 1 只且严格隔离长线规划；合并神兽/精英为统一入口、顶部导航整理为 8 组并把各模块说明折叠到底部；地下 10 趟待刷新趟次增加六洞推荐与即时切换，地下奖励与在途卡片显示预计回来时间。2026-12-23 v2.26.24：修复 document-start 拆分作用域导致的读档异常（decode/pcHistoryHash/pcLiveRead 无法访问后置函数），仅将零依赖的好友被动观察器置于顶层，其余模块恢复统一作用域并延迟到 DOMContentLoaded 挂载。2026-12-23 v2.26.25：手机端「放大」改为真正 100vw×100dvh 满屏（去除圆角/边距/边框，禁止拖拽偏移），桌面端「放大」更宽更高；「挑战难度」7 档合并为单行（普通/捕获 + I–V + ★）；好友借用开关升级为卡片式拨动开关，全插件复选框统一自定义勾选与胶囊样式；优化二级导航对称网格、紧凑间距与「仅已解锁」位置。2026-12-23 v2.26.26：桌面端「放大」恢复合理浮窗尺寸（不再接近满屏），手机端「放大」保留圆角与自由拖拽并适配安全区；培育屋将「未来蛋 · 闪光预测」置顶为核心卡片并新增亲代/蛋位/果子变化实时联动；宝可方块改为以「目标减项（-什么）」为核心刷口味并配合彩色方块拉满正向 +20%；修复代欧奇希斯四形态集齐、极光船票与每周闪光形态轮换解锁逻辑。2026-12-23 v2.26.27：交换检测将「当前交换检测结果」置顶为核心卡片，闪光额度压缩为单行胶囊（常见/少见/稀有）；移除交换检测与游戏城中多余的「跟随游戏存档」勾选框并改为自动实时同步；每小时市场行情与空结算日志折叠为次要区块。2026-12-23 v2.26.28：精简模式隐藏存档栏与 Box/自动换人信息，新增实时路闪剩余次数、果子生效状态、是否需换图与当前刷取 Mega 石剩余次数（普通/异色分开显示）；地下通道规划与奖励布局极简化，突出晶洞/宝石、层数与返回时间，其余明细默认收起；修复交换检测闪光额度显示反转（改为已用/上限）；离线预测记住手动选择的模拟时长与停止策略；修复勾选「允许借用好友」后全 Box 培养对比 / 升阶建议 / 混合阶数推演将借用个体带入自有 Box 查表导致 `sp.stats` 报错。2026-12-24 v2.26.29：主按钮「计算当前阵容」置顶；合并「按现有宝石」与「按目标胜率」为单一折叠抽屉「打不过？看培养规划」，移除无用的 ★0 对照与重复的原队升阶按钮，保留「全员满星上限」折叠项；精简周二 Mega 提示框并将规则收起。2026-12-24 v2.26.30：大幅下调本机配队历史 localStorage 预算上限（2.1M → 300K，每类保留 10 条）并在加载时自动裁剪旧版超大历史缓存，路闪历史上限调至 30 条，避免移动端挤占 5MB 配额导致游戏静默存盘失败。2026-12-25 v2.26.36：地下十趟排班升级为「全量本地初筛 + 胜出方案多线程原版引擎复测」两阶段流水线（默认 3 组种子），并在隔离 Worker 内接入无损 `levelCap` 缓存，大幅缩短耗时并保持胜出方案官方内核验证；批量推图勾选「隐藏已闪」时直接跳过已闪神兽不再计算。2026-12-25 v2.26.37：修复地下排班历史刷新丢失（移除冗余 `themeOptions` 并压缩浮点精度，体积降约 8 倍，预算 300K → 400K 且优先保留最新计算结果）；历史栏新增一键「清空全部」按钮清除所有玩法缓存（不影响游戏存档）。2026-12-25 v2.26.38：移除精简条冗余的「移顶 / 移底」按钮，默认避开手机刘海与顶部按钮栏（仍可自由拖动）。游戏更新后可能不再适用。
+基础快照 app.95e43dca13.js，按 app.a67a76f50a.js 更新相关规则；2026-12-15 对照 v0.6.248（app.28dc9071b5.js）核对，2026-12-18 仅游戏城老虎机计数与派彩对照 app.a81aa0cb63.js。2026-12-19 交换状态、每日额度及市场行情按 v0.6.29（app.3e8639af06.js）核对。2026-12-21 战斗静态快照从现有 app.2c1dc664ea.js (v0.6.27) 的 Game.DEX.learnAll/Move API 全量导出；线上战斗按当前同源原版引擎动态同步与复测。2026-12-22 离线挂机预测对照 live app.34dfb8a4eb.js 核对 Adventure.offline / awayDice / Horde / ELITE.FREEZE_MS 规则并接入隔离原版引擎。2026-12-23 对照 v0.6.30（app.fc0cd17bac.js）同步电系免麻痹、超级大比鸟数值、对战塔 ABOVE:10 后备与僵局血量判定、未知图腾 28 字母图鉴、阿尔宙斯妖精/皮卡丘形态、好友借用宝可梦（FriendLend）本地兼容与地下掉落加成展示。2026-12-23 v2.26.23：参照 mega_query 以 document-start + unsafeWindow 被动观察好友借出列表（零额外请求、不存令牌/请求头），仅在即时战斗模式可选借用 1 只且严格隔离长线规划；合并神兽/精英为统一入口、顶部导航整理为 8 组并把各模块说明折叠到底部；地下 10 趟待刷新趟次增加六洞推荐与即时切换，地下奖励与在途卡片显示预计回来时间。2026-12-23 v2.26.24：修复 document-start 拆分作用域导致的读档异常（decode/pcHistoryHash/pcLiveRead 无法访问后置函数），仅将零依赖的好友被动观察器置于顶层，其余模块恢复统一作用域并延迟到 DOMContentLoaded 挂载。2026-12-23 v2.26.25：手机端「放大」改为真正 100vw×100dvh 满屏（去除圆角/边距/边框，禁止拖拽偏移），桌面端「放大」更宽更高；「挑战难度」7 档合并为单行（普通/捕获 + I–V + ★）；好友借用开关升级为卡片式拨动开关，全插件复选框统一自定义勾选与胶囊样式；优化二级导航对称网格、紧凑间距与「仅已解锁」位置。2026-12-23 v2.26.26：桌面端「放大」恢复合理浮窗尺寸（不再接近满屏），手机端「放大」保留圆角与自由拖拽并适配安全区；培育屋将「未来蛋 · 闪光预测」置顶为核心卡片并新增亲代/蛋位/果子变化实时联动；宝可方块改为以「目标减项（-什么）」为核心刷口味并配合彩色方块拉满正向 +20%；修复代欧奇希斯四形态集齐、极光船票与每周闪光形态轮换解锁逻辑。2026-12-23 v2.26.27：交换检测将「当前交换检测结果」置顶为核心卡片，闪光额度压缩为单行胶囊（常见/少见/稀有）；移除交换检测与游戏城中多余的「跟随游戏存档」勾选框并改为自动实时同步；每小时市场行情与空结算日志折叠为次要区块。2026-12-23 v2.26.28：精简模式隐藏存档栏与 Box/自动换人信息，新增实时路闪剩余次数、果子生效状态、是否需换图与当前刷取 Mega 石剩余次数（普通/异色分开显示）；地下通道规划与奖励布局极简化，突出晶洞/宝石、层数与返回时间，其余明细默认收起；修复交换检测闪光额度显示反转（改为已用/上限）；离线预测记住手动选择的模拟时长与停止策略；修复勾选「允许借用好友」后全 Box 培养对比 / 升阶建议 / 混合阶数推演将借用个体带入自有 Box 查表导致 `sp.stats` 报错。2026-12-24 v2.26.29：主按钮「计算当前阵容」置顶；合并「按现有宝石」与「按目标胜率」为单一折叠抽屉「打不过？看培养规划」，移除无用的 ★0 对照与重复的原队升阶按钮，保留「全员满星上限」折叠项；精简周二 Mega 提示框并将规则收起。2026-12-24 v2.26.30：大幅下调本机配队历史 localStorage 预算上限（2.1M → 300K，每类保留 10 条）并在加载时自动裁剪旧版超大历史缓存，路闪历史上限调至 30 条，避免移动端挤占 5MB 配额导致游戏静默存盘失败。2026-12-25 v2.26.36：地下十趟排班升级为「全量本地初筛 + 胜出方案多线程原版引擎复测」两阶段流水线（默认 3 组种子），并在隔离 Worker 内接入无损 `levelCap` 缓存，大幅缩短耗时并保持胜出方案官方内核验证；批量推图勾选「隐藏已闪」时直接跳过已闪神兽不再计算。2026-12-25 v2.26.37：修复地下排班历史刷新丢失（移除冗余 `themeOptions` 并压缩浮点精度，体积降约 8 倍，预算 300K → 400K 且优先保留最新计算结果）；历史栏新增一键「清空全部」按钮清除所有玩法缓存（不影响游戏存档）。2026-12-25 v2.26.38：移除精简条冗余的「移顶 / 移底」按钮，默认避开手机刘海与顶部按钮栏（仍可自由拖动）。2026-12-25 v2.26.39：将「清空全部历史」移至表头工具栏（垃圾桶图标），释放历史栏区域，无当前玩法历史时自动隐藏下拉框。游戏更新后可能不再适用。
 MIT License
 Copyright (c) GrumpyOwl, mblicx (Chinese translation)
 Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -3677,11 +3677,6 @@ header{padding:11px 13px;gap:9px}
 .tools button:hover{background:#ffffff2c}
 #close{font-size:22px;padding:0 6px;margin:0}
 .pc-ug-scroll{max-width:100%;overflow-x:auto;margin:6px 0;overscroll-behavior-x:contain}.pc-ug-start-table{width:max-content;min-width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}.pc-ug-start-table th,.pc-ug-start-table td{white-space:nowrap;padding:5px 8px;text-align:center;border-bottom:1px solid #e3eeeb}.pc-ug-start-table th{background:#eef4f2;color:#365a57}.pc-ug-start-table tr.pc-ug-selected td{background:#d9efea;color:#005e55;font-weight:700}#history{margin-top:8px;font-size:13px;border-color:#adcac6;color:#175e57}
-.pc-hist-row{display:flex;align-items:center;gap:6px;width:100%;margin-top:6px}
-.pc-hist-row #history{flex:1;min-width:0;margin-top:0}
-#clearHistory{flex:none;font-size:12px;padding:6px 9px;border-radius:8px;border:1px solid #e3c2be;background:#fff6f5;color:#9d2d24;white-space:nowrap}
-#clearHistory:hover{background:#fdeae7;border-color:#d49d96}
-#clearHistory:disabled{opacity:.5;cursor:default}
 #cached{color:#17665d;margin:9px 0 0}
 .slim aside,.slim nav,.slim #basic,.slim #extras,.slim #run,.slim #cached,.slim footer,.slim .mark{display:none}
 .slim.float{width:min(328px,calc(100vw - 18px))}
@@ -4082,16 +4077,16 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 #panel.slim #directStars{display:none!important}
 </style>
 <div id="copyNotice" role="status" aria-live="polite" hidden></div>
-<button id="open" hidden title="PokeCatch 工具箱 v2.26.35 · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具箱"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
+<button id="open" hidden title="PokeCatch 工具箱 v2.26.39 · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具箱"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
 <main id="panel">
-<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>工具箱</b><small id="caption">PokeCatch · 只读 v2.26.38</small></div><div class="tools"><button id="read" class="pc-hdr-icon" type="button" title="读取 / 刷新游戏存档" aria-label="读取或刷新游戏存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button id="copySave" class="pc-hdr-icon" type="button" title="复制完整存档 JSON" aria-label="复制完整存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><button id="mini" hidden title="精简悬浮监控（路闪 / 果子 / Mega 石）">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
+<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>工具箱</b><small id="caption">PokeCatch · 只读 v2.26.39</small></div><div class="tools"><button id="read" class="pc-hdr-icon" type="button" title="读取 / 刷新游戏存档" aria-label="读取或刷新游戏存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button id="copySave" class="pc-hdr-icon" type="button" title="复制完整存档 JSON" aria-label="复制完整存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><button id="clearHistory" class="pc-hdr-icon" type="button" hidden title="清空全部历史计算（不影响游戏存档）" aria-label="清空全部历史计算"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 11v6M14 11v6"/></svg></button><button id="mini" hidden title="精简悬浮监控（路闪 / 果子 / Mega 石）">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
 <div id="slimBar" aria-live="polite"></div>
 <div id="slimHud" aria-live="polite"></div>
 <aside>
 <div class="row" id="saveActions"><button id="fileBtn" aria-label="导入存档文件">导入<span>存档</span>文件</button><button id="pasteBtn">粘贴文本</button><input hidden id="file" type="file" accept=".json,.txt"></div>
 <div id="pasteBox" hidden><textarea id="paste" placeholder="在这里粘贴存档 JSON" spellcheck="false" aria-label="存档文本"></textarea><button id="apply">读取文本</button></div>
 <div id="source" role="status">请导入游戏导出的 JSON 或 TXT 文件。数据仅在本页处理。</div>
-<div id="historyRow" class="pc-hist-row" hidden><select id="history" aria-label="最近计算记录"></select><button id="clearHistory" type="button" title="清除所有玩法的全部历史计算记录（不影响游戏存档）">清空全部</button></div>
+<select id="history" hidden aria-label="最近计算记录"></select>
 </aside>
 <div id="workspaceTitle" hidden><b id="workspaceName">战斗配队</b><small id="workspaceNote"></small></div>
 <section id="battleWorkspace">
@@ -6750,7 +6745,7 @@ function pcHistoryPack(groups,budget=pcHistoryBudget){
 }
 
 function createPanelTools(){
- const panel=$('panel'),opener=$('open'),grip=$('grip'),box=$('results'),history=$('history'),historyRow=$('historyRow'),clearHistoryBtn=$('clearHistory');
+ const panel=$('panel'),opener=$('open'),grip=$('grip'),box=$('results'),history=$('history'),clearHistoryBtn=$('clearHistory');
  const totalHistoryCount=()=>[...cache.values()].reduce((sum,m)=>sum+m.size,0);
  const cache=new Map(),settings=new Map(),positions=new Map(),viewed=new Map();
  const controls=()=>[...root.querySelectorAll((['tower','bloc','candy','push','under','world'].includes(mode)?'#'+mode+'Settings':'#basic')+' :is(input,select)')].filter(x=>x.id);
@@ -6836,8 +6831,7 @@ function createPanelTools(){
   adjust()
  }
  function setMini(){
-  const hasCur=bucket().size>0;
-  history.disabled=busy||!hasCur;
+  history.disabled=busy;
   if(clearHistoryBtn)clearHistoryBtn.disabled=busy;
   $('mini').hidden=!online||busy;
   if($('mini').hidden&&panel.classList.contains('slim'))compact(false);
@@ -6869,11 +6863,10 @@ function createPanelTools(){
  function bucket(kind=mode){if(!cache.has(kind))cache.set(kind,new Map());return cache.get(kind)}
  function list(){
   const total=totalHistoryCount(),entries=[...bucket().values()].reverse(),current=entries.length?key():'';
-  if(historyRow)historyRow.hidden=!total;
-  history.replaceChildren(new Option(entries.length?modeName()+' · 历史 '+entries.length+'/'+pcHistoryLimit+' 条':modeName()+' · 暂无（全部共 '+total+' 条）',''));
+  history.replaceChildren(new Option(modeName()+' · 历史 '+entries.length+'/'+pcHistoryLimit+' 条',''));
   for(const row of entries)history.append(new Option((row.key===current?'当前 · ':'历史 · ')+row.label,String(row.id)));
-  history.hidden=!total;history.disabled=busy||!entries.length;
-  if(clearHistoryBtn){clearHistoryBtn.disabled=busy;clearHistoryBtn.textContent='清空全部（'+total+'）'}
+  history.hidden=!entries.length;history.disabled=busy;
+  if(clearHistoryBtn){clearHistoryBtn.hidden=!total;clearHistoryBtn.disabled=busy;clearHistoryBtn.title='清空全部历史计算（共 '+total+' 条，不影响游戏存档）'}
  }
  function clearAllHistory(){
   if(busy||starJob)return;
@@ -6986,7 +6979,7 @@ function createPanelTools(){
  if(clearHistoryBtn)clearHistoryBtn.onclick=clearAllHistory;
  $('resetPos').hidden=!online;
  if(online){
-  $('caption').textContent='拖动标题栏移位 · 只读 v2.26.38';
+  $('caption').textContent='拖动标题栏移位 · 只读 v2.26.39';
   grip.title='拖动移动面板，双击标题栏复位';
   grip.ondblclick=ev=>{if(!ev.target.closest('button'))reset()};
   $('resetPos').onclick=reset;
