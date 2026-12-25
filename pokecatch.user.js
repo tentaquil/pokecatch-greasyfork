@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.26.51
+// @version      2.26.52
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/六洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -13,7 +13,7 @@
 /*
 以下 MIT 声明适用于队伍优化器的相关代码。完整自用版中的游戏数据及其他第三方内容不在此声明范围内。
 存档筛选、异色图鉴、口味计算及汉化名参考或改编自 Poke'Catch 队伍优化器 1.20.4-zh2。
-基础快照 app.95e43dca13.js，按 app.a67a76f50a.js 更新相关规则；2026-12-15 对照 v0.6.248（app.28dc9071b5.js）核对，2026-12-18 仅游戏城老虎机计数与派彩对照 app.a81aa0cb63.js。2026-12-19 交换状态、每日额度及市场行情按 v0.6.29（app.3e8639af06.js）核对。2026-12-21 战斗静态快照从现有 app.2c1dc664ea.js (v0.6.27) 的 Game.DEX.learnAll/Move API 全量导出；线上战斗按当前同源原版引擎动态同步与复测。2026-12-22 离线挂机预测对照 live app.34dfb8a4eb.js 核对 Adventure.offline / awayDice / Horde / ELITE.FREEZE_MS 规则并接入隔离原版引擎。2026-12-23 对照 v0.6.30（app.fc0cd17bac.js）同步电系免麻痹、超级大比鸟数值、对战塔 ABOVE:10 后备与僵局血量判定、未知图腾 28 字母图鉴、阿尔宙斯妖精/皮卡丘形态、好友借用宝可梦（FriendLend）本地兼容与地下掉落加成展示。2026-12-23 v2.26.23：参照 mega_query 以 document-start + unsafeWindow 被动观察好友借出列表（零额外请求、不存令牌/请求头），仅在即时战斗模式可选借用 1 只且严格隔离长线规划；合并神兽/精英为统一入口、顶部导航整理为 8 组并把各模块说明折叠到底部；地下 10 趟待刷新趟次增加六洞推荐与即时切换，地下奖励与在途卡片显示预计回来时间。2026-12-23 v2.26.24：修复 document-start 拆分作用域导致的读档异常（decode/pcHistoryHash/pcLiveRead 无法访问后置函数），仅将零依赖的好友被动观察器置于顶层，其余模块恢复统一作用域并延迟到 DOMContentLoaded 挂载。2026-12-23 v2.26.25：手机端「放大」改为真正 100vw×100dvh 满屏（去除圆角/边距/边框，禁止拖拽偏移），桌面端「放大」更宽更高；「挑战难度」7 档合并为单行（普通/捕获 + I–V + ★）；好友借用开关升级为卡片式拨动开关，全插件复选框统一自定义勾选与胶囊样式；优化二级导航对称网格、紧凑间距与「仅已解锁」位置。2026-12-23 v2.26.26：桌面端「放大」恢复合理浮窗尺寸（不再接近满屏），手机端「放大」保留圆角与自由拖拽并适配安全区；培育屋将「未来蛋 · 闪光预测」置顶为核心卡片并新增亲代/蛋位/果子变化实时联动；宝可方块改为以「目标减项（-什么）」为核心刷口味并配合彩色方块拉满正向 +20%；修复代欧奇希斯四形态集齐、极光船票与每周闪光形态轮换解锁逻辑。2026-12-23 v2.26.27：交换检测将「当前交换检测结果」置顶为核心卡片，闪光额度压缩为单行胶囊（常见/少见/稀有）；移除交换检测与游戏城中多余的「跟随游戏存档」勾选框并改为自动实时同步；每小时市场行情与空结算日志折叠为次要区块。2026-12-23 v2.26.28：精简模式隐藏存档栏与 Box/自动换人信息，新增实时路闪剩余次数、果子生效状态、是否需换图与当前刷取 Mega 石剩余次数（普通/异色分开显示）；地下通道规划与奖励布局极简化，突出晶洞/宝石、层数与返回时间，其余明细默认收起；修复交换检测闪光额度显示反转（改为已用/上限）；离线预测记住手动选择的模拟时长与停止策略；修复勾选「允许借用好友」后全 Box 培养对比 / 升阶建议 / 混合阶数推演将借用个体带入自有 Box 查表导致 `sp.stats` 报错。2026-12-24 v2.26.29：主按钮「计算当前阵容」置顶；合并「按现有宝石」与「按目标胜率」为单一折叠抽屉「打不过？看培养规划」，移除无用的 ★0 对照与重复的原队升阶按钮，保留「全员满星上限」折叠项；精简周二 Mega 提示框并将规则收起。2026-12-24 v2.26.30：大幅下调本机配队历史 localStorage 预算上限（2.1M → 300K，每类保留 10 条）并在加载时自动裁剪旧版超大历史缓存，路闪历史上限调至 30 条，避免移动端挤占 5MB 配额导致游戏静默存盘失败。2026-12-25 v2.26.36：地下十趟排班升级为「全量本地初筛 + 胜出方案多线程原版引擎复测」两阶段流水线（默认 3 组种子），并在隔离 Worker 内接入无损 `levelCap` 缓存，大幅缩短耗时并保持胜出方案官方内核验证；批量推图勾选「隐藏已闪」时直接跳过已闪神兽不再计算。2026-12-25 v2.26.37：修复地下排班历史刷新丢失（移除冗余 `themeOptions` 并压缩浮点精度，体积降约 8 倍，预算 300K → 400K 且优先保留最新计算结果）；历史栏新增一键「清空全部」按钮清除所有玩法缓存（不影响游戏存档）。2026-12-25 v2.26.38：移除精简条冗余的「移顶 / 移底」按钮，默认避开手机刘海与顶部按钮栏（仍可自由拖动）。2026-12-25 v2.26.39：将「清空全部历史」移至表头工具栏（垃圾桶图标），释放历史栏区域，无当前玩法历史时自动隐藏下拉框。2026-12-25 v2.26.40：为口味预测（宝可方块）、闪光神兽备战、神兽/精英/章节、方块首领、世界首领与地下自选成员等所有宝可梦下拉框统一接入模糊搜索（支持中文/英文/编号/子序列与多关键词，渲染上限 80 条保证流畅）。2026-12-25 v2.26.41：新增「交换推荐（补图鉴）」标签页，按地区冲档缺口、单链最优进化净解锁数、稀有度额度与跨地区加分极简排序，自动剪枝被低阶祖先覆盖的进化型并支持一键带入试算。2026-12-25 v2.26.42：导航栏新增日常/周常未完成右上角数字角标（糖果工厂、方块首领、地下通道可领/剩余、世界首领、每周对战塔及战斗配队父级提示点）；糖果工厂与方块首领支持从 dayfile/RPC/游戏内存被动自动读取当日信息，无需切页点识别；糖果工厂移除目标层数上限，改为模拟至全队自然倒下并统计平均/中位/80% 区间与里程碑。2026-12-25 v2.26.43：「路闪接闪」升级为「路闪 / 团战」并新增纯只读「异色团战」预测（按 dayfile 种子确定性预测重抽必得地区、标注本体及进化链未闪/未解锁数与保底，未完成挂角标 `1`）；精简模式改为 `fit-content` 贴内容紧排 `路闪 · 地下 · 蛋`（换图/≤10次红字，可领/可孵绿字），保留果子与 Mega 石并适配 PC 略大字号；修复隐藏 `#results` 非空误藏 `#slimHud` 与误拉宽精简框的 CSS bug。2026-12-25 v2.26.44：修复异色团战图鉴解锁判断（误用 2 参调用 `pcTradeDexHas` 导致全标「未解锁」，并统一改为按永久 `s.dex` 与同物种全形态 `pcTradeBaseShinyGot` 判断拥有过的异色/普通图鉴，单链进化优先按未闪增量选优）。2026-12-25 v2.26.45：修复原版地下引擎沙盒（Underground.simulate）中好友借用宝可梦（FriendLend.mon）在新建状态未携带 fl.copies 时返回 null 导致借宠未参战、预测层数偏低约 100 层的 bug。2026-12-25 v2.26.46：修复 SOLO 模式下刷新页面及 iOS 隔离环境下好友列表长期显示「未同步」的问题——新增只读读取游戏原生 sessionStorage（pokecatch-cloud-kept）快照，并按巴黎日自动持久化到本机缓存（pc-friend-loans-v1），同日内刷新页面与重开标签页均保持已同步状态。2026-12-25 v2.26.47：升级原版引擎 Cache Storage 版本至 pc-helper-engine-v6（清理 v5）并为缓存键自动附带 exactWorker 内容哈希，彻底修复更新 v2.26.45 后浏览器仍命中旧版缓存 Worker 导致借宠未参战、层数偏低约 100 层的问题。2026-12-25 v2.26.48：统一地下晶洞与洞窟译名以对齐游戏界面（普通/少见/稀有/传说/至尊晶洞；水淹/火山/水晶/幽暗/远古/坑道）。2026-12-25 v2.26.49：移动端默认打开与放大面板下移避开顶部刘海 / 灵动岛与挖孔区（默认顶部留白 max(56px, safe-area + 14px)，复位同样生效，PC 端不变）。2026-12-25 v2.26.50：移动端/触屏下统一将面板内搜索下拉框、输入框与选择框字号设为 16px（placeholder 维持 13.5px），彻底避免 iOS Safari 聚焦输入时自动放大网页（PC 端不变）。2026-12-25 v2.26.51：离线预测退出/返回改为 location.replace 避免 iOS Safari BFCache 恢复旧页导致 Gr 与 lastTick 种子不一致；等待页监听 visibilitychange/pageshow 切回前台立即校验存档与恢复被杀 Worker，返回前二次校验种子，并为离线隔离引擎补传 pokecatch.dayfile 与好友借宠列表。游戏更新后可能不再适用。
+基础快照 app.95e43dca13.js，按 app.a67a76f50a.js 更新相关规则；2026-12-15 对照 v0.6.248（app.28dc9071b5.js）核对，2026-12-18 仅游戏城老虎机计数与派彩对照 app.a81aa0cb63.js。2026-12-19 交换状态、每日额度及市场行情按 v0.6.29（app.3e8639af06.js）核对。2026-12-21 战斗静态快照从现有 app.2c1dc664ea.js (v0.6.27) 的 Game.DEX.learnAll/Move API 全量导出；线上战斗按当前同源原版引擎动态同步与复测。2026-12-22 离线挂机预测对照 live app.34dfb8a4eb.js 核对 Adventure.offline / awayDice / Horde / ELITE.FREEZE_MS 规则并接入隔离原版引擎。2026-12-23 对照 v0.6.30（app.fc0cd17bac.js）同步电系免麻痹、超级大比鸟数值、对战塔 ABOVE:10 后备与僵局血量判定、未知图腾 28 字母图鉴、阿尔宙斯妖精/皮卡丘形态、好友借用宝可梦（FriendLend）本地兼容与地下掉落加成展示。2026-12-23 v2.26.23：参照 mega_query 以 document-start + unsafeWindow 被动观察好友借出列表（零额外请求、不存令牌/请求头），仅在即时战斗模式可选借用 1 只且严格隔离长线规划；合并神兽/精英为统一入口、顶部导航整理为 8 组并把各模块说明折叠到底部；地下 10 趟待刷新趟次增加六洞推荐与即时切换，地下奖励与在途卡片显示预计回来时间。2026-12-23 v2.26.24：修复 document-start 拆分作用域导致的读档异常（decode/pcHistoryHash/pcLiveRead 无法访问后置函数），仅将零依赖的好友被动观察器置于顶层，其余模块恢复统一作用域并延迟到 DOMContentLoaded 挂载。2026-12-23 v2.26.25：手机端「放大」改为真正 100vw×100dvh 满屏（去除圆角/边距/边框，禁止拖拽偏移），桌面端「放大」更宽更高；「挑战难度」7 档合并为单行（普通/捕获 + I–V + ★）；好友借用开关升级为卡片式拨动开关，全插件复选框统一自定义勾选与胶囊样式；优化二级导航对称网格、紧凑间距与「仅已解锁」位置。2026-12-23 v2.26.26：桌面端「放大」恢复合理浮窗尺寸（不再接近满屏），手机端「放大」保留圆角与自由拖拽并适配安全区；培育屋将「未来蛋 · 闪光预测」置顶为核心卡片并新增亲代/蛋位/果子变化实时联动；宝可方块改为以「目标减项（-什么）」为核心刷口味并配合彩色方块拉满正向 +20%；修复代欧奇希斯四形态集齐、极光船票与每周闪光形态轮换解锁逻辑。2026-12-23 v2.26.27：交换检测将「当前交换检测结果」置顶为核心卡片，闪光额度压缩为单行胶囊（常见/少见/稀有）；移除交换检测与游戏城中多余的「跟随游戏存档」勾选框并改为自动实时同步；每小时市场行情与空结算日志折叠为次要区块。2026-12-23 v2.26.28：精简模式隐藏存档栏与 Box/自动换人信息，新增实时路闪剩余次数、果子生效状态、是否需换图与当前刷取 Mega 石剩余次数（普通/异色分开显示）；地下通道规划与奖励布局极简化，突出晶洞/宝石、层数与返回时间，其余明细默认收起；修复交换检测闪光额度显示反转（改为已用/上限）；离线预测记住手动选择的模拟时长与停止策略；修复勾选「允许借用好友」后全 Box 培养对比 / 升阶建议 / 混合阶数推演将借用个体带入自有 Box 查表导致 `sp.stats` 报错。2026-12-24 v2.26.29：主按钮「计算当前阵容」置顶；合并「按现有宝石」与「按目标胜率」为单一折叠抽屉「打不过？看培养规划」，移除无用的 ★0 对照与重复的原队升阶按钮，保留「全员满星上限」折叠项；精简周二 Mega 提示框并将规则收起。2026-12-24 v2.26.30：大幅下调本机配队历史 localStorage 预算上限（2.1M → 300K，每类保留 10 条）并在加载时自动裁剪旧版超大历史缓存，路闪历史上限调至 30 条，避免移动端挤占 5MB 配额导致游戏静默存盘失败。2026-12-25 v2.26.36：地下十趟排班升级为「全量本地初筛 + 胜出方案多线程原版引擎复测」两阶段流水线（默认 3 组种子），并在隔离 Worker 内接入无损 `levelCap` 缓存，大幅缩短耗时并保持胜出方案官方内核验证；批量推图勾选「隐藏已闪」时直接跳过已闪神兽不再计算。2026-12-25 v2.26.37：修复地下排班历史刷新丢失（移除冗余 `themeOptions` 并压缩浮点精度，体积降约 8 倍，预算 300K → 400K 且优先保留最新计算结果）；历史栏新增一键「清空全部」按钮清除所有玩法缓存（不影响游戏存档）。2026-12-25 v2.26.38：移除精简条冗余的「移顶 / 移底」按钮，默认避开手机刘海与顶部按钮栏（仍可自由拖动）。2026-12-25 v2.26.39：将「清空全部历史」移至表头工具栏（垃圾桶图标），释放历史栏区域，无当前玩法历史时自动隐藏下拉框。2026-12-25 v2.26.40：为口味预测（宝可方块）、闪光神兽备战、神兽/精英/章节、方块首领、世界首领与地下自选成员等所有宝可梦下拉框统一接入模糊搜索（支持中文/英文/编号/子序列与多关键词，渲染上限 80 条保证流畅）。2026-12-25 v2.26.41：新增「交换推荐（补图鉴）」标签页，按地区冲档缺口、单链最优进化净解锁数、稀有度额度与跨地区加分极简排序，自动剪枝被低阶祖先覆盖的进化型并支持一键带入试算。2026-12-25 v2.26.42：导航栏新增日常/周常未完成右上角数字角标（糖果工厂、方块首领、地下通道可领/剩余、世界首领、每周对战塔及战斗配队父级提示点）；糖果工厂与方块首领支持从 dayfile/RPC/游戏内存被动自动读取当日信息，无需切页点识别；糖果工厂移除目标层数上限，改为模拟至全队自然倒下并统计平均/中位/80% 区间与里程碑。2026-12-25 v2.26.43：「路闪接闪」升级为「路闪 / 团战」并新增纯只读「异色团战」预测（按 dayfile 种子确定性预测重抽必得地区、标注本体及进化链未闪/未解锁数与保底，未完成挂角标 `1`）；精简模式改为 `fit-content` 贴内容紧排 `路闪 · 地下 · 蛋`（换图/≤10次红字，可领/可孵绿字），保留果子与 Mega 石并适配 PC 略大字号；修复隐藏 `#results` 非空误藏 `#slimHud` 与误拉宽精简框的 CSS bug。2026-12-25 v2.26.44：修复异色团战图鉴解锁判断（误用 2 参调用 `pcTradeDexHas` 导致全标「未解锁」，并统一改为按永久 `s.dex` 与同物种全形态 `pcTradeBaseShinyGot` 判断拥有过的异色/普通图鉴，单链进化优先按未闪增量选优）。2026-12-25 v2.26.45：修复原版地下引擎沙盒（Underground.simulate）中好友借用宝可梦（FriendLend.mon）在新建状态未携带 fl.copies 时返回 null 导致借宠未参战、预测层数偏低约 100 层的 bug。2026-12-25 v2.26.46：修复 SOLO 模式下刷新页面及 iOS 隔离环境下好友列表长期显示「未同步」的问题——新增只读读取游戏原生 sessionStorage（pokecatch-cloud-kept）快照，并按巴黎日自动持久化到本机缓存（pc-friend-loans-v1），同日内刷新页面与重开标签页均保持已同步状态。2026-12-25 v2.26.47：升级原版引擎 Cache Storage 版本至 pc-helper-engine-v6（清理 v5）并为缓存键自动附带 exactWorker 内容哈希，彻底修复更新 v2.26.45 后浏览器仍命中旧版缓存 Worker 导致借宠未参战、层数偏低约 100 层的问题。2026-12-25 v2.26.48：统一地下晶洞与洞窟译名以对齐游戏界面（普通/少见/稀有/传说/至尊晶洞；水淹/火山/水晶/幽暗/远古/坑道）。2026-12-25 v2.26.49：移动端默认打开与放大面板下移避开顶部刘海 / 灵动岛与挖孔区（默认顶部留白 max(56px, safe-area + 14px)，复位同样生效，PC 端不变）。2026-12-25 v2.26.50：移动端/触屏下统一将面板内搜索下拉框、输入框与选择框字号设为 16px（placeholder 维持 13.5px），彻底避免 iOS Safari 聚焦输入时自动放大网页（PC 端不变）。2026-12-25 v2.26.51：离线预测退出/返回改为 location.replace 避免 iOS Safari BFCache 恢复旧页导致 Gr 与 lastTick 种子不一致；等待页监听 visibilitychange/pageshow 切回前台立即校验存档与恢复被杀 Worker，返回前二次校验种子，并为离线隔离引擎补传 pokecatch.dayfile 与好友借宠列表。2026-12-25 v2.26.52：移除 PC/移动端全部「导入存档文件」「粘贴文本」与 `<aside>` 存档栏（统一由表头刷新/复制图标操作），精简「路闪接闪」「野外石挂机」与「培育屋」顶部黄金区域（去掉重复刷新按钮、果子状态压为单行紧凑胶囊、挂机设置默认收起、存档/测速状态移至底部折叠区）。游戏更新后可能不再适用。
 MIT License
 Copyright (c) GrumpyOwl, mblicx (Chinese translation)
 Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -3909,16 +3909,16 @@ nav [data-mode=under]{grid-column:1/-1}nav [data-mode=under]:not([aria-pressed=t
 #toolBody .tpilllist{display:flex;gap:4px;flex-wrap:wrap}
 #toolBody .tbar{height:6px;background:#e4eeeb;border-radius:4px;overflow:hidden;margin:3px 0}
 #toolBody .tbar>i{display:block;height:100%;background:#0a8577}
-#wf-workspace{padding:20px 22px}#wf-panel{margin:0;border:0;padding:0;background:none}#wf-panel>.wf-internal-title{display:none}.wf-head{display:flex;justify-content:space-between;align-items:center;gap:10px}.wf-head h2{font-size:23px;line-height:1.25;margin:3px 0 8px;letter-spacing:-.5px}.wf-kicker{font-size:11px;color:#08756b;font-weight:800;letter-spacing:1px}.wf-source{font-size:12px;color:#50666d;margin:3px 0 8px;line-height:1.6}.wf-buffs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 17px}.wf-buff{flex:1;min-width:130px;border:1px solid #dce5e5;background:#fff;border-radius:10px;padding:9px 12px;font-size:12px}.wf-buff strong{display:block;font-size:14px;color:#16353d}.wf-buff.active{border-left:3px solid #08756b}.wf-buff.inactive{border-left:3px solid #a66c21}
-.wf-layout{display:grid;grid-template-columns:minmax(220px,280px) minmax(0,1fr);gap:18px;align-items:start}.wf-controls{padding:14px;background:#fff;border:1px solid var(--line);border-radius:13px;min-width:0}.wf-subhead{font-weight:800;font-size:15px;color:#16353d;margin-bottom:10px;display:flex;align-items:center;justify-content:space-between;gap:8px}.wf-subhead small{font-weight:400;font-size:11px}.wf-controls .grid{grid-template-columns:1fr;margin:8px 0;gap:9px}.wf-controls label{font-size:12px;color:#4d656b}.wf-controls input,.wf-controls select{width:100%;min-width:0;margin-top:4px;padding:8px;background:#f8fafb}.wf-controls button{width:100%;margin:5px 0}.wf-settings{border-top:1px solid var(--line);padding:10px 0 0;margin:12px 0 0}.wf-settings summary{font-size:12px;color:#385960}.wf-settings label{margin:8px 0}.wf-main{min-width:0}.wf-empty{padding:30px 12px;text-align:center;color:#64777b;background:#fff;border:1px dashed #b9cdcd;border-radius:12px}
+#wf-workspace{padding:20px 22px}#wf-panel{margin:0;border:0;padding:0;background:none}#wf-panel>.wf-internal-title{display:none}.wf-head{display:flex;justify-content:space-between;align-items:center;gap:10px}.wf-head h2{font-size:23px;line-height:1.25;margin:3px 0 8px;letter-spacing:-.5px}.wf-kicker{font-size:11px;color:#08756b;font-weight:800;letter-spacing:1px}.wf-source{font-size:12px;color:#50666d;margin:3px 0 8px;line-height:1.6}#wf-panel .wf-buffs{display:flex;gap:6px;flex-wrap:wrap;margin:0 0 6px}#wf-panel .wf-buff{flex:1 1 0;min-width:140px;display:flex;align-items:center;gap:4px;flex-wrap:wrap;border:1px solid #dce5e5;background:#fff;border-radius:8px;padding:4px 8px;font-size:11.5px;line-height:1.35;color:#4a646a}#wf-panel .wf-buff strong{display:inline;font-size:12px;color:#16353d;font-weight:700}#wf-panel .wf-buff.active{border-left:3px solid #08756b;background:#f4fbf9}#wf-panel .wf-buff.inactive{border-left:3px solid #a66c21;background:#fffaf2}
+.wf-layout{display:grid;grid-template-columns:minmax(220px,280px) minmax(0,1fr);gap:18px;align-items:start}.wf-controls{padding:8px 11px;background:#fff;border:1px solid var(--line);border-radius:13px;min-width:0}.wf-controls[open]{padding:11px 12px}.wf-subhead{font-weight:800;font-size:15px;color:#16353d;margin-bottom:6px;display:flex;align-items:center;justify-content:space-between;gap:8px}.wf-subhead small{font-weight:400;font-size:11px}.wf-controls .grid{grid-template-columns:1fr;margin:8px 0;gap:9px}.wf-controls label{font-size:12px;color:#4d656b}.wf-controls input,.wf-controls select{width:100%;min-width:0;margin-top:4px;padding:8px;background:#f8fafb}.wf-controls button{width:100%;margin:5px 0}.wf-settings{border-top:1px solid var(--line);padding:10px 0 0;margin:12px 0 0}.wf-settings summary{font-size:12px;color:#385960}.wf-settings label{margin:8px 0}.wf-main{min-width:0}.wf-empty{padding:30px 12px;text-align:center;color:#64777b;background:#fff;border:1px dashed #b9cdcd;border-radius:12px}
 #wf-panel .wf-card{border:1px solid #dce5e5;border-radius:13px;background:#fff;padding:12px 14px;margin:0 0 9px;font-size:13px;overflow-wrap:anywhere}.wf-card.wf-first{border-top:3px solid #08756b;box-shadow:0 5px 16px #15373d0a}.wf-card.wf-risk{border-left:3px solid #ae772e}.wf-card.wf-impossible{border-left:3px solid #aa4550}.wf-top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}.wf-index{color:#587177;font-size:11px;font-weight:650}.wf-distance{font-size:20px;font-weight:800;line-height:1.3;color:#17363d;font-variant-numeric:tabular-nums}.wf-first .wf-distance{font-size:28px}.wf-eta{font-size:12px;color:#587177}.wf-chip{font-size:11px;font-weight:750;border-radius:5px;padding:4px 7px;background:#e5f2ed;color:#08705c;white-space:nowrap}.wf-chip.warn{background:#fff1dc;color:#925c14}.wf-chip.bad{background:#fbe9eb;color:#a13e49}.wf-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:11px 0}.wf-metric{background:#f4f7f8;border-radius:8px;padding:8px 10px}.wf-metric small{display:block;color:#51676e;font-size:11px}.wf-metric strong{font-size:17px;color:#17363d;font-variant-numeric:tabular-nums}.wf-action{font-size:13px;padding:9px 10px;background:#f0f7f5;border-radius:8px;line-height:1.65;color:#18574f;margin:8px 0}.wf-action.bad{background:#fff0ed;color:#9a3f3b}.wf-recommend{margin:8px 0;display:flex;align-items:center;justify-content:space-between;gap:10px}.wf-recommend button{font-size:12px;text-align:left;background:#fff;border-color:#b7d4d0;flex:none;padding:6px 9px}.wf-recommend-name{font-weight:650;font-size:13px}.wf-recommend small{display:block}.wf-more{border-top:1px solid #e5ecec;padding-top:8px;margin-top:9px}.wf-more summary{font-size:12px;color:#45656b}.wf-detail-line{font-size:12px;color:#49636a;margin:7px 0}.wf-table-wrap{overflow:auto;max-width:100%}.wf-table-wrap table{min-width:470px}.wf-table-wrap th{text-align:left;background:#eef3f4;padding:7px 4px;font-size:11px}.wf-alt{display:block;width:100%;text-align:left;font-size:12px;padding:8px;margin:5px 0}.wf-explain{margin-top:18px}.wf-targetnote{padding:9px;background:#edf5f4;border-radius:8px;margin:0 0 10px;font-size:12px}.float .wf-layout{display:block}.float .wf-controls{margin-bottom:14px}.float .wf-controls .grid{grid-template-columns:repeat(2,minmax(0,1fr))}.float #wf-workspace{padding:12px}.float .workspace-tabs{padding:10px 12px 0}.float .wf-head h2{font-size:19px}.float .wf-recommend{flex-wrap:wrap}.float .wf-recommend button{flex:1}.slim .workspace-tabs{display:none}
 @media(max-width:760px){.page{margin:0}.wf-layout{display:block}.wf-controls{margin-bottom:16px}.wf-controls .grid{grid-template-columns:repeat(2,minmax(0,1fr))}#wf-workspace{padding:14px}.workspace-tabs{padding:12px 14px 0}aside{padding:12px 14px}.wf-head h2{font-size:21px}}
 
 .wf-controls>.wf-subhead{display:list-item;cursor:pointer;margin-bottom:0}.wf-controls>.wf-subhead small{display:inline;margin-left:6px}.wf-controls[open]>.wf-subhead{margin-bottom:10px}.wf-guide{font-size:12px;color:#526970;margin:-3px 0 12px;line-height:1.6}.wf-card:not(.wf-first) .wf-distance{font-size:19px}.wf-card:not(.wf-first) .wf-metrics{margin:7px 0}.wf-card:not(.wf-first) .wf-metric{padding:5px 8px}.wf-card:not(.wf-first) .wf-action{padding:6px 8px}.wf-card:not(.wf-first) .wf-metric strong{font-size:15px}
 
-#mf-workspace{padding:20px 22px}.mf-settings{padding:12px 14px;background:#fff;border:1px solid #dce5e5;border-radius:12px;margin:10px 0}.mf-settings .grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 7px}.mf-settings input,.mf-filters input,.mf-filters select,.mf-detail select{width:100%;min-width:0}.mf-filters{display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin:14px 0}.mf-filters label{flex:1;min-width:120px}.mf-filters .mf-check{flex:0 1 auto;display:flex;align-items:center;gap:6px;padding:8px 0}.mf-check input{width:auto}.mf-card{padding:13px 14px;margin:0 0 10px;background:#fff;border:1px solid #dce5e5;border-radius:12px}.mf-card-head{display:flex;justify-content:space-between;gap:12px;align-items:start}.mf-card-head strong{font-size:17px;color:#17363d}.mf-card-head small,.mf-target small{display:block;color:#587177;font-size:11px}.mf-route{text-align:right;font-size:12px;color:#375058}.mf-targets{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.mf-target{padding:9px 10px;border-radius:8px;background:#f2f5f6;font-size:12px}.mf-target.shiny{background:#e8f4f0}.mf-target strong{display:block;font-size:20px;line-height:1.4;color:#17363d}.mf-target.shiny strong{color:#08756b}.mf-bar{height:5px;background:#dce5e5;border-radius:5px;margin-top:8px;overflow:hidden}.mf-bar i{display:block;height:100%;background:#08756b}.mf-line,.mf-warning{font-size:12px;color:#526970;line-height:1.6;margin:5px 0}.mf-warning{color:#925c14}.mf-detail{border-top:1px solid #e1e8e9;margin:8px 0 0;padding:7px 0 0;background:transparent}.mf-detail summary{font-size:12px;color:#375058;cursor:pointer}.mf-detail label{display:block;margin-top:8px}.mf-detail select{margin-top:4px}.workspace-tabs button{min-width:0;max-width:none}@media(max-width:760px){#mf-workspace{padding:14px}.mf-settings .grid{grid-template-columns:1fr 1fr}.mf-card-head{flex-wrap:wrap}.mf-route{text-align:left}.mf-target strong{font-size:17px}.workspace-tabs button{padding:9px 5px;font-size:12px}}
+#mf-workspace{padding:20px 22px}.mf-settings{padding:12px 14px;background:#fff;border:1px solid #dce5e5;border-radius:12px;margin:10px 0}.mf-settings .grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0 0 7px}.mf-settings input,.mf-filters input,.mf-filters select,.mf-detail select{width:100%;min-width:0}.mf-filters{display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin:2px 0 8px}.mf-filters label{flex:1;min-width:120px}.mf-filters .mf-check{flex:0 1 auto;display:flex;align-items:center;gap:6px;padding:8px 0}.mf-check input{width:auto}.mf-card{padding:13px 14px;margin:0 0 10px;background:#fff;border:1px solid #dce5e5;border-radius:12px}.mf-card-head{display:flex;justify-content:space-between;gap:12px;align-items:start}.mf-card-head strong{font-size:17px;color:#17363d}.mf-card-head small,.mf-target small{display:block;color:#587177;font-size:11px}.mf-route{text-align:right;font-size:12px;color:#375058}.mf-targets{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.mf-target{padding:9px 10px;border-radius:8px;background:#f2f5f6;font-size:12px}.mf-target.shiny{background:#e8f4f0}.mf-target strong{display:block;font-size:20px;line-height:1.4;color:#17363d}.mf-target.shiny strong{color:#08756b}.mf-bar{height:5px;background:#dce5e5;border-radius:5px;margin-top:8px;overflow:hidden}.mf-bar i{display:block;height:100%;background:#08756b}.mf-line,.mf-warning{font-size:12px;color:#526970;line-height:1.6;margin:5px 0}.mf-warning{color:#925c14}.mf-detail{border-top:1px solid #e1e8e9;margin:8px 0 0;padding:7px 0 0;background:transparent}.mf-detail summary{font-size:12px;color:#375058;cursor:pointer}.mf-detail label{display:block;margin-top:8px}.mf-detail select{margin-top:4px}.workspace-tabs button{min-width:0;max-width:none}@media(max-width:760px){#mf-workspace{padding:14px}.mf-settings .grid{grid-template-columns:1fr 1fr}.mf-card-head{flex-wrap:wrap}.mf-route{text-align:left}.mf-target strong{font-size:17px}.workspace-tabs button{padding:9px 5px;font-size:12px}}
 #panel.page{max-width:1120px} #panel.page:not(.toolActive){max-width:780px}
-#toolbox #wf-workspace,#toolbox #mf-workspace{padding:4px 0 12px} #panel.float .wf-layout{display:block} #panel.float .wf-controls{margin-bottom:12px} #panel.float .mf-settings .grid{grid-template-columns:repeat(2,minmax(0,1fr))} #panel.float .wf-table-wrap{overflow-x:auto} #panel.float .wf-table-wrap table{min-width:420px} #panel.float .mf-filters{flex-wrap:wrap} #panel.float .wf-metrics{grid-template-columns:repeat(2,minmax(0,1fr))} #panel.float .mf-card-head{flex-wrap:wrap} #panel.float .mf-route{text-align:left} #panel.float .wf-recommend{flex-wrap:wrap} #panel.float .wf-buffs{grid-template-columns:repeat(2,minmax(0,1fr))} #panel.float .wf-controls .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+#toolbox #wf-workspace,#toolbox #mf-workspace{padding:2px 0 10px} #panel.float .wf-layout{display:block} #panel.float .wf-controls{margin-bottom:8px} #panel.float .mf-settings .grid{grid-template-columns:repeat(2,minmax(0,1fr))} #panel.float .wf-table-wrap{overflow-x:auto} #panel.float .wf-table-wrap table{min-width:420px} #panel.float .mf-filters{flex-wrap:wrap} #panel.float .wf-metrics{grid-template-columns:repeat(2,minmax(0,1fr))} #panel.float .mf-card-head{flex-wrap:wrap} #panel.float .mf-route{text-align:left} #panel.float .wf-recommend{flex-wrap:wrap} #panel.float .wf-buffs{grid-template-columns:repeat(2,minmax(0,1fr))} #panel.float .wf-controls .grid{grid-template-columns:repeat(2,minmax(0,1fr))}
 #toolbox .wf-layout{min-width:0} #toolbox .wf-main{min-width:0} #toolbox .wf-table-wrap{overflow-x:auto} #toolbox .mf-settings input,#toolbox .mf-filters input{max-width:100%} #toolbox .wf-head h2{margin:2px 0 0} #toolbox .wf-head{margin:8px 0} #toolbox .wf-head button{white-space:nowrap} #toolbox .wf-internal-title{display:none} #toolbox .wf-guide{line-height:1.6} #toolbox .wf-live-note{padding:8px 10px;border:1px solid #dce5e5;border-radius:9px;margin:8px 0;font-size:12px}
 
 
@@ -3991,9 +3991,7 @@ nav [data-mode=under]{grid-column:1/-1}nav [data-mode=under]:not([aria-pressed=t
 .pc-nav-dot.emerald{background:#10b981}
 .pc-nav-dot.muted{background:#94a3b8}
 #workspaceTitle{padding:6px 14px 2px}
-#panel>aside{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;padding:6px 12px;background:#f8faf9}
-#panel>aside #source{flex:1 1 220px;margin:0;text-align:right;min-width:0}
-#panel>aside #pasteBox{flex-basis:100%}
+#panel>aside{display:none!important}
 #panel #toolBody .tcard{padding:11px 13px;margin:8px 0;border-radius:10px}
 #panel #toolBody .tcard h3{color:#173e40;margin:0 0 6px}
 
@@ -4085,18 +4083,11 @@ nav [data-mode=under]{grid-column:1/-1}nav [data-mode=under]:not([aria-pressed=t
 @media(max-width:700px),(pointer:coarse){
  #panel #wf-workspace{padding:7px!important}#wf-panel .wf-head{margin-bottom:6px}#wf-panel .wf-head h2{font-size:18px}#wf-panel .wf-kicker{display:none}
  #wf-panel .wf-controls{padding:8px;margin-bottom:8px}#wf-panel .wf-subhead{margin-bottom:5px;font-size:14px}
- #wf-panel .wf-card{padding:9px!important;margin-bottom:6px}#wf-panel .wf-buffs{margin:4px 0;gap:4px}#wf-panel .wf-buff{padding:4px 6px;font-size:11px}
+ #wf-panel .wf-card{padding:9px!important;margin-bottom:6px}#wf-panel .wf-buffs{margin:0 0 5px;gap:5px}#wf-panel .wf-buff{padding:4px 7px;font-size:11px;min-width:0}
  #wf-panel .wf-window-species{line-height:1.4;font-size:12px}#wf-panel .wf-recommend-name{font-size:13px}
 }
 #copyNotice{position:fixed;z-index:2147483647;bottom:calc(24px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);max-width:calc(100vw - 28px);width:max-content;background:#134c46;color:white;border-radius:10px;box-shadow:0 4px 18px #0002;padding:10px 15px;pointer-events:none;font:14px/1.5 system-ui}
 #copyNotice[data-error="true"]{background:#903722}
-#panel.float:not(.wide) #saveActions{gap:4px}
-#panel.float:not(.wide) #saveActions button{padding:5px 6px}
-@media(max-width:440px){
- #panel #saveActions{gap:4px;width:100%}
- #panel #saveActions button{flex:1 1 auto;font-size:12px;padding:7px 3px;white-space:nowrap}
- #saveActions button span{display:none}
-}
 
 /* v2.26.25: full-screen mobile expand, single-row Roman tiers, custom switches & checkboxes, balanced sub-nav */
 #grip{padding:10px 14px}
@@ -4273,7 +4264,7 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 .pc-geo-st.ok{background:#dff5ea;color:#0a6a4e}
 .pc-geo-st.up{background:#fff2d6;color:#91590b}
 .pc-geo-stone{display:block;margin-top:2px;font-size:11px;color:#4a357a;font-weight:600}
-@media(max-width:700px),(pointer:coarse){#panel.pc-online #saveActions,#panel.pc-online #fileBtn,#panel.pc-online #pasteBtn,#panel.pc-online #pasteBox{display:none!important}}
+#panel > aside{display:none!important}
 .pc-slim-row{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;line-height:1.4}
 .pc-slim-row+.pc-slim-row{margin-top:5px;padding-top:5px;border-top:1px dashed #d4e4df}
 .pc-slim-main{font-size:13.5px;font-weight:800;color:#0e544d;font-variant-numeric:tabular-nums}
@@ -4300,17 +4291,12 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 }
 </style>
 <div id="copyNotice" role="status" aria-live="polite" hidden></div>
-<button id="open" hidden title="PokeCatch 工具箱 v2.26.51 · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具箱"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
+<button id="open" hidden title="PokeCatch 工具箱 v2.26.52 · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具箱"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
 <main id="panel">
-<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>工具箱</b><small id="caption">PokeCatch · 只读 v2.26.51</small></div><div class="tools"><button id="read" class="pc-hdr-icon" type="button" title="读取 / 刷新游戏存档" aria-label="读取或刷新游戏存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button id="copySave" class="pc-hdr-icon" type="button" title="复制完整存档 JSON" aria-label="复制完整存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><button id="clearHistory" class="pc-hdr-icon" type="button" hidden title="清空全部历史计算（不影响游戏存档）" aria-label="清空全部历史计算"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 11v6M14 11v6"/></svg></button><button id="mini" hidden title="精简悬浮监控（路闪 / 果子 / Mega 石）">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
+<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>工具箱</b><small id="caption">PokeCatch · 只读 v2.26.52</small></div><div class="tools"><button id="read" class="pc-hdr-icon" type="button" title="读取 / 刷新游戏存档" aria-label="读取或刷新游戏存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button id="copySave" class="pc-hdr-icon" type="button" title="复制完整存档 JSON" aria-label="复制完整存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><button id="clearHistory" class="pc-hdr-icon" type="button" hidden title="清空全部历史计算（不影响游戏存档）" aria-label="清空全部历史计算"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 11v6M14 11v6"/></svg></button><button id="mini" hidden title="精简悬浮监控（路闪 / 果子 / Mega 石）">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
 <div id="slimBar" aria-live="polite"></div>
 <div id="slimHud" aria-live="polite"></div>
-<aside>
-<div class="row" id="saveActions"><button id="fileBtn" aria-label="导入存档文件">导入<span>存档</span>文件</button><button id="pasteBtn">粘贴文本</button><input hidden id="file" type="file" accept=".json,.txt"></div>
-<div id="pasteBox" hidden><textarea id="paste" placeholder="在这里粘贴存档 JSON" spellcheck="false" aria-label="存档文本"></textarea><button id="apply">读取文本</button></div>
-<div id="source" role="status">请导入游戏导出的 JSON 或 TXT 文件。数据仅在本页处理。</div>
-<select id="history" hidden aria-label="最近计算记录"></select>
-</aside>
+<aside hidden><div id="source" role="status"></div><select id="history" hidden aria-label="最近计算记录"></select></aside>
 <div id="workspaceTitle" hidden><b id="workspaceName">战斗配队</b><small id="workspaceNote"></small></div>
 <section id="battleWorkspace">
 <nav aria-label="挑战模式"><button data-mode="catch">神兽 / 精英</button><button data-mode="map">地图章节</button><button data-mode="league">宝可梦联盟</button><button data-mode="elite" hidden>精英挑战</button><button data-mode="tower">每周对战塔</button><button data-mode="bloc">方块首领</button><button data-mode="world">世界首领</button><button data-mode="candy">糖果工厂</button><button id="raidJump" data-mode="raid">周二 Mega 战</button><button data-mode="push">批量推图</button><button data-mode="under">地下通道 · 配队与升阶</button></nav>
@@ -4499,23 +4485,21 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 <button type="button" data-tool="megafarm" aria-pressed="false">Mega 石挂机</button>
 <button type="button" data-tool="gemplan" aria-pressed="false">培养目标</button>
 </div>
-<div class="tbar2"><span id="toolMeta"></span><span class="trow"><button type="button" id="toolRead">读取游戏存档</button><button type="button" id="toolFileBtn">导入存档文件</button><button type="button" id="toolBack">返回配队</button></span></div>
+<div class="tbar2" hidden><span id="toolMeta"></span></div>
 <div id="toolBody" role="tabpanel" aria-live="polite"></div>
 <section id="wf-workspace" hidden><details id="wf-panel" open><summary class="wf-internal-title">路闪预测</summary>
-<div class="wf-slim-bar"><b>下一闪，去哪接？</b><button id="wf-refresh" type="button">刷新存档</button></div>
-<div id="wf-buffs" class="wf-buffs"></div><details class="wf-source-fold"><summary>存档 / 测速状态</summary><div id="wf-status" class="wf-source">请先导入存档</div><div id="wf-live-note" class="wf-live-note"></div></details>
-<div class="wf-layout"><details class="wf-controls" id="wf-controls" open><summary class="wf-subhead">挂机设置 <small id="wf-selected-map">选择地图</small></summary><div class="grid"><label>地区<select id="wf-region"></select></label><label>章节<select id="wf-chapter"></select></label><label>野遇路段<select id="wf-step"></select></label><label>秒 / 野遇<input id="wf-pace" type="number" min="0.1" step="0.1" placeholder="自填"></label><label>接闪时段<select id="wf-phase"><option value="auto">自动 · 按预计到达时间</option><option value="morning">清晨 08–10</option><option value="day">白天 10–20</option><option value="night">夜晚 20–08</option></select></label><label>天气情景（非实时）<select id="wf-weather"><option value="clear">未知 / 无特殊天气</option><option value="rain">下雨（估算）</option><option value="storm">雷暴（估算）</option><option value="snow">下雪（估算）</option></select></label></div><div id="wf-pacehint" class="hint"></div><button id="wf-follow" type="button">跟随存档当前章节</button>
+<div id="wf-buffs" class="wf-buffs"></div>
+<div class="wf-layout"><details class="wf-controls" id="wf-controls"><summary class="wf-subhead">挂机设置 <small id="wf-selected-map">选择地图</small></summary><div class="grid"><label>地区<select id="wf-region"></select></label><label>章节<select id="wf-chapter"></select></label><label>野遇路段<select id="wf-step"></select></label><label>秒 / 野遇<input id="wf-pace" type="number" min="0.1" step="0.1" placeholder="自填"></label><label>接闪时段<select id="wf-phase"><option value="auto">自动 · 按预计到达时间</option><option value="morning">清晨 08–10</option><option value="day">白天 10–20</option><option value="night">夜晚 20–08</option></select></label><label>天气情景（非实时）<select id="wf-weather"><option value="clear">未知 / 无特殊天气</option><option value="rain">下雨（估算）</option><option value="storm">雷暴（估算）</option><option value="snow">下雪（估算）</option></select></label></div><div id="wf-pacehint" class="hint"></div><button id="wf-follow" type="button">跟随存档当前章节</button>
 <details class="wf-settings"><summary>更多筛选</summary><div class="grid"><label>预测数量<select id="wf-count"><option>5</option><option selected>20</option><option>50</option></select></label><label>显示范围<select id="wf-scope"><option value="global">全局（防漏闪）</option><option value="local">仅所选地区</option></select></label></div><label>目标宝可梦（可选）<input id="wf-target" list="wf-species" placeholder="中文名或图鉴号"><datalist id="wf-species"></datalist></label><label>地图推荐优先级<select id="wf-priority"><option value="all">尽量抓住任何闪光</option><option value="new">优先未登记闪光</option></select></label></details>
 <details class="wf-settings"><summary>地区闪率与当前野怪池</summary><div id="wf-rates" class="hint"></div><div id="wf-pool" class="hint"></div></details></details>
-<div class="wf-main"><div class="wf-subhead">接下来所有闪点 <small>按野遇次数排序</small></div><div id="wf-results"><div class="wf-empty">导入存档后显示预测结果。</div></div></div></div>
+<div class="wf-main"><div class="wf-subhead">接下来所有闪点 <small>按野遇次数排序</small></div><div id="wf-results"><div class="wf-empty">读取存档后显示预测结果。</div></div></div></div>
+<details class="wf-source-fold"><summary>存档 / 测速状态</summary><div id="wf-status" class="wf-source">待读取存档</div><div id="wf-live-note" class="wf-live-note"></div></details>
 <details class="pc-notes-fold wf-explain"><summary>算法说明与限制</summary><div class="hint">关都1–9章按预计时段切换；天气为手动情景，跨图使用相同假设，非实时预报。其他地区天气条件未核实。≈ 表示估算区间；地图推荐假设金果有效。</div><div class="hint">出闪使用 v2.17.1 原生地区图鉴与固定哈希；捕获模型沿用 v4.1；四次捕捉判定的最大值四次方为所需单球率。普通种族基础单球率 = 种族捕获值 / 255 × 60%，金果 ×1.5（最高90%）；不是所有精灵都为60%。地图权重来自旧快照，不含天气、日夜和果实动态修正，不能保证具体遇怪对象。到达该 wildN 后下一次遇怪才消耗闪点。只读，不自动切图、不使用道具、不保证捕获；未验证最新版客户端。</div></details></details></section>
 <section id="mf-workspace" hidden>
-<div class="wf-slim-bar"><b>Mega 石 · 单章循环</b><button id="mf-refresh" type="button">刷新存档</button></div>
-<div id="mf-status" class="wf-source">请先导入存档</div>
 <div class="mf-filters"><label>来源<select id="mf-filter"><option value="all">全部野外来源</option><option value="wild">野遇掉落</option><option value="spot">调查点解锁</option></select></label><label>搜索<input id="mf-search" placeholder="如 波士可多拉、艾路雷朵"></label><label class="mf-check pc-chk-pill"><input id="mf-unfinished" type="checkbox" checked>隐藏已双版集齐</label></div>
-<div id="mf-summary" class="wf-source"></div><div id="mf-results"><div class="wf-empty">导入存档后显示石头进度。</div></div>
+<div id="mf-summary" class="wf-source"></div><div id="mf-results"><div class="wf-empty">读取存档后显示石头进度。</div></div>
 <div class="mf-settings"><details class="mf-detail"><summary>可选：手动参考速度（未实测的章节）</summary><div class="grid"><label>野遇速度（次 / 分钟）<input id="mf-wildpace" type="number" min="0.01" step="0.01" placeholder="未测速"></label><label>战斗速度（场 / 分钟）<input id="mf-battlepace" type="number" min="0.01" step="0.01" placeholder="未测速"></label><label>有效调查间隔（分钟，可选）<input id="mf-spotpace" type="number" min="0.01" step="0.01" placeholder="按章节模型估算"></label></div><div class="hint">优先用对应章节实测速度；未挂过的章节暂无实测，不套用其他章节。离线 HTML 可选填参考速度。数据仅保存在当前页面内。</div></details></div>
-<details class="pc-notes-fold"><summary>算法说明与测速状态</summary><div id="mf-compare" class="hint">游戏内自动采样，无需导入旧存档。</div><div class="hint">掉落序号按官方 v0.6.252 软保底及掉落序列计算（含待拾取状态）；地图概率采用 v2.9.1 路线数据。野遇按 mega.n 目标家族总计数与 mega.nd 连空计数，按每个路段的野怪出现概率 × 野遇槽数求和，再除以整章野遇槽数；预计总野遇 = 剩余目标数 ÷ 整章有效出现概率；调查按 mega.q / qd / qb 与15场冷却。掉落序号为模型结果，时间为期望估算；不含动态天气、日夜、失败、换图等；前后台变化会重新采样。只读，不自动挂机。掉落规则已与 v0.6.252 核对；地图时间仍为估算。喷火龙 X/Y 共享计数并在双版齐全后从池中剔除。仅野遇与调查点，不含团体战、晶洞、升阶等。</div></details>
+<details class="pc-notes-fold"><summary>算法说明与测速状态</summary><div id="mf-status" class="wf-source">待读取存档</div><div id="mf-compare" class="hint">游戏内自动采样，无需导入旧存档。</div><div class="hint">掉落序号按官方 v0.6.252 软保底及掉落序列计算（含待拾取状态）；地图概率采用 v2.9.1 路线数据。野遇按 mega.n 目标家族总计数与 mega.nd 连空计数，按每个路段的野怪出现概率 × 野遇槽数求和，再除以整章野遇槽数；预计总野遇 = 剩余目标数 ÷ 整章有效出现概率；调查按 mega.q / qd / qb 与15场冷却。掉落序号为模型结果，时间为期望估算；不含动态天气、日夜、失败、换图等；前后台变化会重新采样。只读，不自动挂机。掉落规则已与 v0.6.252 核对；地图时间仍为估算。喷火龙 X/Y 共享计数并在双版齐全后从池中剔除。仅野遇与调查点，不含团体战、晶洞、升阶等。</div></details>
 <div id="mfRaw"></div></section>
 </div>
 <footer><details><summary>模拟说明　·　本地计算，无存档写入</summary>
@@ -5656,7 +5640,7 @@ function loadSave(raw,name){
   parsed=decode(raw);pcToolCaptureRaw(raw)
  }catch(e){
   if(!save)$('source').textContent='尚未读取有效存档';
-  $('msg').textContent='未读到完整 Box，请导入游戏导出的 JSON 或 TXT 文件。'+(save?'仍保留原存档和计算结果。':'');
+  $('msg').textContent='未读到完整游戏存档，请等游戏保存后点顶部刷新图标重试。'+(save?'仍保留原存档和计算结果。':'');
   return false
  }
  const id=+val('target'),previous=save;
@@ -5678,7 +5662,6 @@ function loadSave(raw,name){
  if(mode==='catch'&&+val('target')===id&&stoneChanged(id))$('shiny').checked=!!ordinary(id).shiny||save.gemFound.includes(id);
  if(mode==='candy'&&!candyManualPick&&!val('cType'))scanFactory();
  if(mode==='bloc'&&!blocManualPick&&(!val('blocId')||!val('taste')))scanBoss();
- $('paste').value='';$('pasteBox').hidden=true;
  if(mode==='tower'&&!sameSource&&save.tower.run?.week===val('week'))$('start').value='resume';
  update();pcSyncNavBadges();return true
 }
@@ -5746,7 +5729,7 @@ async function pcCopySave(){
  let raw;
  try{raw=online?localStorage.getItem('gachamon-save-v1'):pcImportedText}
  catch{return pcCopyNotice('无法读取本地存档，请检查浏览器的站点存储权限。',true)}
- if(!raw)return pcCopyNotice(online?'没有找到游戏存档，请等游戏保存后重试。':'请先导入存档文件或粘贴并读取存档。',true);
+ if(!raw)return pcCopyNotice('没有找到游戏存档，请等游戏保存后重试。',true);
  const snapshot=pcToolUnwrapRaw(raw);
  const mons=snapshot?.mons||snapshot?.mz?.m;
  if(!Array.isArray(mons)||!mons.length)return pcCopyNotice('存档格式异常，未复制。请等游戏保存后重试。',true);
@@ -5764,7 +5747,7 @@ $('copySave').title=online?'复制游戏最近写入本机的完整 JSON，包�
 $('copySave').onclick=event=>{if(event.isTrusted)pcCopySave()};
 // END MIT: clipboard integration
 $('open').onclick=showPlanner;
-$('close').onclick=()=>{$('paste').value='';$('pasteBox').hidden=true;ui.hide();pcReleaseLiveCache()};
+$('close').onclick=()=>{ui.hide();pcReleaseLiveCache()};
 if(online){
  if(typeof GM_registerMenuCommand==='function'){
   GM_registerMenuCommand('打开 PokeCatch 工具箱（只读）',showPlanner);
@@ -5778,16 +5761,7 @@ if(online){
  document.addEventListener('fullscreenchange',mount);
  new MutationObserver(()=>{if(!host.isConnected)mount()}).observe(document.documentElement,{childList:true});
 }
-$('read').onclick=game;
-$('fileBtn').onclick=()=>$('file').click();
-$('file').onchange=async()=>{
- const f=$('file').files[0];if(!f)return;
- const id=++readSeq;$('file').value='';
- let raw;try{raw=await f.text()}catch{}
- if(id===readSeq)loadSave(raw,'文件存档')
-};
-$('pasteBtn').onclick=()=>{$('pasteBox').hidden=!$('pasteBox').hidden;if(!$('pasteBox').hidden)$('paste').focus()};
-$('apply').onclick=()=>{readSeq++;loadSave($('paste').value,'文本存档')};
+$('read').onclick=()=>{pcLastNurserySig='';const ok=game();pcCopyNotice(ok?'已刷新游戏存档':'未找到有效游戏存档，请等游戏保存后重试。',!ok)};
 function* plan(s,e,opt){
  const step=search(e,opt,s),ladder=opt.mode==='raid'||opt.mode==='elite'||opt.mode==='league'||opt.mode==='catch'&&!!canTier(opt.id);
  let value;
@@ -5915,7 +5889,7 @@ $('run').onclick=()=>{
   return
  }
  if(online&&(!save||source==='游戏存档')&&!game())return;
- if(!save){$('msg').textContent='请先读取或导入存档。';return}
+ if(!save){$('msg').textContent='尚未读到游戏存档，请点顶部刷新图标重试。';return}
  update();
  const opt=config();
  if(mode==='world'&&opt.stage==='shield'){drawWorld(opt);ui.commit(opt);return}
@@ -6792,10 +6766,10 @@ function refreshWorld(){
  const unlocked=!!s&&(s.challengeMeta?.badges?.includes('Maître Sinnoh')||s.unlocked>champ);
  $('wbShieldScope').hidden=capture;$('wbShieldBoost').hidden=capture;$('wbCaptureSettings').hidden=!capture;
  if(capture){
-  $('wbInfo').textContent=(!s?'请读取或导入存档':unlocked?'神奥联盟已通关':'未通关神奥联盟 · 仅预演')+' · '+phase+(ctx.edition?' · 第 '+ctx.edition+' 期':'')+(ctx.phase==='capture'&&s?.worldBoss?.caught===ctx.edition?' · 本期已捕获（预演）':ctx.phase==='capture'&&unlocked?' · 可核对游戏捕获入口':' · 捕获阵容预演');
+  $('wbInfo').textContent=(!s?'待读取存档':unlocked?'神奥联盟已通关':'未通关神奥联盟 · 仅预演')+' · '+phase+(ctx.edition?' · 第 '+ctx.edition+' 期':'')+(ctx.phase==='capture'&&s?.worldBoss?.caught===ctx.edition?' · 本期已捕获（预演）':ctx.phase==='capture'&&unlocked?' · 可核对游戏捕获入口':' · 捕获阵容预演');
   $('wbHint').textContent='阿尔宙斯（一般）Lv.100 · 每战胜利后固定1%捕获率，盾战出过战的成员仍可参加捕获战。按当前口味、星阶、异色加成及禁招模拟。'+(ctx.phase==='capture'&&ctx.captureEnd?'捕获截止（北京时间） '+new Date(ctx.captureEnd).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false})+'。':'')+(ctx.edition&&s?.worldBoss?.tryEd===ctx.edition?'本期存档捕获尝试 '+s.worldBossTries+' 次。':'');
  }else{
- $('wbInfo').textContent=(!s?'请读取或导入存档':unlocked?'神奥联盟已通关':'未通关神奥联盟 · 仅预演')+' · '+phase+(ctx.edition?' · 第 '+ctx.edition+' 期':'')+(ctx.day!=null?' · 第 '+(ctx.day+1)+' 天':'')+' · '+(ctx.preview?'新一天预演（未扣除现实次数）':'今日剩 '+ctx.remaining+'/3 次 · '+ctx.used.length+' 只休息')+' · 伤害倍率 ×'+ctx.boost+(ctx.boostKnown?'':'（未读取当日加成，按1×）');
+ $('wbInfo').textContent=(!s?'待读取存档':unlocked?'神奥联盟已通关':'未通关神奥联盟 · 仅预演')+' · '+phase+(ctx.edition?' · 第 '+ctx.edition+' 期':'')+(ctx.day!=null?' · 第 '+(ctx.day+1)+' 天':'')+' · '+(ctx.preview?'新一天预演（未扣除现实次数）':'今日剩 '+ctx.remaining+'/3 次 · '+ctx.used.length+' 只休息')+' · 伤害倍率 ×'+ctx.boost+(ctx.boostKnown?'':'（未读取当日加成，按1×）');
  $('wbHint').textContent=(ctx.preview&&val('wbScope')==='remaining'?'当前没有可确认的盾战/当天数据，暂按未出战的一天预演。':'')+(ctx.liveHP!=null?'缓存护盾剩余 '+wbNumber(ctx.liveHP)+'。':'')+' 当前官方 JS 的世界首领为阿尔宙斯，盾战使用同一输出公式，不计算属性克制、招式或口味。只读数据，非自动攻击。';
  }
  if(s)$('source').textContent=source+' · Box 可用 '+wbCandidates(s,+val('wbLow')).length+' 只';
@@ -7246,7 +7220,7 @@ function createPanelTools(){
  if(clearHistoryBtn)clearHistoryBtn.onclick=clearAllHistory;
  $('resetPos').hidden=!online;
  if(online){
-  $('caption').textContent='拖动标题栏移位 · 只读 v2.26.51';
+  $('caption').textContent='拖动标题栏移位 · 只读 v2.26.52';
   grip.title='拖动移动面板，双击标题栏复位';
   grip.ondblclick=ev=>{if(!ev.target.closest('button'))reset()};
   $('resetPos').onclick=reset;
@@ -7278,8 +7252,7 @@ function createPanelTools(){
   root.addEventListener('keydown',ev=>{
    if(ev.key==='Escape'&&ev.target.tagName!=='SELECT'&&!ev.isComposing){
     ev.preventDefault();
-    if(!$('pasteBox').hidden)$('pasteBox').hidden=true;
-    else $('close').click()
+    $('close').click()
    }
   })
  }
@@ -12127,7 +12100,7 @@ function pcToolRefresh(){
  body.replaceChildren();
  if(!pcToolRaw&&!save&&!['casino','trade'].includes(pcToolState.tab)){
   const c=pcToolCard(body,'还没有可用存档','所有预测都只读取本地存档，不上传、不修改游戏数据。');
-  c.append(pcToolEl('div','hint',online?'点击上方「读取游戏存档」载入最新进度，或用「复制存档」复制完整 JSON。':'点击上方「导入存档文件」选择游戏导出的 JSON / TXT 文件。'));
+  c.append(pcToolEl('div','hint','点击顶部刷新图标载入最新游戏存档。'));
   return
  }
  const fn=pcToolRenderers[pcToolState.tab];
@@ -12454,9 +12427,6 @@ pcToolRenderers.nursery=function(body){
  const topBar=pcToolEl('div','trow end');topBar.style.margin='4px 0 6px';
  const topLeft=pcToolEl('div','trow');
  if(online)topLeft.append(pcToolPill('实时联动','green'));
- const refreshBtn=pcToolEl('button','','刷新');refreshBtn.type='button';refreshBtn.style.cssText='padding:4px 9px;font-size:12px';
- refreshBtn.onclick=()=>{pcLastNurserySig='';pcToolRefresh()};
- topLeft.append(refreshBtn);
  const cntSel=pcToolSelect('未来蛋数',[5,10,20,30].map(n=>({value:n,label:n+' 颗'})),count,v=>{pcToolUI.nurseryCount=+v;pcToolRefresh()}).wrap;
  cntSel.style.cssText='display:flex;align-items:center;gap:5px;margin:0';
  const cntSelectEl=cntSel.querySelector('select');if(cntSelectEl)cntSelectEl.style.cssText='width:auto;margin:0;padding:4px 7px;font-size:12px';
@@ -13185,7 +13155,7 @@ pcToolRenderers.trade=function(body){
  const view=pcTradeRead(),s=view.raw,now=pcTradeClock(view);
  pcTradeKey=pcTradeDigest(view,now);pcTradeArm();
  const meta=$('toolMeta');if(meta)meta.textContent=view.live?'交换检测：实时读取本地存档':'交换检测：本地快照';
- if(!s){pcToolCard(body,'当前交换检测','游戏保存后自动刷新；离线版请导入 TXT / JSON。');return}
+ if(!s){pcToolCard(body,'当前交换检测','游戏保存后自动刷新，也可点顶部刷新图标。');return}
  if(now==null){pcToolCard(body,'当前交换检测','存档缺少时间，无法可靠判断当日额度和倒计时。');return}
  const r=pcTradeReport(s,now);
  // Core Card #1: active offers + single-line quota pills + live stamp.
@@ -14613,7 +14583,7 @@ function speciesTable(parent,rows,q,s,add,c,rare,phase,weather,left,selected,sta
 function refresh(force=false,sample=null){
  if($('wf-workspace').hidden||$('toolbox').hidden||$('panel').hidden||$('panel').classList.contains('slim'))return;
  if(online&&(live||!snapshot)){try{const x=(sample||pcLiveRead()).save;if(seedOf(x)&&Number.isSafeInteger(x.wildN)&&x.wildN>=0&&x.wildN<=Number.MAX_SAFE_INTEGER-30000){snapshot=x;live=true}}catch{}}
- const s=snapshot;if(!s){el('status').textContent='未找到有效存档，请先读取游戏存档或导入文件。';return}
+ const s=snapshot;if(!s){el('status').textContent='未找到有效存档，请点顶部刷新图标重试。';return}
  syncMaps(s);const rates=rateMap(s),c=allCh.find(c=>c.i===Number(el('chapter').value));if(!c)return;const actualChapter=allCh.find(ch=>ch.i===s.adv?.chapter);
  el('selected-map').textContent=c.regionName+' · '+mapName(c);
  const n=s.wildN, now=live?Date.now():Number(s.updatedAt)||Date.now(),rareUntil=Number(s.buffs?.rare?.until)||0,rareKey=rareUntil>now&&!(s.buffs.rare.side==='from'&&s.link?.side==='to')?s.buffs.rare.key:'', pace=Number(el('pace').value)||(live?mergedSpeed.pace(c.i):0), count=Number(el('count').value), mode=el('scope').value, target=resolveWildTarget(el('target').value),phase=selectedPhase(now),weather=selectedWeather(),onlyNew=el('priority').value==='new',rows=weightedPool(c,el('step').value,rareKey,phase,weather),ids=rows.map(r=>r.id),key=JSON.stringify([seedOf(s),rates,count,mode,mode==='local'?c.reg:null]);
@@ -14624,7 +14594,7 @@ function refresh(force=false,sample=null){
  const viewKey=JSON.stringify([key,n,rewindOnRestart(s),s.roam?.at,s.roam?.caught,c.i,actualChapter?.i,el('step').value,pace,mode,el('target').value,onlyNew,onlyNew?Object.keys(s.dex||{}).filter(k=>s.dex[k]?.shiny).sort():[],shiny,gold,rareKey,rareUntil,phase,weather,el('phase').value,Math.floor(now/30000)]);if(!force&&lastKey===viewKey)return;lastKey=viewKey;
  el('live-note').textContent=(live?mergedSpeed.label(c.i):'导入存档模式，不使用游戏实时测速')+'。已生成的野生战斗不在后续闪点内；群怪只占一个普通野遇编号。重挑战区间按剩余野遇次数（含闪点本身）计算；不是战斗场数。临近区间先暂停游戏并刷新；≈ 为估算区间，落入关卡不保证遇到指定种类。';
  el('status').textContent=`${live?'实时游戏存档':'导入存档'} · wildN ${n.toLocaleString()}（下一次判定序号即 ${n}） · ${s.updatedAt?time(s.updatedAt):'无保存时间'} 北京时间${live?'':' · 以存档时刻估算'}`;
- el('buffs').replaceChildren();for(const [name,inventory,until] of [['星桃果',s.items?.['starf-berry']??0,shiny],['金色蔓莓果',s.items?.['golden-razz-berry']??0,gold]]){const item=document.createElement('div');item.className='wf-buff '+(until>now?'active':'inactive');const title=document.createElement('strong');title.textContent=name+' · '+inventory+' 个';item.append(title,until>now?'生效至 '+time(until):'未生效');el('buffs').append(item)}
+ el('buffs').replaceChildren();for(const [name,inventory,until] of [['星桃果',s.items?.['starf-berry']??0,shiny],['金蔓莓',s.items?.['golden-razz-berry']??0,gold]]){const item=document.createElement('div');item.className='wf-buff '+(until>now?'active':'inactive');const title=document.createElement('strong');title.textContent=name+' '+inventory;const state=document.createElement('span');state.textContent=until>now?'· 至 '+time(until):'· 未生效';item.append(title,state);el('buffs').append(item)}
  el('rates').textContent=data.maps.filter(m=>rates[m.reg]).map(m=>`${m.name} 1/${Math.round(1/rates[m.reg])}（果后 1/${Math.round(1/(rates[m.reg]*2))}）`).join(' ｜ ');
  el('pool').textContent='所选路段候选：'+ids.map(fmtSpecies).join('、')+'（'+poolLabel(c,phase,weather)+'；天气需手动确认）';
  const rate=rates[c.reg]||WILD_BASE_RATE, points=mode==='local'?cached.points.filter(p=>p.v<rate*2):cached.points;
@@ -14681,12 +14651,10 @@ function refresh(force=false,sample=null){
  if(!points.length)add(dest,'div','本次扫描范围内无符合筛选的闪点；可切换全局或增加数量。');
  historyRender(dest,add);
 }
-if(pcMobile||matchMedia('(max-width:700px)').matches) $('wf-controls').open=false;
 el('species').replaceChildren(...WILD_SPECIES_NAMES.map((name,i)=>new Option(`#${i+1} ${name}`)));
 el('region').onchange=()=>{manualMap=true;if(snapshot)syncCh(snapshot);refresh(true)};
 el('chapter').onchange=()=>{manualMap=true;syncStep();refresh(true)};
 for(const id of ['step','pace','count','scope','target','priority','phase','weather'])el(id).addEventListener('change',()=>{if(id==='pace')paceByChapter.set(Number(el('chapter').value),el('pace').value);refresh(true)});
-el('refresh').onclick=()=>{if(online){try{accept(pcLiveRead().save,true)}catch{}}refresh(true)};
 el('follow').onclick=()=>{manualMap=false;refresh(true)};
 el('panel').addEventListener('toggle',()=>refresh(true));
 let slimScanMemo=null;
@@ -14838,7 +14806,7 @@ function estimate(row,map,delta,wpm,bpm,override,o){
 }
 function render(force=false){
  if($('mf-workspace').hidden||$('toolbox').hidden||$('panel').hidden||$('panel').classList.contains('slim'))return;
- const s=snapshot;if(!s){el('status').textContent='请先读取游戏存档或导入文件。';return}
+ const s=snapshot;if(!s){el('status').textContent='未找到有效存档，请点顶部刷新图标重试。';return}
  const key=JSON.stringify([s.trainer.since,s.trainer.id,s.mega?.n,s.mega?.nd,s.mega?.q,s.mega?.qd,s.mega?.g,s.mega?.s,s.mega?.spot,s.mega?.wait,s.mega?.qb,s.stats?.battles]);if(!memo||memo.key!==key)memo={key,rows:plan(s)};
  const filter=el('filter').value,search=el('search').value.trim().toLowerCase(),only=el('unfinished').checked,wpm=+el('wildpace').value,bpm=+el('battlepace').value,override=+el('spotpace').value,o=null;
  el('compare').textContent=live?mergedSpeed.label(s.adv?.chapter)+'。自动共享采样读取游戏本地存档，无需导入；仅使用对应单章数据。':'离线存档模式：无法读取游戏实时速率，可在下方选填参考值。';
@@ -14870,7 +14838,6 @@ function render(force=false){
  if(!rows.length)add(dest,'div','没有符合筛选的石头。','wf-empty');
 }
 for(const id of ['filter','search','unfinished','wildpace','battlepace','spotpace'])el(id).addEventListener(id==='search'?'input':'change',()=>render(true));
-el('refresh').onclick=()=>{if(online){try{accept(pcLiveRead().save,true)}catch{}}render(true)};
 function activeStones(s){
  if(!s?.trainer||s.trainer.id==null||s.trainer.since==null)return [];
  const forecasts=stoneForecast(s)||[];
@@ -15514,7 +15481,7 @@ function pcMountStandaloneOfflinePage(){
  hd.style.cssText='position:sticky;top:0;z-index:2;background:#123e41;color:#fff;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;';
  const titleWrap=pcToolEl('div');
  const titleB=pcToolEl('b','','离线预测');titleB.style.fontSize='15px';
- const titleS=pcToolEl('small','','v2.26.51');titleS.style.cssText='margin-left:6px;color:#bdddd6;font-size:11px;font-weight:500;';
+ const titleS=pcToolEl('small','','v2.26.52');titleS.style.cssText='margin-left:6px;color:#bdddd6;font-size:11px;font-weight:500;';
  titleWrap.append(titleB,titleS);
  const backAction=()=>{
   if(phase==='done'&&lastRes){
@@ -15728,7 +15695,7 @@ pcToolRenderers.offline=function(body){
   if(pcOfflineJob){
    pcOfflineJob.cancel();pcOfflineJob=null;progCard.hidden=true;runBtn.textContent=idleLabel;return;
   }
-  if(!curRaw||!curSave){progCard.hidden=false;progText.textContent='还没有可用存档，请先读取或导入存档。';return}
+  if(!curRaw||!curSave){progCard.hidden=false;progText.textContent='还没有可用存档，请点顶部刷新图标重试。';return}
   const snapTick=pcOfflineAnchorOf(curSave);
   if(!snapTick){progCard.hidden=false;progText.textContent='存档缺少保存时间，无法生成离线种子。';return}
   out.replaceChildren();progCard.hidden=false;renderProgress(null);runBtn.textContent='停止计算';
@@ -15945,7 +15912,6 @@ function pcSyncWorkspaceMode(next){
  if(pcOffPredPage){pcMountStandaloneOfflinePage();return}
  $('workspaceNav').dataset.ready='1';
  // Keep a single shared save source / history strip, no secondary import buttons.
- $('toolRead').hidden=true;$('toolFileBtn').hidden=true;$('toolBack').hidden=true;
  const history=$('history');$('battleWorkspace').insertBefore(history,$('battleWorkspace').firstChild);
  const uidToSpeciesId=o=>{
   const u=String(o.value||'');if(!u)return '';
