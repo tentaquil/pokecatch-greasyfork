@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.26.47
+// @version      2.26.48
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/六洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -13,7 +13,7 @@
 /*
 以下 MIT 声明适用于队伍优化器的相关代码。完整自用版中的游戏数据及其他第三方内容不在此声明范围内。
 存档筛选、异色图鉴、口味计算及汉化名参考或改编自 Poke'Catch 队伍优化器 1.20.4-zh2。
-基础快照 app.95e43dca13.js，按 app.a67a76f50a.js 更新相关规则；2026-12-15 对照 v0.6.248（app.28dc9071b5.js）核对，2026-12-18 仅游戏城老虎机计数与派彩对照 app.a81aa0cb63.js。2026-12-19 交换状态、每日额度及市场行情按 v0.6.29（app.3e8639af06.js）核对。2026-12-21 战斗静态快照从现有 app.2c1dc664ea.js (v0.6.27) 的 Game.DEX.learnAll/Move API 全量导出；线上战斗按当前同源原版引擎动态同步与复测。2026-12-22 离线挂机预测对照 live app.34dfb8a4eb.js 核对 Adventure.offline / awayDice / Horde / ELITE.FREEZE_MS 规则并接入隔离原版引擎。2026-12-23 对照 v0.6.30（app.fc0cd17bac.js）同步电系免麻痹、超级大比鸟数值、对战塔 ABOVE:10 后备与僵局血量判定、未知图腾 28 字母图鉴、阿尔宙斯妖精/皮卡丘形态、好友借用宝可梦（FriendLend）本地兼容与地下掉落加成展示。2026-12-23 v2.26.23：参照 mega_query 以 document-start + unsafeWindow 被动观察好友借出列表（零额外请求、不存令牌/请求头），仅在即时战斗模式可选借用 1 只且严格隔离长线规划；合并神兽/精英为统一入口、顶部导航整理为 8 组并把各模块说明折叠到底部；地下 10 趟待刷新趟次增加六洞推荐与即时切换，地下奖励与在途卡片显示预计回来时间。2026-12-23 v2.26.24：修复 document-start 拆分作用域导致的读档异常（decode/pcHistoryHash/pcLiveRead 无法访问后置函数），仅将零依赖的好友被动观察器置于顶层，其余模块恢复统一作用域并延迟到 DOMContentLoaded 挂载。2026-12-23 v2.26.25：手机端「放大」改为真正 100vw×100dvh 满屏（去除圆角/边距/边框，禁止拖拽偏移），桌面端「放大」更宽更高；「挑战难度」7 档合并为单行（普通/捕获 + I–V + ★）；好友借用开关升级为卡片式拨动开关，全插件复选框统一自定义勾选与胶囊样式；优化二级导航对称网格、紧凑间距与「仅已解锁」位置。2026-12-23 v2.26.26：桌面端「放大」恢复合理浮窗尺寸（不再接近满屏），手机端「放大」保留圆角与自由拖拽并适配安全区；培育屋将「未来蛋 · 闪光预测」置顶为核心卡片并新增亲代/蛋位/果子变化实时联动；宝可方块改为以「目标减项（-什么）」为核心刷口味并配合彩色方块拉满正向 +20%；修复代欧奇希斯四形态集齐、极光船票与每周闪光形态轮换解锁逻辑。2026-12-23 v2.26.27：交换检测将「当前交换检测结果」置顶为核心卡片，闪光额度压缩为单行胶囊（常见/少见/稀有）；移除交换检测与游戏城中多余的「跟随游戏存档」勾选框并改为自动实时同步；每小时市场行情与空结算日志折叠为次要区块。2026-12-23 v2.26.28：精简模式隐藏存档栏与 Box/自动换人信息，新增实时路闪剩余次数、果子生效状态、是否需换图与当前刷取 Mega 石剩余次数（普通/异色分开显示）；地下通道规划与奖励布局极简化，突出晶洞/宝石、层数与返回时间，其余明细默认收起；修复交换检测闪光额度显示反转（改为已用/上限）；离线预测记住手动选择的模拟时长与停止策略；修复勾选「允许借用好友」后全 Box 培养对比 / 升阶建议 / 混合阶数推演将借用个体带入自有 Box 查表导致 `sp.stats` 报错。2026-12-24 v2.26.29：主按钮「计算当前阵容」置顶；合并「按现有宝石」与「按目标胜率」为单一折叠抽屉「打不过？看培养规划」，移除无用的 ★0 对照与重复的原队升阶按钮，保留「全员满星上限」折叠项；精简周二 Mega 提示框并将规则收起。2026-12-24 v2.26.30：大幅下调本机配队历史 localStorage 预算上限（2.1M → 300K，每类保留 10 条）并在加载时自动裁剪旧版超大历史缓存，路闪历史上限调至 30 条，避免移动端挤占 5MB 配额导致游戏静默存盘失败。2026-12-25 v2.26.36：地下十趟排班升级为「全量本地初筛 + 胜出方案多线程原版引擎复测」两阶段流水线（默认 3 组种子），并在隔离 Worker 内接入无损 `levelCap` 缓存，大幅缩短耗时并保持胜出方案官方内核验证；批量推图勾选「隐藏已闪」时直接跳过已闪神兽不再计算。2026-12-25 v2.26.37：修复地下排班历史刷新丢失（移除冗余 `themeOptions` 并压缩浮点精度，体积降约 8 倍，预算 300K → 400K 且优先保留最新计算结果）；历史栏新增一键「清空全部」按钮清除所有玩法缓存（不影响游戏存档）。2026-12-25 v2.26.38：移除精简条冗余的「移顶 / 移底」按钮，默认避开手机刘海与顶部按钮栏（仍可自由拖动）。2026-12-25 v2.26.39：将「清空全部历史」移至表头工具栏（垃圾桶图标），释放历史栏区域，无当前玩法历史时自动隐藏下拉框。2026-12-25 v2.26.40：为口味预测（宝可方块）、闪光神兽备战、神兽/精英/章节、方块首领、世界首领与地下自选成员等所有宝可梦下拉框统一接入模糊搜索（支持中文/英文/编号/子序列与多关键词，渲染上限 80 条保证流畅）。2026-12-25 v2.26.41：新增「交换推荐（补图鉴）」标签页，按地区冲档缺口、单链最优进化净解锁数、稀有度额度与跨地区加分极简排序，自动剪枝被低阶祖先覆盖的进化型并支持一键带入试算。2026-12-25 v2.26.42：导航栏新增日常/周常未完成右上角数字角标（糖果工厂、方块首领、地下通道可领/剩余、世界首领、每周对战塔及战斗配队父级提示点）；糖果工厂与方块首领支持从 dayfile/RPC/游戏内存被动自动读取当日信息，无需切页点识别；糖果工厂移除目标层数上限，改为模拟至全队自然倒下并统计平均/中位/80% 区间与里程碑。2026-12-25 v2.26.43：「路闪接闪」升级为「路闪 / 团战」并新增纯只读「异色团战」预测（按 dayfile 种子确定性预测重抽必得地区、标注本体及进化链未闪/未解锁数与保底，未完成挂角标 `1`）；精简模式改为 `fit-content` 贴内容紧排 `路闪 · 地下 · 蛋`（换图/≤10次红字，可领/可孵绿字），保留果子与 Mega 石并适配 PC 略大字号；修复隐藏 `#results` 非空误藏 `#slimHud` 与误拉宽精简框的 CSS bug。2026-12-25 v2.26.44：修复异色团战图鉴解锁判断（误用 2 参调用 `pcTradeDexHas` 导致全标「未解锁」，并统一改为按永久 `s.dex` 与同物种全形态 `pcTradeBaseShinyGot` 判断拥有过的异色/普通图鉴，单链进化优先按未闪增量选优）。2026-12-25 v2.26.45：修复原版地下引擎沙盒（Underground.simulate）中好友借用宝可梦（FriendLend.mon）在新建状态未携带 fl.copies 时返回 null 导致借宠未参战、预测层数偏低约 100 层的 bug。2026-12-25 v2.26.46：修复 SOLO 模式下刷新页面及 iOS 隔离环境下好友列表长期显示「未同步」的问题——新增只读读取游戏原生 sessionStorage（pokecatch-cloud-kept）快照，并按巴黎日自动持久化到本机缓存（pc-friend-loans-v1），同日内刷新页面与重开标签页均保持已同步状态。2026-12-25 v2.26.47：升级原版引擎 Cache Storage 版本至 pc-helper-engine-v6（清理 v5）并为缓存键自动附带 exactWorker 内容哈希，彻底修复更新 v2.26.45 后浏览器仍命中旧版缓存 Worker 导致借宠未参战、层数偏低约 100 层的问题。游戏更新后可能不再适用。
+基础快照 app.95e43dca13.js，按 app.a67a76f50a.js 更新相关规则；2026-12-15 对照 v0.6.248（app.28dc9071b5.js）核对，2026-12-18 仅游戏城老虎机计数与派彩对照 app.a81aa0cb63.js。2026-12-19 交换状态、每日额度及市场行情按 v0.6.29（app.3e8639af06.js）核对。2026-12-21 战斗静态快照从现有 app.2c1dc664ea.js (v0.6.27) 的 Game.DEX.learnAll/Move API 全量导出；线上战斗按当前同源原版引擎动态同步与复测。2026-12-22 离线挂机预测对照 live app.34dfb8a4eb.js 核对 Adventure.offline / awayDice / Horde / ELITE.FREEZE_MS 规则并接入隔离原版引擎。2026-12-23 对照 v0.6.30（app.fc0cd17bac.js）同步电系免麻痹、超级大比鸟数值、对战塔 ABOVE:10 后备与僵局血量判定、未知图腾 28 字母图鉴、阿尔宙斯妖精/皮卡丘形态、好友借用宝可梦（FriendLend）本地兼容与地下掉落加成展示。2026-12-23 v2.26.23：参照 mega_query 以 document-start + unsafeWindow 被动观察好友借出列表（零额外请求、不存令牌/请求头），仅在即时战斗模式可选借用 1 只且严格隔离长线规划；合并神兽/精英为统一入口、顶部导航整理为 8 组并把各模块说明折叠到底部；地下 10 趟待刷新趟次增加六洞推荐与即时切换，地下奖励与在途卡片显示预计回来时间。2026-12-23 v2.26.24：修复 document-start 拆分作用域导致的读档异常（decode/pcHistoryHash/pcLiveRead 无法访问后置函数），仅将零依赖的好友被动观察器置于顶层，其余模块恢复统一作用域并延迟到 DOMContentLoaded 挂载。2026-12-23 v2.26.25：手机端「放大」改为真正 100vw×100dvh 满屏（去除圆角/边距/边框，禁止拖拽偏移），桌面端「放大」更宽更高；「挑战难度」7 档合并为单行（普通/捕获 + I–V + ★）；好友借用开关升级为卡片式拨动开关，全插件复选框统一自定义勾选与胶囊样式；优化二级导航对称网格、紧凑间距与「仅已解锁」位置。2026-12-23 v2.26.26：桌面端「放大」恢复合理浮窗尺寸（不再接近满屏），手机端「放大」保留圆角与自由拖拽并适配安全区；培育屋将「未来蛋 · 闪光预测」置顶为核心卡片并新增亲代/蛋位/果子变化实时联动；宝可方块改为以「目标减项（-什么）」为核心刷口味并配合彩色方块拉满正向 +20%；修复代欧奇希斯四形态集齐、极光船票与每周闪光形态轮换解锁逻辑。2026-12-23 v2.26.27：交换检测将「当前交换检测结果」置顶为核心卡片，闪光额度压缩为单行胶囊（常见/少见/稀有）；移除交换检测与游戏城中多余的「跟随游戏存档」勾选框并改为自动实时同步；每小时市场行情与空结算日志折叠为次要区块。2026-12-23 v2.26.28：精简模式隐藏存档栏与 Box/自动换人信息，新增实时路闪剩余次数、果子生效状态、是否需换图与当前刷取 Mega 石剩余次数（普通/异色分开显示）；地下通道规划与奖励布局极简化，突出晶洞/宝石、层数与返回时间，其余明细默认收起；修复交换检测闪光额度显示反转（改为已用/上限）；离线预测记住手动选择的模拟时长与停止策略；修复勾选「允许借用好友」后全 Box 培养对比 / 升阶建议 / 混合阶数推演将借用个体带入自有 Box 查表导致 `sp.stats` 报错。2026-12-24 v2.26.29：主按钮「计算当前阵容」置顶；合并「按现有宝石」与「按目标胜率」为单一折叠抽屉「打不过？看培养规划」，移除无用的 ★0 对照与重复的原队升阶按钮，保留「全员满星上限」折叠项；精简周二 Mega 提示框并将规则收起。2026-12-24 v2.26.30：大幅下调本机配队历史 localStorage 预算上限（2.1M → 300K，每类保留 10 条）并在加载时自动裁剪旧版超大历史缓存，路闪历史上限调至 30 条，避免移动端挤占 5MB 配额导致游戏静默存盘失败。2026-12-25 v2.26.36：地下十趟排班升级为「全量本地初筛 + 胜出方案多线程原版引擎复测」两阶段流水线（默认 3 组种子），并在隔离 Worker 内接入无损 `levelCap` 缓存，大幅缩短耗时并保持胜出方案官方内核验证；批量推图勾选「隐藏已闪」时直接跳过已闪神兽不再计算。2026-12-25 v2.26.37：修复地下排班历史刷新丢失（移除冗余 `themeOptions` 并压缩浮点精度，体积降约 8 倍，预算 300K → 400K 且优先保留最新计算结果）；历史栏新增一键「清空全部」按钮清除所有玩法缓存（不影响游戏存档）。2026-12-25 v2.26.38：移除精简条冗余的「移顶 / 移底」按钮，默认避开手机刘海与顶部按钮栏（仍可自由拖动）。2026-12-25 v2.26.39：将「清空全部历史」移至表头工具栏（垃圾桶图标），释放历史栏区域，无当前玩法历史时自动隐藏下拉框。2026-12-25 v2.26.40：为口味预测（宝可方块）、闪光神兽备战、神兽/精英/章节、方块首领、世界首领与地下自选成员等所有宝可梦下拉框统一接入模糊搜索（支持中文/英文/编号/子序列与多关键词，渲染上限 80 条保证流畅）。2026-12-25 v2.26.41：新增「交换推荐（补图鉴）」标签页，按地区冲档缺口、单链最优进化净解锁数、稀有度额度与跨地区加分极简排序，自动剪枝被低阶祖先覆盖的进化型并支持一键带入试算。2026-12-25 v2.26.42：导航栏新增日常/周常未完成右上角数字角标（糖果工厂、方块首领、地下通道可领/剩余、世界首领、每周对战塔及战斗配队父级提示点）；糖果工厂与方块首领支持从 dayfile/RPC/游戏内存被动自动读取当日信息，无需切页点识别；糖果工厂移除目标层数上限，改为模拟至全队自然倒下并统计平均/中位/80% 区间与里程碑。2026-12-25 v2.26.43：「路闪接闪」升级为「路闪 / 团战」并新增纯只读「异色团战」预测（按 dayfile 种子确定性预测重抽必得地区、标注本体及进化链未闪/未解锁数与保底，未完成挂角标 `1`）；精简模式改为 `fit-content` 贴内容紧排 `路闪 · 地下 · 蛋`（换图/≤10次红字，可领/可孵绿字），保留果子与 Mega 石并适配 PC 略大字号；修复隐藏 `#results` 非空误藏 `#slimHud` 与误拉宽精简框的 CSS bug。2026-12-25 v2.26.44：修复异色团战图鉴解锁判断（误用 2 参调用 `pcTradeDexHas` 导致全标「未解锁」，并统一改为按永久 `s.dex` 与同物种全形态 `pcTradeBaseShinyGot` 判断拥有过的异色/普通图鉴，单链进化优先按未闪增量选优）。2026-12-25 v2.26.45：修复原版地下引擎沙盒（Underground.simulate）中好友借用宝可梦（FriendLend.mon）在新建状态未携带 fl.copies 时返回 null 导致借宠未参战、预测层数偏低约 100 层的 bug。2026-12-25 v2.26.46：修复 SOLO 模式下刷新页面及 iOS 隔离环境下好友列表长期显示「未同步」的问题——新增只读读取游戏原生 sessionStorage（pokecatch-cloud-kept）快照，并按巴黎日自动持久化到本机缓存（pc-friend-loans-v1），同日内刷新页面与重开标签页均保持已同步状态。2026-12-25 v2.26.47：升级原版引擎 Cache Storage 版本至 pc-helper-engine-v6（清理 v5）并为缓存键自动附带 exactWorker 内容哈希，彻底修复更新 v2.26.45 后浏览器仍命中旧版缓存 Worker 导致借宠未参战、层数偏低约 100 层的问题。2026-12-25 v2.26.48：统一地下晶洞与洞窟译名以对齐游戏界面（普通/少见/稀有/传说/至尊晶洞；水淹/火山/水晶/幽暗/远古/坑道）。游戏更新后可能不再适用。
 MIT License
 Copyright (c) GrumpyOwl, mblicx (Chinese translation)
 Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -2325,7 +2325,7 @@ function* pcExactMeasure(team,N,seed,from,opt,key){
 }
 function caveVerifiedLabel(opt){if(['daily','bays'].includes(opt.theme))return opt.simEngine==='exact'?'原版引擎 '+(opt.engineVersion||'')+' · 按本地序号模拟':'近似战斗与掉落期望';return opt.simEngine==='exact'?'原版游戏引擎 '+(opt.engineVersion?'v'+opt.engineVersion:'')+' · 候选复筛及最终楼层/奖励均由原版独立复测':'本地近似模拟 · 未经原版复测'}
 
-const caveNames={flooded:'淹没洞窟',volcanic:'熔岩洞窟',crystal:'结晶洞窟',dark:'幽暗洞窟',ancient:'远古洞窟',galleries:'普通坑道'};
+const caveNames={flooded:'水淹',volcanic:'火山',crystal:'水晶',dark:'幽暗',ancient:'远古',galleries:'坑道'};
 const caveDeepKeys=new Set(['ancient','dark']);
 const caveAllowedKey=(k,opt)=>!opt?.excludeDeep||!caveDeepKeys.has(k);
 const caveActiveKeys=opt=>Object.keys(caveNames).filter(k=>caveAllowedKey(k,opt));
@@ -2728,7 +2728,7 @@ function pcMineWindow(now,today){
 function pcMineLootText(o){
  const fmt=x=>Number(x.toFixed(2)).toLocaleString('zh-CN',{maximumFractionDigits:2});
  const values=o.rewards,parts=[];
- for(const [i,title] of [[7,'至高晶洞'],[6,'传说晶洞'],[5,'稀有晶洞'],[4,'少见晶洞'],[3,'常见晶洞'],[2,'神奇糖果'],[1,'碎片'],[0,'金币']]){
+ for(const [i,title] of [[7,'至尊晶洞'],[6,'传说晶洞'],[5,'稀有晶洞'],[4,'少见晶洞'],[3,'普通晶洞'],[2,'神奇糖果'],[1,'碎片'],[0,'金币']]){
   if(values[i]>0)parts.push(title+' ×'+(values[i]<0.005?'<0.01':fmt(values[i])))
  }
  for(const [key,n] of Object.entries(o.extraLoot||{}))if(n>0)parts.push((key==='fossil'?'化石':key.startsWith('plate:')?caveType(key.slice(6))+'石板':pcToolItemName(key))+' ×'+(n<0.005?'<0.01':fmt(n)));
@@ -4271,9 +4271,9 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 #panel.slim #directStars{display:none!important}
 </style>
 <div id="copyNotice" role="status" aria-live="polite" hidden></div>
-<button id="open" hidden title="PokeCatch 工具箱 v2.26.47 · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具箱"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
+<button id="open" hidden title="PokeCatch 工具箱 v2.26.48 · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具箱"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
 <main id="panel">
-<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>工具箱</b><small id="caption">PokeCatch · 只读 v2.26.47</small></div><div class="tools"><button id="read" class="pc-hdr-icon" type="button" title="读取 / 刷新游戏存档" aria-label="读取或刷新游戏存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button id="copySave" class="pc-hdr-icon" type="button" title="复制完整存档 JSON" aria-label="复制完整存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><button id="clearHistory" class="pc-hdr-icon" type="button" hidden title="清空全部历史计算（不影响游戏存档）" aria-label="清空全部历史计算"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 11v6M14 11v6"/></svg></button><button id="mini" hidden title="精简悬浮监控（路闪 / 果子 / Mega 石）">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
+<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>工具箱</b><small id="caption">PokeCatch · 只读 v2.26.48</small></div><div class="tools"><button id="read" class="pc-hdr-icon" type="button" title="读取 / 刷新游戏存档" aria-label="读取或刷新游戏存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button id="copySave" class="pc-hdr-icon" type="button" title="复制完整存档 JSON" aria-label="复制完整存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><button id="clearHistory" class="pc-hdr-icon" type="button" hidden title="清空全部历史计算（不影响游戏存档）" aria-label="清空全部历史计算"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 11v6M14 11v6"/></svg></button><button id="mini" hidden title="精简悬浮监控（路闪 / 果子 / Mega 石）">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
 <div id="slimBar" aria-live="polite"></div>
 <div id="slimHud" aria-live="polite"></div>
 <aside>
@@ -4320,7 +4320,7 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 <div class="grid">
 <label>探险方式<select id="uTheme"><option value="daily" selected>十趟排班 · 按剩余次数配队</option><option value="bays">当前槽位 · 不重复派遣</option><option value="all">六洞对比 · 独立最强三人</option></select></label>
 <label>使用范围<select id="uDay"><option value="auto">自动</option><option value="today">今天可派</option><option value="future">重置后预演</option></select></label>
-<label>配队目标<select id="uObjective"><option value="goal">优先通过目标楼层</option><option value="mean">优先平均到达楼层</option><option value="loot">优先传说 / 至高晶洞收益</option></select></label>
+<label>配队目标<select id="uObjective"><option value="goal">优先通过目标楼层</option><option value="mean">优先平均到达楼层</option><option value="loot">优先传说 / 至尊晶洞收益</option></select></label>
 <label>培养预演<select id="uLow"><option value="compare">实际等级 vs 假设满级</option><option value="1" selected>全部可用 · 实际等级</option><option value="full">假设全员 100 级</option><option value="100">仅已满 100 级</option></select></label>
 </div>
 <label id="uFriendBox" class="pc-friend-card"><span class="pc-friend-copy"><span class="pc-friend-title">允许借用好友精灵<span class="pc-friend-cap">每队限 1 只</span></span><span id="uFriendHint" class="pc-friend-sub"></span></span><input type="checkbox" id="uFriend" class="pc-sw"></label>
@@ -6302,9 +6302,9 @@ function refreshUnder(){
  $('uGoal').placeholder='自动 · '+underOptionsForDefault(u.best)+' 层';
  $('uDay').options[0].textContent=opt.today&&val('uDay')==='auto'?'自动 · 今天可派':val('uDay')==='auto'?'自动 · 重置后预演':'自动';
  $('source').textContent=source+' · 可选 '+pool.length+' 只 · '+(opt.today?'按今日使用记录':'重置后预演');
- $('uInfo').textContent='最高 '+u.best+' 层 · 空槽 '+(u.bays-u.occupied)+'/'+u.bays+' · 今日剩 '+left+'/'+u.limit+' 趟'+(u.next.length?' · 下轮 '+u.next.map(k=>caveNames[k].replace(/洞窟|坑道/,'')).join('/'):'');
+ $('uInfo').textContent='最高 '+u.best+' 层 · 空槽 '+(u.bays-u.occupied)+'/'+u.bays+' · 今日剩 '+left+'/'+u.limit+' 趟'+(u.next.length?' · 下轮 '+u.next.map(k=>caveNames[k]).join('/'):'');
  $('uScope').textContent=(opt.today?'扣除今天已派出的个体。':'预演未扣除今日已用成员，请在重置后核对实际主题。')+
-  (opt.theme==='daily'?'全日 '+(opt.today?left:u.limit)+' 趟，每组（队伍 × 洞窟 × 起点）按 '+opt.schedSamples+' 组独立样本种子均值与官方掉率表期望晶洞评估，不再受单次欧非波动误导；联网出发使用服务器新种子。':opt.theme==='bays'?'与全日模式共用联合搜索，空槽成员不重复分配。':opt.theme==='all'?'各洞独立比较，可出现相同成员。':'')+(opt.excludeDeep&&['daily','bays','all'].includes(opt.theme)?'已排除远古 / 幽暗洞窟。':'')+'同队最多一只 Mega；百变怪不纳入模拟。'+caveLevelLabel(opt)+'（等级预演保持星阶、口味、禁招不变）。'+(opt.objective==='loot'?'排班先看跨主题至高晶洞期望下限，再比至高、传说和其他掉落。':opt.objective==='mean'?'以平均到达楼层选队。':'以目标层通过率优先，持平比较平均层数。');
+  (opt.theme==='daily'?'全日 '+(opt.today?left:u.limit)+' 趟，每组（队伍 × 洞窟 × 起点）按 '+opt.schedSamples+' 组独立样本种子均值与官方掉率表期望晶洞评估，不再受单次欧非波动误导；联网出发使用服务器新种子。':opt.theme==='bays'?'与全日模式共用联合搜索，空槽成员不重复分配。':opt.theme==='all'?'各洞独立比较，可出现相同成员。':'')+(opt.excludeDeep&&['daily','bays','all'].includes(opt.theme)?'已排除远古 / 幽暗洞窟。':'')+'同队最多一只 Mega；百变怪不纳入模拟。'+caveLevelLabel(opt)+'（等级预演保持星阶、口味、禁招不变）。'+(opt.objective==='loot'?'排班先看跨主题至尊晶洞期望下限，再比至尊、传说和其他掉落。':opt.objective==='mean'?'以平均到达楼层选队。':'以目标层通过率优先，持平比较平均层数。');
  const fingerprint=pool.map(x=>[x.uid,x.level,x.id,x.rank,x.shiny].join('/')).join(',');
  if(fingerprint!==lastCavePool){
   lastCavePool=fingerprint;
@@ -6376,7 +6376,7 @@ function pcMineCoreChips(parent,spec={}){
   }
  }
  const chip=(text,cls)=>{const s=document.createElement('span');s.className='pc-ug-chip'+(cls?' '+cls:'');s.textContent=text;wrap.append(s)};
- const defs=[[4,'至高晶洞','sup'],[3,'传说晶洞','leg'],[2,'稀有晶洞','rare']];
+ const defs=[[4,'至尊晶洞','sup'],[3,'传说晶洞','leg'],[2,'稀有晶洞','rare']];
  let count=0;
  for(const [i,label,cls] of defs){
   const v=Number(g[i])||0;
@@ -6400,7 +6400,7 @@ function drawCaveDaily(r,opt,initialChoices={}){
  const el=(p,tag,text='',cls='')=>{const x=document.createElement(tag);x.className=cls;x.textContent=text;p.append(x);return x};
  const row=(p,k,v)=>{const x=el(p,'div','','split');el(x,'span',k);return el(x,'b',v)};
  const teams=r.results,known=teams.filter(t=>t.key),reserve=teams.filter(t=>!t.key),selected=new Map(),highlight=new Map();
- const crystal=v=>['常','少','稀','传','至'].map((k,i)=>k+' '+f(v[i+3])).join(' / ');
+ const crystal=v=>['普','少','稀','传','至'].map((k,i)=>k+' '+f(v[i+3])).join(' / ');
  const details=new Map(),timeline=new Map(),floorBadges=new Map(),chipHosts=new Map();
  const goalText=x=>x.from>opt.goal?'跳过目标':r.schedule&&x.N===1?(x.rate?'通过':'未通过'):pct(x.rate);
  const header=el(box,'article','','best pc-ug-summary');
@@ -6409,7 +6409,7 @@ function drawCaveDaily(r,opt,initialChoices={}){
  const span=el(hTop,'span','','pc-ug-ret');
  const sumStats=el(header,'div','','stats');
  const makeStat=(lbl)=>{const d=el(sumStats,'div');el(d,'small',lbl);return el(d,'b','—')};
- const stLayers=makeStat('总通过层数'),stSup=makeStat('至高晶洞'),stLeg=makeStat('传说晶洞'),stChosen=makeStat('已选趟次');
+ const stLayers=makeStat('总通过层数'),stSup=makeStat('至尊晶洞'),stLeg=makeStat('传说晶洞'),stChosen=makeStat('已选趟次');
  const sumChips=el(header,'div');
  const sumFold=el(header,'details','','pc-ug-fold');el(sumFold,'summary','查看收益明细与排班参数');
  const allLoot=el(sumFold,'div','','tinfo');
@@ -6419,7 +6419,7 @@ function drawCaveDaily(r,opt,initialChoices={}){
  const cash=row(sumFold,'预计现金 / 碎片','—'),rare=row(sumFold,'预计升级糖（rare-candy）','—'),geo=row(sumFold,'预计各档晶洞','—');
  row(sumFold,'已知 / 待刷新主题',known.length+' / '+reserve.length+' 队');
  row(sumFold,'联合候选方案',r.plans+' 套 · '+r.screened+'/'+r.pool+' 个候选成员');
- row(sumFold,'配队目标',opt.objective==='loot'?'传说 / 至高晶洞收益':opt.objective==='mean'?'平均到达楼层':'通过目标层优先');
+ row(sumFold,'配队目标',opt.objective==='loot'?'传说 / 至尊晶洞收益':opt.objective==='mean'?'平均到达楼层':'通过目标层优先');
  row(sumFold,'计算引擎',caveVerifiedLabel(opt));
  if(teams.length<r.requested)el(sumFold,'div','受可用成员、形态或重置时间限制，本轮可安排 '+teams.length+' 队。','hint');
  el(sumFold,'div','默认选中推荐起点。改选会重算同一出发顺序下的时间和总奖励。仅统计新派出的队伍，不含首次里程碑。','hint');
@@ -6466,7 +6466,7 @@ function drawCaveDaily(r,opt,initialChoices={}){
  };
  function table(parent,opts){
   const wrap=el(parent,'div','','pc-ug-scroll');wrap.tabIndex=0;wrap.setAttribute('aria-label','起点结果表，可横向滚动');const t=el(wrap,'table','','tbl pc-ug-start-table'),tr=el(t,'tr');
-  for(const x of ['起点','平均终点','80%区间','过 '+opt.goal+' 层','预计耗时','现金','碎片','升级糖','常见晶洞','少见晶洞','稀有晶洞','传说晶洞','至高晶洞'])el(tr,'th',x);
+  for(const x of ['起点','平均终点','80%区间','过 '+opt.goal+' 层','预计耗时','现金','碎片','升级糖','普通晶洞','少见晶洞','稀有晶洞','传说晶洞','至尊晶洞'])el(tr,'th',x);
   const rows=new Map();
   for(const o of opts){
    const tr=el(t,'tr');
@@ -6511,8 +6511,8 @@ function drawCaveDaily(r,opt,initialChoices={}){
   const expand=el(a,'details','','pc-ug-fold');el(expand,'summary','查看奖励明细与各起点对比');
   details.set(team.index,el(expand,'div','','tinfo'));
   if(!team.key&&team.themeRanks?.length){
-   const top3=team.themeRanks.slice(0,3).map(x=>caveNames[x.key].replace(/洞窟|坑道/,'')+' '+f(x.mean)+'层').join(' > ');
-   el(expand,'div',caveSpan+'适配：'+top3+(team.possibleKeys&&team.possibleKeys.length<nCaves?' · 可能滚出：'+team.possibleKeys.map(k=>caveNames[k].replace(/洞窟|坑道/,'')).join('/'):''),'hint');
+   const top3=team.themeRanks.slice(0,3).map(x=>caveNames[x.key]+' '+f(x.mean)+'层').join(' > ');
+   el(expand,'div',caveSpan+'适配：'+top3+(team.possibleKeys&&team.possibleKeys.length<nCaves?' · 可能滚出：'+team.possibleKeys.map(k=>caveNames[k]).join('/'):''),'hint');
   }
   const tableHost=el(expand,'div');
   function rebuildStartOptions(preferFrom){
@@ -6562,10 +6562,10 @@ function drawCaveComparison(r,opt,initialChoices={}){
  const cur=new Map(r.actual.results.map(x=>[id(x),x])),future=new Map(r.projected.results.map(x=>[id(x),x])),pairs=[...new Set([...cur.keys(),...future.keys()])];
  const header=el(box,'article','','best pc-ug-summary');
  el(header,'h3','实际阵容 vs 练满后的阵容');
- el(header,'div',(opt.today?'今日可派':'重置后预演')+' · '+(opt.night?'夜间':'白天')+' · 目标 '+opt.goal+' 层 · '+(opt.objective==='loot'?'传说 / 至高晶洞收益优先':'目标层通过率优先'),'tinfo');
+ el(header,'div',(opt.today?'今日可派':'重置后预演')+' · '+(opt.night?'夜间':'白天')+' · 目标 '+opt.goal+' 层 · '+(opt.objective==='loot'?'传说 / 至尊晶洞收益优先':'目标层通过率优先'),'tinfo');
  el(header,'div','相同存档与派遣限制、星阶、口味、禁招；只把可用成员的等级设为100。分别搜索并复测，两个方案不能混合派遣；候选搜索非穷举。','hint');
  const sumBox=el(header,'div','','round');
- const selectedCount=row(sumBox,'参与对照的队伍','—'),cash=row(sumBox,'预计金币（实际 → 满级）','—'),legend=row(sumBox,'预计传说晶洞（实际 → 满级）','—'),supreme=row(sumBox,'预计至高晶洞（实际 → 满级）','—'),layers=row(sumBox,'实际通过楼层合计','—');
+ const selectedCount=row(sumBox,'参与对照的队伍','—'),cash=row(sumBox,'预计金币（实际 → 满级）','—'),legend=row(sumBox,'预计传说晶洞（实际 → 满级）','—'),supreme=row(sumBox,'预计至尊晶洞（实际 → 满级）','—'),layers=row(sumBox,'实际通过楼层合计','—');
  if(!r.actual.joint){sumBox.hidden=true;el(header,'small','各洞独立试算可能复用同一成员，不累计收益。')}
  if(r.actual.schedule)el(header,'small','两套计划按趟次比较，可能选择不同洞窟。联网种子、刷新主题和回程时间可能变化。');else if(r.actual.daily)el(header,'small','已知洞窟每套候选复筛 '+r.actual.pilot+' 趟，最终独立复测 '+opt.samples+' 趟 / 起点；未知洞窟按六种主题等权。');
  const selection=new Map(),train=new Map(),training=el(header,'div','','round');
@@ -6595,7 +6595,7 @@ function drawCaveComparison(r,opt,initialChoices={}){
   }
   const ao=options(a),bo=options(b),starts=[...new Set([...ao,...bo].map(o=>o.from))].sort((m,n)=>m-n),wrap=el(card,'div','','pc-ug-scroll');wrap.tabIndex=0;
   const table=el(wrap,'table','','tbl pc-ug-start-table'),head=el(table,'tr');
-  for(const v of ['起点','实际终点','满级终点','净提升','目标通过率（实际 → 满级）','金币（实际 → 满级）','传说晶洞（实际 → 满级）','至高晶洞（实际 → 满级）'])el(head,'th',v);
+  for(const v of ['起点','实际终点','满级终点','净提升','目标通过率（实际 → 满级）','金币（实际 → 满级）','传说晶洞（实际 → 满级）','至尊晶洞（实际 → 满级）'])el(head,'th',v);
   const rows=new Map(),get=from=>({a:ao.find(o=>o.from===from),b:bo.find(o=>o.from===from)});
   for(const from of starts){
    const {a,b}=get(from),tr=el(table,'tr');rows.set(from,tr);
@@ -7217,7 +7217,7 @@ function createPanelTools(){
  if(clearHistoryBtn)clearHistoryBtn.onclick=clearAllHistory;
  $('resetPos').hidden=!online;
  if(online){
-  $('caption').textContent='拖动标题栏移位 · 只读 v2.26.47';
+  $('caption').textContent='拖动标题栏移位 · 只读 v2.26.48';
   grip.title='拖动移动面板，双击标题栏复位';
   grip.ondblclick=ev=>{if(!ev.target.closest('button'))reset()};
   $('resetPos').onclick=reset;
@@ -10564,9 +10564,9 @@ function createPanelTools(){
     poison: '毒', ground: '地面', flying: '飞行', psychic: '超能力', bug: '虫', rock: '岩石', ghost: '幽灵',
     dragon: '龙', dark: '恶', steel: '钢', fairy: '妖精',
   };
-  const GEM_TIER_ZH = ['普通', '少见', '稀有', '传说', '超级'];
-  const GEODE_ZH = ['普通晶洞', '少见晶洞', '稀有晶洞', '传说晶洞', '超级晶洞'];
-  const THEME_NAMES = { flooded: '淹没洞窟', volcanic: '熔岩洞窟', crystal: '结晶洞窟', dark: '幽暗洞窟', ancient: '远古洞窟', galleries: '普通坑道' };
+  const GEM_TIER_ZH = ['普通', '少见', '稀有', '传说', '至尊'];
+  const GEODE_ZH = ['普通晶洞', '少见晶洞', '稀有晶洞', '传说晶洞', '至尊晶洞'];
+  const THEME_NAMES = { flooded: '水淹', volcanic: '火山', crystal: '水晶', dark: '幽暗', ancient: '远古', galleries: '坑道' };
 
   /* ---------------- 基础工具 ---------------- */
   const arr = (v) => (Array.isArray(v) ? v : []);
@@ -11637,7 +11637,7 @@ function createPanelTools(){
     if (row.gapAsLower.length) {
       s += '；同属性可由 ' + row.gapAsLower.map(function (x) { return x.count + ' 颗' + x.tierName; }).join(' 或 ') + ' 折算';
     } else if (row.tier > 0) {
-      s += '；' + TIERS[row.tier] + (row.tier === 4 ? '宝石不能由低阶宝石合成，且不在商店柜台出售，只能靠超级晶洞等直接来源' : '宝石不能由低阶宝石合成，只能靠晶洞、奖励或商店等直接来源');
+      s += '；' + TIERS[row.tier] + (row.tier === 4 ? '宝石不能由低阶宝石合成，且不在商店柜台出售，只能靠至尊晶洞等直接来源' : '宝石不能由低阶宝石合成，只能靠晶洞、奖励或商店等直接来源');
     }
     return s + '。';
   }
@@ -14003,7 +14003,7 @@ pcToolRenderers.under=function(body){
   '在途探险的整趟结果在派遣时已经生成，可直接从存档读出；尚未派出的未来趟次使用服务器种子，不能由存档精确推算。',
   '需有 trainer 种子才能预测未来晶洞；化石闪光与化石全局序号有关，领取顺序会影响后续。',
   ...(b.notes||[]),
-  '超级晶洞 Mega 石已按 v0.6.252 软保底更新；其余地下奖励表沿用 v0.6.247（'+U.VERSION+'）。只读，不派遣、不领取。'
+  '至尊晶洞 Mega 石已按 v0.6.252 软保底更新；其余地下奖励表沿用 v0.6.247（'+U.VERSION+'）。只读，不派遣、不领取。'
  ],'规则与说明');
 };
 
