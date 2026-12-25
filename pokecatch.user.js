@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.26.40
+// @version      2.26.41
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/六洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -13,7 +13,7 @@
 /*
 以下 MIT 声明适用于队伍优化器的相关代码。完整自用版中的游戏数据及其他第三方内容不在此声明范围内。
 存档筛选、异色图鉴、口味计算及汉化名参考或改编自 Poke'Catch 队伍优化器 1.20.4-zh2。
-基础快照 app.95e43dca13.js，按 app.a67a76f50a.js 更新相关规则；2026-12-15 对照 v0.6.248（app.28dc9071b5.js）核对，2026-12-18 仅游戏城老虎机计数与派彩对照 app.a81aa0cb63.js。2026-12-19 交换状态、每日额度及市场行情按 v0.6.29（app.3e8639af06.js）核对。2026-12-21 战斗静态快照从现有 app.2c1dc664ea.js (v0.6.27) 的 Game.DEX.learnAll/Move API 全量导出；线上战斗按当前同源原版引擎动态同步与复测。2026-12-22 离线挂机预测对照 live app.34dfb8a4eb.js 核对 Adventure.offline / awayDice / Horde / ELITE.FREEZE_MS 规则并接入隔离原版引擎。2026-12-23 对照 v0.6.30（app.fc0cd17bac.js）同步电系免麻痹、超级大比鸟数值、对战塔 ABOVE:10 后备与僵局血量判定、未知图腾 28 字母图鉴、阿尔宙斯妖精/皮卡丘形态、好友借用宝可梦（FriendLend）本地兼容与地下掉落加成展示。2026-12-23 v2.26.23：参照 mega_query 以 document-start + unsafeWindow 被动观察好友借出列表（零额外请求、不存令牌/请求头），仅在即时战斗模式可选借用 1 只且严格隔离长线规划；合并神兽/精英为统一入口、顶部导航整理为 8 组并把各模块说明折叠到底部；地下 10 趟待刷新趟次增加六洞推荐与即时切换，地下奖励与在途卡片显示预计回来时间。2026-12-23 v2.26.24：修复 document-start 拆分作用域导致的读档异常（decode/pcHistoryHash/pcLiveRead 无法访问后置函数），仅将零依赖的好友被动观察器置于顶层，其余模块恢复统一作用域并延迟到 DOMContentLoaded 挂载。2026-12-23 v2.26.25：手机端「放大」改为真正 100vw×100dvh 满屏（去除圆角/边距/边框，禁止拖拽偏移），桌面端「放大」更宽更高；「挑战难度」7 档合并为单行（普通/捕获 + I–V + ★）；好友借用开关升级为卡片式拨动开关，全插件复选框统一自定义勾选与胶囊样式；优化二级导航对称网格、紧凑间距与「仅已解锁」位置。2026-12-23 v2.26.26：桌面端「放大」恢复合理浮窗尺寸（不再接近满屏），手机端「放大」保留圆角与自由拖拽并适配安全区；培育屋将「未来蛋 · 闪光预测」置顶为核心卡片并新增亲代/蛋位/果子变化实时联动；宝可方块改为以「目标减项（-什么）」为核心刷口味并配合彩色方块拉满正向 +20%；修复代欧奇希斯四形态集齐、极光船票与每周闪光形态轮换解锁逻辑。2026-12-23 v2.26.27：交换检测将「当前交换检测结果」置顶为核心卡片，闪光额度压缩为单行胶囊（常见/少见/稀有）；移除交换检测与游戏城中多余的「跟随游戏存档」勾选框并改为自动实时同步；每小时市场行情与空结算日志折叠为次要区块。2026-12-23 v2.26.28：精简模式隐藏存档栏与 Box/自动换人信息，新增实时路闪剩余次数、果子生效状态、是否需换图与当前刷取 Mega 石剩余次数（普通/异色分开显示）；地下通道规划与奖励布局极简化，突出晶洞/宝石、层数与返回时间，其余明细默认收起；修复交换检测闪光额度显示反转（改为已用/上限）；离线预测记住手动选择的模拟时长与停止策略；修复勾选「允许借用好友」后全 Box 培养对比 / 升阶建议 / 混合阶数推演将借用个体带入自有 Box 查表导致 `sp.stats` 报错。2026-12-24 v2.26.29：主按钮「计算当前阵容」置顶；合并「按现有宝石」与「按目标胜率」为单一折叠抽屉「打不过？看培养规划」，移除无用的 ★0 对照与重复的原队升阶按钮，保留「全员满星上限」折叠项；精简周二 Mega 提示框并将规则收起。2026-12-24 v2.26.30：大幅下调本机配队历史 localStorage 预算上限（2.1M → 300K，每类保留 10 条）并在加载时自动裁剪旧版超大历史缓存，路闪历史上限调至 30 条，避免移动端挤占 5MB 配额导致游戏静默存盘失败。2026-12-25 v2.26.36：地下十趟排班升级为「全量本地初筛 + 胜出方案多线程原版引擎复测」两阶段流水线（默认 3 组种子），并在隔离 Worker 内接入无损 `levelCap` 缓存，大幅缩短耗时并保持胜出方案官方内核验证；批量推图勾选「隐藏已闪」时直接跳过已闪神兽不再计算。2026-12-25 v2.26.37：修复地下排班历史刷新丢失（移除冗余 `themeOptions` 并压缩浮点精度，体积降约 8 倍，预算 300K → 400K 且优先保留最新计算结果）；历史栏新增一键「清空全部」按钮清除所有玩法缓存（不影响游戏存档）。2026-12-25 v2.26.38：移除精简条冗余的「移顶 / 移底」按钮，默认避开手机刘海与顶部按钮栏（仍可自由拖动）。2026-12-25 v2.26.39：将「清空全部历史」移至表头工具栏（垃圾桶图标），释放历史栏区域，无当前玩法历史时自动隐藏下拉框。2026-12-25 v2.26.40：为口味预测（宝可方块）、闪光神兽备战、神兽/精英/章节、方块首领、世界首领与地下自选成员等所有宝可梦下拉框统一接入模糊搜索（支持中文/英文/编号/子序列与多关键词，渲染上限 80 条保证流畅）。游戏更新后可能不再适用。
+基础快照 app.95e43dca13.js，按 app.a67a76f50a.js 更新相关规则；2026-12-15 对照 v0.6.248（app.28dc9071b5.js）核对，2026-12-18 仅游戏城老虎机计数与派彩对照 app.a81aa0cb63.js。2026-12-19 交换状态、每日额度及市场行情按 v0.6.29（app.3e8639af06.js）核对。2026-12-21 战斗静态快照从现有 app.2c1dc664ea.js (v0.6.27) 的 Game.DEX.learnAll/Move API 全量导出；线上战斗按当前同源原版引擎动态同步与复测。2026-12-22 离线挂机预测对照 live app.34dfb8a4eb.js 核对 Adventure.offline / awayDice / Horde / ELITE.FREEZE_MS 规则并接入隔离原版引擎。2026-12-23 对照 v0.6.30（app.fc0cd17bac.js）同步电系免麻痹、超级大比鸟数值、对战塔 ABOVE:10 后备与僵局血量判定、未知图腾 28 字母图鉴、阿尔宙斯妖精/皮卡丘形态、好友借用宝可梦（FriendLend）本地兼容与地下掉落加成展示。2026-12-23 v2.26.23：参照 mega_query 以 document-start + unsafeWindow 被动观察好友借出列表（零额外请求、不存令牌/请求头），仅在即时战斗模式可选借用 1 只且严格隔离长线规划；合并神兽/精英为统一入口、顶部导航整理为 8 组并把各模块说明折叠到底部；地下 10 趟待刷新趟次增加六洞推荐与即时切换，地下奖励与在途卡片显示预计回来时间。2026-12-23 v2.26.24：修复 document-start 拆分作用域导致的读档异常（decode/pcHistoryHash/pcLiveRead 无法访问后置函数），仅将零依赖的好友被动观察器置于顶层，其余模块恢复统一作用域并延迟到 DOMContentLoaded 挂载。2026-12-23 v2.26.25：手机端「放大」改为真正 100vw×100dvh 满屏（去除圆角/边距/边框，禁止拖拽偏移），桌面端「放大」更宽更高；「挑战难度」7 档合并为单行（普通/捕获 + I–V + ★）；好友借用开关升级为卡片式拨动开关，全插件复选框统一自定义勾选与胶囊样式；优化二级导航对称网格、紧凑间距与「仅已解锁」位置。2026-12-23 v2.26.26：桌面端「放大」恢复合理浮窗尺寸（不再接近满屏），手机端「放大」保留圆角与自由拖拽并适配安全区；培育屋将「未来蛋 · 闪光预测」置顶为核心卡片并新增亲代/蛋位/果子变化实时联动；宝可方块改为以「目标减项（-什么）」为核心刷口味并配合彩色方块拉满正向 +20%；修复代欧奇希斯四形态集齐、极光船票与每周闪光形态轮换解锁逻辑。2026-12-23 v2.26.27：交换检测将「当前交换检测结果」置顶为核心卡片，闪光额度压缩为单行胶囊（常见/少见/稀有）；移除交换检测与游戏城中多余的「跟随游戏存档」勾选框并改为自动实时同步；每小时市场行情与空结算日志折叠为次要区块。2026-12-23 v2.26.28：精简模式隐藏存档栏与 Box/自动换人信息，新增实时路闪剩余次数、果子生效状态、是否需换图与当前刷取 Mega 石剩余次数（普通/异色分开显示）；地下通道规划与奖励布局极简化，突出晶洞/宝石、层数与返回时间，其余明细默认收起；修复交换检测闪光额度显示反转（改为已用/上限）；离线预测记住手动选择的模拟时长与停止策略；修复勾选「允许借用好友」后全 Box 培养对比 / 升阶建议 / 混合阶数推演将借用个体带入自有 Box 查表导致 `sp.stats` 报错。2026-12-24 v2.26.29：主按钮「计算当前阵容」置顶；合并「按现有宝石」与「按目标胜率」为单一折叠抽屉「打不过？看培养规划」，移除无用的 ★0 对照与重复的原队升阶按钮，保留「全员满星上限」折叠项；精简周二 Mega 提示框并将规则收起。2026-12-24 v2.26.30：大幅下调本机配队历史 localStorage 预算上限（2.1M → 300K，每类保留 10 条）并在加载时自动裁剪旧版超大历史缓存，路闪历史上限调至 30 条，避免移动端挤占 5MB 配额导致游戏静默存盘失败。2026-12-25 v2.26.36：地下十趟排班升级为「全量本地初筛 + 胜出方案多线程原版引擎复测」两阶段流水线（默认 3 组种子），并在隔离 Worker 内接入无损 `levelCap` 缓存，大幅缩短耗时并保持胜出方案官方内核验证；批量推图勾选「隐藏已闪」时直接跳过已闪神兽不再计算。2026-12-25 v2.26.37：修复地下排班历史刷新丢失（移除冗余 `themeOptions` 并压缩浮点精度，体积降约 8 倍，预算 300K → 400K 且优先保留最新计算结果）；历史栏新增一键「清空全部」按钮清除所有玩法缓存（不影响游戏存档）。2026-12-25 v2.26.38：移除精简条冗余的「移顶 / 移底」按钮，默认避开手机刘海与顶部按钮栏（仍可自由拖动）。2026-12-25 v2.26.39：将「清空全部历史」移至表头工具栏（垃圾桶图标），释放历史栏区域，无当前玩法历史时自动隐藏下拉框。2026-12-25 v2.26.40：为口味预测（宝可方块）、闪光神兽备战、神兽/精英/章节、方块首领、世界首领与地下自选成员等所有宝可梦下拉框统一接入模糊搜索（支持中文/英文/编号/子序列与多关键词，渲染上限 80 条保证流畅）。2026-12-25 v2.26.41：新增「交换推荐（补图鉴）」标签页，按地区冲档缺口、单链最优进化净解锁数、稀有度额度与跨地区加分极简排序，自动剪枝被低阶祖先覆盖的进化型并支持一键带入试算。游戏更新后可能不再适用。
 MIT License
 Copyright (c) GrumpyOwl, mblicx (Chinese translation)
 Permission is hereby granted, free of charge, to any person obtaining a copy
@@ -3735,6 +3735,30 @@ nav [data-mode=under]{grid-column:1/-1}nav [data-mode=under]:not([aria-pressed=t
 #panel .trade-picker.pc-full{grid-column:1 / -1}
 #panel .row > .trade-picker.pc-sel-picker{flex:1;min-width:0;margin-top:0}
 #uManual .trade-picker.pc-sel-picker{margin-top:6px}
+.pc-tr-regs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:0 0 8px}
+.pc-tr-reg{display:flex;flex-direction:column;align-items:flex-start;gap:1px;padding:6px 8px;border:1px solid #d4e6e2;border-radius:9px;background:#fff;color:#173e40;text-align:left;cursor:pointer;line-height:1.25}
+.pc-tr-reg b{font-size:12.5px;display:flex;justify-content:space-between;width:100%;align-items:baseline}
+.pc-tr-reg small{font-size:11px;color:#567274;font-variant-numeric:tabular-nums}
+.pc-tr-reg.urgent{border-color:#98c9bc;background:#f4fbf8}
+.pc-tr-reg[aria-pressed="true"]{background:#006c62;border-color:#006c62;color:#fff}
+.pc-tr-reg[aria-pressed="true"] small{color:#d8f2ec}
+.pc-tr-reg.done{opacity:.65}
+.pc-tr-bar{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin:0 0 8px}
+.pc-tr-tiers{display:flex;gap:4px;flex-wrap:wrap}
+.pc-tr-tiers button,.pc-tr-ctrl button{padding:5px 8px;font-size:12px;border-radius:8px;border:1px solid #c9dcda;background:#fff;color:#275356;font-weight:600;cursor:pointer}
+.pc-tr-tiers button[aria-pressed="true"],.pc-tr-ctrl button[aria-pressed="true"]{background:#006c62;border-color:#006c62;color:#fff}
+.pc-tr-ctrl{display:flex;gap:4px;align-items:center;margin-left:auto}
+.pc-tr-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border:1px solid #deebe8;border-radius:10px;background:#fff;margin-bottom:6px}
+.pc-tr-main{min-width:0;flex:1}
+.pc-tr-top{display:flex;align-items:center;gap:5px;flex-wrap:wrap;line-height:1.35}
+.pc-tr-top b{font-size:13.5px;color:#143a3e}
+.pc-tr-chain{font-size:12px;color:#587476;margin-top:3px;line-height:1.4;overflow-wrap:anywhere}
+.pc-tr-chain .need{color:#0b6859;font-weight:700}
+.pc-tr-chain .have{opacity:.55}
+.pc-tr-try{flex:none;padding:5px 10px;font-size:12px;font-weight:650;border-radius:8px;border:1px solid #9ccbc0;background:#eef8f5;color:#085c53;cursor:pointer;white-space:nowrap}
+.pc-tr-try:hover{background:#dcf2ec}
+.pc-tr-chip{display:inline-flex;align-items:center;padding:2px 7px;border-radius:999px;font-size:11px;font-weight:600;background:#f2f6f5;color:#4f6d6c;border:1px solid #d4e4e1;cursor:pointer;margin:0 0 6px}
+.pc-tr-chip[aria-pressed="true"]{background:#e4f3ef;color:#085c53;border-color:#98c9bc}
 #toolBody .tlist{display:grid;gap:5px;margin:6px 0}
 #toolBody .trow{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
 #toolBody .trow.end{justify-content:space-between}
@@ -4085,9 +4109,9 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 #panel.slim #directStars{display:none!important}
 </style>
 <div id="copyNotice" role="status" aria-live="polite" hidden></div>
-<button id="open" hidden title="PokeCatch 工具箱 v2.26.40 · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具箱"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
+<button id="open" hidden title="PokeCatch 工具箱 v2.26.41 · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具箱"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
 <main id="panel">
-<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>工具箱</b><small id="caption">PokeCatch · 只读 v2.26.40</small></div><div class="tools"><button id="read" class="pc-hdr-icon" type="button" title="读取 / 刷新游戏存档" aria-label="读取或刷新游戏存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button id="copySave" class="pc-hdr-icon" type="button" title="复制完整存档 JSON" aria-label="复制完整存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><button id="clearHistory" class="pc-hdr-icon" type="button" hidden title="清空全部历史计算（不影响游戏存档）" aria-label="清空全部历史计算"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 11v6M14 11v6"/></svg></button><button id="mini" hidden title="精简悬浮监控（路闪 / 果子 / Mega 石）">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
+<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>工具箱</b><small id="caption">PokeCatch · 只读 v2.26.41</small></div><div class="tools"><button id="read" class="pc-hdr-icon" type="button" title="读取 / 刷新游戏存档" aria-label="读取或刷新游戏存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button id="copySave" class="pc-hdr-icon" type="button" title="复制完整存档 JSON" aria-label="复制完整存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><button id="clearHistory" class="pc-hdr-icon" type="button" hidden title="清空全部历史计算（不影响游戏存档）" aria-label="清空全部历史计算"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 11v6M14 11v6"/></svg></button><button id="mini" hidden title="精简悬浮监控（路闪 / 果子 / Mega 石）">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
 <div id="slimBar" aria-live="polite"></div>
 <div id="slimHud" aria-live="polite"></div>
 <aside>
@@ -6987,7 +7011,7 @@ function createPanelTools(){
  if(clearHistoryBtn)clearHistoryBtn.onclick=clearAllHistory;
  $('resetPos').hidden=!online;
  if(online){
-  $('caption').textContent='拖动标题栏移位 · 只读 v2.26.40';
+  $('caption').textContent='拖动标题栏移位 · 只读 v2.26.41';
   grip.title='拖动移动面板，双击标题栏复位';
   grip.ondblclick=ev=>{if(!ev.target.closest('button'))reset()};
   $('resetPos').onclick=reset;
@@ -12984,6 +13008,286 @@ pcToolRenderers.trade=function(body){
  ],'规则与说明');
 };
 
+
+/* ---------- v2.26.41 交换推荐（补图鉴 · 只读） ---------- */
+const PC_EVO_GRAPH={"1":[2],"2":[3],"4":[5],"5":[6],"7":[8],"8":[9],"10":[11],"11":[12],"13":[14],"14":[15],"16":[17],"17":[18],"19":[20],"21":[22],"23":[24],"25":[26],"27":[28],"29":[30],"30":[31],"32":[33],"33":[34],"35":[36],"37":[38],"39":[40],"41":[42],"42":[169],"43":[44],"44":[45,182],"46":[47],"48":[49],"50":[51],"52":[53],"54":[55],"56":[57],"58":[59],"60":[61],"61":[62,186],"63":[64],"64":[65],"66":[67],"67":[68],"69":[70],"70":[71],"72":[73],"74":[75],"75":[76],"77":[78],"79":[80,199],"81":[82],"82":[462],"84":[85],"86":[87],"88":[89],"90":[91],"92":[93],"93":[94],"95":[208],"96":[97],"98":[99],"100":[101],"102":[103],"104":[105],"108":[463],"109":[110],"111":[112],"112":[464],"113":[242],"114":[465],"116":[117],"117":[230],"118":[119],"120":[121],"123":[212],"125":[466],"126":[467],"129":[130],"133":[134,135,136,196,197,470,471,700],"137":[233],"138":[139],"140":[141],"147":[148],"148":[149],"152":[153],"153":[154],"155":[156],"156":[157],"158":[159],"159":[160],"161":[162],"163":[164],"165":[166],"167":[168],"170":[171],"172":[25],"173":[35],"174":[39],"175":[176],"176":[468],"177":[178],"179":[180],"180":[181],"183":[184],"187":[188],"188":[189],"190":[424],"191":[192],"193":[469],"194":[195],"198":[430],"200":[429],"204":[205],"207":[472],"209":[210],"215":[461],"216":[217],"218":[219],"220":[221],"221":[473],"223":[224],"228":[229],"231":[232],"236":[106,107,237],"238":[124],"239":[125],"240":[126],"246":[247],"247":[248],"252":[253],"253":[254],"255":[256],"256":[257],"258":[259],"259":[260],"261":[262],"263":[264],"265":[266,268],"266":[267],"268":[269],"270":[271],"271":[272],"273":[274],"274":[275],"276":[277],"278":[279],"280":[281],"281":[282,475],"283":[284],"285":[286],"287":[288],"288":[289],"290":[291,292],"293":[294],"294":[295],"296":[297],"298":[183],"299":[476],"300":[301],"304":[305],"305":[306],"307":[308],"309":[310],"315":[407],"316":[317],"318":[319],"320":[321],"322":[323],"325":[326],"328":[329],"329":[330],"331":[332],"333":[334],"339":[340],"341":[342],"343":[344],"345":[346],"347":[348],"349":[350],"353":[354],"355":[356],"356":[477],"360":[202],"361":[362,478],"363":[364],"364":[365],"366":[367,368],"371":[372],"372":[373],"374":[375],"375":[376],"387":[388],"388":[389],"390":[391],"391":[392],"393":[394],"394":[395],"396":[397],"397":[398],"399":[400],"401":[402],"403":[404],"404":[405],"406":[315],"408":[409],"410":[411],"412":[413,414],"415":[416],"418":[419],"420":[421],"422":[423],"425":[426],"427":[428],"431":[432],"433":[358],"434":[435],"436":[437],"438":[185],"439":[122],"440":[113],"443":[444],"444":[445],"446":[143],"447":[448],"449":[450],"451":[452],"453":[454],"456":[457],"458":[226],"459":[460],"495":[496],"496":[497],"498":[499],"499":[500],"501":[502],"502":[503],"504":[505],"506":[507],"507":[508],"509":[510],"511":[512],"513":[514],"515":[516],"517":[518],"519":[520],"520":[521],"522":[523],"524":[525],"525":[526],"527":[528],"529":[530],"532":[533],"533":[534],"535":[536],"536":[537],"540":[541],"541":[542],"543":[544],"544":[545],"546":[547],"548":[549],"551":[552],"552":[553],"554":[555],"557":[558],"559":[560],"562":[563],"564":[565],"566":[567],"568":[569],"570":[571],"572":[573],"574":[575],"575":[576],"577":[578],"578":[579],"580":[581],"582":[583],"583":[584],"585":[586],"588":[589],"590":[591],"592":[593],"595":[596],"597":[598],"599":[600],"600":[601],"602":[603],"603":[604],"605":[606],"607":[608],"608":[609],"610":[611],"611":[612],"613":[614],"616":[617],"619":[620],"622":[623],"624":[625],"627":[628],"629":[630],"633":[634],"634":[635],"636":[637],"650":[651],"651":[652],"653":[654],"654":[655],"656":[657],"657":[658],"659":[660],"661":[662],"662":[663],"664":[665],"665":[666],"667":[668],"669":[670],"670":[671],"672":[673],"674":[675],"677":[678],"679":[680],"680":[681],"682":[683],"684":[685],"686":[687],"688":[689],"690":[691],"692":[693],"694":[695],"696":[697],"698":[699],"704":[705],"705":[706],"708":[709],"710":[711],"712":[713],"714":[715]};
+const PC_DEX_REGIONS=[
+ {key:"kanto",zh:"关都",short:"关",min:1,max:151},
+ {key:"johto",zh:"城都",short:"城",min:152,max:251},
+ {key:"hoenn",zh:"丰缘",short:"丰",min:252,max:386},
+ {key:"sinnoh",zh:"神奥",short:"神",min:387,max:493},
+ {key:"unova",zh:"合众",short:"合",min:494,max:649},
+ {key:"kalos",zh:"卡洛斯",short:"卡",min:650,max:721}
+];
+const PC_TRADE_QUEST_IDS=new Set([442,479,47901,47902,47903,47904,47905,636,637,610,611,612,17201]);
+const pcTradeRecState={mode:"shiny",reg:"",tier:-1,sort:"combo",hideOwned:true,limit:30};
+function pcTradeBaseShinyGot(s,base){
+ if(pcTradeDexFlag(s,base,"shiny"))return true;
+ if((pcTradeFormsByBase.get(base)||[]).some(fid=>pcTradeDexFlag(s,fid,"shiny")))return true;
+ if(base===201)return Object.keys(s.dex||{}).some(k=>+k>=20100&&+k<=20127&&pcTradeDexFlag(s,+k,"shiny"));
+ return false;
+}
+function pcTradeBaseNormalGot(s,base){
+ if(pcTradeDexFlag(s,base,"n")===1)return true;
+ if((pcTradeFormsByBase.get(base)||[]).some(fid=>pcTradeDexFlag(s,fid,"n")===1))return true;
+ return false;
+}
+function pcTradeRecRegOf(base){
+ for(const r of PC_DEX_REGIONS)if(base>=r.min&&base<=r.max)return r.key;
+ return null;
+}
+function pcTradeRecCompute(s,opts={}){
+ const shinyMode=opts.mode!=="normal";
+ const focusReg=opts.reg||"";
+ const sortMode=opts.sort==="region"?"region":"combo";
+ const openRegs=pcTradeRegionSet(s);
+ const missing=new Set();
+ const regStats={};
+ for(const r of PC_DEX_REGIONS){
+  const ids=[];
+  for(let id=r.min;id<=r.max;id++){
+   const sp=data.species[id];
+   if(!sp)continue;
+   if(shinyMode&&(sp.legendary||sp.mythical||PC_TRADE_QUEST_IDS.has(id)))continue;
+   ids.push(id);
+   const got=shinyMode?pcTradeBaseShinyGot(s,id):pcTradeBaseNormalGot(s,id);
+   if(!got)missing.add(id);
+  }
+  const missCnt=ids.filter(id=>missing.has(id)).length;
+  const got=ids.length-missCnt;
+  if(shinyMode){
+   const step=ids.length?Math.min(10,Math.floor(got*10/ids.length)):10;
+   const need=step<10?Math.ceil((step+1)*ids.length/10)-got:0;
+   regStats[r.key]={...r,open:openRegs.has(r.key),got,all:ids.length,step,bonus:step*2,need};
+  }else{
+   regStats[r.key]={...r,open:openRegs.has(r.key),got,all:ids.length,step:got===ids.length?10:0,bonus:0,need:missCnt};
+  }
+ }
+ // Collect owned bases that can evolve into matching registration.
+ const ownedBases=new Set();
+ const addOwned=m=>{
+  if(!m||!m.id)return;
+  if(shinyMode&&!m.shiny)return;
+  ownedBases.add(data.forms?.[m.id]?.base||+m.id);
+ };
+ (s.mons||[]).forEach(addOwned);
+ (s.under?.slots||[]).forEach(sl=>(sl?.mons||[]).forEach(addOwned));
+ (s.pension?.mons||[]).forEach(p=>addOwned(p?.mon));
+ function canReachAll(fromBase,targetSet){
+  if(!targetSet.size)return true;
+  const seen=new Set();
+  function dfs(id,rem){
+   if(seen.has(id))return false;
+   seen.add(id);
+   const nextRem=targetSet.has(id)?rem-1:rem;
+   if(nextRem<=0){seen.delete(id);return true}
+   for(const to of (PC_EVO_GRAPH[id]||[])){
+    if(dfs(to,nextRem)){seen.delete(id);return true}
+   }
+   seen.delete(id);return false;
+  }
+  return dfs(fromBase,targetSet.size);
+ }
+ // Optimal single evolution path (strictly 1 chain, never sums branches).
+ function bestChain(startBase){
+  const seen=new Set();
+  function cmpScore(a,b){
+   for(let i=0;i<a.length;i++)if(a[i]!==b[i])return a[i]-b[i];
+   return 0;
+  }
+  function dfs(id){
+   if(seen.has(id))return null;
+   seen.add(id);
+   let bestPath=[id];
+   const nexts=(PC_EVO_GRAPH[id]||[]).filter(to=>!seen.has(to));
+   let bestKey=null;
+   for(const to of nexts){
+    const sub=dfs(to);if(!sub)continue;
+    const cand=[id,...sub];
+    const gain=cand.filter(x=>missing.has(x));
+    const byR={};
+    let minN=999,maxRC=0;
+    for(const u of gain){const rk=pcTradeRecRegOf(u);if(rk){byR[rk]=(byR[rk]||0)+1;if(byR[rk]>maxRC)maxRC=byR[rk];const n=regStats[rk]?.need||999;if(n>0&&n<minN)minN=n}}
+    const regG=focusReg?(byR[focusReg]||0):maxRC;
+    const key=focusReg?[regG,gain.length,-cand.length]:[gain.length,maxRC,-minN,-cand.length];
+    if(!bestKey||cmpScore(key,bestKey)>0){bestKey=key;bestPath=cand}
+   }
+   seen.delete(id);
+   return bestPath;
+  }
+  const path=dfs(startBase)||[startBase];
+  const unlocked=path.filter(x=>missing.has(x));
+  const byReg={};
+  for(const u of unlocked){const rk=pcTradeRecRegOf(u);if(rk)byReg[rk]=(byReg[rk]||0)+1}
+  return {path,unlocked,byReg};
+ }
+ function isDescendant(anc,target){
+  if(anc===target)return false;
+  const q=[anc],vis=new Set([anc]);
+  while(q.length){
+   const cur=q.shift();
+   for(const to of (PC_EVO_GRAPH[cur]||[])){
+    if(to===target)return true;
+    if(!vis.has(to)){vis.add(to);q.push(to)}
+   }
+  }
+  return false;
+ }
+ const seenBase=new Set(),rawItems=[];
+ for(const row of PC_TRADE_CATALOG.rows){
+  const [id,base,tier,regIdx]=row;
+  if(id!==base||seenBase.has(base))continue;
+  const region=PC_TRADE_CATALOG.regions[regIdx]?.[0];
+  if(!region||!pcTradeTargetFormAllowed(id,base)||!openRegs.has(region)||!pcTradeSideOkay(s,region))continue;
+  if(!pcTradeEligible(s,row,shinyMode)||(shinyMode&&!pcTradeNormalCaught(s,row)))continue;
+  seenBase.add(base);
+  const {path,unlocked,byReg}=bestChain(base);
+  if(!unlocked.length)continue;
+  if(focusReg&&!(byReg[focusReg]>0))continue;
+  const unlockedSet=new Set(unlocked);
+  let ownedCanEvo=false;
+  for(const ob of ownedBases){
+   if(canReachAll(ob,unlockedSet)){ownedCanEvo=true;break}
+  }
+  const touched=Object.keys(byReg).filter(rk=>regStats[rk]);
+  const posNeeds=touched.map(rk=>regStats[rk].need).filter(n=>n>0);
+  const minNeed=posNeeds.length?Math.min(...posNeeds):999;
+  const urgentGain=touched.reduce((acc,rk)=>acc+(regStats[rk].need===minNeed?byReg[rk]:0),0);
+  const breaksTier=touched.some(rk=>regStats[rk].need>0&&byReg[rk]>=regStats[rk].need);
+  const breakReg=touched.filter(rk=>regStats[rk].need>0&&byReg[rk]>=regStats[rk].need).sort((a,b)=>regStats[a].need-regStats[b].need)[0]||"";
+  rawItems.push({
+   id,base,name:data.species[id]?.zh||pcTradeSpeciesName(id),tier,region,
+   path,unlocked,byReg,gain:unlocked.length,ownedCanEvo,
+   minNeed,urgentGain,breaksTier,breakReg
+  });
+ }
+ // Strict ancestor dominance pruning: hide evolved form if a same-or-cheaper ancestor covers strictly more missing dex entries.
+ const items=rawItems.filter(b=>{
+  const bSet=new Set(b.unlocked);
+  for(const a of rawItems){
+   if(a.id===b.id||a.ownedCanEvo||a.tier>b.tier||a.gain<=b.gain)continue;
+   if(isDescendant(a.id,b.id)&&b.unlocked.every(u=>a.path.includes(u)||a.unlocked.includes(u))){
+    if(b.unlocked.every(u=>canReachAll(a.id,bSet)))return false;
+   }
+  }
+  return true;
+ });
+ const cmp=(a,b)=>sortMode==="region"
+  ?(a.minNeed-b.minNeed||(focusReg?(b.byReg[focusReg]||0)-(a.byReg[focusReg]||0):b.urgentGain-a.urgentGain)||b.gain-a.gain||a.tier-b.tier||a.id-b.id)
+  :(b.gain-a.gain||Number(b.breaksTier)-Number(a.breaksTier)||(focusReg?(b.byReg[focusReg]||0)-(a.byReg[focusReg]||0):b.urgentGain-a.urgentGain)||a.minNeed-b.minNeed||a.tier-b.tier||a.id-b.id);
+ items.sort(cmp);
+ const regList=PC_DEX_REGIONS.map(r=>regStats[r.key]).sort((a,b)=>Number(b.open)-Number(a.open)||(a.need>0?a.need:999)-(b.need>0?b.need:999)||a.min-b.min);
+ return {shinyMode,regStats,regList,items,missingCount:missing.size};
+}
+pcToolRenderers.traderec=function(body){
+ const view=pcTradeRead(),s=view.raw,now=pcTradeClock(view);
+ const meta=$("toolMeta");if(meta)meta.textContent=view.live?"交换推荐：实时读取本地存档":"交换推荐：本地快照";
+ if(!s){pcToolCard(body,"交换推荐","读取存档后查看补图鉴推荐。");return}
+ const st=pcTradeRecState;
+ const rec=pcTradeRecCompute(s,st);
+ const report=st.mode==="shiny"?pcTradeReport(s,now??Date.now()):null;
+ // Block 1: Region milestone pills
+ const regWrap=pcToolEl("div","pc-tr-regs");
+ for(const r of rec.regList){
+  const btn=pcToolEl("button","pc-tr-reg"+(r.need===0?" done":r.need<=4&&r.open?" urgent":""));
+  btn.type="button";btn.setAttribute("aria-pressed",String(st.reg===r.key));
+  const l1=pcToolEl("b");l1.append(document.createTextNode(r.zh));
+  const badge=pcToolEl("span","",r.need===0?"已满":("差"+r.need));
+  l1.append(badge);
+  const l2=pcToolEl("small","",st.mode==="shiny"?(r.got+"/"+r.all+" · +"+r.bonus+"%"):(r.got+"/"+r.all));
+  btn.append(l1,l2);
+  btn.onclick=()=>{st.reg=st.reg===r.key?"":r.key;st.limit=30;pcToolRefresh()};
+  regWrap.append(btn);
+ }
+ body.append(regWrap);
+ // Block 2: Rarity tabs + compact toggles
+ const bar=pcToolEl("div","pc-tr-bar");
+ const tiers=pcToolEl("div","pc-tr-tiers");
+ const mkTier=(val,label)=>{
+  const b=pcToolEl("button","",label);b.type="button";b.setAttribute("aria-pressed",String(st.tier===val));
+  b.onclick=()=>{st.tier=val;st.limit=30;pcToolRefresh()};tiers.append(b);
+ };
+ mkTier(-1,"全部");
+ for(let t=0;t<3;t++){
+  const cnt=report?report.available[t]:rec.items.filter(x=>x.tier===t&&(!st.hideOwned||!x.ownedCanEvo)).length;
+  mkTier(t,pcTradeTierNames[t]+" "+(report?"剩"+cnt:cnt));
+ }
+ const ctrl=pcToolEl("div","pc-tr-ctrl");
+ const modeBtn=pcToolEl("button","",st.mode==="shiny"?"闪光图鉴":"普通图鉴");
+ modeBtn.type="button";modeBtn.setAttribute("aria-pressed",String(st.mode==="shiny"));
+ modeBtn.onclick=()=>{st.mode=st.mode==="shiny"?"normal":"shiny";st.limit=30;pcToolRefresh()};
+ const sortBtn=pcToolEl("button","",st.sort==="combo"?"综合":"冲档");
+ sortBtn.type="button";sortBtn.setAttribute("aria-pressed",String(st.sort==="region"));
+ sortBtn.title="切换排序：综合（解锁数优先） / 冲档（地区缺口最少优先）";
+ sortBtn.onclick=()=>{st.sort=st.sort==="combo"?"region":"combo";st.limit=30;pcToolRefresh()};
+ ctrl.append(modeBtn,sortBtn);
+ bar.append(tiers,ctrl);
+ body.append(bar);
+ // Optional subtle toggle when owned unevolved mons exist
+ const skippedOwned=rec.items.filter(x=>x.ownedCanEvo&&(st.tier===-1||x.tier===st.tier)).length;
+ if(skippedOwned>0){
+  const chip=pcToolEl("button","pc-tr-chip",(st.hideOwned?"已隐藏仓库可进化 ":"已显示仓库可进化 ")+skippedOwned+" 只");
+  chip.type="button";chip.setAttribute("aria-pressed",String(!st.hideOwned));
+  chip.onclick=()=>{st.hideOwned=!st.hideOwned;pcToolRefresh()};
+  body.append(chip);
+ }
+ // Block 3: Compact 2-line recommendation list
+ const list=rec.items.filter(x=>(st.tier===-1||x.tier===st.tier)&&(!st.hideOwned||!x.ownedCanEvo));
+ if(!list.length){
+  pcToolEl("div");
+  const emp=pcToolEl("div","tinfo","当前筛选暂无可推荐的"+(st.mode==="shiny"?"闪光":"普通")+"交换目标。");
+  body.append(emp);return;
+ }
+ const regShortMap=Object.fromEntries(PC_DEX_REGIONS.map(r=>[r.key,r.short]));
+ const tierCls=["","gold","red"];
+ for(const item of list.slice(0,st.limit)){
+  const row=pcToolEl("div","pc-tr-row");
+  const main=pcToolEl("div","pc-tr-main");
+  const top=pcToolEl("div","pc-tr-top");
+  top.append(pcToolEl("b","",item.name));
+  top.append(pcToolPill(pcTradeTierNames[item.tier],tierCls[item.tier]));
+  top.append(pcToolPill("+"+item.gain+" 图鉴",item.gain>=3?"green":""));
+  if(item.breaksTier&&st.mode==="shiny"&&item.breakReg){
+   top.append(pcToolPill("直达"+regShortMap[item.breakReg]+"+"+(rec.regStats[item.breakReg].bonus+2)+"%","gold"));
+  }
+  const rKeys=Object.keys(item.byReg);
+  if(rKeys.length>1){
+   top.append(pcToolEl("span","tmuted",rKeys.map(k=>regShortMap[k]+item.byReg[k]).join("·")));
+  }else if(rKeys.length===1){
+   const only=rKeys[0];
+   top.append(pcToolEl("span","tmuted",rec.regStats[only]?.zh||only));
+  }
+  if(item.ownedCanEvo)top.append(pcToolPill("仓库可进化",""));
+  main.append(top);
+  const chain=pcToolEl("div","pc-tr-chain");
+  const uSet=new Set(item.unlocked);
+  item.path.forEach((pid,idx)=>{
+   if(idx>0)chain.append(document.createTextNode(" → "));
+   const nm=data.species[pid]?.zh||pcTradeSpeciesName(pid);
+   const span=pcToolEl("span",uSet.has(pid)?"need":"have",uSet.has(pid)?nm:(nm+"✓"));
+   chain.append(span);
+  });
+  main.append(chain);
+  const tryBtn=pcToolEl("button","pc-tr-try","试算");
+  tryBtn.type="button";
+  tryBtn.onclick=()=>{
+   pcTradeOnlyShiny=st.mode==="shiny";
+   const cands=pcTradeCandidateMons(s,pcTradeOnlyShiny).filter(x=>x.row[2]===item.tier);
+   const counts=new Map();for(const x of cands){counts.set(x.mon.id,(counts.get(x.mon.id)||0)+1)}
+   cands.sort((a,b)=>Number(!!a.mon.fav)-Number(!!b.mon.fav)||Number((counts.get(b.mon.id)||0)>1)-Number((counts.get(a.mon.id)||0)>1)||a.mon.level-b.mon.level);
+   pcTradePickUid=cands[0]?String(cands[0].mon.uid):"";
+   pcTradePickTarget=String(item.id);
+   pcOpenWorkspace("daily","trade");
+  };
+  row.append(main,tryBtn);
+  body.append(row);
+ }
+ if(list.length>st.limit){
+  const more=pcToolBtn("显示更多（剩 "+(list.length-st.limit)+" 只）",()=>{st.limit+=30;pcToolRefresh()});
+  more.style.width="100%";body.append(more);
+ }
+};
+
 /* ---------- 游戏城（v2.24.3 在线进度，只读） ---------- */
 let pcCasinoFollow=online,pcCasinoTimer=0,pcCasinoLastKey='';
 const pcCasinoActive=()=>pcToolState.tab==='casino'&&pcVisible('toolBody');
@@ -14990,7 +15294,7 @@ const pcWorkGroups=[
  ['wild','路闪接闪',[['wild','路闪接闪','tool','wildplus']]],
  ['nursery','培育屋',[['nursery','培育屋','tool','nursery']]],
  ['growth','培养规划',[['shinyprep','闪光备战','tool','shinyprep'],['gems','宝石缺口','tool','gemplan'],['taste','宝可方块','tool','pokeblock']]],
- ['daily','游戏城/交换',[['casino','游戏城','tool','casino'],['trade','交换检测','tool','trade']]]
+ ['daily','游戏城/交换',[['casino','游戏城','tool','casino'],['trade','交换检测','tool','trade'],['traderec','交换推荐','tool','traderec']]]
 ];
 if(pcMobile&&$('threads'))$('threads').value='1';
 const pcWorkLast=new Map();let pcWorkGroup='offline',pcWorkView='offline';
