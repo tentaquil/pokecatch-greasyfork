@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.26.64
+// @version      2.26.65
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/六洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -63,7 +63,7 @@ function pcNormalizeFriends(rows){
  for(const f of rows){
   if(f?.status!=='accepted'||!f.uid||!Array.isArray(f.lend))continue;
   const lend=f.lend.filter(x=>x?.u&&Number.isInteger(+x.id)&&+x.level>0).map(x=>({
-   u:String(x.u),id:+x.id,level:Math.min(100,Math.max(1,Math.floor(+x.level))),rank:Math.max(0,Math.min(5,+x.rank||0)),shiny:!!x.shiny,taste:x.taste
+   u:String(x.u),id:+x.id,level:Math.min(100,Math.max(1,Math.floor(+x.level))),rank:Math.max(0,Math.min(5,+x.rank||0)),shiny:!!x.shiny,...(x.shiny&&x.sb!=null&&Number.isFinite(+x.sb)&&+x.sb>=0?{sb:Math.min(20,Math.floor(+x.sb))}:{}),taste:x.taste
   }));
   if(lend.length)clean.push({status:'accepted',uid:String(f.uid),name:String(f.name||'好友').split('#')[0].slice(0,45),since:f.since,pts:+f.pts||0,fpIn:Array.isArray(f.fpIn)?f.fpIn.slice(0,2):null,lend});
  }
@@ -72,7 +72,7 @@ function pcNormalizeFriends(rows){
 function pcSaveLoansCache(){
  if(!online||pcOffPredEarly||!Array.isArray(pcLoans.list)||!pcLoans.day)return;
  try{
-  localStorage.setItem(PC_LOANS_STORAGE,JSON.stringify({v:1,owner:pcLoans.owner||null,day:pcLoans.day,at:pcLoans.receivedAt||Date.now(),list:pcLoans.list}));
+  localStorage.setItem(PC_LOANS_STORAGE,JSON.stringify({v:2,owner:pcLoans.owner||null,day:pcLoans.day,at:pcLoans.receivedAt||Date.now(),list:pcLoans.list}));
  }catch{}
 }
 function pcLoadLoansCache(){
@@ -80,7 +80,7 @@ function pcLoadLoansCache(){
  try{
   const raw=localStorage.getItem(PC_LOANS_STORAGE);if(!raw)return false;
   const d=JSON.parse(raw),today=pcLoansDay();
-  if(d?.v!==1||!Array.isArray(d.list)||d.day!==today)return false;
+  if(d?.v!==2||!Array.isArray(d.list)||d.day!==today)return false;
   const at=Number.isFinite(+d.at)&&+d.at>0?+d.at:0;
   if(pcLoans.list!==null&&pcLoans.day===today&&at<=pcLoans.receivedAt)return false;
   const clean=pcNormalizeFriends(d.list);
@@ -639,7 +639,9 @@ function engine(s,opt){
  function unit(m,foe=false){
   const sp=species[m.id],form=forms[m.id],level=m.level;
   const effective=!foe&&rank&&m.rank>rank?rank+(m.rank-rank)*er.over:m.rank||0;
-  const multiplier=(m.statMult||1)*1.15**effective*(m.shiny?1+(foe||(m.lent&&!tower)?.1:shinyBonusOf(data,s,m)):1);
+  const shinyMax=Math.round((cfg.SHINY_DEX?.MAX||.2)*100);
+  const shinyAdd=!m.shiny?0:foe?(cfg.SHINY_STAT_BONUS||.1):m.lent?(m.sb!=null&&m.sb>=0?Math.min(shinyMax,m.sb)/100:(cfg.SHINY_STAT_BONUS||.1)):shinyBonusOf(data,s,m);
+  const multiplier=(m.statMult||1)*1.15**effective*(1+shinyAdd);
   const stats={};
   for(const [k,x]of Object.entries(sp.stats))stats[k]=Math.floor((Math.floor(2*x*level/100)+(k==='hp'?level+10:5))*multiplier*gameTasteMult(cfg,m.taste,k));
   const hp0=stats.hp*Math.min(2.5,1+.015*level)*(tower||zone.sections||zone.mega||zone.roam?1.1:1);
@@ -648,7 +650,7 @@ function engine(s,opt){
   const keys=permitted.some(k=>moves[k].p)?permitted:all;
   const base=form?.base||m.id,group=form?.mega?'mega':data.formSingles.bases[base]?'form'+base:rank?'sp:'+m.id:m.id+'-'+!!m.shiny;
   return {id:m.id,uid:m.uid,n:++serial,group,level,rank:m.rank||0,foe,legend:!!legendSp(sp),shiny:!!m.shiny,name:sp.zh.replace(/^Mega\s*/,'超级'),types:sp.types,stats,hp0,keys,cache:new Map(),
-    aura:m.shiny?1:Math.max(1,level/100*1.15**(m.rank||0)),lent:m.lent||null,friendLevel:m.friendLevel??null,fb:m.fb||0};
+    aura:m.shiny?1:Math.max(1,level/100*1.15**(m.rank||0)),lent:m.lent||null,friendLevel:m.friendLevel??null,fb:m.fb||0,sb:m.shiny&&m.sb!=null&&m.sb>=0?Math.min(shinyMax,Math.floor(+m.sb)):null};
  }
  function legal(list){
   if(list.filter(v=>v.lent).length>1)return false;
@@ -1699,7 +1701,7 @@ function exactWorker(){
    game.S.fl=game.S.fl||{};game.S.fl.copies={...(game.S.fl.copies||{})};
    for(const lm of req.lentMons){
     if(!lm||!lm.uid)continue;
-    const copy={uid:String(lm.uid),id:+lm.id,level:Math.min(100,Math.max(1,Math.floor(+lm.level||1))),xp:0,rank:Math.max(0,Math.min(5,+lm.rank||0)),shiny:!!lm.shiny,...(lm.taste?{taste:lm.taste}:{}),lent:lm.lent,fb:+lm.fb||0};
+    const copy={uid:String(lm.uid),id:+lm.id,level:Math.min(100,Math.max(1,Math.floor(+lm.level||1))),xp:0,rank:Math.max(0,Math.min(5,+lm.rank||0)),shiny:!!lm.shiny,...(lm.shiny&&lm.sb!=null&&lm.sb>=0?{sb:Math.min(20,Math.floor(+lm.sb))}:{}),...(lm.taste?{taste:lm.taste}:{}),lent:lm.lent,fb:+lm.fb||0};
     lentMap.set(copy.uid,copy);game.S.fl.copies[copy.uid]=copy;
    }
   }
@@ -1794,7 +1796,7 @@ async function measureLegend(req){
     for(const lm of req.lentMons){
      if(!lm||!lm.uid)continue;
      const uid=String(lm.uid);
-     s.fl.copies[uid]={uid,id:+lm.id,level:Math.min(100,Math.max(1,Math.floor(+lm.level||1))),xp:0,rank:Math.max(0,Math.min(5,+lm.rank||0)),shiny:!!lm.shiny,...(lm.taste?{taste:lm.taste}:{}),lent:lm.lent,fb:+lm.fb||0};
+     s.fl.copies[uid]={uid,id:+lm.id,level:Math.min(100,Math.max(1,Math.floor(+lm.level||1))),xp:0,rank:Math.max(0,Math.min(5,+lm.rank||0)),shiny:!!lm.shiny,...(lm.shiny&&lm.sb!=null&&lm.sb>=0?{sb:Math.min(20,Math.floor(+lm.sb))}:{}),...(lm.taste?{taste:lm.taste}:{}),lent:lm.lent,fb:+lm.fb||0};
     }
    }
    s.eventTeams={...s.eventTeams,['zone:'+req.id]:uids.slice(),['zone:'+zoneId]:uids.slice()};
@@ -2864,7 +2866,7 @@ function pcRunOfflineSim(raw,opts,onProgress,onStage){
 }
 function* pcExactMeasure(team,N,seed,from,opt,key){
  let done=false,result,error;pcExactPending=true;
- const lentMons=team.filter(m=>m?.lent).map(m=>({uid:String(m.uid),id:m.id,level:m.level,rank:m.rank||0,shiny:!!m.shiny,taste:m.taste,lent:m.lent,fb:m.fb||0}));
+ const lentMons=team.filter(m=>m?.lent).map(m=>({uid:String(m.uid),id:m.id,level:m.level,rank:m.rank||0,shiny:!!m.shiny,...(m.shiny&&m.sb!=null&&m.sb>=0?{sb:Math.min(20,Math.floor(+m.sb))}:{}),taste:m.taste,lent:m.lent,fb:m.fb||0}));
  const fb=Math.max(0,...team.map(m=>+m?.fb||0));
  pcExactPost(pcExactSession,{type:'run',uids:team.map(m=>m.uid),levels:team.map(m=>m.level),ranks:team.map(m=>m.rank),lentMons,fb,key,N,seed,from,goal:opt.goal,unban:opt.unban,night:opt.night})
  .then(v=>{result=v;done=true;pcExactPending=false},e=>{error=e;done=true;pcExactPending=false});
@@ -2882,7 +2884,7 @@ const caveStarts=[1,25,50,75,100,150];
 const caveType=k=>towerZh[towerTypes.indexOf(k)]||k;
 const caveName=m=>(m.shiny?'闪光·':'')+m.name+(m.rank?' ★'+m.rank:'')+(m.level===100?'':' Lv.'+m.level);
 function caveMember(v,raw){
- return {name:caveName(v),id:v.id,n:v.n,uid:v.uid,level:v.level,actualLevel:raw?.actualLevel??raw?.level??v.level,rank:v.rank,shiny:v.shiny,lent:v.lent||raw?.lent||null,friendLevel:v.friendLevel??raw?.friendLevel??null,fb:v.fb||raw?.fb||0}
+ return {name:caveName(v),id:v.id,n:v.n,uid:v.uid,level:v.level,actualLevel:raw?.actualLevel??raw?.level??v.level,rank:v.rank,shiny:v.shiny,lent:v.lent||raw?.lent||null,friendLevel:v.friendLevel??raw?.friendLevel??null,fb:v.fb||raw?.fb||0,sb:v.sb??raw?.sb??null}
 }
 function caveMemberText(m){
  const base=m.actualLevel<m.level?m.name+' · Lv.'+m.actualLevel+' → '+m.level:(m.level===100?m.name+' · Lv.100':m.name);
@@ -3377,7 +3379,7 @@ function* pcMineSchedule({s,opt,pool,slots,plans,models,keys,requested,choices})
     let entry=simCache.get(simKey);
     if(!entry){
      const team=c.t.map(j=>pool[j]);
-     const lentMons=team.filter(m=>m?.lent).map(m=>({uid:String(m.uid),id:m.id,level:m.level,rank:m.rank||0,shiny:!!m.shiny,taste:m.taste,lent:m.lent,fb:m.fb||0}));
+     const lentMons=team.filter(m=>m?.lent).map(m=>({uid:String(m.uid),id:m.id,level:m.level,rank:m.rank||0,shiny:!!m.shiny,...(m.shiny&&m.sb!=null&&m.sb>=0?{sb:Math.min(20,Math.floor(+m.sb))}:{}),taste:m.taste,lent:m.lent,fb:m.fb||0}));
      const fb=Math.max(0,...team.map(m=>+m?.fb||0));
      const seed=pcHistoryHash([opt.day,key,from,teamKey])>>>0;
      entry={t:c.t,teamKey,key,from,fb,consumers:[],job:{key,from,seed,seedPrefix,N:schedN,uids:team.map(m=>m.uid),levels:team.map(m=>m.level),ranks:team.map(m=>m.rank),lentMons,fb,night:opt.night,unban:opt.unban,goal:opt.goal}};
@@ -3553,22 +3555,24 @@ function* caveDailySearch(s,opt,choices){
  const slots=requested.slice(0,count);
  // Build a diverse, deterministic shortlist, preserving distinct UIDs for separate runs.
  // Similar copies no longer crowd out rare types, shinies, or high-ranked candidates.
- const power=m=>{const a=data.species[m.id].stats;return (a.hp+a.atk+a.def+a.spa+a.spd+a.spe)*m.level/100*1.15**m.rank*(m.shiny?1.12:1)};
+ const shinyMult=m=>!m.shiny?1:1+(m.lent?(m.sb!=null&&m.sb>=0?Math.min(20,m.sb)/100:(data.cfg?.SHINY_STAT_BONUS||.1)):shinyBonusOf(data,s,m));
+ const power=m=>{const a=data.species[m.id].stats;return (a.hp+a.atk+a.def+a.spa+a.spd+a.spe)*m.level/100*1.15**m.rank*shinyMult(m)};
  const sorted=choices.slice().sort((a,b)=>power(b)-power(a)||String(a.uid).localeCompare(String(b.uid)));
  const keep=new Map(),copies=new Map(),unique=[];
  for(const m of sorted){
-  const k=[m.id,!!m.shiny,m.rank,m.level,JSON.stringify(m.taste||{}),JSON.stringify(m.ban||[])].join('/');
+  const k=[m.id,!!m.shiny,m.rank,m.level,m.lent?('f:'+(m.sb??10)+':'+Math.round((m.fb||0)*100)):'own',JSON.stringify(m.taste||{}),JSON.stringify(m.ban||[])].join('/');
   const n=copies.get(k)||0;if(n>=count)continue;copies.set(k,n+1);unique.push(m)
  }
  // One representative per exact combat configuration first, then extra copies for multi-team feasibility.
  const variant=new Map();for(const m of unique){
-  const k=[m.id,!!m.shiny,m.rank,m.level,JSON.stringify(m.taste||{}),JSON.stringify(m.ban||[])].join('/');
+  const k=[m.id,!!m.shiny,m.rank,m.level,m.lent?('f:'+(m.sb??10)+':'+Math.round((m.fb||0)*100)):'own',JSON.stringify(m.taste||{}),JSON.stringify(m.ban||[])].join('/');
   if(!variant.has(k))variant.set(k,m)
  }
  const diverse=[...variant.values()];
  if(unique.length<=280)for(const m of unique)keep.set(m.uid,m);
  else {
   for(const m of diverse.slice(0,140))keep.set(m.uid,m);
+  for(const m of diverse.filter(m=>m.lent).slice(0,40))keep.set(m.uid,m);
   for(const m of diverse.filter(m=>m.shiny||m.rank>0||legendSp(data.species[m.id])).slice(0,180))keep.set(m.uid,m);
   for(const ty of towerTypes)for(const m of diverse.filter(m=>data.species[m.id].types.includes(ty)).slice(0,12))keep.set(m.uid,m);
   // Extra copies matter across runs, never within one group. Include enough non-Megas.
@@ -4157,7 +4161,7 @@ function pcFriendRoster(s,opts={}){
    const uid='f:'+f.uid+':'+m.u;
    if(used[uid])continue;
    if(forUnder&&(dispatched.has(uid)||active.has(uid)))continue;
-   all.push({uid,id:m.id,reg:mReg,level:Math.min(100,Math.floor(m.level)),shiny:!!m.shiny,rank:Math.max(0,Math.min(5,+m.rank||0)),statMult:1,taste:m.taste,ban:[],lent:{from:f.uid,name:f.name,u:m.u},friendLevel:lv,fb});
+   all.push({uid,id:m.id,reg:mReg,level:Math.min(100,Math.floor(m.level)),shiny:!!m.shiny,...(m.shiny&&m.sb!=null&&m.sb>=0?{sb:Math.min(20,Math.floor(+m.sb))}:{}),rank:Math.max(0,Math.min(5,+m.rank||0)),statMult:1,taste:m.taste,ban:[],lent:{from:f.uid,name:f.name,u:m.u},friendLevel:lv,fb});
   }
  }
  return all.sort((a,b)=>b.friendLevel-a.friendLevel||b.rank-a.rank||b.level-a.level);
@@ -4169,14 +4173,17 @@ function pcFriendHint(s,opts={},now=Date.now()){
  const offers=pcFriendRoster(s,opts),at=pcLoans.receivedAt,age=Math.max(0,now-at);
  const d=new Date(at),clock=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');
  const time=(d.toDateString()===new Date(now).toDateString()?'':(d.getMonth()+1)+'/'+d.getDate()+' ')+clock;
- const summary=offers.length?('可借 '+offers.length+' 只'+(opts.forUnder&&offers[0].fb?' · 物资最高 +'+Math.round(offers[0].fb*100)+'%':'')):'暂无符合条件的借用候选';
+ const maxFb=offers.reduce((a,o)=>Math.max(a,+o.fb||0),0);
+ const maxSb=offers.reduce((a,o)=>o.shiny&&o.sb!=null&&o.sb>=0?Math.max(a,Math.min(20,Math.floor(+o.sb))):a,-1);
+ const summary=offers.length?('可借 '+offers.length+' 只'+(maxSb>=0?' · 异色最高 +'+maxSb+'%':'')+(opts.forUnder&&maxFb?' · 物资最高 +'+Math.round(maxFb*100)+'%':'')):'暂无符合条件的借用候选';
  if(age>=15*60000)return {level:'fresh',count:offers.length,text:'好友已同步 '+time+'（今日有效）· '+summary};
  return {level:'fresh',count:offers.length,text:'好友已同步 '+time+' · '+summary};
 }
 function pcFriendBadgeText(m,forUnder=false){
  if(!m?.lent)return '';
  const name=m.lent.name||'好友';
- return '借·'+name+(m.friendLevel!=null?' Lv.'+m.friendLevel:'')+(forUnder&&m.fb?' 物资+'+Math.round(m.fb*100)+'%':'');
+ const sbTxt=(m.shiny&&m.sb!=null&&m.sb>=0)?(' 异色+'+Math.min(20,Math.floor(+m.sb))+'%'):'';
+ return '借·'+name+(m.friendLevel!=null?' Lv.'+m.friendLevel:'')+sbTxt+(forUnder&&m.fb?' 物资+'+Math.round(m.fb*100)+'%':'');
 }
 
 const host=document.createElement('div');
@@ -4880,9 +4887,9 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 }
 </style>
 <div id="copyNotice" role="status" aria-live="polite" hidden></div>
-<button id="open" hidden title="PokeCatch 工具箱 v2.26.64 · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具箱"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
+<button id="open" hidden title="PokeCatch 工具箱 v2.26.65 · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具箱"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
 <main id="panel">
-<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>工具箱</b><small id="caption">PokeCatch · 只读 v2.26.64</small></div><div class="tools"><button id="read" class="pc-hdr-icon" type="button" title="读取 / 刷新游戏存档" aria-label="读取或刷新游戏存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button id="copySave" class="pc-hdr-icon" type="button" title="复制完整存档 JSON" aria-label="复制完整存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><button id="clearHistory" class="pc-hdr-icon" type="button" hidden title="清空全部历史计算（不影响游戏存档）" aria-label="清空全部历史计算"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 11v6M14 11v6"/></svg></button><button id="mini" hidden title="精简悬浮监控（路闪 / 果子 / Mega 石）">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
+<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>工具箱</b><small id="caption">PokeCatch · 只读 v2.26.65</small></div><div class="tools"><button id="read" class="pc-hdr-icon" type="button" title="读取 / 刷新游戏存档" aria-label="读取或刷新游戏存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button id="copySave" class="pc-hdr-icon" type="button" title="复制完整存档 JSON" aria-label="复制完整存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><button id="clearHistory" class="pc-hdr-icon" type="button" hidden title="清空全部历史计算（不影响游戏存档）" aria-label="清空全部历史计算"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 11v6M14 11v6"/></svg></button><button id="mini" hidden title="精简悬浮监控（路闪 / 果子 / Mega 石）">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
 <div id="slimBar" aria-live="polite"></div>
 <div id="slimHud" aria-live="polite"></div>
 <aside hidden><div id="source" role="status"></div><select id="history" hidden aria-label="最近计算记录"></select></aside>
@@ -6413,7 +6420,7 @@ function* pcVerifyLegendPlan(s,opt,setEngine){
  const N=opt.depth==='deep'?120:60,rows=[...unique.values()];let i=0;
  for(const r of rows){
   try{
-   const q=yield* pcExactWait(()=>pcExactPost(pcExactSession,{type:'elite',id:opt.id,tier:opt.tier,team:r.team.map(m=>({uid:m.uid,rank:m.rank,level:m.level})),lentMons:r.team.filter(m=>m.lent).map(m=>({uid:String(m.uid),id:m.id,level:m.level,rank:m.rank||0,shiny:!!m.shiny,taste:m.taste,lent:m.lent,fb:m.fb||0})),N,seed:471717,night:opt.night,unban:opt.unban,futureRoster:false}),'原版复测 '+(++i)+'/'+rows.length,68+Math.floor(i/rows.length*30));
+   const q=yield* pcExactWait(()=>pcExactPost(pcExactSession,{type:'elite',id:opt.id,tier:opt.tier,team:r.team.map(m=>({uid:m.uid,rank:m.rank,level:m.level})),lentMons:r.team.filter(m=>m.lent).map(m=>({uid:String(m.uid),id:m.id,level:m.level,rank:m.rank||0,shiny:!!m.shiny,...(m.shiny&&m.sb!=null&&m.sb>=0?{sb:Math.min(20,Math.floor(+m.sb))}:{}),taste:m.taste,lent:m.lent,fb:m.fb||0})),N,seed:471717,night:opt.night,unban:opt.unban,futureRoster:false}),'原版复测 '+(++i)+'/'+rows.length,68+Math.floor(i/rows.length*30));
    r.exact=q;
   }catch(err){r.exactError=String(err.message||err);error=r.exactError}
  }
@@ -7829,7 +7836,7 @@ function createPanelTools(){
  if(clearHistoryBtn)clearHistoryBtn.onclick=clearAllHistory;
  $('resetPos').hidden=!online;
  if(online){
-  $('caption').textContent='拖动标题栏移位 · 只读 v2.26.64';
+  $('caption').textContent='拖动标题栏移位 · 只读 v2.26.65';
   grip.title='拖动移动面板，双击标题栏复位';
   grip.ondblclick=ev=>{if(!ev.target.closest('button'))reset()};
   $('resetPos').onclick=reset;
@@ -16979,7 +16986,7 @@ function pcMountStandaloneOfflinePage(){
  hd.style.cssText='position:sticky;top:0;z-index:2;background:#123e41;color:#fff;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;';
  const titleWrap=pcToolEl('div');
  const titleB=pcToolEl('b','','离线预测');titleB.style.fontSize='15px';
- const titleS=pcToolEl('small','','v2.26.64');titleS.style.cssText='margin-left:6px;color:#bdddd6;font-size:11px;font-weight:500;';
+ const titleS=pcToolEl('small','','v2.26.65');titleS.style.cssText='margin-left:6px;color:#bdddd6;font-size:11px;font-weight:500;';
  titleWrap.append(titleB,titleS);
  const backAction=()=>{
   if(phase==='done'&&lastRes){
