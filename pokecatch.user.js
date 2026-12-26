@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.26.63
+// @version      2.26.64
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/六洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -1151,7 +1151,7 @@ function* search(e,opt,save=null,collectOnly=false){
  }
  if(opt.workers&&pcCanUseBlobWorker()){
   try{runningPool=workersFor(save,opt);runNote=opt.workers+' 个工作线程筛选'}catch{runNote='单线程回退'}
- }else if(opt.workers){runningPool=null;runNote='本地单线程（页面 CSP 限制 Worker）'}
+ }else if(opt.workers){runningPool=null;runNote='本地计算'}
  const coarse=yield* batch([...map.values()],trials,2,29,'初筛',83463);
  rememberBest(coarse,'仅完成初筛');push(priorWinners,coarse[0].team);
  // Target the section with the most failed attempts. All six positions are mutable.
@@ -2872,7 +2872,7 @@ function* pcExactMeasure(team,N,seed,from,opt,key){
  while(!done){if(performance.now()-start>600000){pcExactClose();throw Error('地下通道原版引擎复测超时，请降低样本数量。')}yield Math.min(N-1,+(pcExactSession?.progress?.match(/(\d+)\//)?.[1]||0))}
  if(error)throw error;return {...result,team}
 }
-function caveVerifiedLabel(opt){if(opt.cspFallback)return '本地内置引擎 · v'+(data.battleAudit?.version||'0.6.332')+'（页面 CSP 限制原版 Worker，已自动切换）';if(['daily','bays'].includes(opt.theme))return opt.simEngine==='exact'?'原版引擎 '+(opt.engineVersion||'')+' · 按本地序号模拟':'近似战斗与掉落期望';return opt.simEngine==='exact'?'原版游戏引擎 '+(opt.engineVersion?'v'+opt.engineVersion:'')+' · 候选复筛及最终楼层/奖励均由原版独立复测':'本地近似模拟 · 未经原版复测'}
+function caveVerifiedLabel(opt){if(opt.cspFallback)return '本地内置引擎 · v'+(data.battleAudit?.version||'0.6.332');if(['daily','bays'].includes(opt.theme))return opt.simEngine==='exact'?'原版引擎 '+(opt.engineVersion||'')+' · 按本地序号模拟':'近似战斗与掉落期望';return opt.simEngine==='exact'?'原版游戏引擎 '+(opt.engineVersion?'v'+opt.engineVersion:'')+' · 候选复筛及最终楼层/奖励均由原版独立复测':'本地近似模拟 · 未经原版复测'}
 
 const caveNames={flooded:'水淹',volcanic:'火山',crystal:'水晶',dark:'幽暗',ancient:'远古',galleries:'坑道'};
 const caveDeepKeys=new Set(['ancient','dark']);
@@ -4880,9 +4880,9 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 }
 </style>
 <div id="copyNotice" role="status" aria-live="polite" hidden></div>
-<button id="open" hidden title="PokeCatch 工具箱 v2.26.63 · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具箱"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
+<button id="open" hidden title="PokeCatch 工具箱 v2.26.64 · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具箱"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
 <main id="panel">
-<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>工具箱</b><small id="caption">PokeCatch · 只读 v2.26.63</small></div><div class="tools"><button id="read" class="pc-hdr-icon" type="button" title="读取 / 刷新游戏存档" aria-label="读取或刷新游戏存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button id="copySave" class="pc-hdr-icon" type="button" title="复制完整存档 JSON" aria-label="复制完整存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><button id="clearHistory" class="pc-hdr-icon" type="button" hidden title="清空全部历史计算（不影响游戏存档）" aria-label="清空全部历史计算"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 11v6M14 11v6"/></svg></button><button id="mini" hidden title="精简悬浮监控（路闪 / 果子 / Mega 石）">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
+<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>工具箱</b><small id="caption">PokeCatch · 只读 v2.26.64</small></div><div class="tools"><button id="read" class="pc-hdr-icon" type="button" title="读取 / 刷新游戏存档" aria-label="读取或刷新游戏存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button id="copySave" class="pc-hdr-icon" type="button" title="复制完整存档 JSON" aria-label="复制完整存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><button id="clearHistory" class="pc-hdr-icon" type="button" hidden title="清空全部历史计算（不影响游戏存档）" aria-label="清空全部历史计算"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 11v6M14 11v6"/></svg></button><button id="mini" hidden title="精简悬浮监控（路闪 / 果子 / Mega 石）">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
 <div id="slimBar" aria-live="polite"></div>
 <div id="slimHud" aria-live="polite"></div>
 <aside hidden><div id="source" role="status"></div><select id="history" hidden aria-label="最近计算记录"></select></aside>
@@ -6429,8 +6429,7 @@ function drawResults(e,res){
  const dec=x=>x.toFixed(2),pct=x=>+(x*100).toFixed(3)+'%';
  el(box,'div',(e.zone.sections?'':$('area').textContent+' · ')+e.zone.name+(mode==='catch'&&!e.zone.elite?' · 普通':'')+(mode==='league'&&+val('tier')?' · 本阶 '+res.oldCount+' 套 · 合并后 ':' · 初筛 ')+res.count+' 套 · '+($('unban').checked?'模拟解禁':'沿用禁招'),'hint');
  if(res.partial)el(box,'div','临时结果 · '+res.partial+'，样本较少，请勿当成最终胜率。','hint');
- if(res.exactSkippedCsp)el(box,'div','游戏首页安全策略（CSP）限制原版 Worker，本次已使用内置同步版（v'+(data.battleAudit?.version||'0.6.332')+'）引擎本地计算。','hint');
- else if(res.exactRequested)el(box,'div',res.exactError?'原版复测部分或全部失败：'+res.exactError+'。未复测的数字仅是近似初筛。':'原版 v'+res.engineVersion+' · 最终候选独立复测；下方回合与伤害数据仍为近似初筛。','hint');
+ if(res.exactRequested)el(box,'div',res.exactError?'原版复测部分或全部失败：'+res.exactError+'。未复测的数字仅是近似初筛。':'原版 v'+res.engineVersion+' · 最终候选独立复测；下方回合与伤害数据仍为近似初筛。','hint');
  if(res.elapsed)el(box,'div',runNote+' · 用时 '+res.elapsed.toFixed(1)+' 秒 · 配队模拟 '+res.totalRuns.toLocaleString()+' 场（另计跨阶对照）','hint');
  function card(r,title,best=false){
   const a=el(box,'article',null,best?'best':'');
@@ -6891,7 +6890,7 @@ function refreshUnder(){
  pcRenderUnderDaily();
  const u=save?.under;
  const embVer=document.getElementById('pcExactEmbedded')?.dataset?.version;
- $('uEngine').options[0].textContent=online?(pcCanUseBlobWorker()?'原版引擎 · 自动读取当前游戏':'原版引擎（首页 CSP 受限，自动切本地模拟）'):(embVer?('原版引擎 · 内置 v'+embVer):'原版引擎 · 未内置（请切近似模拟）');
+ $('uEngine').options[0].textContent=online?(pcCanUseBlobWorker()?'原版引擎 · 自动读取当前游戏':'本地内置引擎'):(embVer?('原版引擎 · 内置 v'+embVer):'原版引擎 · 未内置（请切近似模拟）');
  $('uDirect').disabled=['daily','bays','all'].includes(val('uTheme'));
  $('uManual').hidden=['bays','daily'].includes(val('uTheme'));$('uGrowth').disabled=['bays','daily'].includes(val('uTheme'));
  if(!u){$('uInfo').textContent='请先读取游戏存档或导入文件。';return}
@@ -7018,7 +7017,6 @@ function drawCaveDaily(r,opt,initialChoices={}){
  const header=el(box,'article','','best pc-ug-summary');
  const hTop=el(header,'div','','pc-ug-card-head');
  el(hTop,'h3',r.schedule?'推荐排班 · 预计总收获':'所选方案总收获');
- if(opt.cspFallback)el(header,'div','当前页面安全策略（CSP）限制原版 Worker，已自动使用本地内置引擎完成计算（含好友借宠与十趟排班）。','hint');
  const span=el(hTop,'span','','pc-ug-ret');
  const sumStats=el(header,'div','','stats');
  const makeStat=(lbl)=>{const d=el(sumStats,'div');el(d,'small',lbl);return el(d,'b','—')};
@@ -7315,7 +7313,6 @@ function drawUnder(r,opt){
   .sort((a,b)=>b.g.dif-a.g.dif||b.g.delta-a.g.delta);
  const picks=allGrowth.filter((x,i,a)=>a.findIndex(y=>y.g.id===x.g.id)===i);
  const now=picks.filter(x=>x.g.have>=x.g.need),later=picks.filter(x=>x.g.have<x.g.need);
- if(opt.cspFallback)el(box,'div','当前页面安全策略（CSP）限制原版 Worker，已自动使用本地内置引擎完成计算（含好友借宠与十趟排班）。','hint');
  if(now.length)el(box,'div','现有宝石优先测试 '+now[0].g.name+' → ★'+now[0].g.need+'（'+caveNames[now[0].key]+' '+pct(now[0].g.base)+' → '+pct(now[0].g.after)+'）。','hint');
  for(const x of r.results){
   const a=el(box,'article','','best');
@@ -7832,7 +7829,7 @@ function createPanelTools(){
  if(clearHistoryBtn)clearHistoryBtn.onclick=clearAllHistory;
  $('resetPos').hidden=!online;
  if(online){
-  $('caption').textContent='拖动标题栏移位 · 只读 v2.26.63';
+  $('caption').textContent='拖动标题栏移位 · 只读 v2.26.64';
   grip.title='拖动移动面板，双击标题栏复位';
   grip.ondblclick=ev=>{if(!ev.target.closest('button'))reset()};
   $('resetPos').onclick=reset;
@@ -16103,7 +16100,7 @@ function refresh(force=false,sample=null){
    if(!pcCanUseBlobWorker()){
     for(const card of dest.querySelectorAll('.wf-card.has-exact'))card.classList.remove('has-exact');
     for(const exBox of exactBoxes.values())exBox.remove();
-    if(targetBanner){targetBanner.className='wf-targetnote';targetBanner.textContent='游戏首页已启用安全策略（CSP）禁用 Worker，已自动切回本地静态接闪推荐。'}
+    if(targetBanner){targetBanner.className='wf-targetnote';targetBanner.textContent='精准推演暂不可用，已切换本地估算。'}
     return;
    }
    const msg='精准推演失败：'+String(err?.message||err);
@@ -16474,7 +16471,7 @@ async function pcTargetPlan(snapshot,raw,pref,guard,progress){
  if(!seen.size)throw Error(errors.join('；')||'无合法候选阵容');
  const cmp=(a,b)=>a.budget.weighted-b.budget.weighted||a.budget.cost-b.budget.cost||a.budget.missing-b.budget.missing||b.exact.rate-a.exact.rate;
  if(!exactOk){
-  guard();progress('页面 CSP 限制原版 Worker，切至本地内置引擎复测');
+  guard();progress('本地引擎复测中…');
   const tested=[];
   const runLocalTeam=async(teamItems,tier,N,seed,stage)=>{
    const map=new Map(teamItems.map(x=>[String(x.uid),x]));
@@ -16507,7 +16504,7 @@ async function pcTargetPlan(snapshot,raw,pref,guard,progress){
    guard();progress('推荐队 · 精英 '+tier+' 阶本地验证');
    try{const r=await runLocalTeam(chosen.t,tier,Math.min(30,pref.samples),573917,'精英 '+tier+' 阶本地验证');guard();ladder.push({tier,...r})}catch(err){guard();ladder.push({tier,error:err.message})}
   }
-  return {rows,chosen,done,ladder,version:(data.battleAudit?.version||'0.6.332')+'（本地引擎）',localFallback:true,goal:pref.goal,target:target.name,id:target.id,local,verified:tested.length,errors,pool:snapshot.trainingPool};
+  return {rows,chosen,done,ladder,version:data.battleAudit?.version||'0.6.332',localFallback:true,goal:pref.goal,target:target.name,id:target.id,local,verified:tested.length,errors,pool:snapshot.trainingPool};
  }
  guard();progress('原版战斗引擎已就绪');
  const tested=[];
@@ -16575,7 +16572,6 @@ pcToolRenderers.shinyprep=function(body){
  function clear(){targetCtrl.setDisabled(false);for(const x of [goal,scope,samples,quality])x.disabled=false;btn.textContent='计算培养方案'}
  function show(r){
   out.replaceChildren();const summary=pcToolCard(out,r.target+' · 闪光挑战','已完成精英 '+r.done+'/5 · '+(r.localFallback?'本地引擎 v':'原版 v')+r.version+' · 复测 '+r.verified+' 套阶数组合 · 目标 '+pcTargetPct(r.goal));
-  if(r.localFallback)pcToolStatusLine(summary,'页面 CSP 限制原版 Worker，已使用内置同步版（v'+(data.battleAudit?.version||'0.6.332')+'）本地引擎估算胜率。');
   if(r.pool)pcToolStatusLine(summary,'候选来源（策略过滤前）：Box '+r.pool.box+' · 地下通道 '+r.pool.under+' · 培育屋 '+r.pool.nursery+(r.pool.invalid?' · 未识别 '+r.pool.invalid:''));
   for(const a of r.rows){
    if(!a.pick){pcToolRow(summary,a.scope==='only'?'只练闪光':'允许普通神兽','没有合法已复测阵容');continue;}
@@ -16607,7 +16603,7 @@ pcToolRenderers.shinyprep=function(body){
   const job={btn,cancel(){cancelled=true;pcExactClose();if(starJob===job)starJob=null;clear();status.textContent='已停止计算。'}};
   starJob=job;
   const guard=()=>{if(cancelled||starJob!==job||save!==snap||!btn.isConnected)throw Error('计算已停止或存档已变化')};
-  try{const result=await pcTargetPlan(snap,raw,pref,guard,msg=>{status.textContent=msg});guard();pcTargetLast={snapshot:snap,result};show(result);status.textContent=result.localFallback?'完成：本地引擎估算（页面 CSP 限制原版 Worker）。':'完成：使用游戏原版独立复核。'}
+  try{const result=await pcTargetPlan(snap,raw,pref,guard,msg=>{status.textContent=msg});guard();pcTargetLast={snapshot:snap,result};show(result);status.textContent=result.localFallback?'完成（本地引擎估算）。':'完成：使用游戏原版独立复核。'}
   catch(err){if(!cancelled)status.textContent='未完成：'+(err?.message||err)+'；请重新计算或检查存档。'}
   finally{if(starJob===job){pcExactClose();starJob=null}clear()}
  }
@@ -16983,7 +16979,7 @@ function pcMountStandaloneOfflinePage(){
  hd.style.cssText='position:sticky;top:0;z-index:2;background:#123e41;color:#fff;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;';
  const titleWrap=pcToolEl('div');
  const titleB=pcToolEl('b','','离线预测');titleB.style.fontSize='15px';
- const titleS=pcToolEl('small','','v2.26.63');titleS.style.cssText='margin-left:6px;color:#bdddd6;font-size:11px;font-weight:500;';
+ const titleS=pcToolEl('small','','v2.26.64');titleS.style.cssText='margin-left:6px;color:#bdddd6;font-size:11px;font-weight:500;';
  titleWrap.append(titleB,titleS);
  const backAction=()=>{
   if(phase==='done'&&lastRes){
@@ -17167,7 +17163,6 @@ pcToolRenderers.offline=function(body){
   const rd=pcOfflineRoamInfo(curSave,pcOfflinePrefs.durationMs);
   const leftMin=rd.nextMoveAt>anchorTick?Math.max(1,Math.ceil((rd.nextMoveAt-anchorTick)/60000)):0;
   pills.replaceChildren();roamHint.replaceChildren();
-  if(online&&!pcCanUseBlobWorker())pills.append(pcToolPill('首页 CSP 禁用当前页 Worker · 请用上方独立页预测（不受影响）','gold'));
   if(anchorTick)pills.append(pcToolPill('存档时间 '+pcOfflineClock(anchorTick)));
   if(kalos)pills.append(pcToolPill('已解锁卡洛斯 · 含群战漂移','gold'));
   if(rd.active){
