@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.26.68
+// @version      2.26.69
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/六洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -4211,7 +4211,7 @@ button:focus-visible,select:focus-visible,summary:focus-visible,textarea:focus-v
 #open{pointer-events:auto;position:fixed;z-index:2147483646;top:50%;transform:translateY(-50%);right:0;box-shadow:0 4px 18px #001b2688;padding:10px 13px;border-radius:13px 0 0 13px;background:#ffe074;color:#15393b;border:2px solid #164c4e;border-right:none;font-size:16px;font-weight:800}
 #open small{display:block;font:600 11px/1.3 system-ui;color:#345153}
 header{background:#123e41;color:white;display:flex;align-items:center;gap:12px;padding:17px 19px}
-header b{letter-spacing:.2px;font-size:19px} header small{color:#bdddd6;font-size:12px;display:block}
+header b{letter-spacing:.2px;font-size:19px} header small{color:#bdddd6;font-size:12px;display:block;white-space:nowrap}
 .mark{flex:none;width:35px;height:35px;display:grid;place-items:center;background:#f6c876;color:#123e41;border-radius:12px;font-size:22px;font-weight:bold}
 #close{margin-left:auto;background:transparent;color:white;border:none;font-size:22px;padding:1px 5px}
 section{padding:15px 18px}
@@ -4346,7 +4346,7 @@ header{padding:11px 13px;gap:9px}
 .tools button{color:white;border:1px solid #ffffff52;background:#ffffff12;font-size:12px;padding:5px 8px;white-space:nowrap}
 .tools button:hover{background:#ffffff2c}
 #close{font-size:22px;padding:0 6px;margin:0}
-.pc-ug-scroll{max-width:100%;overflow-x:auto;margin:6px 0;overscroll-behavior-x:contain}.pc-ug-start-table{width:max-content;min-width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}.pc-ug-start-table th,.pc-ug-start-table td{white-space:nowrap;padding:5px 8px;text-align:center;border-bottom:1px solid #e3eeeb}.pc-ug-start-table th{background:#eef4f2;color:#365a57}.pc-ug-start-table tr.pc-ug-selected td{background:#d9efea;color:#005e55;font-weight:700}#history{margin:0 0 10px;font-size:13px;border-color:#adcac6;color:#175e57}
+.pc-ug-scroll{max-width:100%;overflow-x:auto;margin:6px 0;overscroll-behavior-x:contain}.pc-ug-start-table{width:max-content;min-width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}.pc-ug-start-table th,.pc-ug-start-table td{white-space:nowrap;padding:5px 8px;text-align:center;border-bottom:1px solid #e3eeeb}.pc-ug-start-table th{background:#eef4f2;color:#365a57}.pc-ug-start-table tr.pc-ug-selected td{background:#d9efea;color:#005e55;font-weight:700}#history{margin:0 0 6px;padding:5px 8px;font-size:12.5px;border-radius:8px;border-color:#c1dad5;background:#eef6f4;color:#175e57}
 #cached{color:#17665d;margin:9px 0 0}
 .slim aside,.slim nav,.slim #basic,.slim #extras,.slim #run,.slim #cached,.slim footer,.slim .mark{display:none}
 .slim.float{width:min(328px,calc(100vw - 18px))}
@@ -4815,11 +4815,60 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 .pc-dr-reg.locked{opacity:.58}
 .pc-dr-reg-head{display:flex;align-items:center;justify-content:space-between;gap:4px;font-size:12px;font-weight:700;color:#1b3c3a}
 .pc-dr-reg-head span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#panel.float.slim,#panel.slim #battleWorkspace{scrollbar-width:none;-ms-overflow-style:none}
+#panel.float.slim::-webkit-scrollbar,#panel.slim #battleWorkspace::-webkit-scrollbar{display:none}
+#uInfo{margin:0 0 6px;padding:3px 8px;border-radius:7px;background:#edf5f3;color:#416361;font-size:11.5px;line-height:1.35;font-variant-numeric:tabular-nums}
+.pc-ug-cfg{background:#fff;border:1px solid #d5e6e1;border-radius:10px;padding:7px 8px;margin:0 0 6px;display:flex;flex-direction:column;gap:5px}
+.pc-ug-prow{display:flex;align-items:center;gap:5px;min-width:0}
+.pc-ug-plbl{font-size:11.5px;font-weight:700;color:#557272;width:28px;flex:none}
+.pc-ug-pills{display:flex;align-items:center;gap:4px;flex:1;min-width:0;overflow-x:auto;scrollbar-width:none;-ms-overflow-style:none}
+.pc-ug-pills::-webkit-scrollbar{display:none}
+.pc-ug-pill{flex:none;padding:2px 8px;border-radius:999px;border:1px solid #c9dcd7;background:#f7faf9;color:#2f5553;font-size:11.5px;font-weight:650;line-height:1.35;white-space:nowrap;cursor:pointer;font-variant-numeric:tabular-nums}
+.pc-ug-pill[aria-pressed="true"]{background:#006c62;border-color:#006c62;color:#fff}
+.pc-ug-toggles{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 6px}
+.pc-ug-card{border-left:3.5px solid #006c62!important;padding:9px 10px!important}
+.pc-ug-card.is-pending{border-left-color:#2f7f74!important}
+.pc-ug-card.has-sup{border-left-color:#d98200!important;border-color:#ecc97b!important;background:#fffdf7!important}
+.pc-ug-meta{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap;margin:3px 0 5px;font-size:11.5px;color:#4f6c6d;font-variant-numeric:tabular-nums}
+.pc-ug-meta .pc-ug-chips{margin:0;gap:4px}
+.pc-ug-meta .pc-ug-chip{padding:1px 6px;font-size:11px;line-height:1.3}
+.pc-ug-team{border-top:1px solid #e4eeeb;border-bottom:1px solid #e4eeeb;margin:4px 0}
+.pc-ug-mon{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px 0;font-size:12.5px;line-height:1.3;border-bottom:1px solid #eef4f2}
+.pc-ug-mon:last-child{border-bottom:0}
+.pc-ug-mon.is-loan{background:#fffaf0;padding:4px 6px;margin:0 -6px;border-radius:6px}
+.pc-ug-mon-l{display:flex;align-items:center;gap:5px;min-width:0;flex:1}
+.pc-ug-mon-n{font-weight:700;color:#153c40;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pc-ug-mon.is-loan .pc-ug-mon-n{color:#6e4600}
+.pc-ug-loan{flex:none;display:inline-flex;align-items:center;padding:1px 6px;border-radius:999px;background:#fff3d6;border:1px solid #eccd86;color:#8f5600;font-size:11px;font-weight:700;white-space:nowrap}
+.pc-ug-mon-r{flex:none;font-size:11.5px;color:#4c696b;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pc-ug-mon.is-loan .pc-ug-mon-r{color:#7d5a1c}
+.pc-ug-ctrl{display:flex;flex-direction:column;gap:4px;margin-top:5px}
+.pc-ug-ctrl-end{display:flex;align-items:center;justify-content:space-between;gap:6px}
+.pc-ug-morebtn{flex:none;padding:2px 4px;border:0;background:transparent;color:#006c62;font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap}
+#panel.float.wide:not(.slim) #results:has(.pc-ug-card){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:start}
+#panel.float.wide:not(.slim) #results:has(.pc-ug-card) > article:not(.pc-ug-card),#panel.float.wide:not(.slim) #results:has(.pc-ug-card) > details,#panel.float.wide:not(.slim) #results:has(.pc-ug-card) > .hint{grid-column:1 / -1;margin:0}
+#panel.float.wide:not(.slim) #results:has(.pc-ug-card) > .pc-ug-card{margin:0}
+.pc-te-card{background:#fff;border:1px solid #cfe3dd;border-left:3.5px solid #006c62;border-radius:10px;padding:8px 10px;margin:0 0 8px}
+.pc-te-head{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:6px}
+.pc-te-head b{font-size:12.5px;color:#0b655c}
+.pc-te-head span{font-size:11.5px;color:#516d6e;font-variant-numeric:tabular-nums}
+.pc-te-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+.pc-te-slot{border-radius:8px;padding:6px 5px;border:1px solid #d3e5df;background:#f6faf9;text-align:center;min-width:0}
+.pc-te-slot.pred{background:#e4f4ef;border-color:#7cc0af}
+.pc-te-slot.wait{background:#fff4d8;border-color:#e9c46a}
+.pc-te-slot.done{background:#f1f5f4;border-color:#dce5e2;opacity:.78}
+.pc-te-slot small{display:block;font-size:11px;color:#4a6a68;line-height:1.2}
+.pc-te-slot b{display:block;font-size:12.5px;color:#064f47;margin-top:2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pc-te-slot.done b{color:#536b6a}
+.pc-te-next{margin-top:6px;font-size:11.5px;color:#4b6769}
+.pc-te-next summary{cursor:pointer;font-weight:650;color:#0b655c}
 #panel.slim #results > .hint,
 #panel.slim #results > details,
 #panel.slim #results article.pc-ug-summary,
 #panel.slim #results:has(article.best) article:not(.best),
 #panel.slim #results article .pc-ug-chips,
+#panel.slim #results article .pc-ug-meta,
+#panel.slim #results article .pc-ug-ctrl,
 #panel.slim #results article .pc-ug-ret,
 #panel.slim #results article .pc-ug-fold,
 #panel.slim #results article .pc-train-fold,
@@ -4833,6 +4882,12 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 #panel.slim #results article > small,
 #panel.slim #results article details{display:none!important}
 #panel.slim #results article{padding:5px 8px;margin:3px 0;border-radius:8px;box-shadow:none}
+#panel.slim #results article.pc-ug-card{padding:5px 8px!important;margin:3px 0!important}
+#panel.slim #results article .pc-ug-team{margin:3px 0 0;border-bottom:0}
+#panel.slim #results article .pc-ug-mon{padding:2.5px 0;font-size:12px}
+#panel.slim #results article .pc-ug-mon.is-loan{padding:2.5px 5px;margin:0 -5px}
+#panel.slim #results article .pc-ug-loan{font-size:10.5px;padding:0 5px}
+#panel.slim #results article .pc-ug-mon-r{font-size:11px}
 #panel.slim #results article .pc-ug-card-head{font-size:12px;gap:4px}
 #panel.slim #results article .pc-ug-floor{font-size:12px}
 #panel.slim #results article .pushteam{margin-top:2px;font-size:12.5px;line-height:1.4;font-weight:700;color:#123e41}
@@ -4888,9 +4943,9 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 }
 </style>
 <div id="copyNotice" role="status" aria-live="polite" hidden></div>
-<button id="open" hidden title="PokeCatch 工具箱 v2.26.68 · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具箱"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
+<button id="open" hidden title="PokeCatch 工具箱 v2.26.69 · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具箱"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
 <main id="panel" hidden>
-<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>工具箱</b><span id="mobileVer">v2.26.68</span><small id="caption">PokeCatch · 只读 v2.26.68</small></div><div class="tools"><button id="read" class="pc-hdr-icon" type="button" title="读取 / 刷新游戏存档" aria-label="读取或刷新游戏存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button id="copySave" class="pc-hdr-icon" type="button" title="复制完整存档 JSON" aria-label="复制完整存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><button id="clearHistory" class="pc-hdr-icon" type="button" hidden title="清空全部历史计算（不影响游戏存档）" aria-label="清空全部历史计算"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 11v6M14 11v6"/></svg></button><button id="mini" hidden title="精简悬浮监控（路闪 / 果子 / Mega 石）">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
+<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>工具箱</b><span id="mobileVer">v2.26.69</span><small id="caption">只读 v2.26.69</small></div><div class="tools"><button id="read" class="pc-hdr-icon" type="button" title="读取 / 刷新游戏存档" aria-label="读取或刷新游戏存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button id="copySave" class="pc-hdr-icon" type="button" title="复制完整存档 JSON" aria-label="复制完整存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><button id="clearHistory" class="pc-hdr-icon" type="button" hidden title="清空全部历史计算（不影响游戏存档）" aria-label="清空全部历史计算"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 11v6M14 11v6"/></svg></button><button id="mini" hidden title="精简悬浮监控（路闪 / 果子 / Mega 石）">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
 <div id="slimBar" aria-live="polite"></div>
 <div id="slimHud" aria-live="polite"></div>
 <aside hidden><div id="source" role="status"></div><select id="history" hidden aria-label="最近计算记录"></select></aside>
@@ -4917,7 +4972,12 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 <div class="row"><select id="wbManualSelect" aria-label="自选成员" style="flex:1"><option value="">选择成员</option></select><button id="wbAdd" type="button">添加</button></div>
 </details></div>
 <div id="underSettings" hidden>
-<div id="uInfo" class="tinfo"></div>
+<div id="uInfo"></div>
+<div id="uPillCfg" class="pc-ug-cfg"></div>
+<div class="pc-ug-toggles">
+<label id="uFriendBox" class="pc-chk-pill"><input type="checkbox" id="uFriend"><span id="uFriendLabel">借好友</span></label>
+<label id="uSkipDeepBox" class="pc-chk-pill"><input type="checkbox" id="uSkipDeep" checked><span>排除远古/幽暗</span></label>
+</div>
 <style>
 .uDailyRoster{margin:6px 0;padding:8px;border:1px solid #889c9870;border-radius:10px;background:#6c928312}
 .uDailyTitle{font-size:13px;font-weight:700;margin-bottom:3px}
@@ -4929,14 +4989,12 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 .uDailyStatus{opacity:.78;font-size:11px}
 .uDailyList button{width:100%;margin:5px 0}
 </style>
-<div class="grid">
+<div class="grid" hidden>
 <label>探险方式<select id="uTheme"><option value="daily" selected>十趟排班 · 按剩余次数配队</option><option value="bays">当前槽位 · 不重复派遣</option><option value="all">六洞对比 · 独立最强三人</option></select></label>
 <label>使用范围<select id="uDay"><option value="auto">自动</option><option value="today">今天可派</option><option value="future">重置后预演</option></select></label>
 <label>配队目标<select id="uObjective"><option value="goal">优先通过目标楼层</option><option value="mean">优先平均到达楼层</option><option value="loot">优先传说 / 至尊晶洞收益</option></select></label>
 <label>培养预演<select id="uLow"><option value="compare">实际等级 vs 假设满级</option><option value="1" selected>全部可用 · 实际等级</option><option value="full">假设全员 100 级</option><option value="100">仅已满 100 级</option></select></label>
 </div>
-<label id="uFriendBox" class="pc-friend-card"><span class="pc-friend-copy"><span class="pc-friend-title">允许借用好友精灵<span class="pc-friend-cap">每队限 1 只</span></span><span id="uFriendHint" class="pc-friend-sub"></span></span><input type="checkbox" id="uFriend" class="pc-sw"></label>
-<label id="uSkipDeepBox" class="pc-friend-card"><span class="pc-friend-copy"><span class="pc-friend-title">排除远古 / 幽暗洞窟<span class="pc-friend-cap">卡洞冲高层</span></span><span class="pc-friend-sub">十趟排班与当前槽位跳过远古和幽暗；在途探险与历史记录保留</span></span><input type="checkbox" id="uSkipDeep" class="pc-sw" checked></label>
 <details id="uAdv" class="pc-adv-fold"><summary id="uAdvSum">高级参数与自选队</summary>
 <div class="grid">
 <label>计算引擎<select id="uEngine"><option value="exact" selected>原版引擎 · 精确复筛（推荐）</option><option value="fast">本地快速模拟 · 近似</option></select></label>
@@ -4990,6 +5048,7 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 <div class="tinfo" id="cInfo"></div>
 </div>
 <div id="towerSettings" hidden>
+<div id="towerEggBox" hidden></div>
 <div class="grid">
 <label>赛季周（周一起）<select id="week"></select></label>
 <label>模拟起点<select id="start"><option value="fresh">第 1 层 · 新开一局</option><option value="resume">从存档继续</option></select></label>
@@ -6671,6 +6730,133 @@ function dailyHint(info,day){
  const used=info.played===day?Math.max(0,Number(info.runs)||0):0;
  return '所选巴黎日期按存档剩 '+Math.max(0,info.daily-used)+' / '+info.daily+' 次。'+(used>=info.daily?'次数已用完，仅供预演。':'')
 }
+function pcTowerFixedRoll(raw,key){
+ const pt=[24348,41597,15337,49222];
+ const str=`${raw?.trainer?.since??''}:${raw?.trainer?.id??''}|tower|${key}|0`;
+ let a=1779033703^(pt[0]<<16|pt[1]),b=3144134277^(pt[2]<<16|pt[3]);
+ for(let i=0;i<str.length;i++){
+  const c=str.charCodeAt(i);
+  a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677);
+ }
+ a=Math.imul(a^a>>>16,2246822507)^Math.imul(b^b>>>13,3266489909);
+ b=Math.imul(b^b>>>16,2246822507)^Math.imul(a^a>>>13,3266489909);
+ return (4294967296*(2097151&b)+(a>>>0))/9007199254740992;
+}
+let pcTowerEvoMeta=null;
+function pcTowerEvoMaps(){
+ if(pcTowerEvoMeta)return pcTowerEvoMeta;
+ const evoTo=new Set(),parentOf={};
+ if(typeof PC_EVO_GRAPH==='object'&&PC_EVO_GRAPH){
+  for(const [from,list] of Object.entries(PC_EVO_GRAPH)){
+   for(const to of list){evoTo.add(+to);parentOf[+to]=+from}
+  }
+ }
+ pcTowerEvoMeta={evoTo,parentOf};
+ return pcTowerEvoMeta;
+}
+function pcTowerFamRoot(id){
+ const {parentOf}=pcTowerEvoMaps();
+ let base=+id;
+ if(base>=20100&&base<=20127)base=201;
+ else if(data.forms?.[base]?.base)base=data.forms[base].base;
+ const guard=new Set();
+ while(parentOf[base]&&!guard.has(base)){guard.add(base);base=parentOf[base]}
+ return base;
+}
+function pcTowerEggBase(raw){
+ const {evoTo}=pcTowerEvoMaps();
+ const badges=Array.isArray(raw?.adv?.badges)?raw.adv.badges:[];
+ const ranges=[[1,151]];
+ for(const [badge,min,max] of [['Maître Johto',152,251],['Maître Hoenn',252,386],['Maître Sinnoh',387,493],['Maître Unys',494,649],['Maître Kalos',650,721]]){
+  if(badges.includes(badge))ranges.push([min,max]);
+ }
+ const banned=new Set([137,442,479,47901,47902,47903,47904,47905,556,707,636,637,610,611,612,17201]);
+ const pool=[];
+ for(let id=1;id<=721;id++){
+  const sp=data.species[id];
+  if(!sp||sp.legendary||sp.mythical||evoTo.has(id)||banned.has(id))continue;
+  if(ranges.some(([a,b])=>id>=a&&id<=b))pool.push(id);
+ }
+ const owned=[
+  ...(raw?.mons||[]),
+  ...(raw?.pension?.mons||[]).map(x=>x?.mon),
+  ...(raw?.under?.slots||[]).flatMap(sl=>sl?.mons||[]),
+  ...(raw?.worldOuts||[]).map(x=>x?.mon),
+  raw?.tradeOut?.mon,
+  raw?.tradeIn?.mon
+ ].filter(Boolean);
+ const shinyIds=new Set(),shinyRoots=new Set(),byTw=new Map();
+ for(const m of owned){
+  if(m.tw)byTw.set(String(m.tw),+m.id);
+  if(m.shiny){shinyIds.add(+m.id);shinyRoots.add(pcTowerFamRoot(m.id))}
+ }
+ return {pool,shinyIds,shinyRoots,byTw};
+}
+function pcTowerEggForecast(raw,weekStr){
+ if(!raw||!weekStr)return null;
+ const {pool,shinyIds,shinyRoots,byTw}=pcTowerEggBase(raw);
+ const roots=new Set(shinyRoots),ids=new Set(shinyIds);
+ const pickFrom=()=>{
+  const t1=pool.filter(id=>!roots.has(pcTowerFamRoot(id)));
+  if(t1.length)return {list:t1,tier:1};
+  const t2=pool.filter(id=>!ids.has(id));
+  if(t2.length)return {list:t2,tier:2};
+  return {list:pool.length?pool:[25],tier:3};
+ };
+ const waitingEggs=Array.isArray(raw.tower?.eggs)?raw.tower.eggs:[];
+ const paidFloor=Number(raw.tower?.paid?.[weekStr]||0);
+ const evalWeek=w=>{
+  const out=[];
+  for(const f of [80,150,200]){
+   const key=w+':'+f;
+   const gotId=byTw.get(key);
+   const isWait=waitingEggs.some(e=>e&&e.w===w&&Number(e.f)===f);
+   if(gotId){
+    out.push({floor:f,state:'done',id:gotId,name:data.species[gotId]?.zh||('#'+gotId)});
+   }else if(!isWait&&paidFloor>=f&&w===weekStr){
+    out.push({floor:f,state:'done',id:null,name:'已领'});
+   }else{
+    const {list,tier}=pickFrom();
+    const id=list[Math.floor(pcTowerFixedRoll(raw,key)*list.length)]||25;
+    out.push({floor:f,state:isWait?'wait':'pred',id,name:data.species[id]?.zh||('#'+id),poolLen:list.length,tier});
+    ids.add(id);roots.add(pcTowerFamRoot(id));
+   }
+  }
+  return out;
+ };
+ const initPoolLen=pickFrom().list.length;
+ const cur=evalWeek(weekStr);
+ const nextWeek=towerWeek(Date.parse(weekStr+'T12:00:00Z'),1);
+ const next=evalWeek(nextWeek);
+ return {week:weekStr,nextWeek,poolLen:initPoolLen,cur,next};
+}
+function pcRenderTowerEggs(weekStr){
+ const box=$('towerEggBox');if(!box)return;
+ const raw=pcToolSave()||save;
+ const fc=(raw&&raw.trainer?.id!=null)?pcTowerEggForecast(raw,weekStr):null;
+ if(!fc){box.hidden=true;box.replaceChildren();return}
+ box.hidden=false;box.replaceChildren();
+ const card=document.createElement('div');card.className='pc-te-card';
+ const head=document.createElement('div');head.className='pc-te-head';
+ const title=document.createElement('b');title.textContent='闪光蛋预测 · '+fc.week;
+ const meta=document.createElement('span');meta.textContent='未闪池 '+fc.poolLen;
+ head.append(title,meta);card.append(head);
+ const grid=document.createElement('div');grid.className='pc-te-grid';
+ for(const s of fc.cur){
+  const cell=document.createElement('div');cell.className='pc-te-slot '+s.state;
+  const sm=document.createElement('small');sm.textContent=s.floor+'层'+(s.state==='done'?' 已开':s.state==='wait'?' 待开':'');
+  const b=document.createElement('b');b.textContent=s.name+(s.state==='done'?' ✓':'');
+  b.title=s.floor+'层 · '+s.name+(s.poolLen?'（池 '+s.poolLen+'）':'');
+  cell.append(sm,b);grid.append(cell);
+ }
+ card.append(grid);
+ const det=document.createElement('details');det.className='pc-te-next';
+ const sum=document.createElement('summary');sum.textContent='下周 '+fc.nextWeek+' 顺延预告';
+ const body=document.createElement('div');body.style.paddingTop='4px';
+ body.textContent=fc.next.map(s=>s.floor+'层 '+s.name).join(' · ');
+ det.append(sum,body);card.append(det);
+ box.append(card);
+}
 function refreshExtra(){
  const s=save;
  if(mode==='candy'){
@@ -6691,6 +6877,7 @@ function refreshExtra(){
   const info=val('start')==='resume'&&active?.ongoing?'存档在战斗中，按剩余血量重打当前层。':'按能力总和排序，前六只出战，倒下后自动补位。';
   const best=s?.tower.best;
   $('towerInfo').textContent='香港时间周一 08:00 换周。'+(best?.week===val('week')?'该周已通过 '+best.floor+' 层。':'')+info;
+  pcRenderTowerEggs(val('week'));
   displayFloor()
  }else{
   const last=s?.bloc.last;
@@ -6894,6 +7081,55 @@ function pcRenderUnderDaily(){
 }
 
 let lastCavePool='';
+let pcUnderLastSingleCave='flooded';
+const pcUnderPillGroups={};
+function pcInitUnderPills(){
+ const host=$('uPillCfg');if(!host||host.dataset.ready)return;
+ host.dataset.ready='1';
+ const mkRow=(lbl,items,onPick)=>{
+  const row=document.createElement('div');row.className='pc-ug-prow';
+  const lb=document.createElement('span');lb.className='pc-ug-plbl';lb.textContent=lbl;
+  const wrap=document.createElement('div');wrap.className='pc-ug-pills';
+  const btns=new Map();
+  for(const [valKey,txt] of items){
+   const b=document.createElement('button');b.type='button';b.className='pc-ug-pill';b.textContent=txt;
+   b.onclick=()=>onPick(valKey);
+   wrap.append(b);btns.set(valKey,b);
+  }
+  row.append(lb,wrap);host.append(row);
+  return {row,btns};
+ };
+ pcUnderPillGroups.mode=mkRow('方式',[['daily','十趟排班'],['bays','当前槽位'],['all','六洞对比'],['single','单洞']],v=>{
+  $('uTheme').value=v==='single'?pcUnderLastSingleCave:v;update();
+ });
+ pcUnderPillGroups.single=mkRow('单洞',Object.entries(caveNames),v=>{
+  pcUnderLastSingleCave=v;$('uTheme').value=v;update();
+ });
+ pcUnderPillGroups.day=mkRow('范围',[['auto','自动'],['today','仅今天'],['future','重置预演']],v=>{
+  $('uDay').value=v;update();
+ });
+ pcUnderPillGroups.obj=mkRow('目标',[['loot','至尊/传说'],['goal','过目标层'],['mean','平均高层']],v=>{
+  $('uObjective').value=v;update();
+ });
+ pcUnderPillGroups.low=mkRow('等级',[['1','实际等级'],['100','仅Lv.100'],['full','假设满级'],['compare','满级对照']],v=>{
+  $('uLow').value=v;update();
+ });
+}
+function pcSyncUnderPills(opt){
+ pcInitUnderPills();
+ const t=val('uTheme'),isSingle=!['daily','bays','all'].includes(t);
+ if(isSingle&&caveNames[t])pcUnderLastSingleCave=t;
+ for(const [k,b] of pcUnderPillGroups.mode.btns)b.setAttribute('aria-pressed',String(k==='single'?isSingle:k===t));
+ pcUnderPillGroups.single.row.hidden=!isSingle;
+ for(const [k,b] of pcUnderPillGroups.single.btns)b.setAttribute('aria-pressed',String(isSingle&&k===t));
+ const d=val('uDay');
+ pcUnderPillGroups.day.btns.get('auto').textContent=opt?(opt.today?'自动·今日':'自动·预演'):'自动';
+ for(const [k,b] of pcUnderPillGroups.day.btns)b.setAttribute('aria-pressed',String(k===d));
+ const o=val('uObjective');
+ for(const [k,b] of pcUnderPillGroups.obj.btns)b.setAttribute('aria-pressed',String(k===o));
+ const l=val('uLow');
+ for(const [k,b] of pcUnderPillGroups.low.btns)b.setAttribute('aria-pressed',String(k===l));
+}
 function refreshUnder(){
  pcRenderUnderDaily();
  const u=save?.under;
@@ -6901,27 +7137,26 @@ function refreshUnder(){
  $('uEngine').options[0].textContent=online?(pcCanUseBlobWorker()?'原版引擎 · 自动读取当前游戏':'本地内置引擎'):(embVer?('原版引擎 · 内置 v'+embVer):'原版引擎 · 未内置（请切近似模拟）');
  $('uDirect').disabled=['daily','bays','all'].includes(val('uTheme'));
  $('uManual').hidden=['bays','daily'].includes(val('uTheme'));$('uGrowth').disabled=['bays','daily'].includes(val('uTheme'));
- if(!u){$('uInfo').textContent='请先读取游戏存档或导入文件。';return}
+ if(!u){pcSyncUnderPills(null);$('uInfo').textContent='请先读取游戏存档';return}
  const top=caveStarts.filter(f=>f<=Math.max(1,u.best)).at(-1);
  for(const o of $('uStart').options)o.disabled=+o.value>top;
  if(+val('uStart')>top)$('uStart').value='auto';
  $('uStart').options[0].textContent=['bays','daily'].includes(val('uTheme'))?'全部起点 · 1～'+top+' 层':'默认 · 第 1 层';
  const opt=underOptions(),pool=cavePool(save,opt),left=caveAvailable(save,opt.day);
- if($('uFriendHint')){
+ pcSyncUnderPills(opt);
+ if($('uFriendBox')){
   const fh=pcFriendHint(save,{targetReg:'sinnoh',today:opt.today,day:opt.day,forUnder:true,low:opt.low});
-  $('uFriendHint').textContent=fh.text;
+  if($('uFriendLabel'))$('uFriendLabel').textContent=fh.count>0?('借好友 ('+fh.count+')'):(fh.level==='missing'?'借好友 (未同步)':'借好友 (0)');
+  $('uFriendBox').title=fh.text||'';
  }
  if($('uSkipDeepBox'))$('uSkipDeepBox').hidden=!['daily','bays','all'].includes(val('uTheme'));
- if($('uAdvSum')){
-  const sTag=['daily','bays'].includes(opt.theme)?(' · '+opt.schedSamples+' 组种子'):'';
-  $('uAdvSum').textContent='高级参数与自选队 · '+(val('uEngine')==='exact'?'原版引擎':'快速近似')+sTag+' · '+(val('uTime')==='night'?'夜间':'白天')+($('uFree')?.checked?' · 解禁':' · 保留禁招');
- }
+ if($('uAdvSum'))$('uAdvSum').textContent='高级参数与自选队';
  $('uSamples').parentElement.hidden=['daily','bays'].includes(opt.theme);
  if($('uSchedSamples'))$('uSchedSamples').parentElement.hidden=!['daily','bays'].includes(opt.theme);
  $('uGoal').placeholder='自动 · '+underOptionsForDefault(u.best)+' 层';
  $('uDay').options[0].textContent=opt.today&&val('uDay')==='auto'?'自动 · 今天可派':val('uDay')==='auto'?'自动 · 重置后预演':'自动';
  $('source').textContent=source+' · 可选 '+pool.length+' 只 · '+(opt.today?'按今日使用记录':'重置后预演');
- $('uInfo').textContent='最高 '+u.best+' 层 · 空槽 '+(u.bays-u.occupied)+'/'+u.bays+' · 今日剩 '+left+'/'+u.limit+' 趟'+(u.next.length?' · 下轮 '+u.next.map(k=>caveNames[k]).join('/'):'');
+ $('uInfo').textContent='最高'+u.best+' · 槽'+(u.bays-u.occupied)+'/'+u.bays+' · 剩'+left+'/'+u.limit+(u.next.length?' · '+u.next.map(k=>caveNames[k]).join('/'):'');
  $('uScope').textContent=(opt.today?'扣除今天已派出的个体。':'预演未扣除今日已用成员，请在重置后核对实际主题。')+
   (opt.theme==='daily'?'全日 '+(opt.today?left:u.limit)+' 趟，每组（队伍 × 洞窟 × 起点）按 '+opt.schedSamples+' 组独立样本种子均值与官方掉率表期望晶洞评估，不再受单次欧非波动误导；联网出发使用服务器新种子。':opt.theme==='bays'?'与全日模式共用联合搜索，空槽成员不重复分配。':opt.theme==='all'?'各洞独立比较，可出现相同成员。':'')+(opt.excludeDeep&&['daily','bays','all'].includes(opt.theme)?'已排除远古 / 幽暗洞窟。':'')+'同队最多一只 Mega；百变怪不纳入模拟。'+caveLevelLabel(opt)+'（等级预演保持星阶、口味、禁招不变）。'+(opt.objective==='loot'?'排班先看跨主题至尊晶洞期望下限，再比至尊、传说和其他掉落。':opt.objective==='mean'?'以平均到达楼层选队。':'以目标层通过率优先，持平比较平均层数。');
  const fingerprint=pool.map(x=>[x.uid,x.level,x.id,x.rank,x.shiny].join('/')).join(',');
@@ -6995,24 +7230,54 @@ function pcMineCoreChips(parent,spec={}){
   }
  }
  const chip=(text,cls)=>{const s=document.createElement('span');s.className='pc-ug-chip'+(cls?' '+cls:'');s.textContent=text;wrap.append(s)};
- const defs=[[4,'至尊晶洞','sup'],[3,'传说晶洞','leg'],[2,'稀有晶洞','rare']];
+ const defs=spec.compact?[[4,'至尊','sup'],[3,'传说','leg'],[2,'稀有','rare']]:[[4,'至尊晶洞','sup'],[3,'传说晶洞','leg'],[2,'稀有晶洞','rare']];
  let count=0;
  for(const [i,label,cls] of defs){
   const v=Number(g[i])||0;
   if(v>=minShow){
    const fls=floorTags.get(i);
-   chip(label+(spec.estimated?' ≈ ':' ×')+fmt(v)+(fls?.length?'（'+fls.join('、')+'）':''),cls);
+   chip(label+(spec.compact?' ':'')+(spec.estimated?(spec.compact?'':'≈ '):'×')+fmt(v)+(fls?.length?(spec.compact?' '+fls.join('/'):'（'+fls.join('、')+'）'):''),cls);
    count++;
   }
  }
- if((Number(spec.shinyFossils)||0)>0){chip('闪光化石 ×'+fmt(spec.shinyFossils),'sup');count++}
+ if((Number(spec.shinyFossils)||0)>0){chip((spec.compact?'闪化石 ×':'闪光化石 ×')+fmt(spec.shinyFossils),'sup');count++}
  for(const pl of (spec.plates||[])){chip(pl,'rare');count++}
- if(!count){
+ if(spec.waiting){chip('待领取','sup');count++}
+ if(!count&&!spec.hideEmpty){
   const low=(Number(g[0])||0)+(Number(g[1])||0);
-  chip(low>=minShow?'仅普通/少见晶洞':'暂无高档晶洞','muted');
+  chip(low>=minShow?(spec.compact?'普/少':'仅普通/少见晶洞'):(spec.compact?'无高档':'暂无高档晶洞'),'muted');
  }
  parent.append(wrap);
  return wrap;
+}
+function pcRenderUgTeam(parent,members){
+ const box=document.createElement('div');box.className='pc-ug-team';
+ for(const m of (members||[])){
+  const row=document.createElement('div');row.className='pc-ug-mon'+(m.lent?' is-loan':'');
+  const left=document.createElement('div');left.className='pc-ug-mon-l';
+  const rawName=data.species[m.id]?.zh||String(m.name||'').replace(/^闪光·/,'').replace(/\s*★\d+.*$/,'').replace(/\s*Lv\.\d+.*$/,'');
+  const nm=document.createElement('span');nm.className='pc-ug-mon-n';nm.textContent=(m.shiny?'✨ ':'')+rawName.replace(/^Mega\s*/,'超级');
+  left.append(nm);
+  if(m.lent){
+   const tag=document.createElement('span');tag.className='pc-ug-loan';
+   tag.textContent='借·'+(m.lent.name||'好友')+(m.fb?' +'+Math.round(m.fb*100)+'%':'');
+   tag.title=pcFriendBadgeText(m,true);
+   left.append(tag);
+  }
+  const right=document.createElement('span');right.className='pc-ug-mon-r';
+  const lvTxt=m.actualLevel<m.level?('Lv.'+m.actualLevel+'→'+m.level):('Lv.'+m.level);
+  right.textContent=(m.rank?('★'+m.rank+' · '):'')+lvTxt;
+  row.append(left,right);box.append(row);
+ }
+ parent.append(box);
+ return box;
+}
+function pcShortDur(sec){
+ if(!Number.isFinite(sec))return '—';
+ const m=Math.round(sec/60);
+ if(m<60)return m+'分';
+ const h=Math.floor(m/60),rm=m%60;
+ return rm?h+'时'+rm+'分':h+'时';
 }
 function drawCaveDaily(r,opt,initialChoices={}){
  const box=$('results'),pct=n=>(n*100).toFixed(1)+'%',f=n=>n.toFixed(1),num=n=>Math.round(n).toLocaleString();
@@ -7020,7 +7285,7 @@ function drawCaveDaily(r,opt,initialChoices={}){
  const row=(p,k,v)=>{const x=el(p,'div','','split');el(x,'span',k);return el(x,'b',v)};
  const teams=r.results,known=teams.filter(t=>t.key),reserve=teams.filter(t=>!t.key),selected=new Map(),highlight=new Map();
  const crystal=v=>['普','少','稀','传','至'].map((k,i)=>k+' '+f(v[i+3])).join(' / ');
- const details=new Map(),timeline=new Map(),floorBadges=new Map(),chipHosts=new Map();
+ const details=new Map(),timeline=new Map(),floorBadges=new Map(),chipHosts=new Map(),cardEls=new Map();
  const goalText=x=>x.from>opt.goal?'跳过目标':r.schedule&&x.N===1?(x.rate?'通过':'未通过'):pct(x.rate);
  const header=el(box,'article','','best pc-ug-summary');
  const hTop=el(header,'div','','pc-ug-card-head');
@@ -7054,15 +7319,17 @@ function drawCaveDaily(r,opt,initialChoices={}){
     at=Math.max(at,free.get(team.bay)||0);
     if(!o||at>=r.clock.deadline)blocked=true;
     const end=at+Math.round((o?.seconds||0)*1000);
-    timeline.get(team.index).textContent=blocked?'超出重置时间或缺少起点，不计入总收获':hm(at)+' 出发 → '+hm(end)+' 回来 · '+prettyDuration(o.seconds);
+    timeline.get(team.index).textContent=blocked?'超限':(hm(at)+'→'+hm(end)+' · '+pcShortDur(o.seconds));
     if(!blocked){free.set(team.bay,end);finish=Math.max(finish,end)}
    }else{
-    timeline.get(team.index).textContent=o?'预计耗时 '+prettyDuration(o.seconds):'请选择出发楼层';
+    timeline.get(team.index).textContent=o?pcShortDur(o.seconds):'未选';
    }
-   floorBadges.get(team.index).textContent=o?(o.from+' → '+f(o.mean)+' 层'):'未选起点';
+   floorBadges.get(team.index).textContent=o?(o.from+' → '+f(o.mean)+' 层'):'未选';
    const valuable=o?.scenarios?.length===1?(o.scenarios[0].valuable||[]):[];
+   const hasSup=!!o&&((Number(o.rewards?.[7])||0)>=0.05||valuable.some(v=>(Array.isArray(v)?v[0]:v?.tier)===4));
+   cardEls.get(team.index)?.classList.toggle('has-sup',hasSup);
    const chipHost=chipHosts.get(team.index);chipHost.replaceChildren();
-   if(o)pcMineCoreChips(chipHost,{geodes:o.rewards.slice(3,8),estimated:!(r.schedule&&o.N===1&&team.key),valuable,shinyFossils:o.extraLoot?.shinyFossil||0});
+   if(o)pcMineCoreChips(chipHost,{geodes:o.rewards.slice(3,8),estimated:!(r.schedule&&o.N===1&&team.key),valuable,shinyFossils:o.extraLoot?.shinyFossil||0,compact:true,waiting:!!team.waiting});
    const valText=valuable.map(([t,fl])=>(t===4?'至高':'传说')+' F'+fl).join('、');
    details.get(team.index).textContent=o?'完整奖励 · '+pcMineLootText(o)+(valText?' ｜ '+valText:'')+(o.cleared<=0?' · 预计未通过起点':''):'请选择出发楼层';
    if(!o||blocked)continue;
@@ -7095,18 +7362,19 @@ function drawCaveDaily(r,opt,initialChoices={}){
   return rows
  }
  for(const team of teams){
-  const a=el(box,'article','','best'),h=el(a,'div','','pc-ug-card-head');
-  const titlePrefix=r.schedule?'第 '+team.trip+' 趟 · 槽 '+team.bay+' · ':'队 '+team.index+' · ';
-  const headTitle=team.key?caveNames[team.key]:(team.suggestedKey?'推荐：'+caveNames[team.suggestedKey]+'（待刷新）':'待刷新');
+  const a=el(box,'article','','best pc-ug-card'+(team.key?'':' is-pending'));
+  cardEls.set(team.index,a);
+  const h=el(a,'div','','pc-ug-card-head');
+  const titlePrefix=r.schedule?'第'+team.trip+'趟·槽'+team.bay+'·':'队'+team.index+'·';
+  const headTitle=team.key?caveNames[team.key]:(team.suggestedKey?caveNames[team.suggestedKey]+'(待刷)':'待刷新');
   el(h,'b',titlePrefix+headTitle);
   floorBadges.set(team.index,el(h,'span','','pc-ug-floor'));
-  timeline.set(team.index,el(a,'div','','pc-ug-ret'));
-  el(a,'div',team.team.map(caveMemberText).join(' / '),'pushteam');
-  chipHosts.set(team.index,el(a,'div'));
-  if(team.waiting)el(a,'small','该槽位需先结束或领取当前探险。');
-  let activeOptions=team.options;
-  const ctrlRow=el(a,'div','','grid');
-  let themeSel=null;
+  const metaRow=el(a,'div','','pc-ug-meta');
+  timeline.set(team.index,el(metaRow,'span'));
+  chipHosts.set(team.index,el(metaRow,'div'));
+  pcRenderUgTeam(a,team.team);
+  let activeOptions=team.options,activeTheme='';
+  const ctrlBox=el(a,'div','','pc-ug-ctrl');
   const nCaves=r.excludeDeep?4:6,caveSpan=nCaves+'洞';
   let teamThemeOpts=team.themeOptions;
   if(!team.key&&!teamThemeOpts&&Array.isArray(team.options)){
@@ -7117,17 +7385,38 @@ function drawCaveDaily(r,opt,initialChoices={}){
    }
    if(!Object.keys(teamThemeOpts).length)teamThemeOpts=null;
   }
+  const caveBtns=new Map();
   if(!team.key&&teamThemeOpts){
-   const tw=el(ctrlRow,'label','洞窟视图');themeSel=el(tw,'select');
-   themeSel.append(new Option(caveSpan+'均摊（待刷新默认'+(r.excludeDeep?' · 已排远古/幽暗':'')+'）',''));
+   const tRow=el(ctrlBox,'div','','pc-ug-prow');
+   el(tRow,'span','洞窟','pc-ug-plbl');
+   const tWrap=el(tRow,'div','','pc-ug-pills');
+   const mkCavePill=(k,txt)=>{
+    const b=el(tWrap,'button',txt,'pc-ug-pill');b.type='button';
+    b.onclick=()=>{
+     if(activeTheme===k)return;
+     activeTheme=k;
+     for(const [ck,cb] of caveBtns)cb.setAttribute('aria-pressed',String(ck===k));
+     activeOptions=k&&teamThemeOpts?.[k]?teamThemeOpts[k]:team.options;
+     const rank=k?team.themeRanks?.find(x=>x.key===k):null;
+     rebuildStartOptions(rank?.bestFrom??team.recommended);
+     update();
+    };
+    caveBtns.set(k,b);
+   };
+   mkCavePill('','均摊');
    for(const k of Object.keys(caveNames)){
     if(!teamThemeOpts[k])continue;
-    const isBest=k===team.suggestedKey,isProb=team.possibleKeys&&team.possibleKeys.length<nCaves&&team.possibleKeys.includes(k);
-    themeSel.append(new Option(caveNames[k]+(isBest?'（最适配）':'')+(isProb?' · 可能滚出':''),k));
+    mkCavePill(k,caveNames[k]+(k===team.suggestedKey?'★':''));
    }
+   caveBtns.get('')?.setAttribute('aria-pressed','true');
   }
-  const choose=el(ctrlRow,'label','选择起点'),select=el(choose,'select');
-  const expand=el(a,'details','','pc-ug-fold');el(expand,'summary','查看奖励明细与各起点对比');
+  const sEnd=el(ctrlBox,'div','','pc-ug-ctrl-end');
+  const sRow=el(sEnd,'div','','pc-ug-prow');sRow.style.flex='1';
+  el(sRow,'span','起点','pc-ug-plbl');
+  const sWrap=el(sRow,'div','','pc-ug-pills');
+  const moreBtn=el(sEnd,'button','明细 ▸','pc-ug-morebtn');moreBtn.type='button';
+  const expand=el(a,'div','','pc-ug-fold');expand.hidden=true;
+  moreBtn.onclick=()=>{expand.hidden=!expand.hidden;moreBtn.textContent=expand.hidden?'明细 ▸':'收起 ▾'};
   details.set(team.index,el(expand,'div','','tinfo'));
   if(!team.key&&team.themeRanks?.length){
    const top3=team.themeRanks.slice(0,3).map(x=>caveNames[x.key]+' '+f(x.mean)+'层').join(' > ');
@@ -7135,26 +7424,27 @@ function drawCaveDaily(r,opt,initialChoices={}){
   }
   const tableHost=el(expand,'div');
   function rebuildStartOptions(preferFrom){
-   select.replaceChildren();
-   if(!r.schedule)select.append(new Option('未选择',''));
-   for(const option of activeOptions)select.append(new Option(((team.recommended===option.from||preferFrom===option.from)?'推荐 · ':'')+option.from+' → '+f(option.mean)+' 层 · 至高 '+f(option.rewards[7])+' / 传说 '+f(option.rewards[6])+(r.twoStageExact&&!option.verified?' · 近似':''),String(option.from)));
+   sWrap.replaceChildren();
    const initial=activeOptions.find(o=>String(o.from)===String(preferFrom??initialChoices[team.index]??team.recommended??(activeOptions.length===1?activeOptions[0].from:'')))||activeOptions[0];
-   select.value=initial?String(initial.from):'';
    if(initial)selected.set(team.index,initial);else selected.delete(team.index);
+   const startBtns=new Map();
+   for(const option of activeOptions){
+    const isRec=team.recommended===option.from||preferFrom===option.from;
+    const b=el(sWrap,'button',String(option.from)+(isRec?'★':''),'pc-ug-pill');b.type='button';
+    b.title=option.from+' → '+f(option.mean)+' 层 · 至尊 '+f(option.rewards[7])+' / 传说 '+f(option.rewards[6]);
+    b.setAttribute('aria-pressed',String(initial?.from===option.from));
+    b.onclick=()=>{
+     selected.set(team.index,option);
+     for(const [fv,fb] of startBtns)fb.setAttribute('aria-pressed',String(fv===option.from));
+     update();
+     ui.saveDailyChoices(Object.fromEntries([...selected].map(([i,o])=>[i,o.from])));
+    };
+    startBtns.set(option.from,b);
+   }
    tableHost.replaceChildren();
    highlight.set(team.index,table(tableHost,activeOptions));
   }
   rebuildStartOptions();
-  select.onchange=()=>{const x=activeOptions.find(o=>String(o.from)===select.value);if(x)selected.set(team.index,x);else selected.delete(team.index);update();ui.saveDailyChoices(Object.fromEntries([...selected].map(([i,o])=>[i,o.from])))};
-  if(themeSel){
-   themeSel.onchange=()=>{
-    const tk=themeSel.value;
-    activeOptions=tk&&teamThemeOpts?.[tk]?teamThemeOpts[tk]:team.options;
-    const rank=tk?team.themeRanks?.find(x=>x.key===tk):null;
-    rebuildStartOptions(rank?.bestFrom??team.recommended);
-    update();
-   };
-  }
   if(!team.key){
    const d=el(expand,'details','','pc-ug-fold');el(d,'summary','展开'+caveSpan+'主题的每个起点结果');
    for(const k of Object.keys(caveNames)){
@@ -7163,7 +7453,7 @@ function drawCaveDaily(r,opt,initialChoices={}){
     el(d,'h4',caveNames[k]);table(d,sc);
    }
   }
-  el(expand,'div',r.schedule?(r.twoStageExact?(team.key?('胜出方案经原版引擎 '+(team.options.find(o=>o.verified)?.N||r.schedN||3)+' 组独立种子复测，其余候选起点为本地近似初筛；联网出发使用服务器新种子。'):('默认'+caveSpan+'平均：推荐起点经原版引擎 '+(team.options.find(o=>o.verified)?.N||r.schedN||3)+' 组独立种子复测，其余候选起点为本地近似初筛；可用上方「洞窟视图」切换单洞预估。')):(team.key?('基于 '+(team.options[0]?.N||r.schedN||3)+' 组独立样本种子均值（80% 区间），晶洞按官方掉率表求期望；联网出发使用服务器新种子。'):('默认'+caveSpan+'平均（每洞 '+(r.schedN||3)+' 组独立种子）；可用上方「洞窟视图」切换单洞预估。'))):('每个起点 '+team.options[0].N+' 趟独立复测'+(team.key?'':'（'+caveSpan+'均分）')+'；'+caveVerifiedLabel(opt)+'，不保证实际服务器结算。'),'hint');
+  el(expand,'div',r.schedule?(r.twoStageExact?(team.key?('胜出方案经原版引擎 '+(team.options.find(o=>o.verified)?.N||r.schedN||3)+' 组独立种子复测，其余候选起点为本地近似初筛；联网出发使用服务器新种子。'):('默认'+caveSpan+'平均：推荐起点经原版引擎 '+(team.options.find(o=>o.verified)?.N||r.schedN||3)+' 组独立种子复测，其余候选起点为本地近似初筛；可用上方「洞窟」切换单洞预估。')):(team.key?('基于 '+(team.options[0]?.N||r.schedN||3)+' 组独立样本种子均值（80% 区间），晶洞按官方掉率表求期望；联网出发使用服务器新种子。'):('默认'+caveSpan+'平均（每洞 '+(r.schedN||3)+' 组独立种子）；可用上方「洞窟」切换单洞预估。'))):('每个起点 '+team.options[0].N+' 趟独立复测'+(team.key?'':'（'+caveSpan+'均分）')+'；'+caveVerifiedLabel(opt)+'，不保证实际服务器结算。'),'hint');
  }
  const foot=el(box,'details','','pc-notes-fold');el(foot,'summary','排班说明');
  if(teams.some(t=>t.team?.some(m=>m.lent)))el(foot,'div','注：排班含好友借用精灵（好友换下或当日使用后失效，物资加成仅作用于金币 / 碎片 / 道具，不含晶洞 / 化石 / 石板）。','hint');
@@ -7323,14 +7613,16 @@ function drawUnder(r,opt){
  const now=picks.filter(x=>x.g.have>=x.g.need),later=picks.filter(x=>x.g.have<x.g.need);
  if(now.length)el(box,'div','现有宝石优先测试 '+now[0].g.name+' → ★'+now[0].g.need+'（'+caveNames[now[0].key]+' '+pct(now[0].g.base)+' → '+pct(now[0].g.after)+'）。','hint');
  for(const x of r.results){
-  const a=el(box,'article','','best');
+  const hasSup=(Number(x.rewards?.[7])||0)>=0.05;
+  const a=el(box,'article','','best pc-ug-card'+(hasSup?' has-sup':''));
   const head=el(a,'div','','pc-ug-card-head');
   el(head,'b',(r.joint?'槽 '+x.bay+' · ':'')+caveNames[x.key]);
-  el(head,'span','平均 '+fixed(x.mean)+' 层 · 过目标 '+pct(x.rate),'pc-ug-floor');
-  el(a,'div','平均耗时 '+prettyDuration(x.seconds)+' · 80% 区间 '+x.lo+'～'+x.hi+' 层','pc-ug-ret');
-  el(a,'div',x.team.map(caveMemberText).join(' / '),'pushteam');
-  if(x.rewards)pcMineCoreChips(a,{geodes:x.rewards.slice(3,8),estimated:true});
-  const d=el(a,'details','','pc-ug-fold');el(d,'summary','查看奖励明细、各层通过率与升阶对照');
+  el(head,'span',fixed(x.mean)+' 层 · '+pct(x.rate),'pc-ug-floor');
+  const metaRow=el(a,'div','','pc-ug-meta');
+  el(metaRow,'span',pcShortDur(x.seconds)+' · '+x.lo+'～'+x.hi+'层');
+  if(x.rewards)pcMineCoreChips(metaRow,{geodes:x.rewards.slice(3,8),estimated:true,compact:true});
+  pcRenderUgTeam(a,x.team);
+  const d=el(a,'details','','pc-ug-fold');el(d,'summary','明细');
   el(d,'small',caveVerifiedLabel(opt)+' · '+caveLevelLabel(opt)+' · '+(opt.today?'今日派遣':'重置后预演')+' · '+(opt.night?'夜间':'白天')+' · '+opt.start+' 层出发 · 目标 '+opt.goal+' 层 · 复测 '+x.wins+'/'+x.N);
   if(x.rewards)el(d,'div','完整奖励 · '+pcMineLootText(x),'tinfo');
   if(x.team?.some(m=>m.lent))el(d,'div','注：含好友借用精灵（好友换下或当日使用后失效；物资加成仅作用于金币 / 碎片 / 道具）。','hint');
@@ -7837,7 +8129,7 @@ function createPanelTools(){
  if(clearHistoryBtn)clearHistoryBtn.onclick=clearAllHistory;
  $('resetPos').hidden=!online;
  if(online){
-  $('caption').textContent='拖动标题栏移位 · 只读 v2.26.68';
+  $('caption').textContent='只读 v2.26.69';
   grip.title='拖动移动面板，双击标题栏复位';
   grip.ondblclick=ev=>{if(!ev.target.closest('button'))reset()};
   $('resetPos').onclick=reset;
@@ -17309,7 +17601,7 @@ function pcMountStandaloneOfflinePage(){
  hd.style.cssText='position:sticky;top:0;z-index:2;background:#123e41;color:#fff;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;';
  const titleWrap=pcToolEl('div');
  const titleB=pcToolEl('b','','离线预测');titleB.style.fontSize='15px';
- const titleS=pcToolEl('small','','v2.26.68');titleS.style.cssText='margin-left:6px;color:#bdddd6;font-size:11px;font-weight:500;';
+ const titleS=pcToolEl('small','','v2.26.69');titleS.style.cssText='margin-left:6px;color:#bdddd6;font-size:11px;font-weight:500;';
  titleWrap.append(titleB,titleS);
  const backAction=()=>{
   if(phase==='done'&&lastRes){
