@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.26.67
+// @version      2.26.68
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/六洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -4346,7 +4346,7 @@ header{padding:11px 13px;gap:9px}
 .tools button{color:white;border:1px solid #ffffff52;background:#ffffff12;font-size:12px;padding:5px 8px;white-space:nowrap}
 .tools button:hover{background:#ffffff2c}
 #close{font-size:22px;padding:0 6px;margin:0}
-.pc-ug-scroll{max-width:100%;overflow-x:auto;margin:6px 0;overscroll-behavior-x:contain}.pc-ug-start-table{width:max-content;min-width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}.pc-ug-start-table th,.pc-ug-start-table td{white-space:nowrap;padding:5px 8px;text-align:center;border-bottom:1px solid #e3eeeb}.pc-ug-start-table th{background:#eef4f2;color:#365a57}.pc-ug-start-table tr.pc-ug-selected td{background:#d9efea;color:#005e55;font-weight:700}#history{margin-top:8px;font-size:13px;border-color:#adcac6;color:#175e57}
+.pc-ug-scroll{max-width:100%;overflow-x:auto;margin:6px 0;overscroll-behavior-x:contain}.pc-ug-start-table{width:max-content;min-width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}.pc-ug-start-table th,.pc-ug-start-table td{white-space:nowrap;padding:5px 8px;text-align:center;border-bottom:1px solid #e3eeeb}.pc-ug-start-table th{background:#eef4f2;color:#365a57}.pc-ug-start-table tr.pc-ug-selected td{background:#d9efea;color:#005e55;font-weight:700}#history{margin:0 0 10px;font-size:13px;border-color:#adcac6;color:#175e57}
 #cached{color:#17665d;margin:9px 0 0}
 .slim aside,.slim nav,.slim #basic,.slim #extras,.slim #run,.slim #cached,.slim footer,.slim .mark{display:none}
 .slim.float{width:min(328px,calc(100vw - 18px))}
@@ -4888,9 +4888,9 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 }
 </style>
 <div id="copyNotice" role="status" aria-live="polite" hidden></div>
-<button id="open" hidden title="PokeCatch 工具箱 v2.26.67 · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具箱"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
+<button id="open" hidden title="PokeCatch 工具箱 v2.26.68 · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具箱"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
 <main id="panel" hidden>
-<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>工具箱</b><span id="mobileVer">v2.26.67</span><small id="caption">PokeCatch · 只读 v2.26.67</small></div><div class="tools"><button id="read" class="pc-hdr-icon" type="button" title="读取 / 刷新游戏存档" aria-label="读取或刷新游戏存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button id="copySave" class="pc-hdr-icon" type="button" title="复制完整存档 JSON" aria-label="复制完整存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><button id="clearHistory" class="pc-hdr-icon" type="button" hidden title="清空全部历史计算（不影响游戏存档）" aria-label="清空全部历史计算"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 11v6M14 11v6"/></svg></button><button id="mini" hidden title="精简悬浮监控（路闪 / 果子 / Mega 石）">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
+<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>工具箱</b><span id="mobileVer">v2.26.68</span><small id="caption">PokeCatch · 只读 v2.26.68</small></div><div class="tools"><button id="read" class="pc-hdr-icon" type="button" title="读取 / 刷新游戏存档" aria-label="读取或刷新游戏存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button id="copySave" class="pc-hdr-icon" type="button" title="复制完整存档 JSON" aria-label="复制完整存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><button id="clearHistory" class="pc-hdr-icon" type="button" hidden title="清空全部历史计算（不影响游戏存档）" aria-label="清空全部历史计算"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 11v6M14 11v6"/></svg></button><button id="mini" hidden title="精简悬浮监控（路闪 / 果子 / Mega 石）">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
 <div id="slimBar" aria-live="polite"></div>
 <div id="slimHud" aria-live="polite"></div>
 <aside hidden><div id="source" role="status"></div><select id="history" hidden aria-label="最近计算记录"></select></aside>
@@ -7837,7 +7837,7 @@ function createPanelTools(){
  if(clearHistoryBtn)clearHistoryBtn.onclick=clearAllHistory;
  $('resetPos').hidden=!online;
  if(online){
-  $('caption').textContent='拖动标题栏移位 · 只读 v2.26.67';
+  $('caption').textContent='拖动标题栏移位 · 只读 v2.26.68';
   grip.title='拖动移动面板，双击标题栏复位';
   grip.ondblclick=ev=>{if(!ev.target.closest('button'))reset()};
   $('resetPos').onclick=reset;
@@ -13018,7 +13018,7 @@ const PC_TOOL_ITEMS={
  "mystery-candy": "彩虹宝可方块"
 };
 /* ===== 2.15 预测工具渲染 ===== */
-const pcToolUI={pbView:'batch',pbBudget:'stock',pbBatchTarget:'auto',pbBatchHate:'auto',pbBatchRank:0,pbBatchShiny:false,pbBatchLv100:false,pbBatchRare:false,pbBatchHideMax:true,pbBatchSort:'rainbow',pbBatchQuery:'',pbBatchLimit:60,pbUid:null,pbHate:null,pbTarget:null,pbCount:20,underHorizon:24,underOrder:null,underShowAll:false,nurseryCount:10,nurseryMode:'eggs',casinoSlotCount:20,casinoMysteryCount:20,wildRegion:'',wildScan:20000,wildCount:10,wildAdvOpen:false,gpSelected:null,gpGoal:'max',gpFuse:'leftover',gpFilter:'shiny',gpQuery:'',gpCandOpen:false};
+const pcToolUI={pbView:'batch',pbBudget:'stock',pbRainbowCap:2,pbRainbowExact:true,pbBatchTarget:'auto',pbBatchHate:'auto',pbBatchRank:0,pbBatchShiny:false,pbBatchLv100:false,pbBatchRare:false,pbBatchHideMax:true,pbBatchSort:'rainbow',pbBatchQuery:'',pbBatchLimit:60,pbUid:null,pbHate:null,pbTarget:null,pbCount:20,underHorizon:24,underOrder:null,underShowAll:false,nurseryCount:10,nurseryMode:'eggs',casinoSlotCount:20,casinoMysteryCount:20,wildRegion:'',wildScan:20000,wildCount:10,wildAdvOpen:false,gpSelected:null,gpGoal:'max',gpFuse:'leftover',gpFilter:'shiny',gpQuery:'',gpCandOpen:false};
 function pcToolItemName(id){return (typeof PC_TOOL_ITEMS!=='undefined'&&PC_TOOL_ITEMS&&PC_TOOL_ITEMS[id])||globalThis.PokeCatchCasino?.constants?.ITEM_META?.[id]?.name||id}
 function pcToolTypeName(t){return globalThis.PokeCatchUnderground?.TYPE_ZH?.[t]||t}
 
@@ -13111,16 +13111,20 @@ function pcPbScanBox(PB,raw,mons,inv,opts){
  const BP_C=PB.CFG.BP_COLOR;
  const availRb=inv.rainbow||0;
  const bp=inv.bp||0;
+ const rainbowOnly=opts.budget==='rainbow';
+ const rainbowCap=Number(opts.rainbowCap)||0;
+ const rainbowExact=opts.rainbowExact!==false;
  const includeBp=opts.budget==='bp';
  const sortMode=opts.sort==='bp'?'bp':opts.sort==='rank'?'rank':'rainbow';
  const q=String(opts.query||'').trim().toLowerCase();
- const maxRb=Math.min(60,includeBp?availRb+Math.floor(bp/BP_R):availRb);
- const counts={total:mons.length,filtered:0,alreadyMax:0,direct:0};
+ const maxRb=rainbowOnly?Math.min(60,rainbowCap>0?Math.min(availRb,rainbowCap):availRb):Math.min(60,includeBp?availRb+Math.floor(bp/BP_R):availRb);
+ const counts={total:mons.length,filtered:0,alreadyMax:0,alreadyRight:0,direct:0};
  const hits=[];
  const isBetter=(cand,cur)=>{
   if(!cur)return true;
   if(sortMode==='rainbow'){
    if(cand.rainbow!==cur.rainbow)return cand.rainbow<cur.rainbow;
+   if(rainbowOnly&&cand.exact!==cur.exact)return cand.exact;
    if(cand.needBp!==cur.needBp)return cand.needBp<cur.needBp;
    if(cand.color!==cur.color)return cand.color<cur.color;
    return cand.totalBp<cur.totalBp;
@@ -13151,19 +13155,29 @@ function pcPbScanBox(PB,raw,mons,inv,opts){
   else acceptHates=[opts.hateMode];
   const hateOk=h=>!!h&&h!==targetStat&&(!acceptHates.length||acceptHates.indexOf(h)>=0);
   const curTaste=mon.taste&&PB.valid(mon.taste)?mon.taste:null;
+  const curLike=curTaste?(PB.ups(curTaste)[0]||null):null;
   const curHateOk=!!(curTaste&&hateOk(curTaste.h));
   const alreadyMax=!!(curHateOk&&PB.mult(curTaste,targetStat)>=1.2-1e-9);
   counts.filtered++;
   if(alreadyMax){
    counts.alreadyMax++;
-   if(opts.hideMax)continue;
-   const like0=PB.ups(curTaste)[0]||targetStat;
+   if(rainbowOnly||opts.hideMax)continue;
+   const like0=curLike||targetStat;
    const donePlan={kind:'done',step:0,rainbow:0,color:0,totalBp:0,needBp:0,missRainbow:0,missColor:0,inStock:true,like:like0,hate:curTaste.h,nature:(PB.natureOf(curTaste)||{}).name||'',exact:like0===targetStat,startPct:20};
    hits.push({e,mon,targetStat,hateStat:curTaste.h,plan:donePlan,alreadyMax:true,bagBlocked:PB.bagOk(raw,mon)===false});
    continue;
   }
+  if(rainbowOnly&&curHateOk&&(!rainbowExact||curLike===targetStat)){
+   counts.alreadyRight++;
+   continue;
+  }
   const availColor=(inv.colors&&inv.colors[targetStat])||0;
   const evalPlan=(rb,col,kind,step,like,hate,exact,startPct)=>{
+   if(rainbowOnly){
+    const missC=col>availColor?col-availColor:0;
+    const totalBp=rb*BP_R+col*BP_C;
+    return {kind,step,rainbow:rb,color:col,totalBp,needBp:0,missRainbow:0,missColor:missC,inStock:true,like,hate,nature:(PB.NATURE[like]&&PB.NATURE[like][hate])||'',exact,startPct};
+   }
    const missR=rb>availRb?rb-availRb:0;
    const missC=col>availColor?col-availColor:0;
    const needBp=missR*BP_R+missC*BP_C;
@@ -13172,18 +13186,18 @@ function pcPbScanBox(PB,raw,mons,inv,opts){
    return {kind,step,rainbow:rb,color:col,totalBp,needBp,missRainbow:missR,missColor:missC,inStock:missR===0&&missC===0,like,hate,nature:(PB.NATURE[like]&&PB.NATURE[like][hate])||'',exact,startPct};
   };
   let best=null;
-  if(curTaste&&curHateOk){
+  if(!rainbowOnly&&curTaste&&curHateOk){
    const pf=PB.planFeed(curTaste,targetStat);
    if(pf.ok){
-    const up0=PB.ups(curTaste)[0]||targetStat;
+    const up0=curLike||targetStat;
     const p=evalPlan(0,pf.steps,'direct',0,up0,curTaste.h,up0===targetStat,pf.startPct);
     if(p&&isBetter(p,best))best=p;
    }
   }
   if(hasT&&maxRb>0){
-   const canExact=includeBp?(Math.max(0,steps.exact-availColor)*BP_C<=bp):(availColor>=steps.exact&&availRb>=1);
-   const canOther=includeBp?(Math.max(0,steps.other-availColor)*BP_C<=bp):(availColor>=steps.other&&availRb>=1);
-   const skipRainbow=(!canExact&&!canOther)||(best&&best.kind==='direct'&&best.needBp===0&&(sortMode==='rainbow'||best.color<=steps.exact));
+   const canExact=rainbowOnly?true:(includeBp?(Math.max(0,steps.exact-availColor)*BP_C<=bp):(availColor>=steps.exact&&availRb>=1));
+   const canOther=rainbowOnly?(!rainbowExact):(includeBp?(Math.max(0,steps.other-availColor)*BP_C<=bp):(availColor>=steps.other&&availRb>=1));
+   const skipRainbow=(!canExact&&!canOther)||(!rainbowOnly&&best&&best.kind==='direct'&&best.needBp===0&&(sortMode==='rainbow'||best.color<=steps.exact));
    if(!skipRainbow){
     let prevHate=curTaste?curTaste.h:null;
     const td0=mon.td>0?Math.floor(mon.td):0;
@@ -13227,11 +13241,11 @@ function pcPbScanBox(PB,raw,mons,inv,opts){
   }
  }
  if(sortMode==='rainbow'){
-  hits.sort((a,b)=>(a.plan.rainbow-b.plan.rainbow)||(a.plan.needBp-b.plan.needBp)||(a.plan.color-b.plan.color)||(b.e.rank-a.e.rank)||(b.e.shiny-a.e.shiny)||(b.e.level-a.e.level));
+  hits.sort((a,b)=>(a.plan.rainbow-b.plan.rainbow)||(rainbowOnly?(Number(b.plan.exact)-Number(a.plan.exact)):(a.plan.needBp-b.plan.needBp||a.plan.color-b.plan.color))||(b.e.rank-a.e.rank)||(b.e.shiny-a.e.shiny)||(b.e.level-a.e.level));
  }else if(sortMode==='bp'){
   hits.sort((a,b)=>(a.plan.needBp-b.plan.needBp)||(a.plan.totalBp-b.plan.totalBp)||(a.plan.rainbow-b.plan.rainbow)||(b.e.rank-a.e.rank)||(b.e.shiny-a.e.shiny)||(b.e.level-a.e.level));
  }else{
-  hits.sort((a,b)=>(b.e.rank-a.e.rank)||(b.e.shiny-a.e.shiny)||(b.e.level-a.e.level)||(a.plan.rainbow-b.plan.rainbow)||(a.plan.needBp-b.plan.needBp)||(a.plan.color-b.plan.color));
+  hits.sort((a,b)=>(b.e.rank-a.e.rank)||(b.e.shiny-a.e.shiny)||(b.e.level-a.e.level)||(a.plan.rainbow-b.plan.rainbow)||(rainbowOnly?(Number(b.plan.exact)-Number(a.plan.exact)):(a.plan.needBp-b.plan.needBp||a.plan.color-b.plan.color)));
  }
  return {hits,counts,steps};
 }
@@ -13246,7 +13260,7 @@ pcToolRenderers.pokeblock=function(body){
  const view=pcToolUI.pbView==='single'?'single':'batch';
  pcToolUI.pbView=view;
  const modeSeg=pcToolEl('div','pb-mode-seg');
- for(const [k,lbl] of [['batch','全 Box 筛可拉满'],['single','单只预测']]){
+ for(const [k,lbl] of [['batch','全 Box 筛选'],['single','单只预测']]){
   const b=pcToolEl('button','',lbl);b.type='button';b.setAttribute('aria-pressed',String(view===k));
   b.onclick=()=>{if(pcToolUI.pbView!==k){pcToolUI.pbView=k;pcToolRefresh()}};
   modeSeg.append(b);
@@ -13282,7 +13296,11 @@ pcToolRenderers.pokeblock=function(body){
    row.append(wrap);
    filterCard.append(row);
   };
-  addRow('库存',[['stock','仅现有库存'],['bp','含 BP 可补购']],v=>pcToolUI.pbBudget===v,v=>{pcToolUI.pbBudget=v;pcToolUI.pbBatchLimit=60;pcToolRefresh()});
+  const isRainbowMode=pcToolUI.pbBudget==='rainbow';
+  addRow('模式',[['stock','拉满·现有'],['bp','拉满·含BP'],['rainbow','刷口味·只看彩糖']],v=>pcToolUI.pbBudget===v,v=>{pcToolUI.pbBudget=v;pcToolUI.pbBatchLimit=60;pcToolRefresh()});
+  if(isRainbowMode){
+   addRow('彩糖',[[1,'≤1 颗'],[2,'≤2 颗'],[3,'≤3 颗'],[0,'全部库存']],v=>Number(pcToolUI.pbRainbowCap)===v,v=>{pcToolUI.pbRainbowCap=v;pcToolUI.pbBatchLimit=60;pcToolRefresh()});
+  }
   addRow('目标',[['auto','自动(攻/特攻)'],['atk','+攻(红)'],['spa','+特攻(蓝)'],['spe','+速(粉)'],['def','+防(黄)'],['spd','+特防(绿)']],v=>pcToolUI.pbBatchTarget===v,v=>{
    pcToolUI.pbBatchTarget=v;
    if(v!=='auto'&&pcToolUI.pbBatchHate===v)pcToolUI.pbBatchHate='auto';
@@ -13298,11 +13316,12 @@ pcToolRenderers.pokeblock=function(body){
    ['shiny','仅闪光'],
    ['lv100','仅 Lv.100'],
    ['rare','仅传说/Mega'],
-   ['hideMax','隐藏已拉满'],
-  ],k=>k==='shiny'?!!pcToolUI.pbBatchShiny:k==='lv100'?!!pcToolUI.pbBatchLv100:k==='rare'?!!pcToolUI.pbBatchRare:!!pcToolUI.pbBatchHideMax,k=>{
+   isRainbowMode?['exact','仅精确+10%']:['hideMax','隐藏已拉满'],
+  ],k=>k==='shiny'?!!pcToolUI.pbBatchShiny:k==='lv100'?!!pcToolUI.pbBatchLv100:k==='rare'?!!pcToolUI.pbBatchRare:k==='exact'?pcToolUI.pbRainbowExact!==false:!!pcToolUI.pbBatchHideMax,k=>{
    if(k==='shiny')pcToolUI.pbBatchShiny=!pcToolUI.pbBatchShiny;
    else if(k==='lv100')pcToolUI.pbBatchLv100=!pcToolUI.pbBatchLv100;
    else if(k==='rare')pcToolUI.pbBatchRare=!pcToolUI.pbBatchRare;
+   else if(k==='exact')pcToolUI.pbRainbowExact=!(pcToolUI.pbRainbowExact!==false);
    else pcToolUI.pbBatchHideMax=!pcToolUI.pbBatchHideMax;
    pcToolUI.pbBatchLimit=60;pcToolRefresh();
   });
@@ -13319,6 +13338,8 @@ pcToolRenderers.pokeblock=function(body){
    resWrap.innerHTML='';
    const res=pcPbScanBox(PB,raw,mons,inv,{
     budget:pcToolUI.pbBudget,
+    rainbowCap:pcToolUI.pbRainbowCap,
+    rainbowExact:pcToolUI.pbRainbowExact,
     targetMode:pcToolUI.pbBatchTarget,
     hateMode:pcToolUI.pbBatchHate,
     minRank:Number(pcToolUI.pbBatchRank)||0,
@@ -13331,12 +13352,46 @@ pcToolRenderers.pokeblock=function(body){
    });
    const {hits,counts,steps}=res;
    const subParts=['筛选池 '+counts.filtered+' 只'];
-   if(counts.direct>0)subParts.push('0 彩虹直接喂 '+counts.direct+' 只');
-   if(pcToolUI.pbBatchHideMax&&counts.alreadyMax>0)subParts.push('已隐藏已拉满 '+counts.alreadyMax+' 只');
-   const card=pcToolCard(resWrap,'共筛出 '+hits.length+' 只可拉满',subParts.join(' · '));
+   if(isRainbowMode){
+    const skipped=counts.alreadyMax+counts.alreadyRight;
+    if(skipped>0)subParts.push('已跳过对属性/满 '+skipped+' 只');
+   }else{
+    if(counts.direct>0)subParts.push('0 彩虹直接喂 '+counts.direct+' 只');
+    if(pcToolUI.pbBatchHideMax&&counts.alreadyMax>0)subParts.push('已隐藏已拉满 '+counts.alreadyMax+' 只');
+   }
+   const cardTitle=isRainbowMode?('共筛出 '+hits.length+' 只可先用彩糖'):('共筛出 '+hits.length+' 只可拉满');
+   const card=pcToolCard(resWrap,cardTitle,subParts.join(' · '));
    if(!hits.length){
     let msg='当前筛选条件下没有可拉满的宝可梦。';
     const tMode=pcToolUI.pbBatchTarget;
+    if(isRainbowMode){
+     if((inv.rainbow||0)<=0){
+      msg='当前彩虹宝可方块库存为 0，无法仅用彩糖刷口味。';
+     }else{
+      const capTxt=pcToolUI.pbRainbowCap>0?('≤'+pcToolUI.pbRainbowCap+' 颗彩糖'):('全部 '+inv.rainbow+' 颗');
+      msg='当前上限（'+capTxt+'）内没有命中目标的宝可梦，可放宽彩糖颗数或取消「仅精确+10%」。';
+     }
+     card.append(pcToolEl('div','tinfo',msg));
+     const btnRow=pcToolEl('div','trow');btnRow.style.marginTop='8px';
+     if((inv.rainbow||0)<=0){
+      const swBp=pcToolEl('button','mg-cat','切换为「拉满·含BP」');swBp.type='button';swBp.setAttribute('aria-pressed','true');
+      swBp.onclick=()=>{pcToolUI.pbBudget='bp';pcToolUI.pbBatchLimit=60;pcToolRefresh()};
+      btnRow.append(swBp);
+     }else{
+      if(Number(pcToolUI.pbRainbowCap)>0){
+       const swAll=pcToolEl('button','mg-cat','放宽到全部彩糖');swAll.type='button';swAll.setAttribute('aria-pressed','true');
+       swAll.onclick=()=>{pcToolUI.pbRainbowCap=0;pcToolUI.pbBatchLimit=60;pcToolRefresh()};
+       btnRow.append(swAll);
+      }
+      if(pcToolUI.pbRainbowExact!==false){
+       const swAny=pcToolEl('button','mg-cat','包含仅对减项');swAny.type='button';
+       swAny.onclick=()=>{pcToolUI.pbRainbowExact=false;pcToolUI.pbBatchLimit=60;pcToolRefresh()};
+       btnRow.append(swAny);
+      }
+     }
+     if(btnRow.children.length)card.append(btnRow);
+     return;
+    }
     if(pcToolUI.pbBudget==='stock'){
      if(tMode!=='auto'&&(inv.colors[tMode]||0)<steps.exact){
       msg='当前'+colorShortOf(tMode)+'方块仅 '+(inv.colors[tMode]||0)+' 颗，彩虹后拉满至少需 '+steps.exact+' 颗（仅已部分喂过的半成品可直接补满）。';
@@ -13349,7 +13404,13 @@ pcToolRenderers.pokeblock=function(body){
      const btnRow=pcToolEl('div','trow');btnRow.style.marginTop='8px';
      const sw=pcToolEl('button','mg-cat','切换为「含 BP 可补购」');sw.type='button';sw.setAttribute('aria-pressed','true');
      sw.onclick=()=>{pcToolUI.pbBudget='bp';pcToolUI.pbBatchLimit=60;pcToolRefresh()};
-     btnRow.append(sw);card.append(btnRow);
+     btnRow.append(sw);
+     if((inv.rainbow||0)>0){
+      const swR=pcToolEl('button','mg-cat','只看彩糖先刷口味');swR.type='button';
+      swR.onclick=()=>{pcToolUI.pbBudget='rainbow';pcToolUI.pbBatchLimit=60;pcToolRefresh()};
+      btnRow.append(swR);
+     }
+     card.append(btnRow);
     }
     return;
    }
@@ -13368,12 +13429,14 @@ pcToolRenderers.pokeblock=function(body){
     if(e.where&&e.where!=='盒子')left.append(pcToolPill(e.where));
     if(bagBlocked)left.append(pcToolPill('跨区暂不可喂','tloss'));
     let costTxt='',costCls='';
-    if(plan.kind==='done'){costTxt='已拉满';costCls='green'}
+    if(isRainbowMode){costTxt='彩虹 ×'+plan.rainbow+(plan.exact?' · 精确+10%':' · 对减项');costCls=plan.exact?'gold':''}
+    else if(plan.kind==='done'){costTxt='已拉满';costCls='green'}
     else if(plan.kind==='direct'){costTxt='直接喂 '+plan.color+' '+cShort+(plan.needBp>0?' · 补 '+plan.needBp+' BP':'');costCls='green'}
     else{costTxt='彩虹 ×'+plan.rainbow+' + '+plan.color+' '+cShort+(plan.needBp>0?' · 补 '+plan.needBp+' BP':'');costCls=plan.inStock?'gold':''}
     top.append(left,pcToolPill(costTxt,costCls));
-    const detail=plan.kind==='done'?'当前已达目标 +20%':(plan.kind==='direct'?'当前已是目标减项':('第 '+plan.step+' 颗 '+plan.nature+(plan.exact?'（精确+10%）':'')));
-    const sub=pcToolEl('div','hint','+'+posMeta.name+' / -'+(hateMeta?hateMeta.name:hateStat)+' · '+detail+' · 现：'+PB.formatTaste(mon.taste,true)+' · 总 '+plan.totalBp+' BP');
+    const sub=isRainbowMode
+     ?pcToolEl('div','hint','+'+posMeta.name+' / -'+(hateMeta?hateMeta.name:hateStat)+' · 第 '+plan.step+' 颗 '+plan.nature+' · 后续补 '+plan.color+' '+cShort+'拉满 · 现：'+PB.formatTaste(mon.taste,true))
+     :pcToolEl('div','hint','+'+posMeta.name+' / -'+(hateMeta?hateMeta.name:hateStat)+' · '+(plan.kind==='done'?'当前已达目标 +20%':(plan.kind==='direct'?'当前已是目标减项':('第 '+plan.step+' 颗 '+plan.nature+(plan.exact?'（精确+10%）':''))))+' · 现：'+PB.formatTaste(mon.taste,true)+' · 总 '+plan.totalBp+' BP');
     el.append(top,sub);
     el.onclick=()=>{
      pcToolUI.pbUid=e.uid;
@@ -13396,7 +13459,8 @@ pcToolRenderers.pokeblock=function(body){
   inp.oninput=()=>{pcToolUI.pbBatchQuery=inp.value;pcToolUI.pbBatchLimit=60;renderBatchResults()};
   renderBatchResults();
   pcToolNotes(body,[
-   '按现有库存模式下不花 BP；切换「含 BP 可补购」会按商店价（彩虹 150 BP / 彩色 20 BP）计算缺口，并严格限制在当前 BP 余额内。',
+   '「刷口味·只看彩糖」忽略单色方块库存，只按现有彩虹方块筛选 1–2 颗（可调上限）就能刷出目标性格/口味的宝可梦；默认跳过已对属性或已拉满。',
+   '「拉满·现有」不花 BP；「拉满·含BP」按商店价（彩虹 150 BP / 彩色 20 BP）计算缺口，并严格限制在当前 BP 余额内。',
    '自动目标按物种物攻/特攻种族值较高者推荐（特攻手 +特攻/-攻击，物攻手 +攻击/-特攻）。',
    '模块按 v0.6.247（'+PB.VERSION+'）规则计算；仅本地只读分析，不会喂食、不会修改存档。'
   ],'规则与说明');
@@ -13772,10 +13836,13 @@ function pcTradeEligible(s,row,shiny){
 }
 // Public hourly market: FNV-1a seed + first Mulberry32 sample, no game calls.
 const pcTradeMoodNames=['冷清','平稳','活跃','火爆'];
+const pcTradeMoodCache=new Map();
 function pcTradeMood(at){
  if(at==null||!Number.isFinite(+at))return null;
+ const h=Math.floor(+at/3600000);
+ const hit=pcTradeMoodCache.get(h);if(hit)return hit;
  let seed=2166136261;
- for(const c of 'mood:'+Math.floor(+at/3600000))seed=Math.imul(seed^c.charCodeAt(0),16777619);
+ for(const c of 'mood:'+h)seed=Math.imul(seed^c.charCodeAt(0),16777619);
  seed=(seed+1831565813)|0;
  let v=Math.imul(seed^seed>>>15,1|seed);
  v=(v+Math.imul(v^v>>>7,61|v))^v;
@@ -13784,9 +13851,12 @@ function pcTradeMood(at){
   if(x<pcTradeRules.SHINY_MOOD[i][0]){level=i;break}
   x-=pcTradeRules.SHINY_MOOD[i][0];
  }
- if(pcTradeRules.SHINY_GOLDEN?.includes(new Date(Math.floor(+at/3600000)*3600000).toISOString().slice(0,13)))level=pcTradeRules.SHINY_MOOD.length-1;
+ if(pcTradeRules.SHINY_GOLDEN?.includes(new Date(h*3600000).toISOString().slice(0,13)))level=pcTradeRules.SHINY_MOOD.length-1;
  const [frequency,accept,speed]=pcTradeRules.SHINY_MOOD[level];
- return {level,name:pcTradeMoodNames[level],frequency,accept,speed};
+ const res={level,name:pcTradeMoodNames[level],frequency,accept,speed};
+ if(pcTradeMoodCache.size>256)pcTradeMoodCache.clear();
+ pcTradeMoodCache.set(h,res);
+ return res;
 }
 function pcTradeDemand(base){
  return base>pcTradeRules.MAX?0:base<=5?3:base<=20?2:1;
@@ -14125,10 +14195,109 @@ function pcEnhanceSelect(sel,opts={}){
  return {wrap,input,toggle,sync};
 }
 let pcTradePickUid='',pcTradePickTarget='',pcTradeOnlyShiny=true;
+let pcTradeSimMode='give';
+let pcTradeSimOnlyUnowned=true,pcTradeSimHideZero=true,pcTradeSimHideFav=false,pcTradeSimOnlyDup=false;
+let pcTradeSimLimit=30,pcTradeSimExpanded='',pcTradeSimScroll=false;
+function pcTradeOwnMons(s,shiny){
+ return pcTradeCandidateMons(s,false).filter(x=>!!x.mon.shiny===!!shiny);
+}
+function pcTradeAllTargets(s,shiny){
+ const open=pcTradeRegionSet(s);
+ return PC_TRADE_CATALOG.rows.filter(row=>{
+  const [id,base,tier,reg]=row,region=PC_TRADE_CATALOG.regions[reg]?.[0];
+  return tier>=0&&tier<=2&&pcTradeTargetFormAllowed(id,base)&&open.has(region)&&pcTradeSideOkay(s,region)&&pcTradeEligible(s,row,!!shiny)&&(!shiny||pcTradeNormalCaught(s,row));
+ }).sort((a,b)=>Number(shiny?pcTradeShinyGot(s,a[0]):pcTradeDexFlag(s,a[0],'n')===1)-Number(shiny?pcTradeShinyGot(s,b[0]):pcTradeDexFlag(s,b[0],'n')===1)||a[2]-b[2]||a[0]-b[0]);
+}
+function pcTradeFastRank(mon,wantId,now){
+ if(!mon.shiny){
+  const est=pcTradeMatch(mon,wantId,now);
+  if(!est)return null;
+  const bucket=est.overall>=0.8?3:est.overall>=0.3?2:est.overall>0?1:0;
+  return {demand:bucket,ratio:est.base?1/est.base:0,est};
+ }
+ const rG=pcTradeRows.get(+mon.id),rW=pcTradeRows.get(+wantId);
+ const source=pcTradeValue(mon),target=pcTradeValue({id:wantId,level:mon.level,ivs:null}),R=pcTradeRules;
+ if(!rG||!rW||!(source>0)||!(target>0)||!Number.isFinite(source)||!Number.isFinite(target)||!pcTradeMood(now))return null;
+ const ratio=(pcTradeShinyScore(mon.id,now)/pcTradeShinyScore(wantId,now))*(source/rG[4])/(target/rW[4]);
+ const demand=R.SHINY_DEMAND.filter(th=>ratio>=th).length;
+ if(!demand){
+  return {demand:0,ratio,est:{source,target,ratio,base:null,expires:R.SHINY_LIFE,min:null,max:null,match:0,accept:0,overall:0,demand:0}};
+ }
+ return {demand,ratio,est:null};
+}
+function pcTradeRankForGive(s,giveEntry,now,opts={}){
+ const give=giveEntry.mon,shiny=!!give.shiny,limit=Math.max(10,Number(opts.limit)||30);
+ const all=pcTradeTargets(s,give);
+ const summary={total:0,high:0,mid:0,low:0,zero:0};
+ const items=[];
+ for(const row of all){
+  const got=shiny?pcTradeShinyGot(s,row[0]):pcTradeDexFlag(s,row[0],'n')===1;
+  if(opts.onlyUnowned&&got)continue;
+  const r=pcTradeFastRank(give,row[0],now);
+  if(!r)continue;
+  summary.total++;
+  if(r.demand===3)summary.high++;
+  else if(r.demand===2)summary.mid++;
+  else if(r.demand===1)summary.low++;
+  else summary.zero++;
+  if(opts.hideZero&&r.demand===0)continue;
+  items.push({row,got,demand:r.demand,ratio:r.ratio,est:r.est});
+ }
+ const totalBeforeZero=summary.total;
+ if(shiny){
+  items.sort((a,b)=>(b.demand-a.demand)||(b.ratio-a.ratio)||(a.row[0]-b.row[0]));
+ }else{
+  items.sort((a,b)=>(b.est.overall-a.est.overall)||((a.est.base??Infinity)-(b.est.base??Infinity))||(a.row[0]-b.row[0]));
+ }
+ const shown=items.slice(0,limit).map(it=>it.est?it:{...it,est:pcTradeMatch(give,it.row[0],now)});
+ shown.sort((a,b)=>((b.est?.overall??0)-(a.est?.overall??0))||((b.est?.demand??0)-(a.est?.demand??0))||(((a.est?.mean??a.est?.base??Infinity)-(b.est?.mean??b.est?.base??Infinity))));
+ return {items,shown,summary,totalBeforeZero};
+}
+function pcTradeRankForWant(s,wantRow,shiny,now,opts={}){
+ const wantId=wantRow[0],tier=wantRow[2],limit=Math.max(10,Number(opts.limit)||30);
+ const own=pcTradeOwnMons(s,shiny);
+ const spCounts=new Map();
+ for(const x of own)if(x.row[2]===tier)spCounts.set(+x.mon.id,(spCounts.get(+x.mon.id)||0)+1);
+ const summary={total:0,high:0,mid:0,low:0,zero:0};
+ const items=[];
+ let filteredByOpt=0;
+ for(const x of own){
+  if(x.row[2]!==tier||+x.mon.id===+wantId)continue;
+  const dupCount=spCounts.get(+x.mon.id)||1;
+  if((opts.hideFav&&x.mon.fav)||(opts.onlyDup&&dupCount<2)){filteredByOpt++;continue}
+  const r=pcTradeFastRank(x.mon,wantId,now);
+  if(!r)continue;
+  summary.total++;
+  if(r.demand===3)summary.high++;
+  else if(r.demand===2)summary.mid++;
+  else if(r.demand===1)summary.low++;
+  else summary.zero++;
+  if(opts.hideZero&&r.demand===0)continue;
+  items.push({mon:x.mon,where:x.where,row:x.row,dupCount,demand:r.demand,ratio:r.ratio,est:r.est});
+ }
+ const totalBeforeZero=summary.total;
+ if(shiny){
+  items.sort((a,b)=>{
+   if(b.demand!==a.demand)return b.demand-a.demand;
+   if(a.demand===3){
+    return (Number(!!a.mon.fav)-Number(!!b.mon.fav))||(Number(b.dupCount>1)-Number(a.dupCount>1))||((a.mon.rank||0)-(b.mon.rank||0))||(b.ratio-a.ratio);
+   }
+   return (b.ratio-a.ratio)||(Number(!!a.mon.fav)-Number(!!b.mon.fav))||(Number(b.dupCount>1)-Number(a.dupCount>1));
+  });
+ }else{
+  items.sort((a,b)=>{
+   const d=(b.est.overall-a.est.overall);
+   if(Math.abs(d)>1e-9)return d;
+   return (Number(!!a.mon.fav)-Number(!!b.mon.fav))||(Number(b.dupCount>1)-Number(a.dupCount>1))||((a.mon.rank||0)-(b.mon.rank||0))||((a.est.base??Infinity)-(b.est.base??Infinity));
+  });
+ }
+ const shown=items.slice(0,limit).map(it=>it.est?it:{...it,est:pcTradeMatch(it.mon,wantId,now)});
+ return {items,shown,summary,totalBeforeZero,filteredByOpt};
+}
 function pcTradePreflightKey(s){
  if(!s)return null;
  const dex=Object.entries(s.dex||{}).map(([id,v])=>[id,Array.isArray(v)?v[3]:v?.shiny,Array.isArray(v)?v[4]:v?.n]);
- const monList=pcTradeCandidateMons(s,pcTradeOnlyShiny).map(({mon,where})=>[mon.uid,mon.id,mon.shiny,mon.level,mon.ivs,mon.reg,mon.fav,where]);
+ const monList=pcTradeOwnMons(s,pcTradeOnlyShiny).map(({mon,where})=>[mon.uid,mon.id,mon.shiny,mon.level,mon.ivs,mon.reg,mon.fav,where]);
  return [s.travel?.to,s.link?.to,s.link?.side,s.adv?.gifts,dex,monList];
 }
 const pcTradePercent=n=>n==null?'—':(n*100).toFixed(2).replace(/\.?0+$/,'')+'%';
@@ -14137,43 +14306,193 @@ function pcTradeMinutes(m){
  if(m<60)return m.toFixed(1)+' 分钟';
  const h=Math.floor(m/60),v=Math.round(m%60);return h+' 小时 '+v+' 分';
 }
+function pcTradeDemandLabel(est,shiny){
+ if(!est)return '';
+ return shiny?['无需求','低需求','中需求','高需求'][est.demand||0]:(est.overall>=0.8?'高成交':est.overall>=0.3?'中成交':est.overall>0?'低成交':'退回');
+}
+function pcTradeRatePillClass(est){
+ if(!est||est.overall<=0)return 'red';
+ if(est.overall>=0.8)return 'green';
+ if(est.overall>=0.3)return 'gold';
+ return '';
+}
+function pcTradeFillDetail(box,est,tier,shiny,r){
+ box.replaceChildren();
+ box.style.cssText='margin-top:6px;padding-top:6px;border-top:1px dashed #d3e4df';
+ if(!est){box.append(pcToolEl('div','hint','缺少计算交换价值所需数据。'));return}
+ pcToolRow(box,'可能成交时间',est.match===0?'无可用检测机会 · 到期退回':pcTradeMinutes(est.min)+' ～ '+pcTradeMinutes(est.max));
+ if(est.mean!=null)pcToolRow(box,'成交时平均耗时（估算）',pcTradeMinutes(est.mean));
+ pcToolRow(box,'最长等待',pcTradeMinutes(est.expires));
+ pcToolRow(box,'交换价值（送出 → 目标）',est.source.toFixed(3)+' → '+est.target.toFixed(3));
+ if(shiny){
+  pcToolRow(box,'需求等级',['无需求','低需求','中需求','高需求'][est.demand]+(Number.isFinite(est.ratio)?'（热力比 '+est.ratio.toFixed(2)+'）':''));
+  if(est.demand>0)pcToolRow(box,'首次检测概率 / 后续基础间隔',pcTradePercent(pcTradeRules.SHINY_TICK_FIRST[est.demand])+' · '+pcTradeRules.SHINY_TICK[est.demand]+' 分钟（按行情加速）');
+  pcToolRow(box,'今日可用额度',r.available[tier]+'/'+r.caps[tier]+' · 已成交 '+r.used[tier]+' · 今日挂单 '+r.reserved[tier]);
+  if(r.available[tier]<=0)box.append(pcToolEl('div','tloss','当前同档额度已用完或被今日挂单暂时占用；到期未成交或撤回后释放挂单占用。主动撤回不退款。'));
+ }
+ box.append(pcToolEl('div','hint','发布前尚未知挂单 ID 与首次等待随机值，按各次检测概率估算；高需求强制 '+(pcTradeRules.SHINY_TARGET[3]||120)+' 分钟内成交，其他挂单最晚 180 分钟到期退费。主动撤回不退费。'));
+}
 function pcTradeRenderPreflight(body,s,r,now){
- const preview=pcToolCard(body,'指定交换 · 发布前试算','选择已有宝可梦和目标，按新版热门度修正后的价值、逐次检测与行情试算。仅试算，不发布。');
- preview.append(pcToolCheck('仅显示闪光',pcTradeOnlyShiny,on=>{pcTradeOnlyShiny=on;pcTradePickUid='';pcTradePickTarget='';pcToolRefresh()}));
- const mons=pcTradeCandidateMons(s,pcTradeOnlyShiny);
- if(!mons.length){preview.append(pcToolEl('div','hint','没有符合基本筛选的本地宝可梦。'))}
- else{
-  const own=mons.find(x=>String(x.mon.uid)===pcTradePickUid)||mons[0];pcTradePickUid=String(own.mon.uid);
-  const give=own.mon,targets=pcTradeTargets(s,give);
-  const grid=pcToolEl('div','tgrid trade-pickers');
-  grid.append(pcTradeSearchSelect('give','送出宝可梦',mons.map(x=>pcTradeSearchOption(x.mon.id,x.mon.uid,pcTradeMonName(x.mon)+' · '+pcTradeTierNames[x.row[2]]+(x.where==='盒子'?'':' · '+x.where))),pcTradePickUid,v=>{pcTradePickUid=v;pcTradePickTarget='';pcToolRefresh()}).wrap);
-  if(!targets.length){preview.append(grid,pcToolEl('div','hint','没有符合当前稀有度、地区和图鉴条件的指定目标。'))}
+ const preview=pcToolCard(body,'交换试算与排行','');
+ preview.id='pcTradeSimCard';
+ const seg=pcToolEl('div','pb-mode-seg');
+ for(const [k,lbl] of [['give','我有 → 换什么'],['want','想要 → 拿什么换']]){
+  const b=pcToolEl('button','',lbl);b.type='button';b.setAttribute('aria-pressed',String(pcTradeSimMode===k));
+  b.onclick=()=>{if(pcTradeSimMode!==k){pcTradeSimMode=k;pcTradeSimLimit=30;pcTradeSimExpanded='';pcToolRefresh()}};
+  seg.append(b);
+ }
+ preview.append(seg);
+
+ const fRow=pcToolEl('div','pb-fpills');fRow.style.margin='8px 0';
+ const addChip=(lbl,active,fn)=>{
+  const b=pcToolEl('button','mg-cat',lbl);b.type='button';b.setAttribute('aria-pressed',String(!!active));
+  b.onclick=fn;fRow.append(b);
+ };
+ addChip('闪光交换',pcTradeOnlyShiny,()=>{if(!pcTradeOnlyShiny){pcTradeOnlyShiny=true;pcTradePickUid='';pcTradePickTarget='';pcTradeSimLimit=30;pcTradeSimExpanded='';pcToolRefresh()}});
+ addChip('普通交换',!pcTradeOnlyShiny,()=>{if(pcTradeOnlyShiny){pcTradeOnlyShiny=false;pcTradePickUid='';pcTradePickTarget='';pcTradeSimLimit=30;pcTradeSimExpanded='';pcToolRefresh()}});
+ if(pcTradeSimMode==='give'){
+  addChip('仅未解锁图鉴',pcTradeSimOnlyUnowned,()=>{pcTradeSimOnlyUnowned=!pcTradeSimOnlyUnowned;pcTradeSimLimit=30;pcTradeSimExpanded='';pcToolRefresh()});
+ }else{
+  addChip('隐藏收藏',pcTradeSimHideFav,()=>{pcTradeSimHideFav=!pcTradeSimHideFav;pcTradeSimLimit=30;pcTradeSimExpanded='';pcToolRefresh()});
+  addChip('仅多余重复',pcTradeSimOnlyDup,()=>{pcTradeSimOnlyDup=!pcTradeSimOnlyDup;pcTradeSimLimit=30;pcTradeSimExpanded='';pcToolRefresh()});
+ }
+ addChip('隐藏 0%',pcTradeSimHideZero,()=>{pcTradeSimHideZero=!pcTradeSimHideZero;pcTradeSimLimit=30;pcTradeSimExpanded='';pcToolRefresh()});
+ preview.append(fRow);
+
+ const regZhMap={kanto:'关都',johto:'城都',hoenn:'丰缘',sinnoh:'神奥',unova:'合众',kalos:'卡洛斯',kanto2:'城都'};
+ const appendEstRow=(list,expKey,leftNodes,est,tier,shiny,subText)=>{
+  const el=pcToolEl('div','titem pb-item');
+  const top=pcToolEl('div','trow end');
+  const left=pcToolEl('div','trow');
+  for(const n of leftNodes)left.append(n);
+  const right=pcToolEl('div','trow');right.style.gap='4px';
+  right.append(pcToolPill(pcTradePercent(est?.overall),pcTradeRatePillClass(est)));
+  const dLbl=pcTradeDemandLabel(est,shiny);
+  if(dLbl)right.append(pcToolPill(dLbl,est?.demand===3?'green':est?.demand===2?'gold':est?.demand===0?'red':''));
+  top.append(left,right);
+  const sub=pcToolEl('div','hint',subText);
+  const detail=pcToolEl('div');
+  detail.hidden=pcTradeSimExpanded!==expKey;
+  if(!detail.hidden)pcTradeFillDetail(detail,est,tier,shiny,r);
+  el.append(top,sub,detail);
+  el.onclick=()=>{
+   const open=detail.hidden;
+   for(const other of list.querySelectorAll('[data-sim-detail]'))if(other!==detail)other.hidden=true;
+   if(open){
+    pcTradeSimExpanded=expKey;
+    if(!detail.childNodes.length)pcTradeFillDetail(detail,est,tier,shiny,r);
+    detail.hidden=false;
+   }else{
+    pcTradeSimExpanded='';
+    detail.hidden=true;
+   }
+  };
+  detail.dataset.simDetail='1';
+  list.append(el);
+ };
+ const fmtSub=(est,shiny)=>{
+  if(!est)return '缺少交换价值数据';
+  if(est.match===0)return (shiny?('无需求'+(Number.isFinite(est.ratio)?' · 热力比 '+est.ratio.toFixed(2):'')):'超出最大等待')+' · 到期退回 · 价值 '+est.source.toFixed(2)+' → '+est.target.toFixed(2);
+  return '预计 '+pcTradeMinutes(est.min)+'～'+pcTradeMinutes(est.max)+(est.mean!=null?'（均 '+pcTradeMinutes(est.mean)+'）':'')+(shiny&&Number.isFinite(est.ratio)?' · 热力比 '+est.ratio.toFixed(2):'')+' · 价值 '+est.source.toFixed(2)+' → '+est.target.toFixed(2);
+ };
+
+ if(pcTradeSimMode==='give'){
+  const mons=pcTradeOwnMons(s,pcTradeOnlyShiny);
+  if(!mons.length){preview.append(pcToolEl('div','hint','没有符合基本筛选的本地'+(pcTradeOnlyShiny?'闪光':'普通')+'宝可梦。'))}
   else{
-   const want=targets.find(x=>String(x[0])===pcTradePickTarget)||targets[0];pcTradePickTarget=String(want[0]);
-   grid.append(pcTradeSearchSelect('want','希望收到',targets.map(x=>pcTradeSearchOption(x[0],x[0],pcTradeSpeciesName(x[0])+(give.shiny?(pcTradeShinyGot(s,x[0])?' · 已登记闪':' · 未登记闪'):''))),pcTradePickTarget,v=>{pcTradePickTarget=v;pcToolRefresh()}).wrap);
+   const own=mons.find(x=>String(x.mon.uid)===pcTradePickUid)||mons[0];pcTradePickUid=String(own.mon.uid);
+   const grid=pcToolEl('div','tgrid trade-pickers');
+   grid.append(pcTradeSearchSelect('give','我送出（已有宝可梦）',mons.map(x=>pcTradeSearchOption(x.mon.id,x.mon.uid,pcTradeMonName(x.mon)+' · '+pcTradeTierNames[x.row[2]]+(x.where==='盒子'?'':' · '+x.where))),pcTradePickUid,v=>{pcTradePickUid=v;pcTradeSimLimit=30;pcTradeSimExpanded='';pcToolRefresh()}).wrap);
    preview.append(grid);
-   const est=pcTradeMatch(give,want[0],now);
-   if(!est){preview.append(pcToolEl('div','hint','缺少计算交换价值所需数据。'))}
-   else{
-    const stats=pcToolEl('div','trow');
-    stats.append(pcToolPill('预计成交率 '+pcTradePercent(est.overall),est.overall>0?'':'gold'));
-    if(give.shiny&&est.demand===3)stats.append(pcToolPill('高需求 · '+(pcTradeRules.SHINY_TARGET[3]||120)+' 分钟内必成交'));
-    preview.append(stats);
-    pcToolRow(preview,'可能成交时间',est.match===0?'无可用检测机会 · 到期退回':pcTradeMinutes(est.min)+' ～ '+pcTradeMinutes(est.max));
-    if(est.mean!=null)pcToolRow(preview,'成交时平均耗时（估算）',pcTradeMinutes(est.mean));
-    pcToolRow(preview,'最长等待',pcTradeMinutes(est.expires));
-    pcToolRow(preview,'交换价值（送出 → 目标）',est.source.toFixed(3)+' → '+est.target.toFixed(3));
-    if(give.shiny){
-     const tier=own.row[2];
-     pcToolRow(preview,'需求等级',['无需求','低需求','中需求','高需求'][est.demand]+(Number.isFinite(est.ratio)?'（热力比 '+est.ratio.toFixed(2)+'）':''));
-     if(est.demand>0)pcToolRow(preview,'首次检测概率 / 后续基础间隔',pcTradePercent(pcTradeRules.SHINY_TICK_FIRST[est.demand])+' · '+pcTradeRules.SHINY_TICK[est.demand]+' 分钟（按行情加速）');
-     pcToolRow(preview,'今日可用额度',r.available[tier]+'/'+r.caps[tier]+' · 已成交 '+r.used[tier]+' · 今日挂单 '+r.reserved[tier]);
-     if(r.available[tier]<=0)preview.append(pcToolEl('div','tloss','当前同档额度已用完或被今日挂单暂时占用；到期未成交或撤回后释放挂单占用。主动撤回不退款。'));
-     else if(r.unknownReserved)preview.append(pcToolEl('div','hint','部分挂单稀有度未知，可用额度可能偏高；以游戏界面为准。'));
+   const res=pcTradeRankForGive(s,own,now,{onlyUnowned:pcTradeSimOnlyUnowned,hideZero:pcTradeSimHideZero,limit:pcTradeSimLimit});
+   const tier=own.row[2];
+   const sumRow=pcToolEl('div','trow end');sumRow.style.margin='4px 0 6px';
+   sumRow.append(pcToolEl('span','tmuted','同档可换 '+res.summary.total+' 只 · '+(pcTradeOnlyShiny?'高 ':'高成交 ')+res.summary.high+' · 中 '+res.summary.mid+' · 低 '+res.summary.low));
+   if(pcTradeOnlyShiny)sumRow.append(pcToolPill(pcTradeTierNames[tier]+' 剩 '+r.available[tier]+'/'+r.caps[tier],r.available[tier]>0?'green':'red'));
+   preview.append(sumRow);
+   if(!res.shown.length){
+    const empMsg=pcTradeSimOnlyUnowned&&res.totalBeforeZero===0?'当前同档未解锁图鉴的目标为空。':'当前筛选下没有可成交目标（已隐藏 0%）。';
+    preview.append(pcToolEl('div','tinfo',empMsg));
+    const br=pcToolEl('div','trow');br.style.marginTop='6px';
+    if(pcTradeSimOnlyUnowned){
+     const b1=pcToolEl('button','mg-cat','显示全部同档');b1.type='button';
+     b1.onclick=()=>{pcTradeSimOnlyUnowned=false;pcTradeSimLimit=30;pcToolRefresh()};br.append(b1);
     }
-    preview.append(pcToolEl('div','hint','发布前尚未知挂单 ID 与首次等待随机值，成交率按各次检测概率和首次 ±20% 波动估算；高需求强制 '+(pcTradeRules.SHINY_TARGET[3]||120)+' 分钟内成交（仍需有效目标和额度），其他挂单最晚 180 分钟到期退费。主动撤回已发布订单不退费。'));
+    if(pcTradeSimHideZero&&res.summary.zero>0){
+     const b2=pcToolEl('button','mg-cat','显示 0%（'+res.summary.zero+' 只）');b2.type='button';
+     b2.onclick=()=>{pcTradeSimHideZero=false;pcTradeSimLimit=30;pcToolRefresh()};br.append(b2);
+    }
+    if(br.children.length)preview.append(br);
+   }else{
+    const list=pcToolEl('div','tlist');
+    for(const it of res.shown){
+     const regKey=PC_TRADE_CATALOG.regions[it.row[3]]?.[0]||'';
+     const leftNodes=[
+      pcToolEl('b','',pcTradeSpeciesName(it.row[0])),
+      pcToolPill(it.got?(pcTradeOnlyShiny?'已闪':'已图鉴'):(pcTradeOnlyShiny?'未闪':'未图鉴'),it.got?'':'gold'),
+      regZhMap[regKey]?pcToolPill(regZhMap[regKey]):document.createTextNode('')
+     ];
+     appendEstRow(list,'g:'+own.mon.uid+':'+it.row[0],leftNodes,it.est,tier,pcTradeOnlyShiny,fmtSub(it.est,pcTradeOnlyShiny));
+    }
+    preview.append(list);
+    if(res.items.length>pcTradeSimLimit){
+     const more=pcToolEl('button','mg-cat','显示更多（剩余 '+(res.items.length-pcTradeSimLimit)+' 只）');more.type='button';more.style.marginTop='8px';
+     more.onclick=()=>{pcTradeSimLimit+=30;pcToolRefresh()};preview.append(more);
+    }
    }
   }
+ }else{
+  const targets=pcTradeAllTargets(s,pcTradeOnlyShiny);
+  if(!targets.length){preview.append(pcToolEl('div','hint','没有符合当前地区和图鉴条件的目标。'))}
+  else{
+   const wantRow=targets.find(x=>String(x[0])===pcTradePickTarget)||targets[0];pcTradePickTarget=String(wantRow[0]);
+   const grid=pcToolEl('div','tgrid trade-pickers');
+   grid.append(pcTradeSearchSelect('want','我想要（目标宝可梦）',targets.map(x=>{
+    const got=pcTradeOnlyShiny?pcTradeShinyGot(s,x[0]):pcTradeDexFlag(s,x[0],'n')===1;
+    return pcTradeSearchOption(x[0],x[0],pcTradeSpeciesName(x[0])+' · '+pcTradeTierNames[x[2]]+(got?(pcTradeOnlyShiny?' · 已登记闪':' · 已图鉴'):(pcTradeOnlyShiny?' · 未登记闪':' · 未图鉴')));
+   }),pcTradePickTarget,v=>{pcTradePickTarget=v;pcTradeSimLimit=30;pcTradeSimExpanded='';pcToolRefresh()}).wrap);
+   preview.append(grid);
+   const res=pcTradeRankForWant(s,wantRow,pcTradeOnlyShiny,now,{hideFav:pcTradeSimHideFav,onlyDup:pcTradeSimOnlyDup,hideZero:pcTradeSimHideZero,limit:pcTradeSimLimit});
+   const tier=wantRow[2];
+   const sumRow=pcToolEl('div','trow end');sumRow.style.margin='4px 0 6px';
+   sumRow.append(pcToolEl('span','tmuted','同档（'+pcTradeTierNames[tier]+'）可换候选 '+res.summary.total+' 只 · '+(pcTradeOnlyShiny?'高 ':'高成交 ')+res.summary.high+' · 中 '+res.summary.mid+' · 低 '+res.summary.low));
+   if(pcTradeOnlyShiny)sumRow.append(pcToolPill(pcTradeTierNames[tier]+' 剩 '+r.available[tier]+'/'+r.caps[tier],r.available[tier]>0?'green':'red'));
+   preview.append(sumRow);
+   if(pcTradeOnlyShiny&&r.available[tier]<=0)preview.append(pcToolEl('div','tloss','当前'+pcTradeTierNames[tier]+'档额度已用完或被今日挂单占用；主动撤回不退款。'));
+   if(!res.shown.length){
+    const empMsg=res.summary.total===0?('当前没有符合筛选的同档（'+pcTradeTierNames[tier]+'）'+(pcTradeOnlyShiny?'闪光':'普通')+'宝可梦可换。'):'当前筛选下没有预计可成交的候选（已隐藏 0%）。';
+    preview.append(pcToolEl('div','tinfo',empMsg));
+    const br=pcToolEl('div','trow');br.style.marginTop='6px';
+    if(pcTradeSimHideFav||pcTradeSimOnlyDup){
+     const b1=pcToolEl('button','mg-cat','取消收藏/重复筛选');b1.type='button';
+     b1.onclick=()=>{pcTradeSimHideFav=false;pcTradeSimOnlyDup=false;pcTradeSimLimit=30;pcToolRefresh()};br.append(b1);
+    }
+    if(pcTradeSimHideZero&&res.summary.zero>0){
+     const b2=pcToolEl('button','mg-cat','显示 0%（'+res.summary.zero+' 只）');b2.type='button';
+     b2.onclick=()=>{pcTradeSimHideZero=false;pcTradeSimLimit=30;pcToolRefresh()};br.append(b2);
+    }
+    if(br.children.length)preview.append(br);
+   }else{
+    const list=pcToolEl('div','tlist');
+    for(const it of res.shown){
+     const m=it.mon,leftNodes=[pcToolEl('b','',pcTradeMonName(m))];
+     if((m.rank||0)>0)leftNodes.push(pcToolPill('★'+m.rank));
+     if(it.dupCount>1)leftNodes.push(pcToolPill('×'+it.dupCount,'green'));
+     if(m.fav)leftNodes.push(pcToolPill('收藏','gold'));
+     if(it.where&&it.where!=='盒子')leftNodes.push(pcToolPill(it.where));
+     appendEstRow(list,'w:'+wantRow[0]+':'+m.uid,leftNodes,it.est,tier,pcTradeOnlyShiny,fmtSub(it.est,pcTradeOnlyShiny));
+    }
+    preview.append(list);
+    if(res.items.length>pcTradeSimLimit){
+     const more=pcToolEl('button','mg-cat','显示更多（剩余 '+(res.items.length-pcTradeSimLimit)+' 只）');more.type='button';more.style.marginTop='8px';
+     more.onclick=()=>{pcTradeSimLimit+=30;pcToolRefresh()};preview.append(more);
+    }
+   }
+  }
+ }
+ if(pcTradeSimScroll){
+  pcTradeSimScroll=false;
+  if(typeof requestAnimationFrame==='function')requestAnimationFrame(()=>preview.scrollIntoView({block:'start',behavior:'smooth'}));
  }
  const mood=pcTradeMood(now);
  const moodFold=pcToolEl('details','pc-adv-fold');
@@ -14691,11 +15010,12 @@ pcToolRenderers.traderec=function(body){
   tryBtn.type="button";
   tryBtn.onclick=()=>{
    pcTradeOnlyShiny=st.mode==="shiny";
-   const cands=pcTradeCandidateMons(s,pcTradeOnlyShiny).filter(x=>x.row[2]===item.tier);
-   const counts=new Map();for(const x of cands){counts.set(x.mon.id,(counts.get(x.mon.id)||0)+1)}
-   cands.sort((a,b)=>Number(!!a.mon.fav)-Number(!!b.mon.fav)||Number((counts.get(b.mon.id)||0)>1)-Number((counts.get(a.mon.id)||0)>1)||a.mon.level-b.mon.level);
-   pcTradePickUid=cands[0]?String(cands[0].mon.uid):"";
+   pcTradeSimMode="want";
    pcTradePickTarget=String(item.id);
+   pcTradePickUid="";
+   pcTradeSimLimit=30;
+   pcTradeSimExpanded="";
+   pcTradeSimScroll=true;
    pcOpenWorkspace("daily","trade");
   };
   row.append(main,tryBtn);
@@ -16989,7 +17309,7 @@ function pcMountStandaloneOfflinePage(){
  hd.style.cssText='position:sticky;top:0;z-index:2;background:#123e41;color:#fff;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;';
  const titleWrap=pcToolEl('div');
  const titleB=pcToolEl('b','','离线预测');titleB.style.fontSize='15px';
- const titleS=pcToolEl('small','','v2.26.67');titleS.style.cssText='margin-left:6px;color:#bdddd6;font-size:11px;font-weight:500;';
+ const titleS=pcToolEl('small','','v2.26.68');titleS.style.cssText='margin-left:6px;color:#bdddd6;font-size:11px;font-weight:500;';
  titleWrap.append(titleB,titleS);
  const backAction=()=>{
   if(phase==='done'&&lastRes){
