@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.26.72
+// @version      2.26.73
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/六洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -1957,9 +1957,10 @@ async function measureLegend(req){
     }
     zones.sort((a,b)=>(b.can?1:0)-(a.can?1:0)||b.tries-a.tries);
    }catch{}
+   const towerStartFloor=S.adv?.tower?(S.adv.tower.kind==='candy'?(S.candy?.run?.floor||1):(S.tower?.run?.floor||1)):0;
    const adv=G.Adventure.offline(durationMs);
    const events=[],recentCaps=[];
-   let prevCap=0,prevGem=0,prevFled=0,prevFull=0,early=false,loops=0;
+   let prevCap=0,prevGem=0,prevFled=0,prevFull=0,towerEndAt=null,towerAt200=null,early=false,loops=0;
    const tStart=RealDate.now();
    let lastPost=tStart;
    const snapEvents=()=>events.slice();
@@ -1969,6 +1970,11 @@ async function measureLegend(req){
     loops++;
     const sum=adv.sum||{};
     const at=Math.round(durationMs*adv.progress);
+    if(sum.tower){
+     const tCurCleared=sum.tower.week?Math.max(0,(sum.tower.floor||1)-1):(sum.tower.ended?(sum.tower.floor||0):Math.max(0,(towerStartFloor>0?towerStartFloor-1:0)+(sum.tower.floors||0)));
+     if(sum.tower.kind!=='candy'&&towerAt200===null&&tCurCleared>=200)towerAt200=at;
+     if(sum.tower.ended&&towerEndAt===null)towerEndAt=at;
+    }
     const cp=sum.captures||[];
     if(cp.length>prevCap){
      for(let i=prevCap;i<cp.length;i++){
@@ -1998,7 +2004,8 @@ async function measureLegend(req){
     if(stopMode==='legend'&&events.some(e=>e.kind==='gem'||(e.kind==='cap'&&(e.isLegend||e.isRaid||e.isMega)))){early=!adv.done;break}
     const nowMs=RealDate.now();
     if(nowMs-lastPost>=180){
-     host.postMessage({type:'progress',token:req.token,progress:adv.progress,steps:sum.steps||0,battles:sum.battles||0,captures:(sum.captures||[]).length,wallMs:nowMs-tStart,events:snapEvents()});
+     const tCur=sum.tower?{kind:sum.tower.kind||'tower',floor:sum.tower.week?Math.max(0,(sum.tower.floor||1)-1):(sum.tower.ended?(sum.tower.floor||0):Math.max(0,(towerStartFloor>0?towerStartFloor-1:0)+(sum.tower.floors||0))),floors:sum.tower.floors||0,ended:!!sum.tower.ended}:null;
+     host.postMessage({type:'progress',token:req.token,progress:adv.progress,steps:sum.steps||0,battles:sum.battles||0,captures:(sum.captures||[]).length,wallMs:nowMs-tStart,events:snapEvents(),tower:tCur});
      lastPost=nowMs;
      await yieldTick();
     }
@@ -2030,7 +2037,7 @@ async function measureLegend(req){
      gems:Array.isArray(finalSum.gems)?finalSum.gems:[],
      raid:finalSum.raid||null,
      legend:finalSum.legend||null,
-     tower:finalSum.tower||null,
+     tower:finalSum.tower?{...finalSum.tower,startFloor:towerStartFloor||1,cleared:finalSum.tower.week?Math.max(0,(finalSum.tower.floor||1)-1):(finalSum.tower.ended?(finalSum.tower.floor||0):Math.max(0,(finalSum.tower.floor||1)-1)),endAt:towerEndAt,at200:towerAt200}:null,
      farmed:!!finalSum.farmed,
      rotated:!!finalSum.rotated,
      giftWait:!!finalSum.giftWait,
@@ -4967,9 +4974,9 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 }
 </style>
 <div id="copyNotice" role="status" aria-live="polite" hidden></div>
-<button id="open" hidden title="PokeCatch 工具箱 v2.26.72 · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具箱"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
+<button id="open" hidden title="PokeCatch 工具箱 v2.26.73 · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具箱"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
 <main id="panel" hidden>
-<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>工具箱</b><span id="mobileVer">v2.26.72</span><small id="caption">v2.26.72</small></div><div class="tools"><button id="read" class="pc-hdr-icon" type="button" title="读取 / 刷新游戏存档" aria-label="读取或刷新游戏存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button id="copySave" class="pc-hdr-icon" type="button" title="复制完整存档 JSON" aria-label="复制完整存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><button id="clearHistory" class="pc-hdr-icon" type="button" hidden title="清空全部历史计算（不影响游戏存档）" aria-label="清空全部历史计算"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 11v6M14 11v6"/></svg></button><button id="mini" hidden title="精简悬浮监控（路闪 / 果子 / Mega 石）">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
+<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>工具箱</b><span id="mobileVer">v2.26.73</span><small id="caption">v2.26.73</small></div><div class="tools"><button id="read" class="pc-hdr-icon" type="button" title="读取 / 刷新游戏存档" aria-label="读取或刷新游戏存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button id="copySave" class="pc-hdr-icon" type="button" title="复制完整存档 JSON" aria-label="复制完整存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><button id="clearHistory" class="pc-hdr-icon" type="button" hidden title="清空全部历史计算（不影响游戏存档）" aria-label="清空全部历史计算"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 11v6M14 11v6"/></svg></button><button id="mini" hidden title="精简悬浮监控（路闪 / 果子 / Mega 石）">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
 <div id="slimBar" aria-live="polite"></div>
 <div id="slimHud" aria-live="polite"></div>
 <aside hidden><div id="source" role="status"></div><select id="history" hidden aria-label="最近计算记录"></select></aside>
@@ -8153,7 +8160,7 @@ function createPanelTools(){
  if(clearHistoryBtn)clearHistoryBtn.onclick=clearAllHistory;
  $('resetPos').hidden=!online;
  if(online){
-  $('caption').textContent='v2.26.72';
+  $('caption').textContent='v2.26.73';
   grip.title='拖动移动面板，双击标题栏复位';
   grip.ondblclick=ev=>{if(!ev.target.closest('button'))reset()};
   $('resetPos').onclick=reset;
@@ -17436,7 +17443,8 @@ function pcOfflineRenderResult(out,r,opts){
  staleWarn.hidden=true;
  core.append(staleWarn);
  const pills=pcToolEl('div','pc-off-pills');
- if(r.kalosUnlocked)pills.append(pcToolPill('含卡洛斯群战漂移','gold'));
+ const towerOnly=!!(sum.tower&&!sum.tower.ended);
+ if(r.kalosUnlocked&&!towerOnly)pills.append(pcToolPill('含卡洛斯群战漂移','gold'));
  if(roamIds.length){
   const rNames=roamIds.map(id=>pcOfflineMonName(id)).join('、');
   pills.append(pcToolPill('含游走换图漂移（'+rNames+(leftMin?' · '+leftMin+' 分后':' · 已到期')+'）','gold'));
@@ -17444,10 +17452,49 @@ function pcOfflineRenderResult(out,r,opts){
  }else if(rd.allIds?.length&&rd.chapterRoamable&&!rd.inFixedMode&&rd.nextMoveAt>tick+r.durationMs){
   pills.append(pcToolPill('游走停留期内不换图（'+leftMin+' 分后 · '+(rd.boosted?'吃果 30 分/次':'默认 15 分/次')+'）','green'));
  }
- if(!r.kalosUnlocked&&!roamIds.length)pills.append(pcToolPill('确定性预测','green'));
+ if((!r.kalosUnlocked||towerOnly)&&!roamIds.length)pills.append(pcToolPill('确定性预测','green'));
  if(pills.childNodes.length)core.append(pills);
  if(r.active&&(r.active.league||(r.active.zone&&r.active.zone.elite&&r.active.zone.chroma<1&&!r.active.zone.mcap))){
   bottomNotes.push('精英/联盟规则：离线不超过 '+Math.round((r.eliteFreezeMs||900000)/60000)+' 分钟不结算；超过后自动退出转野外挂机。');
+ }
+ const tw=sum.tower||null;
+ const twCandy=!!(tw&&tw.kind==='candy');
+ const twCleared=tw?(tw.cleared!=null?tw.cleared:(tw.week?Math.max(0,(tw.floor||1)-1):(tw.ended?(tw.floor||0):Math.max(0,(tw.floor||1)-1)))):0;
+ const twStart=tw?(tw.startFloor||Math.max(1,twCleared-(tw.floors||0)+1)):1;
+ const twPass200=!!(tw&&!twCandy&&twCleared>=200);
+ if(tw){
+  const twCard=pcToolEl('div','pc-off-card'+(twPass200?' is-ready':''));
+  const twTop=pcToolEl('div','pc-off-top');
+  const twTitle=pcToolEl('div','pc-off-title');
+  twTitle.append(
+   pcToolEl('span','pc-off-tag',twCandy?'糖果工厂':'每周对战塔'),
+   pcToolEl('b','pc-off-name',tw.week?('跨周结算 · 通关第 '+twCleared+' 层'):(tw.ended?('止步第 '+twCleared+' 层（已结束）'):('打到第 '+twCleared+' 层（进行中）')))
+  );
+  const twStateCls=!twCandy&&twPass200?'pc-off-state ready':'pc-off-state wait';
+  const twStateTxt=!twCandy&&twPass200?'已过 200 层':(!twCandy&&tw.ended?'未过 200 层 · 可重打':(tw.ended?'已结束':'进行中'));
+  twTop.append(twTitle,pcToolEl('span',twStateCls,twStateTxt));
+  const twTimes=pcToolEl('div','pc-off-times');
+  const twProg=pcToolEl('div','pc-off-row');
+  twProg.append(pcToolEl('span','','推进层数'),pcToolEl('b','','第 '+twStart+' 层 → 通关第 '+twCleared+' 层（共过 '+(tw.floors||0)+' 层）'));
+  twTimes.append(twProg);
+  if(!twCandy&&tw.at200!=null){
+   const r200=pcToolEl('div','pc-off-row');
+   r200.append(pcToolEl('span','','过 200 层'),pcToolEl('b','','离线 '+pcOfflineDur(tw.at200)+'（'+pcOfflineClock(tick+tw.at200)+'）'));
+   twTimes.append(r200);
+  }
+  if(tw.ended&&tw.endAt!=null){
+   const rEnd=pcToolEl('div','pc-off-row');
+   rEnd.append(pcToolEl('span','','结束时间'),pcToolEl('b','','离线 '+pcOfflineDur(tw.endAt)+'（'+pcOfflineClock(tick+tw.endAt)+'）'));
+   twTimes.append(rEnd);
+  }
+  if(twPass200&&(tw.ended&&tw.endAt!=null||tw.at200!=null)){
+   const goAt=pcOfflineSafeGoAt(tick,tw.ended&&tw.endAt!=null?tw.endAt:tw.at200);
+   const rGo=pcToolEl('div','pc-off-go');
+   rGo.append(pcToolEl('span','',tw.ended?'本局已过 200 层 · 建议上线':'已过 200 层 · 建议上线'),pcToolEl('strong','',pcOfflineClockHM(goAt,tick)+' 之后（+3 分钟缓冲）'));
+   twTimes.append(rGo);
+  }
+  twCard.append(twTop,twTimes);
+  core.append(twCard);
  }
  const highlights=ev.filter(e=>e.kind==='cap'||e.kind==='gem').slice().sort((a,b)=>(+a.at||0)-(+b.at||0));
  const rewardItems=[];let countdownEl=null;
@@ -17475,6 +17522,12 @@ function pcOfflineRenderResult(out,r,opts){
   }
   core.append(list);
   countdownEl=pcToolStatusLine(core,'','tinfo');
+ }else if(tw){
+  if(typeof opts?.onBack==='function'){
+   const actWrap=pcToolEl('div','pc-off-empty-act');
+   actWrap.append(pcToolBtn(!twCandy&&tw.ended&&!twPass200?'未过 200 层 · 返回重打':'返回游戏',opts.onBack,'pc-off-back-inline'));
+   core.append(actWrap);
+  }
  }else{
   const wins=sum.battles||0,defs=sum.defeats||0,caps=sum.captures||0,steps=sum.steps||0;
   const hasProgress=wins>0||caps>0||defs>0||steps>0;
@@ -17505,7 +17558,6 @@ function pcOfflineRenderResult(out,r,opts){
    pcToolRow(core,'进行中传说区 · '+pcOfflineMonName(sum.legend.id),lCap?'已捕获'+(sum.legend.level?' '+sum.legend.level+' 级':''):'未捕获');
   }
  }
- if(sum.tower)pcToolRow(core,(sum.tower.kind==='candy'?'糖果工厂':'每周对战塔'),'推进 '+(sum.tower.floors||0)+' 层'+(sum.tower.ended?'（已结束）':'（进行中）'));
  if(sum.shinyFled>0||sum.shinyFull>0){
   const w=pcToolCard(out,'⚠ 错失预警','检测到离线期间可能会损失异色个体，请提前准备精灵球或清理盒子。');
   if(sum.shinyFled>0){
@@ -17629,7 +17681,7 @@ function pcMountStandaloneOfflinePage(){
  hd.style.cssText='position:sticky;top:0;z-index:2;background:#123e41;color:#fff;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;';
  const titleWrap=pcToolEl('div');
  const titleB=pcToolEl('b','','离线预测');titleB.style.fontSize='15px';
- const titleS=pcToolEl('small','','v2.26.72');titleS.style.cssText='margin-left:6px;color:#bdddd6;font-size:11px;font-weight:500;';
+ const titleS=pcToolEl('small','','v2.26.73');titleS.style.cssText='margin-left:6px;color:#bdddd6;font-size:11px;font-weight:500;';
  titleWrap.append(titleB,titleS);
  const backAction=()=>{
   if(phase==='done'&&lastRes){
@@ -17688,7 +17740,7 @@ function pcMountStandaloneOfflinePage(){
   const task=pcRunOfflineSim(raw,{durationMs:selDur,stopMode:selStop,chunkMs:15},m=>{
    if(activeJob!==job)return;
    lastProgAt=Date.now();
-   progText.textContent='计算中 · '+Math.round((m.progress||0)*100)+'% · '+pcToolFmtNum(m.steps||0)+' 步 · '+pcToolFmtNum(m.battles||0)+' 场战斗 · 已捕获 '+(m.captures||0)+' 只 · '+((m.wallMs||0)/1000).toFixed(1)+' 秒';
+   progText.textContent='计算中 · '+Math.round((m.progress||0)*100)+'% · '+pcToolFmtNum(m.steps||0)+' 步 · '+pcToolFmtNum(m.battles||0)+' 场战斗 · 已捕获 '+(m.captures||0)+' 只'+(m.tower?' · '+(m.tower.kind==='candy'?'工厂':'塔')+'第 '+(m.tower.floor||0)+' 层'+(m.tower.ended?'（已结束）':''):'')+' · '+((m.wallMs||0)/1000).toFixed(1)+' 秒';
    progList.replaceChildren();
    for(const e of (m.events||[]).slice(-6)){
     pcToolRow(progList,pcOfflineEventLabel(e),'离线 '+pcOfflineDur(e.at)+'（'+pcOfflineClock(tick+e.at)+'）');
@@ -17839,7 +17891,7 @@ pcToolRenderers.offline=function(body){
  const out=pcToolEl('div');body.append(out);
  function renderProgress(m){
   if(!m){progText.textContent='正在读取同源原版游戏引擎并启动隔离线程…';progList.replaceChildren();return}
-  progText.textContent='计算中 · '+Math.round((m.progress||0)*100)+'% · '+pcToolFmtNum(m.steps||0)+' 步 · '+pcToolFmtNum(m.battles||0)+' 场战斗 · 已捕获 '+(m.captures||0)+' 只 · '+((m.wallMs||0)/1000).toFixed(1)+' 秒';
+  progText.textContent='计算中 · '+Math.round((m.progress||0)*100)+'% · '+pcToolFmtNum(m.steps||0)+' 步 · '+pcToolFmtNum(m.battles||0)+' 场战斗 · 已捕获 '+(m.captures||0)+' 只'+(m.tower?' · '+(m.tower.kind==='candy'?'工厂':'塔')+'第 '+(m.tower.floor||0)+' 层'+(m.tower.ended?'（已结束）':''):'')+' · '+((m.wallMs||0)/1000).toFixed(1)+' 秒';
   progList.replaceChildren();
   for(const e of (m.events||[]).slice(-6)){
    pcToolRow(progList,pcOfflineEventLabel(e),'离线 '+pcOfflineDur(e.at)+'（'+pcOfflineClock((pcOfflineJob?.anchorTick||anchorTick)+e.at)+'）');
