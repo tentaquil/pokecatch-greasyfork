@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.26.86
+// @version      2.26.87
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/六洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -4622,15 +4622,15 @@ function* elitePreparation(s,opt,goal=.90,scope='shiny',tasteMode='actual',quali
  let mixed=yield* batch([...mix.values()],coarse,164717,'逐一测试混合阶数',38,56);
  // Below R4, beam search near promising low-cost solutions. No monotonic win-rate assumption.
  for(let pass=0;pass<(deep?3:fast?1:2);pass++){
-  const next=new Map(), front=[...bestFeasible(mixed,Math.max(0,goal-.15)).slice(0,8),...mixed.slice(0,5)];
+  const next=new Map(), front=[...bestFeasible(mixed,Math.max(goal*.5,goal-.15)).slice(0,8),...mixed.slice(0,5)];
   for(const row of front)for(let i=0;i<6;i++)if(row.t[i].rank>floor(src.get(row.t[i].uid))){const t=row.t.slice();t[i]=unitAt(src.get(t[i].uid),t[i].rank-1);const k=key(t);if(!mix.has(k)){mix.set(k,t);next.set(k,t)}}
   if(!next.size)break;
   mixed=[...mixed,...(yield* batch([...next.values()],coarse,164717,'进一步降低培养成本',56+pass*4,60+pass*4))].sort(cmp);
  }
  const choose=new Map();const keep=r=>{if(r)choose.set(r.k,r.t)};
- for(const r of [...mixed.slice(0,6),...bestFeasible(mixed,Math.max(0,goal-.15)).slice(0,12),...bestFeasible(mixed,goal).slice(0,10),...bestFeasible(mixed,Math.min(1,goal+.05)).slice(0,5)])keep(r);
+ for(const r of [...mixed.slice(0,6),...bestFeasible(mixed,Math.max(goal*.5,goal-.15)).slice(0,12),...bestFeasible(mixed,goal).slice(0,10),...bestFeasible(mixed,Math.min(1,goal+.05)).slice(0,5)])keep(r);
  const refined=yield* batch([...choose.values()],mid,421897,'复筛低成本方案',68,79);
- const verify=new Map();for(const r of [...refined.slice(0,3),...bestFeasible(refined,goal).slice(0,5),...bestFeasible(refined,Math.max(0,goal-.10)).slice(0,3),...finalists.slice(0,2)])verify.set(r.k,r.t);
+ const verify=new Map();for(const r of [...refined.slice(0,3),...bestFeasible(refined,goal).slice(0,5),...bestFeasible(refined,Math.max(goal*.5,goal-.10)).slice(0,3),...finalists.slice(0,2)])verify.set(r.k,r.t);
  const confirmed=yield* batch([...verify.values()],finalN,2914781,'独立复测 · '+finalN+' 场/队',79,96);
  const achievable=bestFeasible(confirmed,goal),best=confirmed[0],pick=achievable[0]||best;
  // Actual baseline uses the same six with their stored ranks, levels and tastes.
@@ -4639,7 +4639,7 @@ function* elitePreparation(s,opt,goal=.90,scope='shiny',tasteMode='actual',quali
  for(let i=0;i<baselineN;i+=20){currentWins+=actualEngine.test(actual,Math.min(20,baselineN-i),319717+Math.imul(i,982451653)).wins;yield {label:'核对原练度',percent:97}}
  const serialize=r=>{if(!r)return null;return {...r,t:r.t.map(v=>{const m=src.get(v.uid),choice=tasteMode==='attack'?tasteChoices.get(v.uid):null;return {uid:v.uid,id:v.id,name:v.name,shiny:v.shiny,rank:v.rank,from:m.rank||0,level:m.level,where:m.where||null,types:v.types,taste:choice?.stat,tasteFrom:choice?m.taste?.up?.[choice.stat]||0:null}})}};
  const cap=confirmed.filter(r=>r.t.every(v=>v.rank>=rankMax)).sort(cmp)[0];
- const alternative=confirmed.filter(r=>r.k!==pick.k&&r.rate>=Math.max(0,goal-.1)).sort((a,b)=>a.budget.missing-b.budget.missing||cheap(a,b))[0];
+ const alternative=confirmed.filter(r=>r.k!==pick.k&&r.rate>=Math.max(goal*.5,goal-.10)).sort((a,b)=>a.budget.missing-b.budget.missing||cheap(a,b))[0];
  return {pick:serialize(pick),best:serialize(best),cap:serialize(cap),alternative:serialize(alternative),met:pick.rate>=goal,goal,finalN,baselineN,currentRate:currentWins/baselineN,people:pool.length,teams:tested.size,runs,tasteMode,scope,zone:e.zone.name};
 }
 
@@ -5657,9 +5657,9 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 }
 </style>
 <div id="copyNotice" role="status" aria-live="polite" hidden></div>
-<button id="open" hidden title="PokeCatch 工具箱 v2.26.86 · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具箱"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
+<button id="open" hidden title="PokeCatch 工具箱 v2.26.87 · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具箱"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
 <main id="panel" hidden>
-<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>工具箱</b><span id="mobileVer">v2.26.86</span><small id="caption">v2.26.86</small></div><div class="tools"><button id="read" class="pc-hdr-icon" type="button" title="读取 / 刷新游戏存档" aria-label="读取或刷新游戏存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button id="copySave" class="pc-hdr-icon" type="button" title="复制完整存档 JSON" aria-label="复制完整存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><button id="clearHistory" class="pc-hdr-icon" type="button" hidden title="清空全部历史计算（不影响游戏存档）" aria-label="清空全部历史计算"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 11v6M14 11v6"/></svg></button><button id="mini" hidden title="精简悬浮监控（路闪 / 果子 / Mega 石）">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
+<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>工具箱</b><span id="mobileVer">v2.26.87</span><small id="caption">v2.26.87</small></div><div class="tools"><button id="read" class="pc-hdr-icon" type="button" title="读取 / 刷新游戏存档" aria-label="读取或刷新游戏存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button id="copySave" class="pc-hdr-icon" type="button" title="复制完整存档 JSON" aria-label="复制完整存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><button id="clearHistory" class="pc-hdr-icon" type="button" hidden title="清空全部历史计算（不影响游戏存档）" aria-label="清空全部历史计算"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 11v6M14 11v6"/></svg></button><button id="mini" hidden title="精简悬浮监控（路闪 / 果子 / Mega 石）">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
 <div id="slimBar" aria-live="polite"></div>
 <div id="slimHud" aria-live="polite"></div>
 <aside hidden><div id="source" role="status"></div><select id="history" hidden aria-label="最近计算记录"></select></aside>
@@ -6530,7 +6530,7 @@ function elitePrepButton(parent,opt,customLabel){
  btn.type='button';out.hidden=true;
  const select=(title,items,def)=>{const label=put(opts,'label',title),sel=put(label,'select');for(const [v,t] of items)sel.add(new Option(t,v));sel.value=def;return sel};
  const stage=opt.mode==='raid'?select('备战阶段',[['0','普通捕获'],['1','精英Ⅰ'],['2','精英Ⅱ'],['3','精英Ⅲ'],['4','精英Ⅳ'],['5','精英Ⅴ'],['6','闪光捕获']],String(opt.tier||5)):null;
- const goal=select('目标胜率',[['0.8','80%'],['0.9','90%'],['0.95','95%'],['0.99','99%']],'0.9');
+ const goal=select('目标胜率',[['0.1','10%'],['0.2','20%'],['0.3','30%'],['0.4','40%'],['0.5','50%'],['0.6','60%'],['0.7','70%'],['0.8','80%'],['0.9','90%'],['0.95','95%'],['0.99','99%']],'0.9');
  const scope=select('成员范围',[['shiny','闪光＋普通神兽'],['only','仅闪光'],['all','全部已拥有']],'shiny');
  const taste=select('口味',[['actual','沿用现有'],['attack','攻击口味25（假设）']],'actual');
  const quality=select('推演精度',[['fast','快速'],['standard','标准'],['deep','深入']],pcMobile?'fast':'standard');
@@ -8865,7 +8865,7 @@ function createPanelTools(){
  if(clearHistoryBtn)clearHistoryBtn.onclick=clearAllHistory;
  $('resetPos').hidden=!online;
  if(online){
-  $('caption').textContent='v2.26.86';
+  $('caption').textContent='v2.26.87';
   grip.title='拖动移动面板，双击标题栏复位';
   grip.ondblclick=ev=>{if(!ev.target.closest('button'))reset()};
   $('resetPos').onclick=reset;
@@ -18165,7 +18165,7 @@ function pcMountStandaloneOfflinePage(){
  hd.style.cssText='position:sticky;top:0;z-index:2;background:#123e41;color:#fff;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;';
  const titleWrap=pcToolEl('div');
  const titleB=pcToolEl('b','','离线预测');titleB.style.fontSize='15px';
- const titleS=pcToolEl('small','','v2.26.86');titleS.style.cssText='margin-left:6px;color:#bdddd6;font-size:11px;font-weight:500;';
+ const titleS=pcToolEl('small','','v2.26.87');titleS.style.cssText='margin-left:6px;color:#bdddd6;font-size:11px;font-weight:500;';
  titleWrap.append(titleB,titleS);
  const backAction=()=>{
   if(phase==='done'&&lastRes){
