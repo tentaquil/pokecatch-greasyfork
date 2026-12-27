@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.26.80
+// @version      2.26.81
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/六洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -646,7 +646,7 @@ function engine(s,opt){
   const sp=species[m.id],form=forms[m.id],level=m.level;
   const effective=!foe&&rank&&m.rank>rank?rank+(m.rank-rank)*er.over:m.rank||0;
   const shinyMax=Math.round((cfg.SHINY_DEX?.MAX||.2)*100);
-  const shinyAdd=!m.shiny?0:foe?(cfg.SHINY_STAT_BONUS||.1):m.lent?(m.sb!=null&&m.sb>=0?Math.min(shinyMax,m.sb)/100:(cfg.SHINY_STAT_BONUS||.1)):shinyBonusOf(data,s,m);
+  const shinyAdd=!m.shiny?0:foe?(cfg.SHINY_STAT_BONUS||.1):m.lent&&!opt.underSandbox?(m.sb!=null&&m.sb>=0?Math.min(shinyMax,m.sb)/100:(cfg.SHINY_STAT_BONUS||.1)):shinyBonusOf(data,s,m);
   const multiplier=(m.statMult||1)*1.15**effective*(1+shinyAdd);
   const stats={};
   for(const [k,x]of Object.entries(sp.stats))stats[k]=Math.floor((Math.floor(2*x*level/100)+(k==='hp'?level+10:5))*multiplier*gameTasteMult(cfg,m.taste,k));
@@ -1717,9 +1717,9 @@ function exactWorker(){
   G.DAYTIME?.force?.(req.night?'night':'day');
   const extraLoot={},valuable=[];
   let sum=0,seconds=0,draws=0,toGoal=0,loot=Array(8).fill(0);const floors=[],stops=new Map();const goal=req.goal||150;
-  let runs=Math.max(1,Math.min(1000,req.N||20));const from=req.from||1;
+  let runs=req.fixedRunN?1:Math.max(1,Math.min(1000,req.N||20));const from=req.from||1;
   for(let i=0;i<runs;i++){
-    const simSeed=req.seedPrefix?(req.seedPrefix+'.'+i):String((req.seed??61931735)+i);
+    const simSeed=req.fixedRunN?Number(req.seed):(req.seedPrefix?(req.seedPrefix+'.'+i):String((req.seed??61931735)+i));
     const r=await U.simulate(JSON.parse(JSON.stringify(team)),theme,from,simSeed);
     if(!Number.isFinite(r?.floors)||!Array.isArray(r.loot))throw Error('原始引擎结算结构变化');
     const q=U.lootSum({res:r},r.floors,r.loot);
@@ -1738,7 +1738,7 @@ function exactWorker(){
      if(game.S.under?.plates?.[p.type]||game.owns?.(G.FORMS?.plateForm?.(p.type)))loot[3+p.t]++;
      else add('plate:'+p.type,1)
     }
-    if(req.batch&&runs===1)r.loot.slice(0,f).forEach((items,index)=>{for(const v of items)if(v.k==='geode'&&v.t>=3)valuable.push([v.t,index+1])});
+    if(runs===1)r.loot.slice(0,f).forEach((items,index)=>{for(const v of items)if(v.k==='geode'&&v.t>=3)valuable.push([v.t,index+1])});
     if(!req.batch&&(i%5===4||i===runs-1))host.postMessage({type:'progress',token:req.token,done:i+1,total:runs});
   }
   if(fb>0){
@@ -2899,7 +2899,7 @@ function* pcExactMeasure(team,N,seed,from,opt,key){
  let done=false,result,error;pcExactPending=true;
  const lentMons=team.filter(m=>m?.lent).map(m=>({uid:String(m.uid),id:m.id,level:m.level,rank:m.rank||0,shiny:!!m.shiny,...(m.shiny&&m.sb!=null&&m.sb>=0?{sb:Math.min(20,Math.floor(+m.sb))}:{}),taste:m.taste,lent:m.lent,fb:m.fb||0}));
  const fb=Math.max(0,...team.map(m=>+m?.fb||0));
- pcExactPost(pcExactSession,{type:'run',uids:team.map(m=>m.uid),levels:team.map(m=>m.level),ranks:team.map(m=>m.rank),lentMons,fb,key,N,seed,from,goal:opt.goal,unban:opt.unban,night:opt.night})
+ pcExactPost(pcExactSession,{type:'run',uids:team.map(m=>m.uid),levels:team.map(m=>m.level),ranks:team.map(m=>m.rank),lentMons,fb,key,N:opt.fixedSeed?1:N,seed,fixedRunN:!!opt.fixedSeed,from,goal:opt.goal,unban:opt.unban,night:opt.night})
  .then(v=>{result=v;done=true;pcExactPending=false},e=>{error=e;done=true;pcExactPending=false});
  const start=performance.now();
  while(!done){if(performance.now()-start>600000){pcExactClose();throw Error('地下通道原版引擎复测超时，请降低样本数量。')}yield Math.min(N-1,+(pcExactSession?.progress?.match(/(\d+)\//)?.[1]||0))}
@@ -3031,7 +3031,7 @@ function caveCompare(a,b,opt={}){
 }
 function caveModel(s,opt,key,box){
  const cfg=data.caves[key],wild=cfg.wild[s.candy.region],guards=cfg.guard;
- const {unit,member,duel,efficiency,reseed,clearVersus}=engine({...s,autoSwitch:false},{mode:'tower',night:opt.night,unban:opt.unban});
+ const {unit,member,duel,efficiency,reseed,clearVersus}=engine({...s,autoSwitch:false},{mode:'tower',night:opt.night,unban:opt.unban,underSandbox:true});
  const all=box.map(m=>unit(m)),source=new Map(box.map(m=>[m.uid,m]));
  const foes=new Map(),walls={1:45,25:40,50:35,75:30,100:25,150:10};
  const noRoll=()=>1;
@@ -3067,9 +3067,74 @@ function caveModel(s,opt,key,box){
   }
   return {last,seconds,atGoal,guard:false}
  }
+ function caveFoeExact(f,guard,rng){
+  const level=Math.min(100,Math.round(30+(f-1)*.7));
+  const statMult=(1+Math.max(0,f-350)*.01)*(guard?2:1);
+  let rank=0;
+  if(f>=100){
+   const ga=(f-100)/50;
+   if(ga>=5)rank=5;
+   else{const low=Math.floor(ga),high=low+1,p=ga%1;rank=guard?high:(p>=1||low===high||rng()<p?high:low)}
+  }
+  return {level,rank,statMult}
+ }
+ function foeExact(id,f,rank,statMult){
+  const k=[id,f,rank,statMult].join('/e/');
+  if(!foes.has(k)){if(foes.size>=420)releaseCaveCache();foes.set(k,unit({id,level:Math.min(100,Math.round(30+(f-1)*.7)),rank,statMult},true))}
+  return foes.get(k)
+ }
+ function runExact(team,runN,from=start){
+  const raw=(typeof pcToolRaw==='object'&&pcToolRaw)?pcToolRaw:s;
+  const planRng=pcAwayDice(raw,'under|'+runN+'|plan');
+  const fightRng=pcAwayDice(raw,'under|'+runN+'|fight');
+  let party=team.map(v=>member(v)),seconds=0,atGoal=null,last=from-1;
+  const fightOne=(id,f,rank,statMult)=>{
+   const enemy=foeExact(id,f,rank,statMult);
+   for(let p=party.length-1;p>0;p--){const j=Math.floor(fightRng()*(p+1));[party[p],party[j]]=[party[j],party[p]]}
+   reseed(Math.floor(fightRng()*4294967296)|0);
+   const result=duel(party,{type:'trainer',group:[enemy],minLevel:1,power:data.battleRules.trainer,scale:1});
+   seconds+=result.steps*2.8;
+   return result.win
+  };
+  for(let f=1;f<=1000;f++){
+   if(f<from)continue;
+   const mainId=wild[Math.floor(planRng()*wild.length)],mainQ=caveFoeExact(f,false,planRng);
+   const extras=[];
+   if(f>250){
+    const to=2*Math.min(1,(f-250)/150);
+    const bo=Math.floor(to)+(to%1&&planRng()<to%1?1:0);
+    for(let n=0;n<bo;n++)extras.push([wild[Math.floor(planRng()*wild.length)],caveFoeExact(f,false,planRng)]);
+   }
+   const camp=planRng()<.17;
+   let guardId=0,guardQ=null;
+   if(f%10===0){guardId=guards[Math.floor(planRng()*guards.length)];guardQ=caveFoeExact(f,true,planRng)}
+   const alive=party.filter(m=>m.hp>0).length;
+   if(!fightOne(mainId,f,mainQ.rank,mainQ.statMult))return {last,seconds,atGoal,guard:false};
+   for(const [eid,eq] of extras)if(!fightOne(eid,f,eq.rank,eq.statMult))return {last,seconds,atGoal,guard:false};
+   if(camp){party=team.map(v=>member(v));seconds+=2.8}
+   if(f%10===0){
+    party=team.map(v=>member(v));seconds+=2.8;
+    if(!fightOne(guardId,f,guardQ.rank,guardQ.statMult))return {last,seconds,atGoal,guard:true}
+   }
+   seconds+=walls[from]*[1.8,1.8,1.2,1][alive]+2.8*.83;
+   last=f;if(f===goal)atGoal=seconds
+  }
+  return {last,seconds,atGoal,guard:false}
+ }
  function* measure(team,N,seed,from=start,official=false){
-  if(official&&opt.simEngine==='exact')return yield* pcExactMeasure(team,N,seed,from,opt,key);
+  if(official&&opt.simEngine==='exact')return yield* pcExactMeasure(team,opt.fixedSeed?1:N,seed,from,opt,key);
   if(team.length!==3||!caveLegal(team))throw Error('地下通道每队须有三个不同个体，且最多一只 Mega。');
+  if(opt.fixedSeed){
+   const r=runExact(team,seed,from),raw=(typeof pcToolRaw==='object'&&pcToolRaw)?pcToolRaw:s;
+   const fb=Math.min(0.5,Math.max(0,...team.map(m=>+m?.fb||0)));
+   const ex=caveExactLoot(raw,s,r.last,key,from,seed);
+   const rewards=fb>0?ex.rewards.map((v,idx)=>idx<=2?v*(1+fb):v):ex.rewards.slice();
+   const extraLoot=fb>0?Object.fromEntries(Object.entries(ex.extraLoot).map(([k,v])=>[k,k==='fossil'||k.startsWith('plate:')?v:v*(1+fb)])):{...ex.extraLoot};
+   const wins=r.atGoal!=null?1:0;
+   const points=[...new Set([goal,100,125,150,175,200,250,300,350,400,500,750,1000])].sort((a,b)=>a-b).filter(f=>f>=from&&(f<=r.last+25||f===goal)).map(f=>[f,r.last>=f?1:0]);
+   return {team,N:1,wins,rate:wins,mean:r.last,sampleFloors:[r.last],from,cleared:r.last-from+1,draws:caveDailyLootDraws(r.last,from),rewards,fb,extraLoot,valuable:ex.valuable,median:r.last,lo:r.last,hi:r.last,seconds:r.seconds,toGoal:r.atGoal,
+    hard:r.last<1000?[[(r.last+1)+' 层'+(r.guard?'守卫':'野怪'),1]]:[],points}
+  }
   const floors=[],stops=new Map();let sum=0,wins=0,time=0,toGoal=0;
   for(let j=0;j<N;j++){
    const r=run(team,Math.imul(j+1,0x9e3779b1)^seed,from);
@@ -3133,7 +3198,8 @@ function caveModel(s,opt,key,box){
   if(opt.direct){
    const t=opt.custom.map(uid=>all.find(m=>m.uid===uid));
    if(t.length!==3||!caveLegal(t))throw Error('地下通道：请先选择三个不同的可用个体');
-   const result=yield* progress.wrap(measure(t,opt.samples,61931735,start,true),0,99,'自选阵容独立复测',opt.samples);
+   const runN=opt.fixedSeed?s.under.runN:61931735,nRuns=opt.fixedSeed?1:opt.samples;
+   const result=yield* progress.wrap(measure(t,nRuns,runN,start,true),0,99,'自选阵容独立复测',nRuns);
    return {key,...result,sampleFloors:undefined,team:t.map(v=>caveMember(v,source.get(v.uid))),upgrades:[],count:1,chosen:t.map(v=>v.uid)};
   }
   const {teams,scored}=yield* progress.wrap(candidates(),0,7,'分析属性与守卫');
@@ -3164,14 +3230,15 @@ function caveModel(s,opt,key,box){
    for(const [name,ids] of Object.entries(s.eventTeams||{}))if(name.startsWith('under:')&&Array.isArray(ids))add(ids.map(uid=>all.find(v=>v.uid===String(uid))));
    if(opt.custom?.length)add(opt.custom.map(uid=>all.find(v=>v.uid===uid)));
   }
-  const pilotN=opt.simEngine==='exact'?Math.min(24,Math.max(12,Math.ceil(opt.samples/4))):opt.samples;
-  const finalists=yield* batch([...finalTeams.values()],pilotN,seed,56,17,opt.simEngine==='exact'?'原版引擎候选复测':'复测',true);
-  const best=yield* progress.wrap(measure(finalists[0].team,opt.samples,61931735,start,true),73,4,'独立验证',opt.samples),upgrades=[];
+  const finalSeed=opt.fixedSeed?s.under.runN:61931735,finalN=opt.fixedSeed?1:opt.samples;
+  const pilotN=opt.fixedSeed?1:(opt.simEngine==='exact'?Math.min(24,Math.max(12,Math.ceil(opt.samples/4))):opt.samples);
+  const finalists=yield* batch([...finalTeams.values()],pilotN,opt.fixedSeed?finalSeed:seed,56,17,opt.simEngine==='exact'?'原版引擎候选复测':'复测',true);
+  const best=yield* progress.wrap(measure(finalists[0].team,finalN,finalSeed,start,true),73,4,'独立验证',finalN),upgrades=[];
   let custom;
   if(opt.custom?.length){
    const t=opt.custom.map(uid=>all.find(m=>m.uid===uid));
    if(t.length!==3||!caveLegal(t))throw Error('地下通道请选择三个不同的可用个体，且最多一只 Mega。');
-   custom=yield* progress.wrap(measure(t,opt.samples,61931735,start,true),77,3,'自选队对照',opt.samples)
+   custom=yield* progress.wrap(measure(t,finalN,finalSeed,start,true),77,3,'自选队对照',finalN)
   }
   // Evaluate only a single change at a time. Original Box and inventory remain untouched.
   if(opt.growth){
@@ -3192,7 +3259,7 @@ function caveModel(s,opt,key,box){
     const a=variants.find(x=>x.team===row.team);
     if(!selected.some(x=>x.v===a.v))selected.push(a)
    }
-   const n=opt.samples,testSeed=61931735;
+   const n=finalN,testSeed=finalSeed;
    const verify=yield* batch(selected.map(x=>x.team),n,testSeed,84,16,'对照升阶前后',true);
    const ref=best;
    for(const a of selected){
@@ -3236,6 +3303,110 @@ function caveDailySlots(s,opt){
 // Expected expedition rewards from the latest public client loot weights.
 // This is an expectation over random rolls and simulated cleared floors, never a seed prediction.
 const caveLootWeights={"BANDS":[1,25,50,75,100,150,200],"MONEY":[150,300,450,600,800,1000,1000],"FIGHT":[100,150,200,250,300,350,350],"SHARDS":[1,1,1,1,2,2,2],"GUARD_SHARDS":[1,1,1,1,2,3,3],"GUARD_MULT":3,"WALL_ROLLS":2,"GUARD_ROLLS":2,"ITEMS":[{"id":"money","kind":"money","tier":null,"guard":false,"w":[800,765,730,709.5,653,617,617]},{"id":"shards","kind":"shards","tier":null,"guard":false,"w":[20,20,20,20,20,20,20]},{"id":"rare-candy","kind":"item","tier":null,"guard":true,"w":[2,2,6,6,12,12,12]},{"id":"exp-candy-s","kind":"item","tier":null,"guard":true,"w":[30,15,5,0,0,0,0]},{"id":"exp-candy-m","kind":"item","tier":null,"guard":true,"w":[0,15,15,10,5,0,0]},{"id":"exp-candy-xl","kind":"item","tier":null,"guard":true,"w":[0,0,10,15,15,15,15]},{"id":"exp-candy-big","kind":"item","tier":null,"guard":true,"w":[0,0,0,0,10,15,15]},{"id":"stone","kind":"item","tier":null,"guard":true,"w":[3,3,1.5,1.5,0.5,0.5,0.5]},{"id":"stone2","kind":"item","tier":null,"guard":true,"w":[0,2,2,2,0.7,0.7,0.7]},{"id":"evo-item","kind":"item","tier":null,"guard":true,"w":[0,0,0.25,0.75,1,1,1]},{"id":"evo-item-sinnoh","kind":"item","tier":null,"guard":true,"w":[0,0.3,1.4,2.6,3,3,3]},{"id":"berry","kind":"item","tier":null,"guard":true,"w":[8,8,8,4,4,2,2]},{"id":"berry2","kind":"item","tier":null,"guard":true,"w":[0,5,10,10,20,20,20]},{"id":"starf-berry","kind":"item","tier":null,"guard":true,"w":[0,0,0,0.75,3,4.5,4.5]},{"id":"geode0","kind":"geode","tier":0,"guard":true,"w":[3.2,2.8,2,2,1,1,1]},{"id":"geode1","kind":"geode","tier":1,"guard":true,"w":[0.6,2,2.8,3.2,2.8,2.8,2.8]},{"id":"geode2","kind":"geode","tier":2,"guard":true,"w":[0,0,1,1.6,2.8,3.4,3.4]},{"id":"geode3","kind":"geode","tier":3,"guard":true,"w":[0,0,0,0,0.9,2.4,2.4]},{"id":"geode4","kind":"geode","tier":4,"guard":true,"w":[0,0,0,0,0,0.1,0.3]},{"id":"fossil","kind":"fossil","tier":null,"guard":true,"w":[0,0,0,2,3,4,4]},{"id":"plate","kind":"plate","tier":null,"guard":true,"w":[0,0.15,0.6,0.6,1.2,1.2,1.2]}]};
+function pcAwayDice(raw,key){
+ const fr=globalThis.PokeCatchUnderground?.fixedRoll;
+ const st=[0,1,2,3].map(i=>Math.floor((fr?fr(raw,'away',key,i):0)*4294967296)|0);
+ return ()=>{
+  const t=((st[0]+st[1])|0)+st[3]|0;
+  st[3]=(st[3]+1)|0;
+  st[0]=st[1]^st[1]>>>9;
+  st[1]=(st[2]+(st[2]<<3))|0;
+  st[2]=(((st[2]<<21)|(st[2]>>>11))+t)|0;
+  return (t>>>0)/4294967296;
+ };
+}
+const caveExactItemOf={
+ stone:['fire-stone','water-stone','thunder-stone','leaf-stone','moon-stone'],
+ stone2:['sun-stone','shiny-stone','dusk-stone','dawn-stone','ice-stone'],
+ 'evo-item':['kings-rock','metal-coat','dragon-scale','prism-scale','deep-sea-tooth','deep-sea-scale'],
+ 'evo-item-sinnoh':['oval-stone','protector','electirizer','magmarizer','reaper-cloth','razor-claw','razor-fang'],
+ berry:['cheri-berry','pinap-berry','lansat-berry'],
+ berry2:['golden-razz-berry','nanab-berry','enigma-berry','bluk-berry']
+};
+const caveExactFossils=[['kanto',[[138,30],[140,30],[142,30]]],['hoenn',[[345,38],[347,38]]],['sinnoh',[[408,15],[410,15]]],['unova',[[564,25],[566,25]]],['kalos',[[696,26],[698,26]]]];
+const caveExactFossilAfter=new Set(['unova','kalos']);
+const caveExactPlates=['fire','water','grass','electric','ice','fighting','poison','ground','flying','psychic','bug','rock','ghost','dragon','dark','steel','fairy'];
+function caveExactItemPool(raw,s){
+ const unl=raw?.adv?.unlocked??s?.unlocked??-1;
+ const regOk=reg=>{const m=data.maps.find(x=>x.reg===reg),c0=m?.chapters?.[0]?.i??-1;return c0>=0&&unl>=c0};
+ const dex=raw?.dex||s?.dex||{};
+ const fossils=[];
+ for(const [reg,arr] of caveExactFossils){
+  if(!regOk(reg))continue;
+  for(const [id,lv] of arr)if(!caveExactFossilAfter.has(reg)||dex[id]||dex[id+1])fossils.push([id,lv,reg]);
+ }
+ return caveLootWeights.ITEMS.map(x=>({...x,of:x.kind==='item'?(caveExactItemOf[x.id]||[x.id]):x.kind==='fossil'?fossils:null})).filter(x=>(!x.of||x.of.length)&&(x.kind!=='plate'||s.under.lootPlate));
+}
+function caveExactRemainPlates(raw,s){
+ const owned=new Set();
+ for(const [k,v] of Object.entries(raw?.under?.plates||{}))if(v)owned.add(k);
+ for(const sl of (raw?.under?.slots||[]))for(const row of (sl?.res?.loot||[]))for(const it of (row||[]))if(it?.k==='plate'&&it.type)owned.add(it.type);
+ const chk=m=>{const id=Array.isArray(m)?m[1]:m?.id;if(id>=49301&&id<=49399){const t=towerTypes[data.species[id]?.t?.[0]];if(t)owned.add(t)}};
+ for(const m of (raw?.mons||raw?.mz?.m||s?.mons||[]))chk(m);
+ for(const x of (raw?.pension?.mons||[]))chk(x?.mon);
+ for(const sl of (raw?.under?.slots||[]))for(const m of (sl?.mons||[]))chk(m);
+ return caveExactPlates.filter(k=>!owned.has(k));
+}
+const caveExactLootMemo=new WeakMap();
+function caveExactLoot(raw,s,maxFloor,themeKey,from,runN){
+ const fr=globalThis.PokeCatchUnderground?.fixedRoll;
+ const mf=Math.max(0,Math.floor(+maxFloor||0));
+ if(!fr||mf<from)return {rewards:Array(8).fill(0),extraLoot:{},valuable:[]};
+ const basePlates=caveExactRemainPlates(raw,s);
+ const cacheKey=runN+'|'+from+'|'+themeKey+'|'+basePlates.join(',');
+ let byRaw=caveExactLootMemo.get(raw);if(!byRaw){byRaw=new Map();caveExactLootMemo.set(raw,byRaw)}
+ let st=byRaw.get(cacheKey);
+ if(!st){
+  st={f:0,band:0,items:caveExactItemPool(raw,s),rem:basePlates.slice(),themeTypes:data.caves[themeKey]?.types||[],rn:1.2*({50:1.05,75:1.1,100:1.15,150:1.3}[from]||1),hist:[]};
+  byRaw.set(cacheKey,st);
+ }
+ const R=caveLootWeights,rn=st.rn;
+ const pickW=(arr,fn,ya)=>{let g=ya()*arr.reduce((a,x)=>a+fn(x),0);for(const x of arr)if((g-=fn(x))<0)return x;return arr[arr.length-1]};
+ while(st.f<mf){
+  const f=++st.f;
+  if(f<from)continue;
+  while(st.band+1<R.BANDS.length&&f>=R.BANDS[st.band+1])st.band++;
+  const band=st.band;
+  let ks=0;const ya=()=>fr(raw,'under',runN+':'+f,ks++);
+  const T=v=>{const g=v*rn;return Math.floor(g)+(ya()<g%1?1:0)};
+  const rewards=Array(8).fill(0),extra=[],val=[];
+  rewards[0]+=T(R.FIGHT[band]);
+  const rollGroup=(guard,count)=>{
+   const ts=st.items.filter(x=>x.w[band]>0&&(!guard||x.guard));
+   const mult=guard?R.GUARD_MULT:1;
+   for(let c=0;c<count;c++)for(let w=0;w<(ya()<rn-1?2:1);w++){
+    if(!ts.length)continue;
+    const ps=pickW(ts,x=>x.w[band],ya);
+    if(ps.kind==='money')rewards[0]+=R.MONEY[band]*mult;
+    else if(ps.kind==='shards')rewards[1]+=R.SHARDS[band]*mult;
+    else if(ps.kind==='item'){
+     const id=ps.of[Math.floor(ya()*ps.of.length)];
+     if(id==='rare-candy')rewards[2]++;else extra.push(id);
+    }else if(ps.kind==='geode'){
+     rewards[3+ps.tier]++;if(ps.tier>=3)val.push([ps.tier,f]);
+    }else if(ps.kind==='fossil'){
+     ya();extra.push('fossil');
+    }else if(ps.kind==='plate'&&st.rem.length){
+     const pl=pickW(st.rem,p=>st.themeTypes.includes(p)?4:1,ya);
+     st.rem.splice(st.rem.indexOf(pl),1);
+     pickW(ts.filter(x=>x.kind==='geode'),x=>x.w[band],ya);
+     extra.push('plate:'+pl);
+    }
+   }
+  };
+  rollGroup(false,R.WALL_ROLLS);
+  if(f%10===0){rewards[1]+=T(R.GUARD_SHARDS[band]);rollGroup(true,R.GUARD_ROLLS)}
+  st.hist.push([f,rewards,extra,val]);
+ }
+ const rewards=Array(8).fill(0),extraLoot={},valuable=[];
+ for(const [f,rw,ex,vl] of st.hist){
+  if(f>mf)break;
+  for(let j=0;j<8;j++)rewards[j]+=rw[j];
+  for(const k of ex)extraLoot[k]=(extraLoot[k]||0)+1;
+  for(const v of vl)valuable.push(v);
+ }
+ return {rewards,extraLoot,valuable};
+}
 const caveLootMemo=new WeakMap();
 function caveLootPrefix(s,from){
  let m=caveLootMemo.get(s);if(!m){m=new Map();caveLootMemo.set(s,m)}if(m.has(from))return m.get(from);
@@ -3326,7 +3497,7 @@ function pcMineOrder(a,b){
  return 0
 }
 function pcMineScore(o,opt){
- const v=o.rewards,loot=[o.coverage,v[7],v[6],v[5],v[4],v[3],v[2],o.extraLoot.fossil||0,v[1],v[0]];
+ const v=o.rewards,loot=[v[7],o.coverage,v[6],v[5],v[4],v[3],v[2],o.extraLoot.fossil||0,v[1],v[0]];
  return opt.objective==='loot'?[...loot,o.cleared,-o.seconds]:opt.objective==='mean'?[o.mean,o.rate,...loot,-o.seconds]:[o.rate,o.mean,...loot,-o.seconds]
 }
 function pcMineBays(u,opt,begin){
@@ -3388,9 +3559,9 @@ function* pcMineBeam(rounds,bays,clock,opt,pinned,pLo=90,pSpan=9){
 function* pcMineSchedule({s,opt,pool,slots,plans,models,keys,requested,choices}){
  const u=s.under,all=caveActiveKeys(opt),n=slots.length;
  const starts=opt.autoStart?caveStarts.filter(f=>f<=opt.start):[opt.start];
- const exact=opt.simEngine==='exact',base=u.runN;
- const schedN=Math.max(2,Math.min(20,+opt.schedSamples||3));
- const screenN=exact?2:schedN;
+ const exact=opt.simEngine==='exact',base=u.runN,fixedSeed=!!opt.fixedSeed;
+ const schedN=fixedSeed?1:Math.max(2,Math.min(20,+opt.schedSamples||3));
+ const screenN=fixedSeed?1:(exact?2:schedN);
  const activeTask=typeof task!=='undefined'?task:0;
  const seedPrefix='cc.'+opt.day;
  const teamMask=t=>t.reduce((v,x)=>v|(1n<<BigInt(x)),0n);
@@ -3403,17 +3574,18 @@ function* pcMineSchedule({s,opt,pool,slots,plans,models,keys,requested,choices})
   add(first[(i+1)%n]);add(first[(i+n-1)%n]);
   const list=[...teams.values()];rounds.push(list);
   // Any visible bay can go first. Deduplicate simulations across rounds using multi-seed expectation.
+  const runN=base+i;
   for(const c of list){
    const teamKey=c.t.slice().sort((a,b)=>a-b).join(':');
    for(const key of keys)for(const from of starts){
-    const simKey=teamKey+'|'+key+'|'+from;
+    const simKey=(fixedSeed?runN+'|':'')+teamKey+'|'+key+'|'+from;
     let entry=simCache.get(simKey);
     if(!entry){
      const team=c.t.map(j=>pool[j]);
      const lentMons=team.filter(m=>m?.lent).map(m=>({uid:String(m.uid),id:m.id,level:m.level,rank:m.rank||0,shiny:!!m.shiny,...(m.shiny&&m.sb!=null&&m.sb>=0?{sb:Math.min(20,Math.floor(+m.sb))}:{}),taste:m.taste,lent:m.lent,fb:m.fb||0}));
      const fb=Math.max(0,...team.map(m=>+m?.fb||0));
-     const seed=pcHistoryHash([opt.day,key,from,teamKey])>>>0;
-     entry={t:c.t,teamKey,key,from,fb,consumers:[],job:{key,from,seed,seedPrefix,N:schedN,uids:team.map(m=>m.uid),levels:team.map(m=>m.level),ranks:team.map(m=>m.rank),lentMons,fb,night:opt.night,unban:opt.unban,goal:opt.goal}};
+     const seed=fixedSeed?runN:(pcHistoryHash([opt.day,key,from,teamKey])>>>0);
+     entry={t:c.t,teamKey,runN,key,from,fb,consumers:[],job:{key,from,seed,seedPrefix:fixedSeed?'':seedPrefix,fixedRunN:fixedSeed,N:schedN,uids:team.map(m=>m.uid),levels:team.map(m=>m.level),ranks:team.map(m=>m.rank),lentMons,fb,night:opt.night,unban:opt.unban,goal:opt.goal}};
      simCache.set(simKey,entry);tasks.push(entry);
     }
     entry.consumers.push(c);
@@ -3422,6 +3594,7 @@ function* pcMineSchedule({s,opt,pool,slots,plans,models,keys,requested,choices})
  }
  const values=new Map();
  function formatRawResult(entry,result){
+  if(fixedSeed)return {...result,key:entry.key,from:entry.from,team:undefined};
   const rawRew=Array.isArray(result.sampleFloors)&&result.sampleFloors.length?caveDailyRewards(s,result.sampleFloors,entry.from):result.rewards;
   const fb=Math.min(0.5,Math.max(0,+entry.fb||0));
   const rewards=fb>0?rawRew.map((v,idx)=>idx<=2?v*(1+fb):v):rawRew;
@@ -3437,11 +3610,12 @@ function* pcMineSchedule({s,opt,pool,slots,plans,models,keys,requested,choices})
  }
  // Stage 1: Fast local screening for ALL candidate tasks (avoid cache thrashing per task).
  const s1Lo=exact?48:50,s1Span=exact?16:39;
+ const s1Lbl=fixedSeed?('固定种子推演 #'+base+' 起 · '):('排班初筛（本地 '+screenN+' 种子）· ');
  for(const [j,a] of tasks.entries()){
   const model=models[a.key],g=model.measure(a.t.map(x=>model.all[x]),screenN,a.job.seed,a.from);
-  let v;while(!(v=g.next()).done)yield {label:'排班初筛（本地 '+screenN+' 种子）· '+(j+1)+' / '+tasks.length,percent:s1Lo+Math.floor(j*s1Span/tasks.length)};
+  let v;while(!(v=g.next()).done)yield {label:s1Lbl+(j+1)+' / '+tasks.length,percent:s1Lo+Math.floor(j*s1Span/tasks.length)};
   accept(a,v.value);
-  if(j%2===0)yield {label:'排班初筛（本地 '+screenN+' 种子）· '+(j+1)+' / '+tasks.length,percent:s1Lo+Math.floor(j*s1Span/tasks.length)}
+  if(j%2===0)yield {label:s1Lbl+(j+1)+' / '+tasks.length,percent:s1Lo+Math.floor(j*s1Span/tasks.length)}
  }
  for(const k of Object.keys(models))models[k].releaseCaveCache?.();
  for(const [c,byFrom] of values)for(const [from,rows] of byFrom){
@@ -3460,32 +3634,33 @@ function* pcMineSchedule({s,opt,pool,slots,plans,models,keys,requested,choices})
  let verifyTasks=[],verifyResults=new Map();
  if(exact){
   const vMap=new Map();
-  const queueVerify=(teamKey,tk,from)=>{
-   const simKey=teamKey+'|'+tk+'|'+from;
+  const queueVerify=(runN,teamKey,tk,from)=>{
+   const simKey=(fixedSeed?runN+'|':'')+teamKey+'|'+tk+'|'+from;
    if(vMap.has(simKey))return;
    const entry=simCache.get(simKey);
    if(!entry)return;
    vMap.set(simKey,entry);verifyTasks.push(entry);
   };
-  for(const mv of winner.moves){
+  winner.moves.forEach((mv,idx)=>{
+   const runN=base+idx;
    const tk=mv.candidate.t.slice().sort((a,b)=>a-b).join(':');
    if(mv.key){
     const list=(mv.candidate.byTheme.get(mv.key)||[]).slice().sort((a,b)=>pcMineOrder(a.score,b.score));
     const picks=[mv.o.from];
     for(const item of list){if(picks.length>=2)break;if(!picks.includes(item.from))picks.push(item.from)}
-    for(const from of picks)queueVerify(tk,mv.key,from);
+    for(const from of picks)queueVerify(runN,tk,mv.key,from);
    }else{
-    for(const themeKey of all)queueVerify(tk,themeKey,mv.o.from);
+    for(const themeKey of all)queueVerify(runN,tk,themeKey,mv.o.from);
    }
-  }
+  });
   if(verifyTasks.length){
    let verifyPct=67;
    const out=yield* pcExactWait(()=>pcExactRunPool(pcToolRaw,opt,verifyTasks.map(x=>x.job),activeTask,(done,total,workers)=>{
     verifyPct=67+Math.floor(done*31/Math.max(1,total));
     if(pcExactSession)pcExactSession.progress=' · '+done+'/'+total+' 项（'+workers+' 线程）';
-   }),'原版引擎复测胜出方案（'+schedN+' 种子）',()=>verifyPct);
+   }),'原版引擎复测胜出方案（'+(fixedSeed?'固定种子':''+schedN+' 种子')+'）',()=>verifyPct);
    verifyTasks.forEach((entry,idx)=>{
-    verifyResults.set(entry.teamKey+'|'+entry.key+'|'+entry.from,formatRawResult(entry,out[idx]));
+    verifyResults.set((fixedSeed?entry.runN+'|':'')+entry.teamKey+'|'+entry.key+'|'+entry.from,formatRawResult(entry,out[idx]));
    });
   }
  }
@@ -3496,7 +3671,8 @@ function* pcMineSchedule({s,opt,pool,slots,plans,models,keys,requested,choices})
  const firstTrip=opt.today&&u.day===opt.day?u.sent+1:1;
  const activeBayThemes=new Set(bays.filter(b=>b.free>clock.begin&&b.key).map(b=>b.key));
  const lastBayTheme=new Map(bays.map(b=>[b.bay,b.key]));
- const movePackages=winner.moves.map(mv=>{
+ const movePackages=winner.moves.map((mv,idx)=>{
+  const runN=base+idx;
   const c=mv.candidate,key=mv.key,tKey=c.t.slice().sort((a,b)=>a-b).join(':');
   const baseList=c.byTheme.get(key||'*')||[];
   const optMap=new Map(baseList.map(x=>[x.from,{...x,verified:false}]));
@@ -3506,7 +3682,7 @@ function* pcMineSchedule({s,opt,pool,slots,plans,models,keys,requested,choices})
    if(key){
     const verifiedOpts=[];
     for(const from of optMap.keys()){
-     const res=verifyResults.get(tKey+'|'+key+'|'+from);
+     const res=verifyResults.get((fixedSeed?runN+'|':'')+tKey+'|'+key+'|'+from);
      if(res){const vo=toVerifiedOpt([res],from);optMap.set(from,vo);verifiedOpts.push(vo)}
     }
     if(verifiedOpts.length){
@@ -3519,7 +3695,7 @@ function* pcMineSchedule({s,opt,pool,slots,plans,models,keys,requested,choices})
     for(const themeKey of all){
      const tkList=c.byTheme.get(themeKey)||[];
      const tkMap=new Map(tkList.map(x=>[x.from,{...x,verified:false}]));
-     const res=verifyResults.get(tKey+'|'+themeKey+'|'+mv.o.from);
+     const res=verifyResults.get((fixedSeed?runN+'|':'')+tKey+'|'+themeKey+'|'+mv.o.from);
      if(res){tkMap.set(mv.o.from,toVerifiedOpt([res],mv.o.from));exactRows.push(res)}
      themeOptMaps.set(themeKey,tkMap);
     }
@@ -3572,7 +3748,7 @@ function* pcMineSchedule({s,opt,pool,slots,plans,models,keys,requested,choices})
   return {index:i+1,trip:firstTrip+i,runN:base+i,bay,key,waiting,at,end,team,chosen:team.map(m=>m.uid),recommended:picked.from,options,themeOptions,themeRanks,suggestedKey,possibleKeys,upgrades:[],count:rounds[i].length}
  });
  if(new Set(results.flatMap(x=>x.chosen)).size!==3*results.length)throw Error('地下通道排班出现重复成员，请重新计算。');
- return {daily:true,joint:true,schedule:true,twoStageExact:exact,verifyTests:verifyTasks.length,base,clock,bays,visited,results,starts,requested:requested.length,pool:choices.length,screened:pool.length,plans:plans.length,tests:tasks.length,schedN,excludeDeep:!!opt.excludeDeep,levelMode:opt.levelMode,objective:opt.objective};
+ return {daily:true,joint:true,schedule:true,fixedSeed,twoStageExact:exact,verifyTests:verifyTasks.length,base,clock,bays,visited,results,starts,requested:requested.length,pool:choices.length,screened:pool.length,plans:plans.length,tests:tasks.length,schedN,excludeDeep:!!opt.excludeDeep,levelMode:opt.levelMode,objective:opt.objective};
 }
 
 function* caveDailySearch(s,opt,choices){
@@ -3586,7 +3762,7 @@ function* caveDailySearch(s,opt,choices){
  const slots=requested.slice(0,count);
  // Build a diverse, deterministic shortlist, preserving distinct UIDs for separate runs.
  // Similar copies no longer crowd out rare types, shinies, or high-ranked candidates.
- const shinyMult=m=>!m.shiny?1:1+(m.lent?(m.sb!=null&&m.sb>=0?Math.min(20,m.sb)/100:(data.cfg?.SHINY_STAT_BONUS||.1)):shinyBonusOf(data,s,m));
+ const shinyMult=m=>!m.shiny?1:1+shinyBonusOf(data,s,m);
  const power=m=>{const a=data.species[m.id].stats;return (a.hp+a.atk+a.def+a.spa+a.spd+a.spe)*m.level/100*1.15**m.rank*shinyMult(m)};
  const sorted=choices.slice().sort((a,b)=>power(b)-power(a)||String(a.uid).localeCompare(String(b.uid)));
  const keep=new Map(),copies=new Map(),unique=[];
@@ -3771,7 +3947,7 @@ function* caveSearchOne(s,opt,choices){
   results.push(chosen)
  }
  if(!joint)results.sort((a,b)=>caveCompare(a,b,opt));
- return {results,joint}
+ return {results,joint,fixedSeed:!!opt.fixedSeed,runN:s.under.runN}
 }
 
 // Assign gems jointly. A single rank can be paid with a mix of both types.
@@ -4976,9 +5152,9 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 }
 </style>
 <div id="copyNotice" role="status" aria-live="polite" hidden></div>
-<button id="open" hidden title="PokeCatch 工具箱 v2.26.80 · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具箱"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
+<button id="open" hidden title="PokeCatch 工具箱 v2.26.81 · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具箱"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
 <main id="panel" hidden>
-<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>工具箱</b><span id="mobileVer">v2.26.80</span><small id="caption">v2.26.80</small></div><div class="tools"><button id="read" class="pc-hdr-icon" type="button" title="读取 / 刷新游戏存档" aria-label="读取或刷新游戏存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button id="copySave" class="pc-hdr-icon" type="button" title="复制完整存档 JSON" aria-label="复制完整存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><button id="clearHistory" class="pc-hdr-icon" type="button" hidden title="清空全部历史计算（不影响游戏存档）" aria-label="清空全部历史计算"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 11v6M14 11v6"/></svg></button><button id="mini" hidden title="精简悬浮监控（路闪 / 果子 / Mega 石）">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
+<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>工具箱</b><span id="mobileVer">v2.26.81</span><small id="caption">v2.26.81</small></div><div class="tools"><button id="read" class="pc-hdr-icon" type="button" title="读取 / 刷新游戏存档" aria-label="读取或刷新游戏存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button id="copySave" class="pc-hdr-icon" type="button" title="复制完整存档 JSON" aria-label="复制完整存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><button id="clearHistory" class="pc-hdr-icon" type="button" hidden title="清空全部历史计算（不影响游戏存档）" aria-label="清空全部历史计算"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 11v6M14 11v6"/></svg></button><button id="mini" hidden title="精简悬浮监控（路闪 / 果子 / Mega 石）">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
 <div id="slimBar" aria-live="polite"></div>
 <div id="slimHud" aria-live="polite"></div>
 <aside hidden><div id="source" role="status"></div><select id="history" hidden aria-label="最近计算记录"></select></aside>
@@ -5035,7 +5211,7 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 <label>想通过的楼层<input type="number" id="uGoal" min="1" max="1000" placeholder="自动选下一里程碑"></label>
 <label>游戏时段<select id="uTime"><option value="day">白天</option><option value="night">夜间</option></select></label>
 <label>每起点独立复测<select id="uSamples"><option value="30" selected>30 趟 · 快速初看</option><option value="100">100 趟 · 常规</option><option value="300">300 趟 · 细算</option><option value="1000">1,000 趟 · 精算</option></select></label>
-<label>排班样本种子数<select id="uSchedSamples"><option value="2">2 组种子 · 极速</option><option value="3" selected>3 组种子 · 推荐</option><option value="6">6 组种子 · 精算</option></select></label>
+<label>排班种子模式<select id="uSchedSamples"><option value="fixed" selected>固定种子 · 按 u.n 精准推演（推荐）</option><option value="2">2 组随机种子 · 极速</option><option value="3">3 组随机种子 · 均衡</option><option value="6">6 组随机种子 · 精算</option></select></label>
 </div>
 <div class="row"><label class="pc-chk-pill"><input id="uGrowth" type="checkbox" checked>比较神兽升阶收益</label><label class="pc-chk-pill"><input id="uFree" type="checkbox">模拟解禁</label></div>
 <details id="uManual"><summary>自选三人，与推荐队对照</summary>
@@ -7058,7 +7234,8 @@ function underOptions(){
  const s=save,u=s?.under,day=blocDay();
  const best=u?.best||0,autoStart=val('uStart')==='auto'&&['daily','bays'].includes(val('uTheme')),goal=val('uGoal')===''?underOptionsForDefault(best):+val('uGoal'),start=autoStart?caveStarts.filter(f=>f<=Math.max(1,best)).at(-1):val('uStart')==='auto'?1:+val('uStart');
  const theme=val('uTheme'),today=val('uDay')==='today'||val('uDay')==='auto'&&!!u&&u.unlocked&&caveAvailable(s,day)>0&&(theme==='daily'||u.occupied<u.bays);
- return {mode:'under',theme,day,today,simEngine:val('uEngine'),direct:!['daily','bays','all'].includes(theme)&&$('uDirect').checked,levelMode:val('uLow')==='compare'?'compare':val('uLow')==='full'?'full':'actual',objective:val('uObjective'),low:val('uLow')==='100'?100:1,start,autoStart,goal,night:val('uTime')==='night',unban:$('uFree').checked,allowFriend:!!$('uFriend')?.checked,excludeDeep:!!$('uSkipDeep')?.checked,schedSamples:+val('uSchedSamples')||3,growth:!['daily','bays'].includes(theme)&&$('uGrowth').checked,samples:+val('uSamples'),
+ const rawSched=val('uSchedSamples'),fixedSeed=rawSched==='fixed';
+ return {mode:'under',theme,day,today,simEngine:val('uEngine'),direct:!['daily','bays','all'].includes(theme)&&$('uDirect').checked,levelMode:val('uLow')==='compare'?'compare':val('uLow')==='full'?'full':'actual',objective:val('uObjective'),low:val('uLow')==='100'?100:1,start,autoStart,goal,night:val('uTime')==='night',unban:$('uFree').checked,allowFriend:!!$('uFriend')?.checked,excludeDeep:!!$('uSkipDeep')?.checked,fixedSeed,schedSamples:fixedSeed?1:(+rawSched||3),growth:!['daily','bays'].includes(theme)&&$('uGrowth').checked,samples:+val('uSamples'),
  custom:!['bays','daily'].includes(theme)&&($('uCompare').checked||$('uDirect').checked)?caveSelectors.map(val):[]}
 }
 // Small collapsible daily roster, rendered from the same read-only save as the planner.
@@ -7185,13 +7362,13 @@ function refreshUnder(){
  if($('uSkipDeepBox'))$('uSkipDeepBox').hidden=!['daily','bays','all'].includes(val('uTheme'));
  if($('uAdvSum'))$('uAdvSum').textContent='高级参数与自选队';
  $('uSamples').parentElement.hidden=['daily','bays'].includes(opt.theme);
- if($('uSchedSamples'))$('uSchedSamples').parentElement.hidden=!['daily','bays'].includes(opt.theme);
+ if($('uSchedSamples'))$('uSchedSamples').parentElement.hidden=false;
  $('uGoal').placeholder='自动 · '+underOptionsForDefault(u.best)+' 层';
  $('uDay').options[0].textContent=opt.today&&val('uDay')==='auto'?'自动 · 今天可派':val('uDay')==='auto'?'自动 · 重置后预演':'自动';
  $('source').textContent=source+' · 可选 '+pool.length+' 只 · '+(opt.today?'按今日使用记录':'重置后预演');
  $('uInfo').textContent='最高'+u.best+' · 槽'+(u.bays-u.occupied)+'/'+u.bays+' · 剩'+left+'/'+u.limit+(u.next.length?' · '+u.next.map(k=>caveNames[k]).join('/'):'');
  $('uScope').textContent=(opt.today?'扣除今天已派出的个体。':'预演未扣除今日已用成员，请在重置后核对实际主题。')+
-  (opt.theme==='daily'?'全日 '+(opt.today?left:u.limit)+' 趟，每组（队伍 × 洞窟 × 起点）按 '+opt.schedSamples+' 组独立样本种子均值与官方掉率表期望晶洞评估，不再受单次欧非波动误导；联网出发使用服务器新种子。':opt.theme==='bays'?'与全日模式共用联合搜索，空槽成员不重复分配。':opt.theme==='all'?'各洞独立比较，可出现相同成员。':'')+(opt.excludeDeep&&['daily','bays','all'].includes(opt.theme)?'已排除远古 / 幽暗洞窟。':'')+'同队最多一只 Mega；百变怪不纳入模拟。'+caveLevelLabel(opt)+'（等级预演保持星阶、口味、禁招不变）。'+(opt.objective==='loot'?'排班先看跨主题至尊晶洞期望下限，再比至尊、传说和其他掉落。':opt.objective==='mean'?'以平均到达楼层选队。':'以目标层通过率优先，持平比较平均层数。');
+  (opt.theme==='daily'?'全日 '+(opt.today?left:u.limit)+' 趟，'+(opt.fixedSeed?'按当前线上 SOLO 固定序号 #'+u.runN+' 起逐层精准推演掉落与晶洞。':'每组（队伍 × 洞窟 × 起点）按 '+opt.schedSamples+' 组独立样本种子均值与官方掉率表期望晶洞评估；联网出发可能使用新种子。'):opt.theme==='bays'?'与全日模式共用联合搜索，空槽成员不重复分配。':opt.theme==='all'?'各洞独立比较，可出现相同成员。':'')+(opt.excludeDeep&&['daily','bays','all'].includes(opt.theme)?'已排除远古 / 幽暗洞窟。':'')+'同队最多一只 Mega；百变怪不纳入模拟。'+caveLevelLabel(opt)+'（等级预演保持星阶、口味、禁招不变）。'+(opt.objective==='loot'?'排班先看至尊、传说晶洞和其他掉落。':opt.objective==='mean'?'以平均到达楼层选队。':'以目标层通过率优先，持平比较平均层数。');
  const fingerprint=pool.map(x=>[x.uid,x.level,x.id,x.rank,x.shiny].join('/')).join(',');
  if(fingerprint!==lastCavePool){
   lastCavePool=fingerprint;
@@ -7322,7 +7499,7 @@ function drawCaveDaily(r,opt,initialChoices={}){
  const goalText=x=>x.from>opt.goal?'跳过目标':r.schedule&&x.N===1?(x.rate?'通过':'未通过'):pct(x.rate);
  const header=el(box,'article','','best pc-ug-summary');
  const hTop=el(header,'div','','pc-ug-card-head');
- el(hTop,'h3',r.schedule?'推荐排班 · 预计总收获':'所选方案总收获');
+ el(hTop,'h3',r.schedule?(r.fixedSeed?'推荐排班 · 固定种子 #'+r.base+' 起':'推荐排班 · 预计总收获'):'所选方案总收获');
  const span=el(hTop,'span','','pc-ug-ret');
  const sumStats=el(header,'div','','stats');
  const makeStat=(lbl)=>{const d=el(sumStats,'div');el(d,'small',lbl);return el(d,'b','—')};
@@ -7331,7 +7508,7 @@ function drawCaveDaily(r,opt,initialChoices={}){
  const sumFold=el(header,'details','','pc-ug-fold');el(sumFold,'summary','查看收益明细与排班参数');
  const allLoot=el(sumFold,'div','','tinfo');
  el(sumFold,'div',caveLevelLabel(opt)+' · '+(opt.theme==='bays'?'当前槽位':opt.today?'今日剩余':'重置后全日')+' · '+teams.length+'/'+r.requested+' 队 · '+teams.length*3+' 个不同成员 · '+r.starts.join(' / ')+' 层起点对比','hint');
- if(r.schedule)el(sumFold,'div','比较 '+r.tests+' 组模拟、'+r.visited+' 条排班分支。按本地序号试算，联网派遣可能使用不同种子。待刷新洞按六种主题等权估计，实际刷新后请重新计算。','hint');
+ if(r.schedule)el(sumFold,'div','比较 '+r.tests+' 组模拟、'+r.visited+' 条排班分支。'+(r.fixedSeed?'按当前线上 SOLO 固定序号 #'+r.base+' 起逐层精准推演。':'按本地序号试算，联网派遣可能使用不同种子。')+'待刷新洞按'+(r.excludeDeep?4:6)+'种主题等权估计，实际刷新后请重新计算。','hint');
  const goal=row(sumFold,'预计通过目标队数','—'),duration=row(sumFold,'探险时长合计（非并行耗时）','—'),draws=row(sumFold,'预计奖励抽取次数','—');
  const cash=row(sumFold,'预计现金 / 碎片','—'),rare=row(sumFold,'预计升级糖（rare-candy）','—'),geo=row(sumFold,'预计各档晶洞','—');
  row(sumFold,'已知 / 待刷新主题',known.length+' / '+reserve.length+' 队');
@@ -7357,12 +7534,13 @@ function drawCaveDaily(r,opt,initialChoices={}){
    }else{
     timeline.get(team.index).textContent=o?pcShortDur(o.seconds):'未选';
    }
-   floorBadges.get(team.index).textContent=o?(o.from+' → '+f(o.mean)+' 层'):'未选';
-   const valuable=o?.scenarios?.length===1?(o.scenarios[0].valuable||[]):[];
-   const hasSup=!!o&&((Number(o.rewards?.[7])||0)>=0.05||valuable.some(v=>(Array.isArray(v)?v[0]:v?.tier)===4));
+   const isExactRun=!!(r.fixedSeed&&o&&o.N===1&&(!o.scenarios||o.scenarios.length===1));
+   floorBadges.get(team.index).textContent=o?(o.from+' → '+(isExactRun?Math.round(o.mean):f(o.mean))+' 层'):'未选';
+   const valuable=o?.valuable||(o?.scenarios?.length===1?(o.scenarios[0].valuable||[]):[]);
+   const hasSup=!!o&&((Number(o.rewards?.[7])||0)>=(isExactRun?1:0.05)||valuable.some(v=>(Array.isArray(v)?v[0]:v?.tier)===4));
    cardEls.get(team.index)?.classList.toggle('has-sup',hasSup);
    const chipHost=chipHosts.get(team.index);chipHost.replaceChildren();
-   if(o)pcMineCoreChips(chipHost,{geodes:o.rewards.slice(3,8),estimated:!(r.schedule&&o.N===1&&team.key),valuable,shinyFossils:o.extraLoot?.shinyFossil||0,compact:true,waiting:!!team.waiting});
+   if(o)pcMineCoreChips(chipHost,{geodes:o.rewards.slice(3,8),estimated:!isExactRun,valuable,shinyFossils:o.extraLoot?.shinyFossil||0,compact:true,waiting:!!team.waiting});
    const valText=valuable.map(([t,fl])=>(t===4?'至高':'传说')+' F'+fl).join('、');
    details.get(team.index).textContent=o?'完整奖励 · '+pcMineLootText(o)+(valText?' ｜ '+valText:'')+(o.cleared<=0?' · 预计未通过起点':''):'请选择出发楼层';
    if(!o||blocked)continue;
@@ -7371,12 +7549,14 @@ function drawCaveDaily(r,opt,initialChoices={}){
   }
   span.textContent=r.schedule?('最后返回 '+tm(finish)+(blocked?' · 部分超限':'')):'';
   const s=k=>list.reduce((v,x)=>v+x[k],0),loot=Array.from({length:8},(_,j)=>list.reduce((a,x)=>a+x.rewards[j],0));
+  const exactAll=!!(r.fixedSeed&&list.length&&loot.slice(3,8).every(v=>Math.abs(v-Math.round(v))<1e-6));
+  const gf=v=>(r.fixedSeed&&Math.abs(v-Math.round(v))<1e-6)?String(Math.round(v)):f(v);
   stLayers.textContent=list.length?num(s('cleared'))+' 层':'—';
-  stSup.textContent=list.length?f(loot[7]):'—';
-  stLeg.textContent=list.length?f(loot[6]):'—';
+  stSup.textContent=list.length?gf(loot[7]):'—';
+  stLeg.textContent=list.length?gf(loot[6]):'—';
   stChosen.textContent=list.length+'/'+teams.length;
   sumChips.replaceChildren();
-  if(list.length)pcMineCoreChips(sumChips,{geodes:loot.slice(3,8),estimated:true});
+  if(list.length)pcMineCoreChips(sumChips,{geodes:loot.slice(3,8),estimated:!exactAll});
   allLoot.textContent=pcMineLootText({rewards:loot,extraLoot});
   goal.textContent=list.length?f(list.filter(x=>x.from<=opt.goal).reduce((a,x)=>a+x.rate,0))+' 队'+(list.some(x=>x.from>opt.goal)?'（部分跳过目标）':''):'—';
   duration.textContent=list.length?prettyDuration(s('seconds')):'—';draws.textContent=list.length?num(s('draws'))+' 次':'—';
@@ -7398,7 +7578,7 @@ function drawCaveDaily(r,opt,initialChoices={}){
   const a=el(box,'article','','best pc-ug-card'+(team.key?'':' is-pending'));
   cardEls.set(team.index,a);
   const h=el(a,'div','','pc-ug-card-head');
-  const titlePrefix=r.schedule?'第'+team.trip+'趟·槽'+team.bay+'·':'队'+team.index+'·';
+  const titlePrefix=r.schedule?'第'+team.trip+'趟'+(r.fixedSeed?'·#'+team.runN:'')+'·槽'+team.bay+'·':'队'+team.index+'·';
   const headTitle=team.key?caveNames[team.key]:(team.suggestedKey?caveNames[team.suggestedKey]+'(待刷)':'待刷新');
   el(h,'b',titlePrefix+headTitle);
   floorBadges.set(team.index,el(h,'span','','pc-ug-floor'));
@@ -7486,7 +7666,7 @@ function drawCaveDaily(r,opt,initialChoices={}){
     el(d,'h4',caveNames[k]);table(d,sc);
    }
   }
-  el(expand,'div',r.schedule?(r.twoStageExact?(team.key?('胜出方案经原版引擎 '+(team.options.find(o=>o.verified)?.N||r.schedN||3)+' 组独立种子复测，其余候选起点为本地近似初筛；联网出发使用服务器新种子。'):('默认'+caveSpan+'平均：推荐起点经原版引擎 '+(team.options.find(o=>o.verified)?.N||r.schedN||3)+' 组独立种子复测，其余候选起点为本地近似初筛；可用上方「洞窟」切换单洞预估。')):(team.key?('基于 '+(team.options[0]?.N||r.schedN||3)+' 组独立样本种子均值（80% 区间），晶洞按官方掉率表求期望；联网出发使用服务器新种子。'):('默认'+caveSpan+'平均（每洞 '+(r.schedN||3)+' 组独立种子）；可用上方「洞窟」切换单洞预估。'))):('每个起点 '+team.options[0].N+' 趟独立复测'+(team.key?'':'（'+caveSpan+'均分）')+'；'+caveVerifiedLabel(opt)+'，不保证实际服务器结算。'),'hint');
+  el(expand,'div',r.schedule?(r.fixedSeed?(team.key?('固定种子 #'+team.runN+' · 按当前线上 SOLO 本地序号精准推演（每层掉落与原版 fixedRoll 逐层一致）'):('固定种子 #'+team.runN+' · 默认'+caveSpan+'均摊，点上方「洞窟」可看单洞精准掉落')):(r.twoStageExact?(team.key?('胜出方案经原版引擎 '+(team.options.find(o=>o.verified)?.N||r.schedN||3)+' 组独立种子复测，其余候选起点为本地近似初筛；联网出发使用服务器新种子。'):('默认'+caveSpan+'平均：推荐起点经原版引擎 '+(team.options.find(o=>o.verified)?.N||r.schedN||3)+' 组独立种子复测，其余候选起点为本地近似初筛；可用上方「洞窟」切换单洞预估。')):(team.key?('基于 '+(team.options[0]?.N||r.schedN||3)+' 组独立样本种子均值（80% 区间），晶洞按官方掉率表求期望；联网出发使用服务器新种子。'):('默认'+caveSpan+'平均（每洞 '+(r.schedN||3)+' 组独立种子）；可用上方「洞窟」切换单洞预估。')))):('每个起点 '+team.options[0].N+' 趟独立复测'+(team.key?'':'（'+caveSpan+'均分）')+'；'+caveVerifiedLabel(opt)+'，不保证实际服务器结算。'),'hint');
  }
  const foot=el(box,'details','','pc-notes-fold');el(foot,'summary','排班说明');
  if(teams.some(t=>t.team?.some(m=>m.lent)))el(foot,'div','注：排班含好友借用精灵（好友换下或当日使用后失效，物资加成仅作用于金币 / 碎片 / 道具，不含晶洞 / 化石 / 石板）。','hint');
@@ -7646,14 +7826,15 @@ function drawUnder(r,opt){
  const now=picks.filter(x=>x.g.have>=x.g.need),later=picks.filter(x=>x.g.have<x.g.need);
  if(now.length)el(box,'div','现有宝石优先测试 '+now[0].g.name+' → ★'+now[0].g.need+'（'+caveNames[now[0].key]+' '+pct(now[0].g.base)+' → '+pct(now[0].g.after)+'）。','hint');
  for(const x of r.results){
-  const hasSup=(Number(x.rewards?.[7])||0)>=0.05;
+  const isEx=!!(r.fixedSeed&&x.N===1);
+  const hasSup=(Number(x.rewards?.[7])||0)>=(isEx?1:0.05);
   const a=el(box,'article','','best pc-ug-card'+(hasSup?' has-sup':''));
   const head=el(a,'div','','pc-ug-card-head');
   el(head,'b',(r.joint?'槽 '+x.bay+' · ':'')+caveNames[x.key]);
-  el(head,'span',fixed(x.mean)+' 层 · '+pct(x.rate),'pc-ug-floor');
+  el(head,'span',isEx?((x.from||opt.start)+' → '+Math.round(x.mean)+' 层'):(fixed(x.mean)+' 层 · '+pct(x.rate)),'pc-ug-floor');
   const metaRow=el(a,'div','','pc-ug-meta');
-  el(metaRow,'span',pcShortDur(x.seconds)+' · '+x.lo+'～'+x.hi+'层');
-  if(x.rewards)pcMineCoreChips(metaRow,{geodes:x.rewards.slice(3,8),estimated:true,compact:true});
+  el(metaRow,'span',isEx?(pcShortDur(x.seconds)+' · 种子 #'+(r.runN??s.under.runN)):(pcShortDur(x.seconds)+' · '+x.lo+'～'+x.hi+'层'));
+  if(x.rewards)pcMineCoreChips(metaRow,{geodes:x.rewards.slice(3,8),estimated:!isEx,valuable:x.valuable||[],compact:true});
   pcRenderUgTeam(a,x.team);
   const d=el(a,'details','','pc-ug-fold');el(d,'summary','明细');
   el(d,'small',caveVerifiedLabel(opt)+' · '+caveLevelLabel(opt)+' · '+(opt.today?'今日派遣':'重置后预演')+' · '+(opt.night?'夜间':'白天')+' · '+opt.start+' 层出发 · 目标 '+opt.goal+' 层 · 复测 '+x.wins+'/'+x.N);
@@ -7872,7 +8053,8 @@ function pcCompactUnderOpt(o,keepScenarios){
   rewards:Array.isArray(o.rewards)?o.rewards.map(r4):[],
   median:o.median,lo:o.lo,hi:o.hi,seconds:r1(o.seconds),
   ...(o.toGoal!=null?{toGoal:r1(o.toGoal)}:{}),
-  ...(o.verified!=null?{verified:!!o.verified}:{})
+  ...(o.verified!=null?{verified:!!o.verified}:{}),
+  ...(Array.isArray(o.valuable)&&o.valuable.length?{valuable:o.valuable}:{})
  };
  const el=cleanLoot(o.extraLoot);if(el)row.extraLoot=el;
  if(keepScenarios&&Array.isArray(o.scenarios)){
@@ -8162,7 +8344,7 @@ function createPanelTools(){
  if(clearHistoryBtn)clearHistoryBtn.onclick=clearAllHistory;
  $('resetPos').hidden=!online;
  if(online){
-  $('caption').textContent='v2.26.80';
+  $('caption').textContent='v2.26.81';
   grip.title='拖动移动面板，双击标题栏复位';
   grip.ondblclick=ev=>{if(!ev.target.closest('button'))reset()};
   $('resetPos').onclick=reset;
@@ -17698,7 +17880,7 @@ function pcMountStandaloneOfflinePage(){
  hd.style.cssText='position:sticky;top:0;z-index:2;background:#123e41;color:#fff;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;';
  const titleWrap=pcToolEl('div');
  const titleB=pcToolEl('b','','离线预测');titleB.style.fontSize='15px';
- const titleS=pcToolEl('small','','v2.26.80');titleS.style.cssText='margin-left:6px;color:#bdddd6;font-size:11px;font-weight:500;';
+ const titleS=pcToolEl('small','','v2.26.81');titleS.style.cssText='margin-left:6px;color:#bdddd6;font-size:11px;font-weight:500;';
  titleWrap.append(titleB,titleS);
  const backAction=()=>{
   if(phase==='done'&&lastRes){
