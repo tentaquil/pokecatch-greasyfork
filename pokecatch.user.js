@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.26.84
+// @version      2.26.85
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/六洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -2271,20 +2271,40 @@ async function measureWildSp(req){
 }
 
 
-let pcExactSession=null,pcExactPoolWorkers=[],pcExactPending=false,pcExactWorkerCache=null,pcExactWorkerPromise=null,pcExactToken=0;
+let pcExactSession=null,pcExactPoolWorkers=[],pcExactPoolBlobUrl='',pcExactPoolBlobJs='',pcExactPoolIdleTimer=0,pcExactRuntimeCap=28,pcExactPending=false,pcExactWorkerCache=null,pcExactWorkerPromise=null,pcExactToken=0;
 const PC_ENGINE_CACHE='pc-helper-engine-v6';
+const pcIsMobile=()=>typeof pcMobile!=='undefined'?pcMobile:/Android|iPhone|iPad|iPod|Mobile/i.test(navigator?.userAgent||'');
+function pcExactMaxWorkers(prefOverride){
+ const hw=Math.max(1,Number(typeof navigator!=='undefined'?navigator.hardwareConcurrency:0)||4);
+ const mem=Number(typeof navigator!=='undefined'?navigator.deviceMemory:0)||0;
+ const pref=prefOverride||(typeof $==='function'&&$('uCores')?$('uCores').value:'auto');
+ let val;
+ if(pcIsMobile()){
+  val=pref==='low'?1:pref==='max'?Math.min(3,Math.max(1,Math.floor(hw/2))):((mem>0&&mem<=4)?1:(hw>=6?2:1));
+ }else{
+  const rc=(mem>0&&mem<=4)?6:28;
+  val=pref==='max'?Math.min(rc,hw):pref==='half'?Math.max(1,Math.min(rc,Math.round(hw*.5))):pref==='low'?Math.min(2,hw):Math.max(2,Math.min(rc,hw>=12?hw-2:hw>=5?hw-1:hw));
+ }
+ return Math.max(1,Math.min(pcExactRuntimeCap,val));
+}
 function pcExactCloseSession(a){
  if(!a)return;
+ a.dead=true;
  try{a.worker.terminate()}catch{}
  for(const j of a.jobs.values())j.reject(Error('地下通道计算已停止'));
  a.jobs.clear();
 }
+function pcExactReleasePool(){
+ if(pcExactPoolIdleTimer){clearTimeout(pcExactPoolIdleTimer);pcExactPoolIdleTimer=0}
+ const extras=pcExactPoolWorkers.splice(0);
+ for(const w of extras)pcExactCloseSession(w);
+ if(pcExactPoolBlobUrl){try{URL.revokeObjectURL(pcExactPoolBlobUrl)}catch{}pcExactPoolBlobUrl='';pcExactPoolBlobJs=''}
+}
 function pcExactClose(){
  const a=pcExactSession;pcExactSession=null;pcExactPending=false;
- const extras=pcExactPoolWorkers.splice(0);
- pcExactCloseSession(a);
- for(const w of extras)pcExactCloseSession(w);
+ pcExactCloseSession(a);pcExactReleasePool();
 }
+if(typeof online!=='undefined'&&online&&typeof window!=='undefined'&&window.addEventListener)window.addEventListener('pagehide',pcExactClose);
 let pcBlobWorkerOk=null,pcBlobWorkerProbe=null;
 function pcProbeBlobWorker(){
  if(pcBlobWorkerOk!==null)return Promise.resolve(pcBlobWorkerOk);
@@ -2759,7 +2779,7 @@ async function pcInitExact(raw,opt,taskId){
   a.jobs.delete(m.token);m.type==='result'?j.resolve(m.result):j.reject(Error('地下通道原版引擎：'+String(m.error||'运行失败').split('\n')[0]))
  };
  worker.onerror=e=>{if(!a.gotMsg)pcBlobWorkerOk=false;for(const j of a.jobs.values())j.reject(Error('地下通道原版引擎：'+(e.message||'Worker 启动失败')));a.jobs.clear()};
- const init=await pcExactPost(a,{type:'init',raw});a.version=init.version;opt.engineVersion=init.version;return init;
+ const init=await pcExactPost(a,{type:'init',raw});a.version=init.version;a.rawRef=raw;opt.engineVersion=init.version;return init;
 }
 async function pcSyncBattleData(){
  const a=await pcExactPost(pcExactSession,{type:'battleAudit'});
@@ -2779,62 +2799,79 @@ async function pcSyncBattleData(){
 async function pcExactRunPool(raw,opt,jobs,taskId,onProgress){
  if(!jobs.length)return [];
  if(!pcExactSession)throw Error('地下通道原版引擎会话未初始化');
- const hw=Number(typeof navigator!=='undefined'?navigator.hardwareConcurrency:0)||4;
- const desired=Math.max(1,Math.min(4,Math.floor(hw/2)||2,Math.ceil(jobs.length/2)));
- const postTo=(s,msg)=>{
+ if(pcExactPoolIdleTimer){clearTimeout(pcExactPoolIdleTimer);pcExactPoolIdleTimer=0}
+ const isMob=pcIsMobile(),cap=pcExactMaxWorkers(opt?.cores);
+ const target=jobs.length<=2?1:Math.min(cap,jobs.length>=20?cap:Math.max(2,Math.ceil(jobs.length/2)));
+ const postTo=(s,msg)=>new Promise((resolve,reject)=>{
+  if(s.dead)return reject(Error('地下通道原版引擎：Worker 已失效'));
   const token=++pcExactToken;
-  return new Promise((resolve,reject)=>{s.jobs.set(token,{resolve,reject});s.worker.postMessage({...msg,token})});
- };
- const sessions=[pcExactSession],extras=[];
- if(desired>1){
-  let js='';
-  try{js=await pcReadOfficialWorker()}catch{}
+  s.jobs.set(token,{resolve,reject});
+  try{s.worker.postMessage({...msg,token})}catch(e){s.jobs.delete(token);reject(e)}
+ });
+ const warm=pcExactPoolWorkers.filter(s=>s&&!s.dead);
+ pcExactPoolWorkers=warm.slice();
+ const sessions=[pcExactSession],initJobs=[];
+ for(const s of warm){
+  if(sessions.length>=target)break;
+  sessions.push(s);
+  if(s.rawRef!==raw)initJobs.push(postTo(s,{type:'init',raw}).then(()=>{s.rawRef=raw;return s},()=>{pcExactCloseSession(s);return null}));
+ }
+ if(sessions.length<target){
+  let js='';try{js=await pcReadOfficialWorker()}catch{}
   if(js){
-   const initJobs=[];
-   for(let i=1;i<desired;i++){
+   if(pcExactPoolBlobJs!==js||!pcExactPoolBlobUrl){
+    if(pcExactPoolBlobUrl)try{URL.revokeObjectURL(pcExactPoolBlobUrl)}catch{}
+    pcExactPoolBlobUrl=URL.createObjectURL(new Blob([js],{type:'text/javascript'}));pcExactPoolBlobJs=js;
+   }
+   const need=target-sessions.length;
+   for(let i=0;i<need;i++){
     if(taskId!==task)break;
     let worker=null;
-    try{
-     const url=URL.createObjectURL(new Blob([js],{type:'text/javascript'}));
-     try{worker=new Worker(url)}finally{URL.revokeObjectURL(url)}
-    }catch{continue}
-    const s={worker,jobs:new Map(),progress:'',version:'',gotMsg:false};
+    try{worker=new Worker(pcExactPoolBlobUrl)}catch{pcExactRuntimeCap=Math.max(1,sessions.length+i);break}
+    const s={worker,jobs:new Map(),progress:'',version:'',gotMsg:false,dead:false,rawRef:null};
     worker.onmessage=e=>{
-     s.gotMsg=true;
-     const m=e.data,j=s.jobs.get(m.token);if(!j)return;
+     s.gotMsg=true;const m=e.data,j=s.jobs.get(m.token);if(!j)return;
      if(m.type==='progress')return;
      s.jobs.delete(m.token);
      m.type==='result'?j.resolve(m.result):j.reject(Error('地下通道原版引擎：'+String(m.error||'运行失败').split('\n')[0]));
     };
     worker.onerror=e=>{
-     if(!s.gotMsg)pcBlobWorkerOk=false;
-     for(const j of s.jobs.values())j.reject(Error('地下通道原版引擎：'+(e.message||'Worker 启动失败')));
+     s.dead=true;if(!s.gotMsg)pcBlobWorkerOk=false;
+     for(const j of s.jobs.values())j.reject(Object.assign(Error('地下通道原版引擎：'+(e.message||'Worker 启动失败')),{pcWorkerCrash:true}));
      s.jobs.clear();
     };
-    extras.push(s);pcExactPoolWorkers.push(s);
-    initJobs.push(postTo(s,{type:'init',raw}).then(()=>s,()=>null));
+    pcExactPoolWorkers.push(s);
+    initJobs.push(postTo(s,{type:'init',raw}).then(()=>{s.rawRef=raw;return s},()=>{pcExactCloseSession(s);return null}));
    }
-   const ready=await Promise.all(initJobs);
-   for(const s of ready){if(s)sessions.push(s)}
   }
  }
- const out=new Array(jobs.length);
+ if(initJobs.length){
+  const res=await Promise.all(initJobs);
+  for(const s of res)if(s&&!s.dead&&!sessions.includes(s))sessions.push(s);
+  pcExactPoolWorkers=pcExactPoolWorkers.filter(s=>!s.dead);
+  if(sessions.length<target&&sessions.length>0)pcExactRuntimeCap=Math.max(1,sessions.length);
+ }
+ if(pcExactSession.rawRef!==raw){await postTo(pcExactSession,{type:'init',raw});pcExactSession.rawRef=raw}
+ const out=new Array(jobs.length),retried=new Set(),retryQ=[];
  let nextIdx=0,doneCount=0,aborted=false,firstErr=null;
  onProgress?.(0,jobs.length,sessions.length);
  const runWorker=async s=>{
-  while(!aborted&&!firstErr){
+  while(!aborted&&!firstErr&&!s.dead){
    if(taskId!==task){aborted=true;throw Error('地下通道计算已停止')}
-   const idx=nextIdx++;
+   const idx=retryQ.length?retryQ.shift():nextIdx++;
    if(idx>=jobs.length)return;
    try{
     const res=await postTo(s,{type:'mineBatch',jobs:[jobs[idx]]});
-    out[idx]=res[0];
-    doneCount++;
+    out[idx]=res[0];doneCount++;
     onProgress?.(doneCount,jobs.length,sessions.length);
    }catch(err){
-    if(!firstErr)firstErr=err;
-    aborted=true;
-    return;
+    if(err?.pcWorkerCrash&&s!==pcExactSession&&!retried.has(idx)){
+     retried.add(idx);retryQ.push(idx);pcExactCloseSession(s);
+     pcExactPoolWorkers=pcExactPoolWorkers.filter(x=>!x.dead);
+     pcExactRuntimeCap=Math.max(1,sessions.filter(x=>!x.dead).length);
+     return;
+    }
+    if(!firstErr)firstErr=err;aborted=true;return;
    }
   }
  };
@@ -2844,10 +2881,10 @@ async function pcExactRunPool(raw,opt,jobs,taskId,onProgress){
   if(aborted||taskId!==task)throw Error('地下通道计算已停止');
   return out;
  }finally{
-  for(const s of extras){
-   const k=pcExactPoolWorkers.indexOf(s);
-   if(k>=0)pcExactPoolWorkers.splice(k,1);
-   pcExactCloseSession(s);
+  if(isMob||aborted||taskId!==task)pcExactReleasePool();
+  else{
+   pcExactPoolWorkers=pcExactPoolWorkers.filter(s=>!s.dead).slice(0,Math.max(0,cap-1));
+   pcExactPoolIdleTimer=setTimeout(pcExactReleasePool,120000);
   }
  }
 }
@@ -3593,7 +3630,59 @@ function pcMineBays(u,opt,begin){
 }
 // Keep up to 96 different partial schedules. Reserve a complete, non-overlapping
 // partition as a fallback so that a high-scoring mixed prefix cannot strand a team.
-function* pcMineBeam(rounds,bays,clock,opt,pinned,pLo=90,pSpan=9){
+function pcMineSeedIntel(raw,s,base,count,starts,allKeys,opt){
+ if(!opt.fixedSeed||!raw?.trainer?.id||raw?.trainer?.since==null||!globalThis.PokeCatchUnderground?.fixedRoll)return null;
+ const scanCap=Math.min(420,Math.max(360,(+s.under?.best||0)+35));
+ const intelThemes=caveExactRemainPlates(raw,s).length?allKeys:[allKeys[0]];
+ const out=[];
+ for(let i=0;i<count;i++){
+  const runN=base+i,byStart=[];
+  for(const from of starts){
+   let bestSups=[],leg=0;
+   for(const tk of intelThemes){
+    const ex=caveExactLoot(raw,s,scanCap,tk,from,runN);
+    const sups=ex.valuable.filter(v=>v[0]===4).map(v=>v[1]);
+    if(sups.length>bestSups.length||(sups.length===bestSups.length&&(ex.rewards[6]||0)>leg)){bestSups=sups;leg=ex.rewards[6]||0}
+   }
+   byStart.push({from,sups:bestSups,sup:bestSups.length,maxF:bestSups.length?Math.max(...bestSups):0,leg});
+  }
+  const maxSup=Math.max(0,...byStart.map(x=>x.sup)),maxLeg=Math.max(0,...byStart.map(x=>x.leg));
+  const supOpts=byStart.filter(x=>maxSup>0&&x.sup===maxSup).sort((a,b)=>a.maxF-b.maxF||b.leg-a.leg||b.from-a.from);
+  const probeStarts=[];
+  if(supOpts.length){
+   for(const x of [supOpts.slice().sort((a,b)=>a.maxF-b.maxF||b.from-a.from)[0],supOpts[0]])if(x&&!probeStarts.includes(x.from))probeStarts.push(x.from);
+  }
+  const beamStarts=starts.length<=1?starts.slice():[...probeStarts];
+  for(const x of byStart.slice().sort((a,b)=>b.sup-a.sup||b.leg-a.leg||b.from-a.from))if(beamStarts.length<3&&!beamStarts.includes(x.from))beamStarts.push(x.from);
+  const last=starts[starts.length-1];if(last!=null&&!beamStarts.includes(last))beamStarts.push(last);
+  if(opt.pace==='max'){
+   const sigs=new Set(beamStarts.map(f=>byStart.find(x=>x.from===f)?.sups.join('/')));
+   for(const x of byStart)if(x.sup>0&&beamStarts.length<5){const k=x.sups.join('/');if(!sigs.has(k)){sigs.add(k);beamStarts.push(x.from)}}
+  }
+  out.push({i,runN,byStart,maxSup,maxLeg,hardestF:supOpts.length?Math.min(...supOpts.map(x=>x.maxF)):0,probeStarts,beamStarts});
+ }
+ return out;
+}
+function pcMineFriendClose(pool,s,opt){
+ const byF=new Map();
+ for(let i=0;i<pool.length;i++){
+  const f=pool[i]?.lent?.from;if(!f)continue;
+  if(!byF.has(f))byF.set(f,[]);byF.get(f).push(1n<<BigInt(i));
+ }
+ if(!byF.size)return m=>m;
+ const usedMap=(opt.today&&s.fl?.day===opt.day)?(s.fl?.used||{}):{};
+ const groups=[];
+ for(const [f,bits] of byF){
+  const spent=Object.keys(usedMap).filter(k=>usedMap[k]&&k.startsWith('f:'+f+':')).length;
+  groups.push({room:Math.max(0,3-spent),bits,all:bits.reduce((a,b)=>a|b,0n)});
+ }
+ return m=>{
+  let out=m;
+  for(const g of groups){if(g.room===0){out|=g.all;continue}let n=0;for(const b of g.bits)if(out&b)n++;if(n>=g.room)out|=g.all}
+  return out;
+ };
+}
+function* pcMineBeam(rounds,bays,clock,opt,pinned,pLo=90,pSpan=9,closeUsed=m=>m){
  let paths=[{busy:bays,used:0n,at:clock.begin,moves:[],score:[]}],visited=0;
  let winner=paths[0];
  const compare=(a,b)=>b.moves.length-a.moves.length||pcMineOrder(a.score,b.score)||a.at-b.at;
@@ -3616,7 +3705,7 @@ function* pcMineBeam(rounds,bays,clock,opt,pinned,pLo=90,pSpan=9){
       fastest=o.seconds;
       const end=at+Math.max(1,Math.ceil(o.seconds*1000));
       const busy=state.busy.map(x=>x===b?{...b,key:null,used:true,free:end}:x);
-      const used=state.used|candidate.mask;
+      const used=closeUsed(state.used|candidate.mask);
       const value={busy,at,used,score:o.score.map((v,j)=>v+(state.score[j]||0)),
        moves:state.moves.concat({candidate,o,key:b.key,bay:b.bay,at,end,waiting:b.free>clock.begin||b.used})};
       const id=used.toString(36)+'/'+busy.map(x=>x.bay+':'+(x.used?Math.round(x.free/60000):'-')).join(',');
@@ -3637,13 +3726,15 @@ function* pcMineBeam(rounds,bays,clock,opt,pinned,pLo=90,pSpan=9){
  }
  return {winner,visited}
 }
-function* pcMineSchedule({s,opt,pool,slots,plans,models,keys,requested,choices}){
+function* pcMineSchedule({s,opt,pool,slots,plans,models,keys,requested,choices,seedIntel=null,supremeHits=null,reservedPlans=[],localSimMemo=null,exactMemo=null,closeUsed=m=>m}){
  const u=s.under,all=caveActiveKeys(opt),n=slots.length;
  const pace=opt.pace||'balanced';
  const rawStarts=opt.autoStart?caveStarts.filter(f=>f<=opt.start):[opt.start];
  const fastStarts=rawStarts.filter(f=>f>=100);
  const starts=(opt.autoStart&&pace==='fast')?(fastStarts.length?fastStarts:rawStarts.slice(-2)):rawStarts;
  const exact=opt.simEngine==='exact',base=u.runN,fixedSeed=!!opt.fixedSeed;
+ const useParExact=exact&&!pcIsMobile()&&pcExactMaxWorkers(opt.cores)>=4;
+ const rawRef=typeof pcToolRaw!=='undefined'?pcToolRaw:null;
  const schedN=fixedSeed?1:Math.max(2,Math.min(20,+opt.schedSamples||3));
  const screenN=fixedSeed?1:(exact?2:schedN);
  const activeTask=typeof task!=='undefined'?task:0;
@@ -3658,18 +3749,33 @@ function* pcMineSchedule({s,opt,pool,slots,plans,models,keys,requested,choices})
   return {t:t.slice(),teamKey,runN,key,from,fb,consumers:[],job:{key,from,seed,seedPrefix:fixedSeed?'':seedPrefix,fixedRunN:fixedSeed,N:schedN,uids:team.map(m=>m.uid),levels:team.map(m=>m.level),ranks:team.map(m=>m.rank),lentMons,fb,night:opt.night,unban:opt.unban,goal:opt.goal}};
  };
  const teamMask=t=>t.reduce((v,x)=>v|(1n<<BigInt(x)),0n);
- const ordered=plans.slice(0,3),pinned=ordered.map(p=>{let mask=0n;return p.teams.map(t=>mask|=teamMask(t))});
+ const ordSet=new Set(),ordered=[];
+ for(const p of [...reservedPlans,...plans.slice(0,2)]){
+  const k=p.teams.map(t=>t.slice().sort((a,b)=>a-b).join(':')).join(',');
+  if(!ordSet.has(k)){ordSet.add(k);ordered.push(p);if(ordered.length>=3)break}
+ }
+ const pinned=ordered.map(p=>{let mask=0n;return p.teams.map(t=>mask=closeUsed(mask|teamMask(t)))});
  const rounds=[],tasks=[],simCache=new Map(),first=ordered[0].teams;
+ const powOf=t=>t.reduce((sum,j)=>{const m=pool[j],a=data.species[m.id]?.stats;return sum+(a?(a.hp+a.atk+a.def+a.spa+a.spd+a.spe)*m.level/100*(1.15**m.rank)*(m.shiny?1+shinyBonusOf(data,s,m):1):0)},0);
+ const byPow=first.slice().sort((a,b)=>powOf(b)-powOf(a)),sharedTeams=[byPow[0],byPow[byPow.length-1]].filter(Boolean);
  for(let i=0;i<n;i++){
   const teams=new Map();
-  const add=t=>{const mask=teamMask(t);if(!teams.has(mask))teams.set(mask,{mask,t,byTheme:new Map()})};
+  const add=t=>{if(!t||t.length!==3)return;const mask=teamMask(t);if(!teams.has(mask))teams.set(mask,{mask,t,byTheme:new Map()})};
   for(const p of ordered)add(p.teams[i]);
   add(first[(i+1)%n]);add(first[(i+n-1)%n]);
+  for(const t of sharedTeams)add(t);
+  const sh=supremeHits?.get(i),tCap=useParExact?10:7;
+  if(sh?.length){
+   add(sh[0].t);
+   for(const tk of all){if(teams.size>=tCap)break;const m=sh.find(h=>(h.byThemeSup?.[tk]||0)>0);if(m)add(m.t)}
+   for(const h of sh){if(teams.size>=tCap)break;add(h.t)}
+  }
   const list=[...teams.values()];rounds.push(list);
-  // Any visible bay can go first. Deduplicate simulations across rounds using multi-seed expectation.
   const runN=base+i;
+  const rStarts=(fixedSeed&&seedIntel?.[i]?.beamStarts?.length)?seedIntel[i].beamStarts.filter(f=>starts.includes(f)):starts;
+  const useStarts=rStarts.length?rStarts:starts;
   for(const c of list){
-   for(const key of keys)for(const from of starts){
+   for(const key of keys)for(const from of useStarts){
     const simKey=simKeyOf(runN,c.t,key,from);
     let entry=simCache.get(simKey);
     if(!entry){
@@ -3699,15 +3805,39 @@ function* pcMineSchedule({s,opt,pool,slots,plans,models,keys,requested,choices})
  // Stage 1: Fast local screening for ALL candidate tasks (avoid cache thrashing per task).
  const s1Lo=exact?48:50,s1Span=exact?16:39;
  const s1Lbl=fixedSeed?('固定种子推演 #'+base+' 起 · '):('排班初筛（本地 '+screenN+' 种子）· ');
- for(const [j,a] of tasks.entries()){
-  const model=models[a.key],g=model.measure(a.t.map(x=>model.all[x]),screenN,a.job.seed,a.from);
-  let v;while(!(v=g.next()).done)yield {label:s1Lbl+(j+1)+' / '+tasks.length,percent:s1Lo+Math.floor(j*s1Span/tasks.length)};
-  accept(a,v.value);
-  if(j%2===0)yield {label:s1Lbl+(j+1)+' / '+tasks.length,percent:s1Lo+Math.floor(j*s1Span/tasks.length)}
+ const verifyResults=new Map();
+ if(useParExact&&rawRef){
+  const miss=[];
+  for(const a of tasks){
+   const sk=simKeyOf(a.runN,a.t,a.key,a.from);
+   const cached=exactMemo?.get(sk);
+   if(cached){verifyResults.set(sk,cached);accept(a,cached)}else miss.push(a);
+  }
+  if(miss.length){
+   let p=s1Lo;
+   const out=yield* pcExactWait(()=>pcExactRunPool(rawRef,opt,miss.map(x=>x.job),activeTask,(done,total,w)=>{
+    p=s1Lo+Math.floor(done*s1Span/Math.max(1,total));
+    if(pcExactSession)pcExactSession.progress=' · '+done+'/'+total+' 项（'+w+' 核）';
+   }),'原版并行推演（'+pcExactMaxWorkers(opt.cores)+' 核上限）',()=>p);
+   miss.forEach((a,j)=>{
+    const sk=simKeyOf(a.runN,a.t,a.key,a.from),fmt=formatRawResult(a,out[j]);
+    exactMemo?.set(sk,fmt);verifyResults.set(sk,fmt);accept(a,fmt);
+   });
+  }
+ }else{
+  for(const [j,a] of tasks.entries()){
+   const sk=simKeyOf(a.runN,a.t,a.key,a.from),cached=fixedSeed?localSimMemo?.get(sk):null;
+   if(cached){accept(a,cached);continue}
+   const model=models[a.key],g=model.measure(a.t.map(x=>model.all[x]),screenN,a.job.seed,a.from);
+   let v;while(!(v=g.next()).done)yield {label:s1Lbl+(j+1)+' / '+tasks.length,percent:s1Lo+Math.floor(j*s1Span/tasks.length)};
+   if(fixedSeed)localSimMemo?.set(sk,v.value);
+   accept(a,v.value);
+   if(j%2===0)yield {label:s1Lbl+(j+1)+' / '+tasks.length,percent:s1Lo+Math.floor(j*s1Span/tasks.length)}
+  }
  }
  for(const [c,byFrom] of values)for(const [from,rows] of byFrom){
   function add(k,v){
-   const o=pcMineAggregate(v,from,opt.goal);o.score=pcMineScore(o,opt);o.verified=false;
+   const o=pcMineAggregate(v,from,opt.goal);o.score=pcMineScore(o,opt);o.verified=useParExact;
    if(!c.byTheme.has(k))c.byTheme.set(k,[]);c.byTheme.get(k).push(o)
   }
   for(const row of rows)add(row.key,[row]);
@@ -3715,14 +3845,16 @@ function* pcMineSchedule({s,opt,pool,slots,plans,models,keys,requested,choices})
  }
  const clock=pcMineWindow(Date.now(),opt.today),bays=pcMineBays(u,opt,clock.begin);
  if(!bays.length){for(const k of Object.keys(models))models[k].releaseCaveCache?.();throw Error(opt.excludeDeep?'地下通道：当前可用槽位均为远古 / 幽暗，已按「排除远古 / 幽暗洞窟」跳过；请取消勾选该开关后再计算。':'地下通道当前没有可用槽位。');}
- const {winner,visited}=yield* pcMineBeam(rounds,bays,clock,opt,pinned,exact?64:90,exact?2:9);
+ const {winner,visited}=yield* pcMineBeam(rounds,bays,clock,opt,pinned,exact?64:90,exact?2:9,closeUsed);
  if(!winner.moves.length){for(const k of Object.keys(models))models[k].releaseCaveCache?.();throw Error('地下通道重置前没有可用槽位，请改选重置后预演。');}
  // Stage 1.5: Local 6-permutation screening on winning moves in fixed-seed mode.
  const localPermMap=new Map();
  if(fixedSeed){
   const runLocalFixed=(t,runN,tk,from)=>{
+   const sk=simKeyOf(runN,t,tk,from),cached=localSimMemo?.get(sk);if(cached)return {...cached,key:tk,from,team:undefined};
    const model=models[tk],g=model.measure(t.map(x=>model.all[x]),1,runN,from);
    let v;while(!(v=g.next()).done){}
+   localSimMemo?.set(sk,v.value);
    return {...v.value,key:tk,from,team:undefined};
   };
   const hasTieRisk=t=>{
@@ -3738,6 +3870,7 @@ function* pcMineSchedule({s,opt,pool,slots,plans,models,keys,requested,choices})
   };
   winner.moves.forEach((mv,idx)=>{
    const runN=base+idx,baseT=mv.candidate.t,from=mv.o.from,tks=mv.key?[mv.key]:all;
+   if(useParExact){localPermMap.set(idx,{from,byPerm:null,byPermRows:null,info:{matters:false},risk:hasTieRisk(baseT)});return}
    const byPerm=[mv.o],byPermRows=[null];
    for(let pi=1;pi<cavePerms6.length;pi++){
     const pt=cavePermArr(baseT,cavePerms6[pi]);
@@ -3749,13 +3882,13 @@ function* pcMineSchedule({s,opt,pool,slots,plans,models,keys,requested,choices})
   });
  }
  for(const k of Object.keys(models))models[k].releaseCaveCache?.();
- // Stage 2: Official engine exact verification ONLY on the winning beam moves.
- let verifyTasks=[],verifyResults=new Map();
+ // Stage 2: Official engine exact verification ONLY on the winning beam moves (skips already-exact cache hits).
+ let verifyTasks=[];
  if(exact){
   const vMap=new Map();
   const queueVerify=(runN,tArr,tk,from)=>{
    const simKey=simKeyOf(runN,tArr,tk,from);
-   if(vMap.has(simKey))return;
+   if(vMap.has(simKey)||verifyResults.has(simKey))return;
    const entry=simCache.get(simKey)||makeEntry(tArr,runN,tk,from);
    if(!simCache.has(simKey))simCache.set(simKey,entry);
    vMap.set(simKey,entry);verifyTasks.push(entry);
@@ -3780,12 +3913,13 @@ function* pcMineSchedule({s,opt,pool,slots,plans,models,keys,requested,choices})
   });
   if(verifyTasks.length){
    let verifyPct=67;
-   const out=yield* pcExactWait(()=>pcExactRunPool(pcToolRaw,opt,verifyTasks.map(x=>x.job),activeTask,(done,total,workers)=>{
+   const out=yield* pcExactWait(()=>pcExactRunPool(rawRef,opt,verifyTasks.map(x=>x.job),activeTask,(done,total,workers)=>{
     verifyPct=67+Math.floor(done*30/Math.max(1,total));
     if(pcExactSession)pcExactSession.progress=' · '+done+'/'+total+' 项（'+workers+' 线程）';
    }),'原版引擎复测胜出方案（'+(fixedSeed?'固定种子':''+schedN+' 种子')+'）',()=>verifyPct);
    verifyTasks.forEach((entry,idx)=>{
-    verifyResults.set(simKeyOf(entry.runN,entry.t,entry.key,entry.from),formatRawResult(entry,out[idx]));
+    const sk=simKeyOf(entry.runN,entry.t,entry.key,entry.from),fmt=formatRawResult(entry,out[idx]);
+    exactMemo?.set(sk,fmt);verifyResults.set(sk,fmt);
    });
   }
  }
@@ -3832,6 +3966,34 @@ function* pcMineSchedule({s,opt,pool,slots,plans,models,keys,requested,choices})
   }
   return {mv,idx,runN,c,key,baseT,optMap,themeOptMaps,picked};
  });
+ // Supreme backup recovery (mobile/local Stage-1 -> Stage-2 official verification drop).
+ if(exact&&fixedSeed&&!useParExact&&seedIntel&&rawRef){
+  const allMasks=winner.moves.map(mv=>teamMask(mv.candidate.t));
+  for(const pkg of movePackages){
+   const {idx,runN,key}=pkg,si=seedIntel[idx];if(!si||!si.maxSup)continue;
+   const localSup=winner.moves[idx].o.rewards?.[7]||0,exactSup=pkg.picked.rewards?.[7]||0;
+   if(exactSup>=localSup-1e-6)continue;
+   const otherUsed=closeUsed(allMasks.reduce((a,m,j)=>j===idx?a:a|m,0n));
+   const from=pkg.picked.from,tks=key?[key]:all;
+   const cands=rounds[idx].filter(c=>c.mask!==pkg.c.mask&&!(c.mask&otherUsed)).slice(0,3);
+   const bJobs=[];for(const c of cands)for(const tk of tks)if(!verifyResults.has(simKeyOf(runN,c.t,tk,from)))bJobs.push(makeEntry(c.t,runN,tk,from));
+   if(bJobs.length){
+    const bo=yield* pcExactWait(()=>pcExactRunPool(rawRef,opt,bJobs.map(x=>x.job),activeTask),'复测至尊备选队',97);
+    bJobs.forEach((e,j)=>{verifyResults.set(simKeyOf(e.runN,e.t,e.key,e.from),formatRawResult(e,bo[j]));verifyTasks.push(e)});
+   }
+   let bestPkg=null;
+   for(const c of cands){
+    const rows=tks.map(tk=>verifyResults.get(simKeyOf(runN,c.t,tk,from)));if(rows.some(r=>!r))continue;
+    const agg=toAggOpt(rows,from,true);
+    if((agg.rewards?.[7]||0)>(bestPkg?bestPkg.agg.rewards[7]:exactSup)+1e-6)bestPkg={c,agg,rows};
+   }
+   if(bestPkg){
+    pkg.c=bestPkg.c;pkg.baseT=bestPkg.c.t;pkg.picked=bestPkg.agg;pkg.optMap.set(from,bestPkg.agg);
+    winner.moves[idx].candidate=bestPkg.c;allMasks[idx]=bestPkg.c.mask;
+    if(!key&&pkg.themeOptMaps)all.forEach((tk,ti)=>pkg.themeOptMaps.get(tk)?.set(from,toAggOpt([bestPkg.rows[ti]],from,true)));
+   }
+  }
+ }
  // Follow-up pass (rare): if a known-cave move switched to a different verified start lacking perms 1..5.
  if(exact&&fixedSeed){
   const extraTasks=[];
@@ -3980,8 +4142,13 @@ function* caveDailySearch(s,opt,choices){
  }
  const mega=pool.map(m=>!!data.forms[m.id]?.mega),n=pool.length;
  const scopes=slots.map(slot=>opt.theme==='bays'&&keys.length>slots.length?keys:slot.key?[slot.key]:keys);
+ const rawStarts=opt.autoStart?caveStarts.filter(f=>f<=opt.start):[opt.start];
+ const pace=opt.pace||'balanced',fastStarts=rawStarts.filter(f=>f>=100);
+ const effStarts=(opt.autoStart&&pace==='fast')?(fastStarts.length?fastStarts:rawStarts.slice(-2)):rawStarts;
+ const rawRef=typeof pcToolRaw!=='undefined'?pcToolRaw:null;
+ const seedIntel=opt.fixedSeed?pcMineSeedIntel(rawRef,s,s.under.runN,count,effStarts,allKeys,opt):null;
+ const closeUsed=pcMineFriendClose(pool,s,opt);
  // Rank full teams by their coverage, including reserve members, not just the best attacker.
- // Known themes have their own objective; hidden themes use the mean of all six.
  const scores=(team,scope)=>{
   let sum=0;
   for(const k of scope){
@@ -3995,12 +4162,161 @@ function* caveDailySearch(s,opt,choices){
   }
   return sum/scope.length;
  };
+ const slotW=slots.map((_,i)=>{const st=seedIntel?.[i];return st?1+(st.maxSup>0?.65*st.maxSup+(st.hardestF>=330?.5:.15):.04*st.maxLeg):1});
  const valid=t=>t.length===3&&caveLegal(t.map(i=>pool[i]));
- const total=plan=>plan.reduce((a,t,i)=>a+scores(t,scopes[i]),0);
+ const total=plan=>plan.reduce((a,t,i)=>a+slotW[i]*scores(t,scopes[i]),0);
+ const indScore=(k,idx)=>{const p=profiles[k];let v=0;for(let j=0;j<p.weights.length;j++)v+=p.weights[j]*p.rows[idx][j];return v};
+ const powOf=j=>power(pool[j]);
+ const localSimMemo=new Map(),exactMemo=new Map(),supremeHits=new Map(),reservedPlans=[];
+ // Supreme-guided fixed-seed hunt & disjoint reservation
+ const supTrips=seedIntel?seedIntel.filter(x=>x.maxSup>0).sort((a,b)=>b.hardestF-a.hardestF||b.maxSup-a.maxSup||a.i-b.i):[];
+ if(supTrips.length){
+  const useParExact=opt.simEngine==='exact'&&!pcIsMobile()&&pcExactMaxWorkers(opt.cores)>=4&&!!rawRef;
+  const activeTask=typeof task!=='undefined'?task:0;
+  const knownCaves=[...new Set((s.under.next||[]).filter(k=>allKeys.includes(k)))];
+  const indByCave={};for(const k of allKeys)indByCave[k]=pool.map((_,i)=>[i,indScore(k,i)]).sort((a,b)=>b[1]-a[1]);
+  const mkEntry=(t,runN,k,from)=>{
+   const team=t.map(j=>pool[j]),fb=Math.max(0,...team.map(m=>+m?.fb||0));
+   const lentMons=team.filter(m=>m?.lent).map(m=>({uid:String(m.uid),id:m.id,level:m.level,rank:m.rank||0,shiny:!!m.shiny,...(m.shiny&&m.sb!=null&&m.sb>=0?{sb:Math.min(20,Math.floor(+m.sb))}:{}),taste:m.taste,lent:m.lent,fb:m.fb||0}));
+   return {sk:runN+'|'+t.join(':')+'|'+k+'|'+from,t,runN,k,from,job:{key:k,from,seed:runN,seedPrefix:'',fixedRunN:true,N:1,uids:team.map(m=>m.uid),levels:team.map(m=>m.level),ranks:team.map(m=>m.rank),lentMons,fb,night:opt.night,unban:opt.unban,goal:opt.goal}};
+  };
+  const simStore=useParExact?exactMemo:localSimMemo;
+  const runBatch=function*(jobs,lbl,pct){
+   const miss=jobs.filter(j=>!simStore.has(j.sk));
+   if(!miss.length)return;
+   if(useParExact){
+    const batch=miss.slice(0,220);
+    const out=yield* pcExactWait(()=>pcExactRunPool(rawRef,opt,batch.map(x=>x.job),activeTask,(done,total,w)=>{if(pcExactSession)pcExactSession.progress=' · '+done+'/'+total+' 项（'+w+' 核）'}),lbl,pct);
+    batch.forEach((j,idx)=>simStore.set(j.sk,{...out[idx],key:j.k,from:j.from,team:undefined}));
+   }else{
+    for(const [idx,j] of miss.entries()){
+     const m=models[j.k],g=m.measure(j.t.map(x=>m.all[x]),1,j.runN,j.from);let r;while(!(r=g.next()).done){}
+     simStore.set(j.sk,r.value);
+     if(idx%4===0)yield {label:lbl+' · '+(idx+1)+'/'+miss.length,percent:pct};
+    }
+   }
+  };
+  // Sequential disjoint Supreme hunting (hardest trip first, respecting claimedCaves).
+  const taken=new Set(),claimedCaves=new Set();let takenMask=0n;
+  const r1Picked=[];
+  const makeCands=(st,freeSet,freeMask,targetCaves,easy)=>{
+   const closed=closeUsed(freeMask);
+   const freeIdx=pool.map((_,i)=>i).filter(i=>!freeSet.has(i)&&!(closed&(1n<<BigInt(i))));
+   const topLent=opt.allowFriend?freeIdx.filter(i=>pool[i].lent).sort((a,b)=>powOf(b)-powOf(a)):[];
+   const candMap=new Map(),orderK=targetCaves.length?[...targetCaves,...allKeys.filter(k=>!targetCaves.includes(k))]:allKeys;
+   for(const k of orderK){
+    const byK=indByCave[k].map(x=>x[0]).filter(i=>!freeSet.has(i)&&!(closed&(1n<<BigInt(i))));
+    const pick=[...new Set(easy?[...byK.slice(0,6),...byK.slice(10,18),...topLent.slice(0,3)]:[...byK.slice(0,9),...freeIdx.slice(0,6),...topLent.slice(0,4)])];
+    const trios=[];
+    for(let a=0;a<pick.length;a++)for(let b=a+1;b<pick.length;b++)for(let c=b+1;c<pick.length;c++){
+     const t=[pick[a],pick[b],pick[c]];if(!valid(t))continue;
+     trios.push({t,tk:t.slice().sort((x,y)=>x-y).join(':'),scK:scores(t,[k]),scAll:scores(t,allKeys),pow:t.reduce((z,j)=>z+powOf(j),0),lent:t.some(j=>pool[j].lent)});
+    }
+    const push=x=>{if(!candMap.has(x.tk))candMap.set(x.tk,x)};
+    trios.sort((a,b)=>b.scK-a.scK);for(const x of trios.slice(0,useParExact?4:3))push(x);
+    trios.sort((a,b)=>b.scAll-a.scAll);for(const x of trios.slice(0,useParExact?3:2))push(x);
+    if(opt.allowFriend){for(const x of trios.filter(z=>z.lent).sort((a,b)=>b.scK-a.scK).slice(0,2))push(x)}
+    if(easy){trios.sort((a,b)=>a.pow-b.pow);for(const x of trios.slice(0,3))push(x)}
+   }
+   return [...candMap.values()].slice(0,useParExact?18:10);
+  };
+  const scoreCands=(st,cands,p0,unclaimed)=>{
+   const hits=[];
+   for(const info of cands){
+    let sumS=0,minS=Infinity,maxS=0,cnt=0;const byTh={};
+    for(const k of allKeys){
+     const r=simStore.get(st.runN+'|'+info.t.join(':')+'|'+k+'|'+p0);if(!r)continue;
+     const sv=r.rewards?.[7]||0;sumS+=sv;cnt++;if(sv<minS)minS=sv;if(sv>maxS)maxS=sv;byTh[k]=sv;
+    }
+    if(!cnt||maxS<=0)continue;
+    const meanS=sumS/allKeys.length,covS=cnt===allKeys.length?minS:0;
+    const uMax=(unclaimed.length&&st.i<knownCaves.length+1)?Math.max(0,...unclaimed.map(k=>byTh[k]||0)):maxS;
+    hits.push({t:info.t,tk:info.tk,pow:info.pow,mask:info.t.reduce((m,j)=>m|(1n<<BigInt(j)),0n),bestSup:maxS,uMax,bestMean:meanS,bestCov:covS,bestFrom:p0,byThemeSup:byTh});
+   }
+   return hits;
+  };
+  for(const [ti,st] of supTrips.entries()){
+   const p0=st.probeStarts[0];if(p0==null)continue;
+   const easy=st.hardestF<=310;
+   const unclaimed=(!easy&&knownCaves.length)?knownCaves.filter(k=>!claimedCaves.has(k)):[];
+   const cands=makeCands(st,taken,takenMask,unclaimed,easy);
+   const jobs=[];for(const c of cands)for(const k of allKeys)jobs.push(mkEntry(c.t,st.runN,k,p0));
+   yield* runBatch(jobs,'定向检索至尊 #'+st.runN,19+Math.min(1,ti));
+   let hits=scoreCands(st,cands,p0,unclaimed);
+   // 1-swap near-miss pass only when 0 hits found
+   if(!hits.length&&cands.length){
+    let bestF=-1,bestT=null,bestK=allKeys[0];
+    for(const c of cands)for(const k of allKeys){
+     const r=simStore.get(st.runN+'|'+c.t.join(':')+'|'+k+'|'+p0);
+     if(r&&r.mean>bestF){bestF=r.mean;bestT=c.t;bestK=k}
+    }
+    if(bestT&&bestF>=st.hardestF-35){
+     const bench=indByCave[bestK].map(x=>x[0]).filter(j=>!taken.has(j)&&!bestT.includes(j)).slice(0,6);
+     const swCands=[],swJobs=[];
+     for(let si=0;si<3;si++)for(const b of bench){
+      const nt=bestT.slice();nt[si]=b;if(!valid(nt))continue;
+      const info={t:nt,tk:nt.slice().sort((x,y)=>x-y).join(':'),pow:nt.reduce((z,j)=>z+powOf(j),0)};
+      if(!swCands.some(x=>x.tk===info.tk)){swCands.push(info);swJobs.push(mkEntry(nt,st.runN,bestK,p0))}
+     }
+     if(swJobs.length){
+      yield* runBatch(swJobs.slice(0,18),'补搜临界至尊 #'+st.runN,20);
+      for(const info of swCands){cands.push(info)}
+      hits=scoreCands(st,cands,p0,unclaimed);
+     }
+    }
+   }
+   hits.sort((a,b)=>b.uMax-a.uMax||b.bestSup-a.bestSup||b.bestMean-a.bestMean||b.bestCov-a.bestCov||a.pow-b.pow);
+   supremeHits.set(st.i,hits);
+   const win=hits[0];
+   if(win){
+    r1Picked.push([st.i,win.t]);
+    win.t.forEach(j=>{taken.add(j);takenMask|=(1n<<BigInt(j))});
+    takenMask=closeUsed(takenMask);
+    if(unclaimed.length&&st.i<knownCaves.length+1&&win.uMax>0){
+     const bestKs=unclaimed.filter(k=>(win.byThemeSup[k]||0)===win.uMax);
+     if(bestKs.length===1)claimedCaves.add(bestKs[0]);
+    }
+   }
+  }
+  const completePlan=picked=>{
+   const plan=slots.map(()=>[]);let usedMask=0n;
+   for(const [i,t] of picked){plan[i]=t.slice();usedMask=closeUsed(usedMask|t.reduce((m,j)=>m|(1n<<BigInt(j)),0n))}
+   const fillOrder=slots.map((_,i)=>i).filter(i=>!plan[i].length).sort((a,b)=>(seedIntel[b].maxLeg-seedIntel[a].maxLeg)||a-b);
+   const reserve=pool.filter((_,i)=>!mega[i]).length;
+   let nonMega=plan.flat().filter(i=>!mega[i]).length;
+   for(let pass=0;pass<3;pass++)for(const k of fillOrder){
+    const t=plan[k];if(t.length>pass)continue;
+    let bestI=-1,bestV=-1e9;
+    for(let i=0;i<n;i++){
+     const bit=1n<<BigInt(i);if((usedMask&bit)||!caveLegal(t.concat(i).map(j=>pool[j])))continue;
+     if(!mega[i]&&reserve-nonMega<=2*count-plan.reduce((a,v)=>a+Math.min(2,v.filter(j=>!mega[j]).length),0)&&t.filter(j=>!mega[j]).length>=2)continue;
+     const v=scores(t.concat(i),scopes[k]);if(v>bestV){bestV=v;bestI=i}
+    }
+    if(bestI>=0){t.push(bestI);usedMask=closeUsed(usedMask|(1n<<BigInt(bestI)));if(!mega[bestI])nonMega++}
+   }
+   return plan.every(valid)?plan:null;
+  };
+  const rKeys=new Set();
+  const pushRP=picked=>{
+   if(!picked.length)return;
+   const rk=picked.map(([i,t])=>i+':'+t.slice().sort((a,b)=>a-b).join('-')).join(',');
+   if(rKeys.has(rk))return;rKeys.add(rk);
+   const p=completePlan(picked);if(p)reservedPlans.push({teams:p.map(t=>t.slice()),score:total(p)});
+  };
+  pushRP(r1Picked);
+  // R2: cached-only alternate maximizing all-cave honest mean
+  const r2Picked=[];let r2Mask=0n;
+  for(const st of supTrips){
+   const alt=(supremeHits.get(st.i)||[]).filter(h=>!(h.mask&r2Mask)).sort((a,b)=>b.bestMean-a.bestMean||b.bestCov-a.bestCov||b.bestSup-a.bestSup||a.pow-b.pow)[0];
+   if(alt){r2Picked.push([st.i,alt.t]);r2Mask=closeUsed(r2Mask|alt.mask)}
+  }
+  pushRP(r2Picked);
+ }
  const rng=towerRng('under:full-day:'+opt.day+':'+opt.start+':'+opt.goal);
  const plans=[],planIds=new Set();
- const planKey=p=>p.map((t,i)=>t.slice().sort((a,b)=>a-b).join(':')).join(',');
+ const planKey=p=>p.map(t=>t.slice().sort((a,b)=>a-b).join(':')).join(',');
  function addPlan(p){const id=planKey(p);if(!planIds.has(id)){planIds.add(id);plans.push({teams:p.map(t=>t.slice()),score:total(p)})}}
+ for(const rp of reservedPlans)addPlan(rp.teams);
  // Several different interleavings avoid giving all the best members to the first cave.
  const anchors=slots.map(slot=>{const ids=s.eventTeams?.['under:'+((slot.bay||0)-1)];return slot.key&&Array.isArray(ids)?ids.map(uid=>pool.findIndex(m=>m.uid===String(uid))):[]});
  const attempts=slots.every(x=>x.key)&&count<=3?20:16;
@@ -4050,14 +4366,14 @@ function* caveDailySearch(s,opt,choices){
       for(let b=0;b<3;b++){
        const x=ti.slice(),y=tj.slice();x[a]=tj[b];y[b]=ti[a];
        if(!valid(x)||!valid(y))continue;
-       const d=scores(x,scopes[i])+scores(y,scopes[j])-best-ref;
+       const d=slotW[i]*scores(x,scopes[i])+slotW[j]*scores(y,scopes[j])-slotW[i]*best-slotW[j]*ref;
        if(d>gain){gain=d;change={x,y,j}}
       }
      }
      for(const v of bench.slice(0,70)){
       if(p.some(t=>t.includes(v)))continue;
       const x=ti.slice();x[a]=v;if(!valid(x))continue;
-      const d=scores(x,scopes[i])-best;
+      const d=slotW[i]*(scores(x,scopes[i])-best);
       if(d>gain){gain=d;change={x}}
      }
     }
@@ -4069,7 +4385,7 @@ function* caveDailySearch(s,opt,choices){
   addPlan(p);
  }
  plans.sort((a,b)=>b.score-a.score);
- return yield* pcMineSchedule({s,opt,pool,slots,plans,models,keys,requested,choices});
+ return yield* pcMineSchedule({s,opt,pool,slots,plans,models,keys,requested,choices,seedIntel,supremeHits,reservedPlans,localSimMemo,exactMemo,closeUsed});
 }
 
 function* caveSearch(s,opt){
@@ -5341,9 +5657,9 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 }
 </style>
 <div id="copyNotice" role="status" aria-live="polite" hidden></div>
-<button id="open" hidden title="PokeCatch 工具箱 v2.26.84 · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具箱"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
+<button id="open" hidden title="PokeCatch 工具箱 v2.26.85 · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具箱"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
 <main id="panel" hidden>
-<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>工具箱</b><span id="mobileVer">v2.26.84</span><small id="caption">v2.26.84</small></div><div class="tools"><button id="read" class="pc-hdr-icon" type="button" title="读取 / 刷新游戏存档" aria-label="读取或刷新游戏存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button id="copySave" class="pc-hdr-icon" type="button" title="复制完整存档 JSON" aria-label="复制完整存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><button id="clearHistory" class="pc-hdr-icon" type="button" hidden title="清空全部历史计算（不影响游戏存档）" aria-label="清空全部历史计算"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 11v6M14 11v6"/></svg></button><button id="mini" hidden title="精简悬浮监控（路闪 / 果子 / Mega 石）">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
+<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>工具箱</b><span id="mobileVer">v2.26.85</span><small id="caption">v2.26.85</small></div><div class="tools"><button id="read" class="pc-hdr-icon" type="button" title="读取 / 刷新游戏存档" aria-label="读取或刷新游戏存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button id="copySave" class="pc-hdr-icon" type="button" title="复制完整存档 JSON" aria-label="复制完整存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><button id="clearHistory" class="pc-hdr-icon" type="button" hidden title="清空全部历史计算（不影响游戏存档）" aria-label="清空全部历史计算"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 11v6M14 11v6"/></svg></button><button id="mini" hidden title="精简悬浮监控（路闪 / 果子 / Mega 石）">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
 <div id="slimBar" aria-live="polite"></div>
 <div id="slimHud" aria-live="polite"></div>
 <aside hidden><div id="source" role="status"></div><select id="history" hidden aria-label="最近计算记录"></select></aside>
@@ -5402,6 +5718,7 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 <label>游戏时段<select id="uTime"><option value="day">白天</option><option value="night">夜间</option></select></label>
 <label>每起点独立复测<select id="uSamples"><option value="30" selected>30 趟 · 快速初看</option><option value="100">100 趟 · 常规</option><option value="300">300 趟 · 细算</option><option value="1000">1,000 趟 · 精算</option></select></label>
 <label>排班种子模式<select id="uSchedSamples"><option value="fixed" selected>固定种子 · 按 u.n 精准推演（推荐）</option><option value="2">2 组随机种子 · 极速</option><option value="3">3 组随机种子 · 均衡</option><option value="6">6 组随机种子 · 精算</option></select></label>
+<label>并行核心<select id="uCores"><option value="auto" selected>自动（PC多核/手机省电）</option><option value="max">满核（最高28核·PC）</option><option value="half">均衡（50%核心）</option><option value="low">省电（1~2核）</option></select></label>
 </div>
 <div class="row"><label class="pc-chk-pill"><input id="uGrowth" type="checkbox" checked>比较神兽升阶收益</label><label class="pc-chk-pill"><input id="uFree" type="checkbox">模拟解禁</label></div>
 <details id="uManual"><summary>自选三人，与推荐队对照</summary>
@@ -6019,7 +6336,7 @@ function startPush(){
    [shinyDexProgress,shinyBonusOf,gameTasteEff,gameTasteMult,resolveRoute,engine,scoreBatch,search,onePush].map(f=>f.toString()).join('\n')+
    '\nonmessage=({data:d})=>{if(d.s){snapshot=d.s;return}leaguePicks.clear();const g=onePush(snapshot,d.opt);let r;do{r=g.next()}while(!r.done);interim=null;postMessage(r.value)}';
   url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
-  const count=Math.max(1,Math.min(queue.length,pcMobile?1:4,Math.floor((navigator.hardwareConcurrency||4)/2)));
+  const count=Math.max(1,Math.min(queue.length,pcMobile?1:Math.min(16,Math.max(4,Math.floor((navigator.hardwareConcurrency||4)*.75)))));
   for(let i=0;i<count;i++){
    const w=new Worker(url);workers.push(w);
    w.onmessage=ev=>{
@@ -7425,7 +7742,7 @@ function underOptions(){
  const best=u?.best||0,autoStart=val('uStart')==='auto'&&['daily','bays'].includes(val('uTheme')),goal=val('uGoal')===''?underOptionsForDefault(best):+val('uGoal'),start=autoStart?caveStarts.filter(f=>f<=Math.max(1,best)).at(-1):val('uStart')==='auto'?1:+val('uStart');
  const theme=val('uTheme'),today=val('uDay')==='today'||val('uDay')==='auto'&&!!u&&u.unlocked&&caveAvailable(s,day)>0&&(theme==='daily'||u.occupied<u.bays);
  const rawSched=val('uSchedSamples'),fixedSeed=rawSched==='fixed';
- return {mode:'under',theme,day,today,simEngine:val('uEngine'),direct:!['daily','bays','all'].includes(theme)&&$('uDirect').checked,levelMode:val('uLow')==='compare'?'compare':val('uLow')==='full'?'full':'actual',objective:val('uObjective'),pace:val('uPace')||'balanced',low:val('uLow')==='100'?100:1,start,autoStart,goal,night:val('uTime')==='night',unban:$('uFree').checked,allowFriend:!!$('uFriend')?.checked,excludeDeep:!!$('uSkipDeep')?.checked,fixedSeed,schedSamples:fixedSeed?1:(+rawSched||3),growth:!['daily','bays'].includes(theme)&&$('uGrowth').checked,samples:+val('uSamples'),
+ return {mode:'under',theme,day,today,simEngine:val('uEngine'),direct:!['daily','bays','all'].includes(theme)&&$('uDirect').checked,levelMode:val('uLow')==='compare'?'compare':val('uLow')==='full'?'full':'actual',objective:val('uObjective'),pace:val('uPace')||'balanced',cores:val('uCores')||'auto',low:val('uLow')==='100'?100:1,start,autoStart,goal,night:val('uTime')==='night',unban:$('uFree').checked,allowFriend:!!$('uFriend')?.checked,excludeDeep:!!$('uSkipDeep')?.checked,fixedSeed,schedSamples:fixedSeed?1:(+rawSched||3),growth:!['daily','bays'].includes(theme)&&$('uGrowth').checked,samples:+val('uSamples'),
  custom:!['bays','daily'].includes(theme)&&($('uCompare').checked||$('uDirect').checked)?caveSelectors.map(val):[]}
 }
 // Small collapsible daily roster, rendered from the same read-only save as the planner.
@@ -8548,7 +8865,7 @@ function createPanelTools(){
  if(clearHistoryBtn)clearHistoryBtn.onclick=clearAllHistory;
  $('resetPos').hidden=!online;
  if(online){
-  $('caption').textContent='v2.26.84';
+  $('caption').textContent='v2.26.85';
   grip.title='拖动移动面板，双击标题栏复位';
   grip.ondblclick=ev=>{if(!ev.target.closest('button'))reset()};
   $('resetPos').onclick=reset;
@@ -8595,31 +8912,12 @@ function createPanelTools(){
  return {remember,apply,settings,restore,commit,saveDailyChoices,hide,show,readSave,setMini,updateBadge,adjust}
 }
 
-/* PokeCatch 游戏城（Casino）只读预测模块
- * 对照版本：公开客户端 v0.6.247（app.f62bce8f30.js，2026-12-15）
- * 对照文件：build/live-app.js（SHA-256 = f62bce8f3018c1f487ab814b31eec93289ce42dfe7df10678ab6a69c46b8dcaf）
- *
- * 纯函数模块：不读取 DOM、不联网、不读取或写入 localStorage / 存档；只读取传入的完整存档对象。
- * 不会把训练家 since/id 拼成可复用的种子字符串返回给调用方；预测所需的哈希只在模块内部使用。
- *
- * 用法（Node）：
- *   const Casino = require('./casino.js');
- *   const report = Casino.casinoReport(save, { slotCount: 60, mysteryCount: 100 });
- * 用法（油猴/浏览器内联）：
- *   // 文件末尾会挂到 globalThis.PokeCatchCasino（Node 下走 module.exports）
- *   const report = PokeCatchCasino.casinoReport(save, {...});
- *
- * 注意：本模块只做预测，不自动开局、不自动投币、不点击任何按钮，也不修改存档。
- */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.PokeCatchCasino = factory();
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  /* =========================================================================
-   * 版本 / 数据源
-   * ========================================================================= */
   const META = Object.freeze({
     module: 'casino.js',
     version: '1.0.0',
@@ -8630,9 +8928,6 @@ function createPanelTools(){
     checkedAt: '2026-12-15',
   });
 
-  /* =========================================================================
-   * 通用小工具（全部为纯函数）
-   * ========================================================================= */
   function isObject(v) {
     return !!v && typeof v === 'object' && !Array.isArray(v);
   }
@@ -8687,9 +8982,6 @@ function createPanelTools(){
     return fixedRollHash(trainerKey(save) + '|' + context + '|' + index + '|' + (sub == null ? 0 : sub));
   }
 
-  /* =========================================================================
-   * 游戏城基础配置（v0.6.247）
-   * ========================================================================= */
   const SLOT_MULTS = Object.freeze([1, 5, 10, 50, 100, 250]);
   const SLOT_BASE_BET = 2500; // 每个倍率档的每转成本 = 2500 * 倍率；六个地区的 CASINOS.bet 都是 2500
   const SLOT_LINE_TIER = 3; // 固定 3 档，即 5 条线；live-app.js 没有切线条数的入口
@@ -8812,9 +9104,6 @@ function createPanelTools(){
     'ice-stone': Object.freeze({ name: '冰之石', desc: '进化石', tier: 2, kind: 'stone', isStone: true }),
   });
 
-  /* =========================================================================
-   * 老虎机
-   * ========================================================================= */
   function mod(a, b) {
     return ((a % b) + b) % b;
   }
@@ -9254,9 +9543,6 @@ function createPanelTools(){
     };
   }
 
-  /* =========================================================================
-   * 存档地区 / 商店地区 / 徽章（用于神秘道具的进化石池与经验糖果降级）
-   * ========================================================================= */
   function regionOfChapter(chapter) {
     const c = Math.floor(num(chapter, 0));
     for (const key of REGION_ORDER) {
@@ -9336,9 +9622,6 @@ function createPanelTools(){
     return out;
   }
 
-  /* =========================================================================
-   * 弹珠台：神秘道具序列 + 闪光保底进度
-   * ========================================================================= */
   function casinoParts(save) {
     const root = save && isObject(save.casino) ? save.casino : {};
     const n = isObject(root.n) ? root.n : {};
@@ -9589,9 +9872,6 @@ function createPanelTools(){
     };
   }
 
-  /* =========================================================================
-   * 一键报告（便于主插件面板一次调用）
-   * ========================================================================= */
   // 选项：slotCount（默认 60）、mysteryCount（默认 100）、budget、floorMoney、
   //       plan（默认 true）、planHorizon（默认 slotCount，上限 400）。
   function casinoReport(save, options) {
@@ -9732,9 +10012,6 @@ function createPanelTools(){
   // fixedRoll 的种子（v0.6.247 与 v0.6.01 相同）
   var SEEDS = [24348, 41597, 15337, 49222];
 
-  /* ======================================================================
-   * 基础工具
-   * ==================================================================== */
   function arr(x) { return Array.isArray(x) ? x : (x == null ? [] : [x]); }
   function isStat(k) { return typeof k === 'string' && Object.prototype.hasOwnProperty.call(META, k); }
   function num(v, d) { var n = +v; return Number.isFinite(n) ? n : (d == null ? 0 : d); }
@@ -9742,9 +10019,6 @@ function createPanelTools(){
   function round6(x) { return Math.round(x * 1e6) / 1e6; }
   function clone(x) { return x == null ? x : JSON.parse(JSON.stringify(x)); }
 
-  /* ======================================================================
-   * 与游戏 a.TASTES 逐行等价的纯数学函数（v0.6.247 核对）
-   * ==================================================================== */
 
   // eff(level)：等级 → 该能力正向增幅比例（0..0.2）
   function eff(lv) {
@@ -9797,13 +10071,6 @@ function createPanelTools(){
     return keys.length <= CFG.RAISED && Number.isFinite(+(taste.n || 0));
   }
 
-  /* 对应游戏 a.TASTES.feed(taste, stat)：返回 { no } 或 { t, reset }。
-   * 规则摘要：
-   *  - 讨厌项不可喂（hate）；没有口味（none）/无效能力（bad）。
-   *  - 已满 2 个正向项且目标不在其中：先弹掉最弱的一项（reset）。
-   *  - 若存在另一个正向项：它按 (1 - i/n)^2 衰减，目标 +1 级但总正向增幅不超过 CAP。
-   *  - 只有目标一个正向项时：直接 +1 级，上限 MAX（此时 eff=20%）。
-   *  - 不修改入参；返回新 taste（up/sw/n 均为新对象）。 */
   function feed(taste, stat) {
     if (!taste || !taste.h) return { no: 'none' };
     if (!isStat(stat)) return { no: 'bad' };
@@ -9843,9 +10110,6 @@ function createPanelTools(){
     return { t: { h: taste.h, up: up, sw: sw, n: (taste.n || 0) + 1 }, reset: reset };
   }
 
-  /* 对应游戏 a.TASTES.draw(prevTaste, rngFn)：抓 2 个随机数。
-   * r0 从“除上一讨厌项外的 4/5 项”抽新讨厌项；r1 从“除新讨厌项外的 4 项”抽喜欢项；
-   * 新喜欢项固定在 BASE（+10%），sw={}、n=0（彩虹会清空之前的进度）。 */
   function draw(prevTaste, rngFn) {
     var prevHate = prevTaste && prevTaste.h;
     var hatePool = ORDER.filter(function (k) { return k !== prevHate; });
@@ -9888,9 +10152,6 @@ function createPanelTools(){
     return (nat && nat.name ? nat.name + ' ' : '') + '(' + detail + ')';
   }
 
-  /* ======================================================================
-   * fixedRoll（与 v0.6.247 的 hash / trainerKey / fixedRoll 一致）
-   * ==================================================================== */
   function hash(text, seeds) {
     var sd = Array.isArray(seeds) && seeds.length === 4 ? seeds : SEEDS;
     var a = 1779033703 ^ (sd[0] << 16 | sd[1]);
@@ -9927,9 +10188,6 @@ function createPanelTools(){
     return hash(trainerKey(save) + '|' + context + '|' + index + '|' + (sub || 0), seeds);
   }
 
-  /* ======================================================================
-   * 存档读取（只读归一化；不写回）
-   * ==================================================================== */
   function unwrapSave(input) {
     var s = input;
     if (typeof s === 'string') {
@@ -9947,8 +10205,6 @@ function createPanelTools(){
     return s;
   }
 
-  /* 把原始存档（对象 / JSON 文本 / {data:...} 包装 / SaveWire fmt2 的 mz.m 数组）转成只读结构。
-   * 只深拷贝 mons 数组与必要的规范化字段，不改动原对象。 */
   function normalizeSave(input) {
     var s = unwrapSave(input);
     if (!s) return null;
@@ -10032,11 +10288,6 @@ function createPanelTools(){
     return out;
   }
 
-  /* 解析宝可梦引用：
-   *   - mon 对象（含 uid 或 id/taste）直接归一化返回；
-   *   - 字符串/数字：优先按 uid 精确匹配；找不到且为数字时按物种 id 取（等级最高者）；
-   *   - 可用 opts.uid / opts.id 补充；物种多只时可用 opts.rank / opts.level 等自行过滤。
-   * 返回归一化 mon 或 null。 */
   function resolveMon(save, ref, opts) {
     opts = opts || {};
     if (ref && typeof ref === 'object') return normalizeMon(ref);
@@ -10059,9 +10310,6 @@ function createPanelTools(){
     return null;
   }
 
-  /* ======================================================================
-   * 背包库存 / BP（只读）
-   * ==================================================================== */
   function inventory(input) {
     var s = unwrapSave(input) || {};
     var items = (s.items && typeof s.items === 'object') ? s.items : {};
@@ -10095,9 +10343,6 @@ function createPanelTools(){
     };
   }
 
-  /* ======================================================================
-   * 未来彩虹方块序列预测
-   * ==================================================================== */
   function canPredict(save, mon) {
     var s = unwrapSave(save) || save;
     var m = mon && typeof mon === 'object' ? mon : resolveMon(s, mon);
@@ -10144,12 +10389,6 @@ function createPanelTools(){
     return rows;
   }
 
-  /* 规则匹配：
-   * rule = { mode:'exact'|'hate', like:'atk'|'', hates:['spa',...] }
-   *  - hates 非空时，讨厌项必须落在 hates 中；
-   *  - 指定 like 时，讨厌项不能等于 like（否则永远喂不了目标）；
-   *  - exact 模式还要求喜欢项就是 like；hate 模式只要讨厌项可接受即可（喜欢项可后续用彩色方块转）。
-   */
   function matches(row, rule) {
     if (!row || !rule) return false;
     var hates = arr(rule.hates).filter(function (k) { return isStat(k); });
@@ -10175,19 +10414,10 @@ function createPanelTools(){
     return { hits: hits, scanned: rows.length, rows: rows };
   }
 
-  /* ======================================================================
-   * 喂食方案：当前口味 / 某一未来口味 → 目标能力 +20%
-   * ==================================================================== */
   function emptyPlan(no, extra) {
     return Object.assign({ ok: false, no: no, steps: 0, bp: 0, curve: [], milestones: {} }, extra || {});
   }
 
-  /* planFeed(taste, targetStat, opts)：
-   * 从 taste 出发只喂目标能力对应的彩色方块，直到满/无法继续。
-   * 返回 { ok,no,startPct,endPct,startMult,endMult,gainPct,gainMult,steps,bp,curve,milestones,finalTaste,finalTasteText,complete }。
-   *  - pct 为百分比（10 表示 +10%）；bp 是按商店价折算的总 BP（steps × 20）。
-   *  - milestones.{p15,p18,p20} 为达到各档所需“从此口味起再喂”的颗数（已达标为 0）。
-   *  - 不修改 taste。 */
   function planFeed(taste, targetStat, opts) {
     opts = opts || {};
     if (!isStat(targetStat)) return emptyPlan('bad');
@@ -10259,9 +10489,6 @@ function createPanelTools(){
     return !!(taste && ups(taste)[0] === targetStat);
   }
 
-  /* ======================================================================
-   * 方案对比：直接喂当前口味 vs 先吃 k 颗彩虹再喂
-   * ==================================================================== */
   function normalizeCompareOpts(arg, scanLimitMaybe) {
     if (Array.isArray(arg) || typeof arg === 'string') return { acceptHates: arg, scanLimit: scanLimitMaybe };
     return arg || {};
@@ -10302,22 +10529,6 @@ function createPanelTools(){
     return plan;
   }
 
-  /* comparePlans(save, monOrRef, targetStat, optsOrAcceptHates[, scanLimit])
-   * opts: {
-   *   acceptHates: ['spa', ...] | []  // [] 表示除目标外任意讨厌项都接受（与参考模块一致）
-   *   scanLimit: 60,                    // 最多往前预测多少颗彩虹
-   *   maxRainbow: n,                    // 可选：只考虑前 n 颗以内（默认=scanLimit）
-   *   includeDirect: true,
-   *   feedOpts: {...},                  // 传给 planFeed
-   *   inventory: 自定义库存            // 默认从 save.items/tower.bp 读取
-   * }
-   * 返回 { direct, candidates, bestBp, bestExact, bestFewRainbow, bestInStock, bestAffordable,
-   *        target, acceptHates, inventory, rows, scanned }
-   *  - bestBp：总价值（彩虹 150 + 彩色 20）最低；并列优先更少彩虹。
-   *  - bestInStock：库存完全够用（不花 BP）的最低总价值方案。
-   *  - bestAffordable：补购缺口所花 BP 最少（并列比总价值）；已经够库存时为 0。
-   *  - 每个方案带 stock 缺口信息与 outOfPocketBp。
-   *  - 若 save 缺 trainer，rows=[]，只在 direct 中给方案。 */
   function comparePlans(save, ref, targetStat, optsArg, scanLimitMaybe) {
     var opts = normalizeCompareOpts(optsArg, scanLimitMaybe);
     if (!isStat(targetStat)) {
@@ -10398,9 +10609,6 @@ function createPanelTools(){
     };
   }
 
-  /* ======================================================================
-   * 只读就绪判断（口味功能是否开放、背包是否可用）
-   * ==================================================================== */
   // 0.6.247：tastesOpen() = STORY.regionUnlocked('unova', S.adv)；firstChapterOf('unova') = 66。
   // 存档 adv.unlocked >= 66 是必要且（游戏中）通常充分的启发式；无法从纯存档确认 REGIONS.unova.open。
   function tastesOpen(input, opts) {
@@ -10458,9 +10666,6 @@ function createPanelTools(){
     };
   }
 
-  /* ======================================================================
-   * 推荐目标 / 整只宝可梦分析
-   * ==================================================================== */
   function defaultTargetFor(mon) {
     // 参考模块的轻量默认：已有正向口味沿用主项；否则物攻并避开特攻。
     var curUp = mon && mon.taste && ups(mon.taste)[0];
@@ -10471,11 +10676,6 @@ function createPanelTools(){
     return { like: 'atk', hates: ['spa'] };
   }
 
-  /* 目标能力排序建议（不涉及道具/种族值；只按口味现状与给定优先级）：
-   *  - 已被喜欢且等级更高的项优先（当前直接喂更省）；
-   *  - 其余按 opts.priority 顺序，默认 ['atk','spa','def','spd','spe']；
-   *  - 排除讨厌项。
-   * opts: { priority, baseStats:{atk,spa,...} }；提供 baseStats 时无口味情况下物攻/特攻取较高者优先。 */
   function suggestTargets(mon, opts) {
     opts = opts || {};
     var m = mon && typeof mon === 'object' ? mon : null;
@@ -10498,11 +10698,6 @@ function createPanelTools(){
     return out;
   }
 
-  /* analyzeMon(save, ref, opts)：一次性返回该宝可梦的只读分析。
-   * opts: { forecastCount:20, scanLimit:60, acceptHates:null, targets:null (数组，默认全部非讨厌项),
-   *         maxSteps, baseStats, priority, inventory, tastesOpen, bagOk, includeRows:false }
-   * targets.<stat> 的结构 = comparePlans 结果 + { stat, name, short, currentPct, currentMult }。
-   * 注意：这里全部是“如果喂下去会怎样”的预演，不会执行任何喂食。 */
   function analyzeMon(save, ref, opts) {
     opts = opts || {};
     var s = normalizeSave(save);
@@ -10554,9 +10749,6 @@ function createPanelTools(){
     };
   }
 
-  /* ======================================================================
-   * 全盒/名单扫描：在最多 maxSteps 颗彩虹内找出命中的宝可梦
-   * ==================================================================== */
   function scanRoster(save, monsOrOpts, optsArg) {
     var s = normalizeSave(save);
     var opts = optsArg || {};
@@ -10590,9 +10782,6 @@ function createPanelTools(){
     return out;
   }
 
-  /* ======================================================================
-   * 导出
-   * ==================================================================== */
   return {
     VERSION: VERSION,
     ORDER: ORDER,
@@ -10649,23 +10838,6 @@ function createPanelTools(){
   };
 });
 
-/* PokeCatch · 培育屋只读预测模块（nursery.js）
- *
- * 规则按线上 v0.6.247（app.f62bce8f30.js，2026-12-15）的 Game / PENSION 代码逐段核对：
- *   - 产蛋：pensionTick → xr()，亲代抽签 = fixedRoll('egg', k, 1)，闪光 = fixedRoll('egg', k, 0)，
- *     花岩怪/洛托姆任务蛋门禁、SPIKY_PICHU 特殊蛋 = fixedRoll('egg', k, 2) < 0.01。
- *   - 闪光阈值：SHINY_RATE 1/512（蛋不吃地区图鉴/护符加成）；sp:2 → 1/16，sp:1（旧档）→ 0.1；
- *     蛋上有 bx:1 → ×2。靛莓果可叠到 4 层（SHINY_BERRY_MAX），每产一颗蛋消耗 1 层。
- *   - 可孵：now >= min(hatchAt, laidAt + 240 分钟)；孵化结果优先读服务器 so，其次旧 shiny 字段，最后本地哈希。
- *   - 产蛋进度：pension.egg + (now - pension.tick)，蛋槽满时也累计但封顶；eggGoal 与当前档位不一致时按比例缩放。
- *   - 绑定账号（cloud）时，整数 k 的新蛋在孵化前由服务器 egg_open 定闪（so / sg / sig）；
- *     本地哈希只作预览，亲代抽签仍由本地 |egg|k|1 决定。
- *
- * 纯计算、只读：不访问 DOM / window / document / localStorage，不发网络请求，不写存档、不写任何存储，
- * 不创建计时器，不修改传入的 save。输入 = 存档对象 + 当前时间 now（毫秒）+ 可选 options。
- *
- * 暴露：globalThis.PCC_NURSERY（浏览器）/ module.exports（Node）。API 见 report.md。
- */
 (function (root, factory) {
   'use strict';
   var api = factory();
@@ -10842,14 +11014,10 @@ function createPanelTools(){
     return hash(trainerSeed(save) + '|' + context + '|' + index + '|' + (sub == null ? 0 : sub));
   }
 
-  /* 一颗蛋的三种滚动值：step 0 = 闪光（|egg|k|0），1 = 亲代抽签（|egg|k|1），2 = 特殊蛋（|egg|k|2）。
-   * 注意与游戏 xr() 里 roll(0)/roll(1) 的对应：roll(0) 拼的是 sub=1，roll(1) 拼的是 sub=2。 */
   function eggRoll(save, k, step) {
     return fixedRoll(save, 'egg', k, step);
   }
 
-  /* Game.or(b)：一颗蛋的闪光阈值。sp:2 → 1/16，sp:1（旧蛋）→ 0.1，其余 1/512；bx 真值 → ×2。
-   * 蛋不吃地区图鉴完成 / 护符加成（an(b) 恒为 PENSION.SHINY_RATE）。 */
   function rateOf(sp, bx) {
     var base = RULES.SHINY_RATE;
     var parent = sp ? (+sp === 2 ? RULES.SHINY_PARENT_RATE : RULES.SHINY_PARENT_RATE_OLD) : 0;
@@ -10915,9 +11083,6 @@ function createPanelTools(){
     return arr(adv.badges).indexOf(RULES.KALOS_BADGE) >= 0;
   }
 
-  /* Mega.nurseWaits：差不多娃娃（531）在看护出生时不下蛋。
-   * 条件：卡洛斯通关 + 没有对应闪光状态的 Audinite + 屋里还有别的非百变怪住客。
-   * 只与它自己 + 百变怪同屋时它照常下蛋（v0.6.2 修复后的规则）。 */
   function audinoNurse(save, mon, pensionEntries, ctx) {
     if (!mon || DATA.baseOf(mon.id) !== RULES.AUDINO) return null;
     var shiny = !!mon.shiny;
@@ -10962,8 +11127,6 @@ function createPanelTools(){
     return layBlockReason(save, mon, c) === '';
   }
 
-  /* 对外：按当前培育屋配置判断一只宝可梦能不能生蛋（只读）。
-   * options: { isMaker, nurseWaiting, kalosDone, openRegions }；不传 isMaker 时，若 mon 是屋里第一只百变怪则视为配对位。 */
   function canLay(save, mon, options) {
     options = options || {};
     var mons = arr(save && save.pension && save.pension.mons);
@@ -11001,8 +11164,6 @@ function createPanelTools(){
     return eggSpeciesWith(parentId, openRegionsOf(save || {}, opts));
   }
 
-  /* 孵化时由天气决定的形态（Game.FORMS.hatchForm；目前只有飘浮泡泡 351），以及 v0.6.1 起的雌性形态。
-   * 纯模块不读天气；可传 options.hatchFormOf(eggId, save) 覆盖。返回 {id, note}。 */
   function hatchSpeciesOf(eggId, opts) {
     var id = +eggId;
     var note = null;
@@ -11018,12 +11179,6 @@ function createPanelTools(){
     return { id: id, note: note };
   }
 
-  /* 一颗蛋的闪光判定（完整对应 hatchEgg 的 qa + Game.qo）：
-   *   ① Number.isInteger(so) → so === 1（服务器判定，最高优先）
-   *   ② "shiny" in egg → !!shiny（旧存档）
-   *   ③ Number.isInteger(k) → hash(seed|egg|k|0) < rateOf(sp, bx)
-   *   ④ 旧蛋 → hash(String(uid ?? laidAt)) < rateOf(sp, bx)
-   * cloud（绑定账号）只影响整数 k 的新蛋：so 未写回前，本地哈希只是预览。 */
   function verdictOf(save, egg, cloud) {
     var rate = rateOf(egg && egg.sp, egg && egg.bx);
     var out = {
@@ -11086,8 +11241,6 @@ function createPanelTools(){
     var laidAt = finiteOrNull(egg.laidAt);
     var hatchAt = finiteOrNull(egg.hatchAt);
     if(laidAt!=null&&laidAt<=0)laidAt=null; if(hatchAt!=null&&hatchAt<=0)hatchAt=null;
-    /* 读档迁移：hatchAt 不超过 laidAt + HATCH_MIN（v0.6.247 读档时的钳制）。
-     * 缺 hatchAt 时不臆造时间：游戏 Dr() 是 now >= egg.hatchAt，缺字段不会判定可孵。 */
     if (hatchAt != null && laidAt != null) hatchAt = Math.min(hatchAt, laidAt + RULES.HATCH_MS);
     var ready = hatchAt != null && now >= hatchAt;
     var hatchInMs = hatchAt == null ? null : Math.max(0, hatchAt - now);
@@ -11706,7 +11859,6 @@ function createPanelTools(){
     var useScan = { count: count, scan: scanLimit, layers: layers, nextK: nextK, stack: stack, feedBudget: feedBudget, etaFor: etaFor };
     var scanned = scanFuture(save, ctx, useScan);
     var spiky = scanSpiky(save, ctx, { layers: layers, nextK: nextK, stack: stack, etaFor: etaFor, laying: laying });
-    /* 没有百变怪 / 没有可育亲代时不会真的产蛋：当前住客的“下一颗蛋”序列清空（dedicated 假设仍保留）。 */
     if (!laying.breeding || !layers.length) {
       scanned.rows = [];
       scanned.next = { plain: null, stored: null, feedable: null, berryEach: null };
@@ -11957,26 +12109,6 @@ function createPanelTools(){
   };
 });
 
-/* PokeCatch 地下通道 · 在途探险奖励 / 晶洞序列预测（只读、纯计算）
- *
- * 对齐版本：v0.6.247（bundle app.f62bce8f30.js）
- * 本文件不读写存档、不访问 DOM、不联网、不调用游戏接口；只接收调用方传入的原始存档对象与时钟。
- *
- * 可精确预测（前提与边界见 report.md）：
- *   1. 在途探险：res 在派出时已整趟生成 —— 每层 loot、时间轴 at、全队 xp、finalFloor。
- *      未来楼层奖励、晶洞（含石板转晶洞）、化石与化石闪光（按全局 fossilN 顺序）、里程碑都可读算。
- *   2. 开晶洞序列：按 under.opened[t] 的下一序号 + fixedRoll('geode'+t, index, sub) 逐颗确定；
- *      第 4 档晶洞还会按 v0.6.247 新增的 Mega 石副掉落（MEGA_STONES）判定。
- * 只能算期望/不能精确预测：
- *   - 尚未派出的未来趟次（在线模式由 underSeed 服务器给种子；且需真实战斗引擎）；
- *   - 收集顺序会改变后续化石的全局 fossilN、石板是否转晶洞、里程碑归属；
- *   - 图鉴在收集过程中补齐导致闪率翻倍、池子因通关/超级进化开放而变化的边界。
- *
- * 数据来源：build/live-app.js（v0.6.247）。静态表由 tools/build-live-tables.cjs 生成：
- *   - UNDERGROUND 配置、GEODE_UP、MEGA_STONES、MILESTONES 等直接取自 live bundle；
- *   - 宝石池按 live 的 tierIndex / gemKinds 逻辑重建：POKEDEX + FORMS + EVOLUTIONS + HABITATS + TIER_MIN，
- *     重建结果与 2.14 插件 data.gemGrades（自称已对 v0.6.247 核对）879/879 全等。
- */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.PokeCatchUnderground = factory();
@@ -12065,9 +12197,6 @@ function createPanelTools(){
   function fossilRate(save, reg) {
     return Math.min(1, SHINY_RATE * (regionComplete(save, reg) ? 2 : 1));
   }
-  /* live: regionDone(key)（_a / Ea）— adv.unlocked 超过联盟末章，或已获得冠军徽章。
-   * 当前 6 个地区的“最后联盟章”与冠军徽章见 LIVE.regions；paidLeaders 分支只对全局最终章生效，
-   * 当前最终章不是联盟章，所以不影响。 */
   function regionDone(save, key) {
     const meta = LIVE.regions[key];
     if (!meta) return false;
@@ -12096,11 +12225,6 @@ function createPanelTools(){
     return set;
   }
 
-  /* ---------------- 晶洞宝石池（live: La + ye） ----------------
-   * 已完成地区（一个都没有时退回“已解锁地区”，此分支对已开放地下通道的存档不可达）按 STORY 地区顺序取并集；
-   * 每个地区按 POKEDEX 顺序、tierIndex 0..3 入池；池 4 只放 KALOS 的 8 只“超级”Mega；
-   * 已拥有的阿尔宙斯石板形态按 ownedMons 顺序把缺失的属性键补进传说池。
-   * 键顺序 = 该池首次出现顺序（决定 fixedRoll 选中哪一颗）。 */
   function gemPools(save) {
     let regions = REGION_ORDER.filter((k) => regionDone(save, k));
     let usedFallback = false;
@@ -12212,9 +12336,6 @@ function createPanelTools(){
     return out;
   }
 
-  /* ---------------- 一次领取的确定性结算 ----------------
-   * ctx: { fossilBase, miles, plates, ownedPlateTypes }
-   * 不改 ctx；调用方在“按顺序领取”时用 commit 推进。 */
   function collectScenario(save, slot, floor, ctx, accountReady) {
     const raw = aggregateLoot(slot, floor);
     const fossils = [];
@@ -12352,8 +12473,6 @@ function createPanelTools(){
     return forecast;
   }
 
-  /* 按 order（slot id 数组，可省略）模拟“全部跑到结束/可召回后依次领取”。
-   * 顺序影响：化石全局序号、石板是否被前面的槽位登记、里程碑只归第一支到达的槽位、总和不变但归属会变。 */
   function forecastAll(save, opts) {
     opts = opts || {};
     const now = nowOf(opts.now);
@@ -12669,39 +12788,6 @@ function createPanelTools(){
   return API;
 });
 
-/*!
- * gemplan.js — PokeCatch 培养目标 / 宝石缺口规划（纯计算模块）
- *
- * 核对版本：PokeCatch 公开客户端 v0.6.247（app.f62bce8f30.js），2026-12-15。
- * 参考：PokeCatch传说精英 v1.38.4 src/gem-plan.js（其规则基于更早的 v0.6.01）。
- *
- * 本文件只做计算：不访问 DOM、不发网络请求、不读写任何存档或 localStorage。
- * 输入是一份「原始游戏存档形状」的快照，输出是每只宝可梦的宝石缺口与分配说明。
- *
- * 规则（v0.6.247，以 build/live-app.js 为准）：
- *   · 单个「属性:档位」键，档位 0..4 = 普通 / 少见 / 稀有 / 传说 / 至高。
- *   · 升星：宝可梦须在盒子（S.mons）且 Lv.100；当前 rank r → r+1 需要 r+1 颗
- *     「自己的任一属性 + 自己的宝石档位」的宝石，可混用两种属性。
- *     宝石档位由种族稀有度决定（Mega Supreme 形态为 4）。
- *     升星后 rank+1、level=5、xp=0。RANK_MAX=5；从 0 升满共 1+2+3+4+5=15 颗。
- *   · 合成：同属性 3:1 向上合；合成目标档必须 <= GEM_FUSE_TOP=2，且目标键必须在
- *     当前可掉落宝石种类内。因此 v0.6.247 实际只能 普通→少见、少见→稀有；
- *     稀有→传说、传说→至高 都不行。传说作为材料时费用常量是 GEM_FUSE_MEGA=5，
- *     但当前 GEM_FUSE_TOP=2 使这个分支不可达（见 report.md）。
- *   · 规划口径：把选中的目标当一个整体，按宝石档位从低到高处理；同档按输入顺序；
- *     每只优先用当前库存最多的属性（与游戏自动填充顺序一致）。低阶目标先用本档库存；
- *     只有存在「可受益的更高档目标（仍在可合成上限内且还缺宝石）」时，才把本档用剩的
- *     余量按 3:1 逐档折上去。fuseMode='off' 完全不折算。
- *     这是顺序贪心，不是全局最优；调换同档目标的顺序可能改变缺口归属。
- *
- * 输入：原始游戏存档形状（或 snapshotFromSave() 的结果）。当前 2.14.0 插件 decode() 返回的是
- * 裁剪后的模拟用 save（mons 已排除寄养/地下/交易个体，under 被 caveSave() 重写），不能直接
- * 喂给本模块；集成时请在 decode() 里保留裁剪前的 s，或调用 snapshotFromSave(s)。
- * 当前插件内嵌 data（species / gemGrades）可直接作为 options.data 传入。
- *
- * 用法（浏览器）：通过 script 标签引入 gemplan.js 后使用 window.Gemplan。
- * 用法（Node）：const Gemplan = require('./gemplan.js')。
- */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.Gemplan = factory();
@@ -12782,10 +12868,6 @@ function createPanelTools(){
 
   /* ---------------- 规则 ---------------- */
 
-  /**
-   * 规范化规则。接受 analyze 的 rules，也接受 live CONFIG.UNDERGROUND 原对象
-   * （RANK_MAX / GEM_FUSE / GEM_FUSE_TOP / GEM_FUSE_MEGA）或参考实现的小写字段。
-   */
   function rulesFor(overrides) {
     var o = overrides && typeof overrides === 'object' ? overrides : {};
     return {
@@ -12800,10 +12882,6 @@ function createPanelTools(){
     return rulesFor(u);
   }
 
-  /**
-   * 升一档要多少颗：单次升星 N = 目标星级；
-   * goal='max' 为当前 rank 一路升到 rankMax 的累计；goal='next' 只算下一星。
-   */
   function needOf(rank, goal, rules) {
     var rr = rulesFor(rules);
     var r = normRank(rank, rr.rankMax);
@@ -12828,10 +12906,6 @@ function createPanelTools(){
 
   /* ---------------- 图鉴适配 ---------------- */
 
-  /**
-   * 从当前插件内嵌的 data（data.species / data.gemGrades）构造 dex 适配器。
-   * gemGrades 已包含 Mega Supreme 形态的 4 档（8 个形态 id）。
-   */
   function dexFromData(data) {
     var species = (data && data.species) || {};
     var grades = (data && data.gemGrades) || {};
@@ -12904,18 +12978,6 @@ function createPanelTools(){
     return set;
   }
 
-  /**
-   * 扫描宝可梦来源，按 uid 去重（盒子 > 培育屋 > 地下通道 > 交易/寄售）。
-   * 与 live v0.6.247 的 ownedMons() 对齐：盒子 S.mons + 培育屋 pension.mons[].mon
-   * + 地下 under.slots[].mons；交易/寄售（tradeOut / worldOuts / tradeIn / mktOut）
-   * 是另一组，不在 ownedMons() 内，默认单独列为 away。
-   * 队伍（S.team / S.road / eventTeams / link.stash.team）只是 uid 引用，不是独立仓库；
-   * 这里只标记 inTeam，不改变来源。
-   *
-   * @param {object} save  原始游戏存档形状
-   * @param {{includeAway?: boolean}} [options] includeAway 默认 true（analyze 用）。
-   * @returns {{list: Array, byUid: Map, teamUids: Set}}
-   */
   function indexMons(save, options) {
     var opts = options || {};
     var includeAway = opts.includeAway !== false;
@@ -12963,15 +13025,6 @@ function createPanelTools(){
     return { list: list, byUid: byUid, teamUids: teamUids };
   }
 
-  /**
-   * 生成只含培养目标所需字段的存档快照（可选）。当前插件 decode() 返回的是裁剪后的
-   * 模拟用 save：mons 已排除培育屋/地下/交易个体，under 也被 caveSave() 重写。
-   * 若要在插件里使用本模块，请在 decode() 里对「裁剪前」的原始 s 调用本函数并保存结果，
-   * 再把返回的快照传给 analyze()，否则候选与来源标签会不完整。
-   *
-   * 识别原始存档：s.mons（对象或打包数组）、s.pension.mons[].mon、s.under.slots[].mons、
-   * s.under.gems、队伍引用与交易/寄售位置。只复制规划所需字段，不修改输入。
-   */
   function snapshotFromSave(rawSave) {
     var s = rawSave && typeof rawSave === 'object' ? rawSave : {};
     function unpack(m) {
@@ -13029,11 +13082,6 @@ function createPanelTools(){
 
   /* ---------------- 候选列表 ---------------- */
 
-  /**
-   * 候选宝可梦列表（含闪光/神兽/等级/星阶等 UI 字段），默认只含 ownedMons() 的三个来源。
-   * options: {dex|data, rules, includeAway=false, shinyOnly=false}
-   * 默认排序：闪光优先 → 宝石档位高→低 → 等级高→低 → 星阶高→低 → id 小→大。
-   */
   function listCandidates(save, options) {
     var opts = options || {};
     var dex = resolveDex(opts);
@@ -13163,20 +13211,6 @@ function createPanelTools(){
     return s;
   }
 
-  /**
-   * 核心：分析所选宝可梦的宝石缺口与分配。
-   *
-   * @param {object} save   原始游戏存档形状；或 snapshotFromSave() 的结果。
-   * @param {Array<string|number|{uid:string}>} uids  选中的 uid（顺序 = 优先级）。
-   * @param {object} options
-   *   goal: 'max'（默认，升满）| 'next'（只算下一星）
-   *   fuseMode: 'leftover'（默认，低阶用剩才折算）| 'off'（完全不折算）
-   *   dex: {tierOf(id), typesOf(id), nameOf(id)?, isLegend(id)?, typeName(type)?}
-   *        或 data: 插件内嵌 data（含 species / gemGrades），或顶层 tierOf/typesOf/nameOf…
-   *   rules: {rankMax, fuse, fuseTop, fuseMega}  （默认 v0.6.247）
-   *   fuseAllowed: (type, targetTier) => boolean  （可选；对应 live fuseTo 的 gemKinds 检查）
-   * @returns {object} 见 report.md 的字段表。
-   */
   function analyze(save, uids, options) {
     var opts = options || {};
     var dex = resolveDex(opts);
@@ -13262,10 +13296,6 @@ function createPanelTools(){
       base.processOrder.push(queue[qi].uid);
     }
 
-    /* 哪些档位有「还缺宝石」的选中目标。只有存在能受益的更高档目标时才做折算：
-     * 从档位 t 折上去最多只能到 fuseTop；如果 (t, fuseTop] 内没有任何需要宝石的目标，
-     * 低档余量原样保留（不为了显示而虚拟合成）。这样单个目标/全部满星时不会出现
-     * 「没人用的折算」。 */
     var needTiers = {};
     for (var ni = 0; ni < rows.length; ni++) if (rows[ni].need > 0) needTiers[rows[ni].tier] = true;
     function futureDemand(tier) {
@@ -13364,8 +13394,6 @@ function createPanelTools(){
           canFuse: false, fuseCost: 0, fuseCount: 0, fuseTo: null, fuseConsumed: 0, leftover: 0
         };
         stats.spentTotal = stats.spentBy.reduce(function (n, x) { return n + x.n; }, 0);
-        /* canFuse：规则上这一档允不允许折（off / 顶档 / fuseAllowed 都算进去）；
-         * carried：这次规划里是否真的尝试折（还要求有可受益的更高档目标）。 */
         var canFuse = false;
         if (fuseMode === 'leftover' && nextTier <= rules.fuseTop && nextTier <= MAX_TIER) {
           canFuse = fuseAllowed ? !!fuseAllowed(type, nextTier) : true;
@@ -14493,14 +14521,6 @@ pcToolRenderers.nursery=function(body){
  ],'规则与边界说明');
 };
 
-/* ---------- v2.26.4 世界交换检测（官方 v0.6.29 / app.3e8639af06.js；完整形态识别与筛选） ----------
- * 只读已保存字段。不得调用游戏方法（包括 WorldTrade.day/shinyLeft）、网络接口、
- * 交换结算、取消、保存或修改游戏对象。所有额度推演仅使用本函数内部副本。
- */
-/* v2.25.3: retain the v2.25.2 derived catalogue from app.2c1dc664ea.js; runtime trade rules checked against app.992dd35961.js.
- * Only static rules/derived tier, score, and eligibility data; no game executable or remote access.
- * row: id, base, tierIndex, regionIndex, score, blocked, quest, gift, noShiny, oneOnly, isForm
- */
 const PC_TRADE_CATALOG={"source":"app.2c1dc664ea.js","rulesSource":"app.9cd34683c1.js","regions":[["kanto",1],["johto",0],["hoenn",0],["sinnoh",0],["unova",0],["kalos",0]],"rules":{"ON":true,"BASE":8,"K":2.5,"MIN":1,"MAX":60,"JITTER":0.2,"PER_SPECIES":5,"PER_MAX":10,"HELD":0.1,"LIFE":90,"LIFE_MAX":240,"BOARD_SHINY":0.2,"SHINY_MORE":3,"SHINY_ONLINE":true,"SHINY_NEW":[[0,0.15]],"SHINY_DAILY":0,"SHINY_DEMAND":[0.45,0.8,2.5],"SHINY_WAIT":1.5,"SHINY_LAST":3,"SHINY_LAST_HALF":18,"SHINY_OFFERS":3,"HOT":[0.1,7,14],"SHINY_DUP":0.08,"OFFERS":3,"WISH_MAX":5,"WISH_RATE":0.032,"ANY_SHARE":0.3,"MYSTERY_SHARE":0.02,"FORM_SWAP":0.5,"SHINY_ACCEPT":0.1,"SHINY_FLOOR":0.15,"SHINY_TICK":[0,20,8,12],"SHINY_TICK_FIRST":[0,0.06,0.13,0.8],"SHINY_TICK_DECAY":0.82,"SHINY_TICK_P":[0,0.009,0.009,0.12],"SHINY_SLOW":[3,3,3,12],"SHINY_MIN":[3,3,3,12],"SHINY_LIFE":180,"SHINY_TARGET":[180,180,90,120],"SHINY_AFTER":0.25,"SHINY_SURE":[0,0,0,1],"SHINY_MYST":{"EVERY":[7.5,15,10],"FIRST":[2,8],"P":[0.02,0.108],"BANDS":[[0.8,1.25],[0.5,1],[0,0.8]],"POP":[0.3333333333333333,0.6666666666666666]},"SHINY_MOOD":[[0.15,0.3,0.6],[0.6,1,1],[0.2,2,1.6],[0.05,3,2.5]],"SHINY_BAND":1.8,"NORMAL_BAND":1.8,"SHINY_GOLDEN":["2026-12-19T15"]},"rows":[[1,1,2,0,2.087553138389535,0,0,"",0,0,0],[2,2,2,0,3.190411400180234,0,0,"",0,0,0],[3,3,2,0,4.825004895334304,0,0,"",0,0,0],[4,4,2,0,1.217435019484271,0,0,"",0,0,0],[5,5,2,0,1.9148007102568143,0,0,"",0,0,0],[6,6,2,0,2.945483561703692,0,0,"",0,0,0],[7,7,2,0,1.8287636041872664,0,0,"",0,0,0],[8,8,2,0,2.8305067249522655,0,0,"",0,0,0],[9,9,2,0,4.321473230276916,0,0,"",0,0,0],[10,10,0,0,0.31044914559392817,0,0,"",0,0,0],[11,11,1,0,0.39164353751849407,0,0,"",0,0,0],[12,12,1,0,0.8804019359663706,0,0,"",0,0,0],[13,13,0,0,0.4272235948540296,0,0,"",0,0,0],[14,14,1,0,0.5389589965850835,0,0,"",0,0,0],[15,15,1,0,1.2115622972014275,0,0,"",0,0,0],[16,16,0,0,0.35133359160859157,0,0,"",0,0,0],[17,17,1,0,0.5862091958791957,0,0,"",0,0,0],[18,18,1,0,0.9386625758275756,0,0,"",0,0,0],[19,19,0,0,0.34181539072039063,0,0,"",0,0,0],[20,20,1,0,0.6695798720989155,0,0,"",0,0,0],[21,21,0,0,0.23592041839991168,0,0,"",0,0,0],[22,22,1,0,0.4776037783179892,0,0,"",0,0,0],[23,23,0,0,0.3388290318612029,0,0,"",0,0,0],[24,24,1,0,0.6324808594742454,0,0,"",0,0,0],[25,25,0,0,0.8127904811341126,0,0,"",0,0,0],[26,26,1,0,1.478262687562667,0,0,"",0,0,0],[27,27,0,0,0.2556038601690775,0,0,"",0,0,0],[28,28,1,0,0.46008694830433944,0,0,"",0,0,0],[29,29,0,0,0.41159963466852023,0,0,"",0,0,0],[30,30,1,0,0.655565963581134,0,0,"",0,0,0],[31,31,1,0,1.0581852425841591,0,0,"",0,0,0],[32,32,0,0,0.506071877755073,0,0,"",0,0,0],[33,33,1,0,0.8119394961784686,0,0,"",0,0,0],[34,34,1,0,1.3105964013657017,0,0,"",0,0,0],[35,35,0,0,0.5444864465460056,0,0,"",0,0,0],[36,36,1,0,0.9770413139878169,0,0,"",0,0,0],[37,37,0,0,0.5258018883360708,0,0,"",0,0,0],[38,38,1,0,1.0656720546209326,0,0,"",0,0,0],[39,39,0,0,0.36806955864347163,0,0,"",0,0,0],[40,40,1,0,0.7116011467107118,0,0,"",0,0,0],[41,41,0,0,0.31013268367181407,0,0,"",0,0,0],[42,42,1,0,0.6911528378971855,0,0,"",0,0,0],[43,43,0,0,0.47267400965930784,0,0,"",0,0,0],[44,44,1,0,0.7001483768078496,0,0,"",0,0,0],[45,45,1,0,1.013294908207141,0,0,"",0,0,0],[46,46,0,0,0.3090666666666667,0,0,"",0,0,0],[47,47,1,0,0.5270400000000001,0,0,"",0,0,0],[48,48,0,0,0.25486922899575165,0,0,"",0,0,0],[49,49,1,0,0.45124388084493733,0,0,"",0,0,0],[50,50,0,0,0.21288150068367456,0,0,"",0,0,0],[51,51,1,0,0.4096964730138642,0,0,"",0,0,0],[52,52,0,0,0.25631071421659735,0,0,"",0,0,0],[53,53,1,0,0.46666226588401166,0,0,"",0,0,0],[54,54,0,0,0.268070533729709,0,0,"",0,0,0],[55,55,1,0,0.5026322507432043,0,0,"",0,0,0],[56,56,0,0,0.33645369501446837,0,0,"",0,0,0],[57,57,1,0,0.6023072704193433,0,0,"",0,0,0],[58,58,0,0,0.7682597000146935,0,0,"",0,0,0],[59,59,1,0,1.4618884577422449,0,0,"",0,0,0],[60,60,0,0,0.596,0,0,"",0,0,0],[61,61,1,0,0.9178400000000001,0,0,"",0,0,0],[62,62,1,0,1.41848,0,0,"",0,0,0],[63,63,0,0,0.781716799466342,0,0,"",0,0,0],[64,64,1,0,1.2104002056253036,0,0,"",0,0,0],[65,65,2,0,1.7651669665369012,0,0,"",0,0,0],[66,66,0,0,0.4788920894453503,0,0,"",0,0,0],[67,67,1,0,0.7630870671161974,0,0,"",0,0,0],[68,68,1,0,1.1100875647143036,0,0,"",0,0,0],[69,69,0,0,0.348384024564027,0,0,"",0,0,0],[70,70,1,0,0.5434790783198822,0,0,"",0,0,0],[71,71,1,0,0.7966381361697417,0,0,"",0,0,0],[72,72,0,0,0.30988925142403395,0,0,"",0,0,0],[73,73,1,0,0.5716762906867252,0,0,"",0,0,0],[74,74,0,0,0.5221621714882583,0,0,"",0,0,0],[75,75,1,0,0.8145729875216828,0,0,"",0,0,0],[76,76,1,0,1.2061946161378767,0,0,"",0,0,0],[77,77,0,0,0.44290965720386416,0,0,"",0,0,0],[78,78,1,0,0.6481604739568744,0,0,"",0,0,0],[79,79,0,0,0.7208028856767984,0,0,"",0,0,0],[80,80,1,0,1.3454987199300237,0,0,"",0,0,0],[81,81,0,0,0.795110579311666,0,0,"",0,0,0],[82,82,1,0,1.365143702325876,0,0,"",0,0,0],[83,83,0,0,0.510230189933916,0,0,"",0,0,0],[84,84,0,0,0.3179294991342469,0,0,"",0,0,0],[85,85,1,0,0.5784265726184363,0,0,"",0,0,0],[86,86,0,0,0.3718069864663454,0,0,"",0,0,0],[87,87,1,0,0.6520922531871289,0,0,"",0,0,0],[88,88,0,0,0.859721959552404,0,0,"",0,0,0],[89,89,1,0,1.587179002250592,0,0,"",0,0,0],[90,90,1,0,0.5509519189548213,0,0,"",0,0,0],[91,91,2,0,1.1380318325952044,0,0,"",0,0,0],[92,92,0,0,0.6980419705093617,0,0,"",0,0,0],[93,93,1,0,1.094349669895322,0,0,"",0,0,0],[94,94,2,0,1.576223804375978,0,0,"",0,0,0],[95,95,0,0,1.0296045760687587,0,0,"",0,0,0],[96,96,0,0,0.2950337665285111,0,0,"",0,0,0],[97,97,1,0,0.5213462532924543,0,0,"",0,0,0],[98,98,0,0,0.24817556509679012,0,0,"",0,0,0],[99,99,1,0,0.4352617603236011,0,0,"",0,0,0],[100,100,0,0,0.2570644536557579,0,0,"",0,0,0],[101,101,1,0,0.45804211742298684,0,0,"",0,0,0],[102,102,0,0,1.0476616396103806,0,0,"",0,0,0],[103,103,1,0,2.0501932393606217,0,0,"",0,0,0],[104,104,0,0,0.30680516050899254,0,0,"",0,0,0],[105,105,1,0,0.4136278520602789,0,0,"",0,0,0],[106,106,2,0,5.148809700633082,0,0,"",0,0,0],[107,107,2,0,5.148809700633082,0,0,"",0,0,0],[108,108,1,0,0.6958460078685992,0,0,"",0,0,0],[109,109,0,0,0.34371773136855027,0,0,"",0,0,0],[110,110,1,0,0.5944294883667869,0,0,"",0,0,0],[111,111,1,0,1.5471517210668124,0,0,"",0,0,0],[112,112,1,0,2.1436850768711335,0,0,"",0,0,0],[113,113,2,0,2.6645007036966604,0,0,"",0,0,0],[114,114,0,0,0.5407000263718493,0,0,"",0,0,0],[115,115,1,0,1.7574076817858744,0,0,"",0,0,0],[116,116,0,0,0.6709187564659209,0,0,"",0,0,0],[117,117,1,0,1.2008308590305294,0,0,"",0,0,0],[118,118,0,0,0.3518540254407433,0,0,"",0,0,0],[119,119,1,0,0.5937536679312542,0,0,"",0,0,0],[120,120,0,0,0.47440225677642806,0,0,"",0,0,0],[121,121,1,0,0.8706676712602678,0,0,"",0,0,0],[122,122,1,0,0.7967433714816836,0,0,"",0,0,0],[123,123,2,0,1.8728026136327423,0,0,"",0,0,0],[124,124,2,0,1.5621329812980902,0,0,"",0,0,0],[125,125,2,0,2.031942058860907,0,0,"",0,0,0],[126,126,2,0,1.644711524857779,0,0,"",0,0,0],[127,127,2,0,1.7626377540072866,0,0,"",0,0,0],[128,128,1,0,0.6053830522900355,0,0,"",0,0,0],[129,129,0,0,0.28481572990268633,0,0,"",0,0,0],[130,130,2,0,0.9228029648847037,0,0,"",0,0,0],[131,131,2,0,2.1900290619685094,0,0,"",0,0,0],[132,132,2,0,0.24621291598939324,0,0,"",1,0,0],[133,133,1,0,1.9008388915227468,0,0,"",0,0,0],[134,134,2,0,3.6847030820287086,0,0,"",0,0,0],[135,135,2,0,3.6847030820287086,0,0,"",0,0,0],[136,136,2,0,3.6847030820287086,0,0,"",0,0,0],[137,137,2,0,1.5203557088660145,0,0,"",0,0,0],[138,138,2,0,1.6670026772401794,0,0,"",0,0,0],[139,139,2,0,2.7892946205089197,0,0,"",0,0,0],[140,140,2,0,1.9949376301398867,0,0,"",0,0,0],[141,141,2,0,3.3380083163467402,0,0,"",0,0,0],[142,142,2,0,4.757366218122516,0,0,"",0,0,0],[143,143,2,0,8.02285934065904,0,0,"",0,0,0],[144,144,3,0,4.464842081733106,1,0,"",0,0,0],[145,145,3,0,4.464842081733106,1,0,"",0,0,0],[146,146,3,0,4.464842081733106,1,0,"",0,0,0],[147,147,2,0,1.6839224051798425,0,0,"",0,0,0],[148,148,2,0,2.569224666652049,0,0,"",0,0,0],[149,149,2,0,4.282041111086747,0,0,"",0,0,0],[150,150,3,0,5.234642440652607,1,0,"",0,0,0],[151,151,3,0,4.618802153517006,1,0,"",0,0,0],[152,152,2,1,1.204040557456434,0,0,"",0,0,0],[153,153,2,1,1.8401374557353045,0,0,"",0,0,0],[154,154,2,1,2.7829239299700594,0,0,"",0,0,0],[155,155,2,1,1.0506,0,0,"",0,0,0],[156,156,2,1,1.6524,0,0,"",0,0,0],[157,157,2,1,2.54184,0,0,"",0,0,0],[158,158,2,1,1.1575205870019476,0,0,"",0,0,0],[159,159,2,1,1.7915764499456897,0,0,"",0,0,0],[160,160,2,1,2.7352875017689335,0,0,"",0,0,0],[161,161,0,1,0.2594293738187718,0,0,"",0,0,0],[162,162,1,1,0.6009108286592946,0,0,"",0,0,0],[163,163,0,1,0.293384545024545,0,0,"",0,0,0],[164,164,1,1,0.6073731955011953,0,0,"",0,0,0],[165,165,0,1,0.3591768459501066,0,0,"",0,0,0],[166,166,1,1,0.6343198637911317,0,0,"",0,0,0],[167,167,0,1,0.3416560973974984,0,0,"",0,0,0],[168,168,1,1,0.5745840273575155,0,0,"",0,0,0],[169,169,1,1,0.9481199186538314,0,0,"",0,0,0],[170,170,0,1,0.3777240474208651,0,0,"",0,0,0],[171,171,1,1,0.6318293156858107,0,0,"",0,0,0],[172,172,0,1,1.2038323757130038,0,0,"",0,0,0],[173,173,0,1,1.7285097259178475,0,0,"",0,0,0],[174,174,0,1,1.8105704441786663,0,0,"",0,0,0],[175,175,0,1,3.7908818674990816,0,0,"",0,0,0],[176,176,2,1,6.266559821784197,0,0,"",0,0,0],[177,177,0,1,0.3115932771584945,0,0,"",0,0,0],[178,178,1,1,0.5491831509918466,0,0,"",0,0,0],[179,179,0,1,0.8963014159682369,0,0,"",0,0,0],[180,180,1,1,1.3554336799711004,0,0,"",0,0,0],[181,181,2,1,2.2095425741994648,0,0,"",0,0,0],[182,182,1,1,1.013294908207141,0,0,"",0,0,0],[183,183,0,1,0.3222747693134338,0,0,"",0,0,0],[184,184,1,1,0.6497059349358826,0,0,"",0,0,0],[185,185,1,1,0.9369188624501136,0,0,"",0,0,0],[186,186,1,1,1.3906666666666667,0,0,"",0,0,0],[187,187,0,1,0.37037638513634574,0,0,"",0,0,0],[188,188,1,1,0.604454260542516,0,0,"",0,0,0],[189,189,1,1,0.9540895681112264,0,0,"",0,0,0],[190,190,0,1,0.8067513520286159,0,0,"",0,0,0],[191,191,0,1,0.2642931705511892,0,0,"",0,0,0],[192,192,1,1,0.748830649895036,0,0,"",0,0,0],[193,193,0,1,0.5202652077323754,0,0,"",0,0,0],[194,194,0,1,0.6389425764495584,0,0,"",0,0,0],[195,195,1,1,1.5699731878474867,0,0,"",0,0,0],[196,196,2,1,3.6847030820287086,0,0,"",0,0,0],[197,197,2,1,3.6847030820287086,0,0,"",0,0,0],[198,198,0,1,0.41879064525746046,0,0,"",0,0,0],[199,199,1,1,1.3454987199300237,0,0,"",0,0,0],[200,200,0,1,0.5732863100871443,0,0,"",0,0,0],[201,201,0,1,0.5800439523576354,0,0,"",0,0,0],[202,202,1,1,0.624765601760258,0,0,"",0,0,0],[203,203,0,1,0.4133414307450565,0,0,"",0,0,0],[204,204,0,1,0.5670736149220317,0,0,"",0,0,0],[205,205,1,1,1.0911278521603232,0,0,"",0,0,0],[206,206,2,1,0.9058457067538845,0,0,"",0,0,0],[207,207,0,1,0.7874514736327771,0,0,"",0,0,0],[208,208,2,1,1.6366701313092995,0,0,"",0,0,0],[209,209,0,1,0.8726089616775661,0,0,"",0,0,0],[210,210,1,1,1.5706961310196188,0,0,"",0,0,0],[211,211,1,1,0.7572913065021305,0,0,"",0,0,0],[212,212,2,1,2.2473631363592905,0,0,"",0,0,0],[213,213,2,1,1.3039043932231638,0,0,"",0,0,0],[214,214,2,1,2.962851479384157,0,0,"",0,0,0],[215,215,0,1,0.811237965727096,0,0,"",0,0,0],[216,216,0,1,0.4635938222194079,0,0,"",0,0,0],[217,217,1,1,0.8428978585807417,0,0,"",0,0,0],[218,218,0,1,0.7113926454433137,0,0,"",0,0,0],[219,219,1,1,1.2761493349047273,0,0,"",0,0,0],[220,220,0,1,0.5225442703688616,0,0,"",0,0,0],[221,221,1,1,1.1286956239967412,0,0,"",0,0,0],[222,222,1,1,0.8332319084944679,0,0,"",0,0,0],[223,223,0,1,0.3374693148443847,0,0,"",0,0,0],[224,224,1,1,0.6479410845012186,0,0,"",0,0,0],[225,225,0,1,0.35508156503194765,0,0,"",0,0,0],[226,226,2,1,1.0919029379940324,0,0,"",0,0,0],[227,227,1,1,0.8866686453612007,0,0,"",0,0,0],[228,228,0,1,1.1906599388574388,0,0,"",0,0,0],[229,229,2,1,2.1648362524680707,0,0,"",0,0,0],[230,230,1,1,1.7193714572482581,0,0,"",0,0,0],[231,231,0,1,0.5351528828288229,0,0,"",0,0,0],[232,232,1,1,0.9730052415069509,0,0,"",0,0,0],[233,233,2,1,2.378683109061258,0,0,"",0,0,0],[234,234,0,1,0.48483841431965763,0,0,"",0,0,0],[235,235,0,1,0.3051733720969722,0,0,"",0,0,0],[236,236,1,1,2.3763737079844995,0,0,"",0,0,0],[237,237,2,1,5.148809700633082,0,0,"",0,0,0],[238,238,2,1,2.0661441633399407,0,0,"",0,0,0],[239,239,2,1,3.1038350471634284,0,0,"",0,0,0],[240,240,2,1,2.5287941790505606,0,0,"",0,0,0],[241,241,0,1,0.625236927892139,0,0,"",0,0,0],[242,242,2,1,3.836881013323191,0,0,"",0,0,0],[243,243,3,1,4.464842081733106,1,0,"",0,0,0],[244,244,3,1,4.464842081733106,1,0,"",0,0,0],[245,245,3,1,4.464842081733106,1,0,"",0,0,0],[246,246,2,1,2.8488790778128856,0,0,"",0,0,0],[247,247,2,1,3.2153481196465004,0,0,"",0,0,0],[248,248,2,1,5.4896187408598776,0,0,"",0,0,0],[249,249,3,1,5.234642440652607,1,0,"",0,0,0],[250,250,3,1,5.234642440652607,1,0,"",0,0,0],[251,251,3,1,4.618802153517006,1,0,"",0,0,0],[252,252,2,2,1.6747210518416138,0,0,"",0,0,0],[253,253,2,2,2.6255304232097556,0,0,"",0,0,0],[254,254,2,2,4.008525872472507,0,0,"",0,0,0],[255,255,2,2,1.488067212988167,0,0,"",0,0,0],[256,256,2,2,2.3329053726201585,0,0,"",0,0,0],[257,257,2,2,3.5617608775394185,0,0,"",0,0,0],[258,258,2,2,1.7849058733144982,0,0,"",0,0,0],[259,259,2,2,2.7982717884866006,0,0,"",0,0,0],[260,260,2,2,4.312562900363094,0,0,"",0,0,0],[261,261,0,2,0.26241996310691956,0,0,"",0,0,0],[262,262,1,2,0.6011802791176702,0,0,"",0,0,0],[263,263,0,2,0.27751276246928414,0,0,"",0,0,0],[264,264,1,2,0.5827768011854967,0,0,"",0,0,0],[265,265,0,2,0.31224191514181526,0,0,"",0,0,0],[266,266,1,2,0.3939051852558284,0,0,"",0,0,0],[267,267,1,2,0.8854860465303785,0,0,"",0,0,0],[268,268,1,2,0.3939051852558284,0,0,"",0,0,0],[269,269,1,2,0.8630686782637865,0,0,"",0,0,0],[270,270,0,2,0.40259450333759783,0,0,"",0,0,0],[271,271,1,2,0.746629806189727,0,0,"",0,0,0],[272,272,1,2,1.2297432101948444,0,0,"",0,0,0],[273,273,0,2,0.3938393731610031,0,0,"",0,0,0],[274,274,1,2,0.7303930193167694,0,0,"",0,0,0],[275,275,1,2,1.203000267109973,0,0,"",0,0,0],[276,276,0,2,0.3504421207560529,0,0,"",0,0,0],[277,277,1,2,0.68480963155815,0,0,"",0,0,0],[278,278,0,2,0.3220608638130376,0,0,"",0,0,0],[279,279,1,2,0.629807911456607,0,0,"",0,0,0],[280,280,1,2,0.8843999999999999,0,0,"",0,0,0],[281,281,1,2,1.4900799999999996,0,0,"",0,0,0],[282,282,2,2,3.2392266666666654,0,0,"",0,0,0],[283,283,1,2,0.4136075671885707,0,0,"",0,0,0],[284,284,1,2,0.8376706416517969,0,0,"",0,0,0],[285,285,0,2,0.6285696692419298,0,0,"",0,0,0],[286,286,1,2,1.176171042106933,0,0,"",0,0,0],[287,287,2,2,1.5620821659993858,0,0,"",0,0,0],[288,288,2,2,2.945640655884556,0,0,"",0,0,0],[289,289,2,2,5.232975256097943,0,0,"",0,0,0],[290,290,0,2,0.5932659213639797,0,0,"",0,0,0],[291,291,1,2,1.2204327525201872,0,0,"",0,0,0],[292,292,1,2,0.6316274771815003,0,0,"",0,0,0],[293,293,0,2,0.25414326668239706,0,0,"",0,0,0],[294,294,1,2,0.4574578800283147,0,0,"",0,0,0],[295,295,1,2,0.7264261706005182,0,0,"",0,0,0],[296,296,0,2,0.36121808740242595,0,0,"",0,0,0],[297,297,1,2,0.8669234097658222,0,0,"",0,0,0],[298,298,0,2,1.330984820571817,0,0,"",0,0,0],[299,299,0,2,0.43361369135825645,0,0,"",0,0,0],[300,300,0,2,0.23287383327076958,0,0,"",0,0,0],[301,301,1,2,0.4299209229614208,0,0,"",0,0,0],[302,302,1,2,0.8066986219565933,0,0,"",0,0,0],[303,303,1,2,1.247280177025194,0,0,"",0,0,0],[304,304,0,2,1.2035159602874679,0,0,"",0,0,0],[305,305,1,2,1.8818613197222227,0,0,"",0,0,0],[306,306,2,2,2.7060874016160645,0,0,"",0,0,0],[307,307,0,2,0.40555812480160297,0,0,"",0,0,0],[308,308,1,2,0.712623562151388,0,0,"",0,0,0],[309,309,0,2,0.8465944244245095,0,0,"",0,0,0],[310,310,1,2,1.6357926166846455,0,0,"",0,0,0],[311,311,1,2,0.4701908718807714,0,0,"",0,0,0],[312,312,1,2,0.505019825353421,0,0,"",0,0,0],[313,313,1,2,0.4641542206760902,0,0,"",0,0,0],[314,314,1,2,0.4641542206760902,0,0,"",0,0,0],[315,315,0,2,0.8641912388785813,0,0,"",0,0,0],[316,316,0,2,0.2204871676005288,0,0,"",0,0,0],[317,317,1,2,0.4091424129911799,0,0,"",0,0,0],[318,318,0,2,0.9716659126028276,0,0,"",0,0,0],[319,319,1,2,1.7585560123172483,0,0,"",0,0,0],[320,320,0,2,0.42112137190665494,0,0,"",0,0,0],[321,321,1,2,0.6316820578599825,0,0,"",0,0,0],[322,322,0,2,0.6533721530417181,0,0,"",0,0,0],[323,323,1,2,1.1824964868164864,0,0,"",0,0,0],[324,324,0,2,0.40616670542105315,0,0,"",0,0,0],[325,325,0,2,0.2828005657702969,0,0,"",0,0,0],[326,326,1,2,0.4833318760437801,0,0,"",0,0,0],[327,327,0,2,0.31548819312297566,0,0,"",0,0,0],[328,328,0,2,0.42357211113732846,0,0,"",0,0,0],[329,329,1,2,0.5959221425656206,0,0,"",0,0,0],[330,330,1,2,1.0633120583033622,0,0,"",0,0,0],[331,331,0,2,0.28368784253118784,0,0,"",0,0,0],[332,332,1,2,0.45268192806870483,0,0,"",0,0,0],[333,333,0,2,0.7871441112349453,0,0,"",0,0,0],[334,334,1,2,1.493034636794025,0,0,"",0,0,0],[335,335,0,2,0.6592393379969196,0,0,"",0,0,0],[336,336,0,2,0.5147485241893756,0,0,"",0,0,0],[337,337,1,2,0.5214866441242767,0,0,"",0,0,0],[338,338,1,2,0.5214866441242767,0,0,"",0,0,0],[339,339,0,2,0.35569263135465706,0,0,"",0,0,0],[340,340,1,2,0.6936006311415813,0,0,"",0,0,0],[341,341,0,2,0.35172507189354374,0,0,"",0,0,0],[342,342,1,2,0.6413272739461499,0,0,"",0,0,0],[343,343,0,2,0.2224491770351969,0,0,"",0,0,0],[344,344,1,2,0.4448983540703939,0,0,"",0,0,0],[345,345,2,2,1.4757072880486835,0,0,"",0,0,0],[346,346,2,2,2.4692116312701917,0,0,"",0,0,0],[347,347,2,2,1.8309701536900331,0,0,"",0,0,0],[348,348,2,2,3.0636514684278304,0,0,"",0,0,0],[349,349,2,2,1.678164782444512,0,0,"",0,0,0],[350,350,2,2,5.437253895120219,0,0,"",0,0,0],[351,351,2,2,2.0692233647756186,0,0,"",0,0,0],[352,352,1,2,0.8042256399792287,0,0,"",0,0,0],[353,353,0,2,0.5527498013180493,0,0,"",0,0,0],[354,354,1,2,1.0230555644734063,0,0,"",0,0,0],[355,355,0,2,0.5834581236134965,0,0,"",0,0,0],[356,356,1,2,1.0798919847219288,0,0,"",0,0,0],[357,357,1,2,0.5421874761180484,0,0,"",0,0,0],[358,358,1,2,1.2671977664355547,0,0,"",0,0,0],[359,359,1,2,2.493171667441561,0,0,"",0,0,0],[360,360,0,2,1.3009626065739566,0,0,"",0,0,0],[361,361,0,2,0.7455876557326793,0,0,"",0,0,0],[362,362,1,2,1.4315282990067442,0,0,"",0,0,0],[363,363,0,2,0.603590258370693,0,0,"",0,0,0],[364,364,1,2,1.0240220935116584,0,0,"",0,0,0],[365,365,1,2,1.5443585231415662,0,0,"",0,0,0],[366,366,0,2,0.3023428517428517,0,0,"",0,0,0],[367,367,1,2,0.5100392455488106,0,0,"",0,0,0],[368,368,1,2,0.5100392455488106,0,0,"",0,0,0],[369,369,1,2,2.0649699217744875,0,0,"",0,0,0],[370,370,0,2,0.4330856207169604,0,0,"",0,0,0],[371,371,2,2,2.923534846722371,0,0,"",0,0,0],[372,372,2,2,4.911538542493584,0,0,"",0,0,0],[373,373,2,2,8.185897570822638,0,0,"",0,0,0],[374,374,2,2,4.64189616428459,0,0,"",0,0,0],[375,375,2,2,5.384087316973973,0,0,"",0,0,0],[376,376,2,2,8.973478861623288,0,0,"",0,0,0],[377,377,3,2,4.464842081733106,1,0,"",0,0,0],[378,378,3,2,4.464842081733106,1,0,"",0,0,0],[379,379,3,2,4.464842081733106,1,0,"",0,0,0],[380,380,3,2,4.618802153517006,1,0,"",0,0,0],[381,381,3,2,4.618802153517006,1,0,"",0,0,0],[382,382,3,2,5.157662404760656,1,0,"",0,0,0],[383,383,3,2,5.157662404760656,1,0,"",0,0,0],[384,384,3,2,5.234642440652607,1,0,"",0,0,0],[385,385,3,2,4.618802153517006,1,0,"",0,0,0],[386,386,3,2,4.618802153517006,1,0,"",0,0,0],[387,387,2,3,1.0396015411044113,0,0,"",0,0,0],[388,388,2,3,1.5888249967822132,0,0,"",0,0,0],[389,389,2,3,2.402852618590384,0,0,"",0,0,0],[390,390,2,3,0.8383466061242212,0,0,"",0,0,0],[391,391,2,3,1.318564564972076,0,0,"",0,0,0],[392,392,2,3,2.0283104295743293,0,0,"",0,0,0],[393,393,2,3,1.3619617699752349,0,0,"",0,0,0],[394,394,2,3,2.1080045229552997,0,0,"",0,0,0],[395,395,2,3,3.218393736693071,0,0,"",0,0,0],[396,396,0,3,0.24452769289508414,0,0,"",0,0,0],[397,397,1,3,0.40721346408650744,0,0,"",0,0,0],[398,398,1,3,0.6776910345949474,0,0,"",0,0,0],[399,399,0,3,0.2160461199048155,0,0,"",0,0,0],[400,400,1,3,0.4251787639726769,0,0,"",0,0,0],[401,401,0,3,0.14403886101146968,0,0,"",0,0,0],[402,402,1,3,0.34212941832002697,0,0,"",0,0,0],[403,403,0,3,0.3681304167054166,0,0,"",0,0,0],[404,404,1,3,0.6097247510147508,0,0,"",0,0,0],[405,405,1,3,1.0248862779912777,0,0,"",0,0,0],[406,406,0,3,3.534923248158348,0,0,"",0,0,0],[407,407,1,3,1.3351754640674083,0,0,"",0,0,0],[408,408,2,3,5.415545524998689,0,0,"",0,0,0],[409,409,2,3,9.19095440528349,0,0,"",0,0,0],[410,410,2,3,1.6704667788553171,0,0,"",0,0,0],[411,411,2,3,2.8350207618287384,0,0,"",0,0,0],[412,412,0,3,0.3760973308374449,0,0,"",0,0,0],[413,413,1,3,0.8542782229021961,0,0,"",0,0,0],[414,414,1,3,0.8542782229021961,0,0,"",0,0,0],[415,415,0,3,0.23607715440717186,0,0,"",0,0,0],[416,416,1,3,0.5503306779786858,0,0,"",0,0,0],[417,417,0,3,0.48989472746703444,0,0,"",0,0,0],[418,418,0,3,0.34664256326462084,0,0,"",0,0,0],[419,419,1,3,0.6239566138763176,0,0,"",0,0,0],[420,420,1,3,1.608882750141757,0,0,"",0,0,0],[421,421,1,3,0.9683962825207457,0,0,"",0,0,0],[422,422,0,3,0.3472912775775998,0,0,"",0,0,0],[423,423,1,3,0.6090954714437905,0,0,"",0,0,0],[424,424,1,3,1.296180505592643,0,0,"",0,0,0],[425,425,0,3,0.7291008649379956,0,0,"",0,0,0],[426,426,1,3,1.252042174962489,0,0,"",0,0,0],[427,427,0,3,0.7247980868260253,0,0,"",0,0,0],[428,428,1,3,1.192810565747973,0,0,"",0,0,0],[429,429,1,3,0.7828323406707212,0,0,"",0,0,0],[430,430,1,3,0.6266348914222741,0,0,"",0,0,0],[431,431,0,3,0.4252314193471597,0,0,"",0,0,0],[432,432,1,3,0.7440178124319335,0,0,"",0,0,0],[433,433,1,3,1.8209627490240792,0,0,"",0,0,0],[434,434,0,3,1.1485971531895556,0,0,"",0,0,0],[435,435,1,3,2.006728400162178,0,0,"",0,0,0],[436,436,0,3,0.357146095223416,0,0,"",0,0,0],[437,437,1,3,0.7142921904468321,0,0,"",0,0,0],[438,438,0,3,1.986854726371232,0,0,"",0,0,0],[439,439,0,3,1.78978583448784,0,0,"",0,0,0],[440,440,0,3,1.9137236922738792,0,0,"",0,0,0],[441,441,1,3,0.4770643473019827,0,0,"",0,0,0],[442,442,2,3,3.2630561632105977,0,1,"spiritomb",0,0,0],[443,443,2,3,2.6762453699165922,0,0,"",0,0,0],[444,444,2,3,4.3890424066632105,0,0,"",0,0,0],[445,445,2,3,7.493487035766457,0,0,"",0,0,0],[446,446,1,3,5.794287301587084,0,0,"",0,0,0],[447,447,1,3,4.409801356070361,0,0,"",0,0,0],[448,448,2,3,8.123318287498034,0,0,"",0,0,0],[449,449,0,3,0.2922103877674431,0,0,"",0,0,0],[450,450,1,3,0.5578561948287551,0,0,"",0,0,0],[451,451,0,3,0.6867165998899959,0,0,"",0,0,0],[452,452,1,3,1.2485756361636289,0,0,"",0,0,0],[453,453,0,3,0.5451025242142635,0,0,"",0,0,0],[454,454,1,3,1.0684009474599567,0,0,"",0,0,0],[455,455,1,3,0.7344711111111112,0,0,"",0,0,0],[456,456,0,3,0.5191999999999999,0,0,"",0,0,0],[457,457,1,3,0.8684799999999998,0,0,"",0,0,0],[458,458,2,3,0.7767144610473016,0,0,"",0,0,0],[459,459,0,3,0.8171290261233737,0,0,"",0,0,0],[460,460,1,3,1.4502816966644787,0,0,"",0,0,0],[461,461,1,3,1.15459915122089,0,0,"",0,0,0],[462,462,1,3,1.8324240735521162,0,0,"",0,0,0],[463,463,2,3,1.116968397046219,0,0,"",0,0,0],[464,464,1,3,2.7587974614716133,0,0,"",0,0,0],[465,465,1,3,0.7979986596108672,0,0,"",0,0,0],[466,466,2,3,2.6871397023303425,0,0,"",0,0,0],[467,467,2,3,2.1530769052683647,0,0,"",0,0,0],[468,468,2,3,10.119333638140406,0,0,"",0,0,0],[469,469,1,3,0.824420252252841,0,0,"",0,0,0],[470,470,2,3,3.6847030820287086,0,0,"",0,0,0],[471,471,2,3,3.6847030820287086,0,0,"",0,0,0],[472,472,1,3,1.1207448880540918,0,0,"",0,0,0],[473,473,1,3,1.5509113944547814,0,0,"",0,0,0],[474,474,2,3,2.306321875322825,0,0,"",0,0,0],[475,475,2,3,3.2392266666666654,0,0,"",0,0,0],[476,476,1,3,0.7284710014818708,0,0,"",0,0,0],[477,477,1,3,1.4537007486641351,0,0,"",0,0,0],[478,478,1,3,1.4315282990067442,0,0,"",0,0,0],[479,479,2,3,2.658831326228374,0,1,"rotom-tv",0,0,0],[480,480,3,3,4.464842081733106,1,0,"",0,0,0],[481,481,3,3,4.464842081733106,1,0,"",0,0,0],[482,482,3,3,4.464842081733106,1,0,"",0,0,0],[483,483,3,3,5.234642440652607,1,0,"",0,0,0],[484,484,3,3,5.234642440652607,1,0,"",0,0,0],[485,485,3,3,4.618802153517006,1,0,"",0,0,0],[486,486,3,3,5.157662404760656,1,0,"",0,0,0],[487,487,3,3,5.234642440652607,1,0,"",0,0,0],[488,488,3,3,4.464842081733106,1,0,"",0,0,0],[489,489,3,3,3.6950417228136048,1,0,"",0,0,0],[490,490,3,3,4.618802153517006,1,0,"",0,0,0],[491,491,3,3,4.618802153517006,1,0,"",0,0,0],[492,492,3,3,4.618802153517006,1,0,"",0,0,0],[493,493,3,3,5.542562584220407,1,0,"",0,0,0],[494,494,3,4,4.618802153517006,1,0,"",0,0,0],[495,495,2,4,1.4159080158890347,0,0,"",0,0,0],[496,496,2,4,2.2783247164759923,0,0,"",0,0,0],[497,497,2,4,3.3981792381336837,0,0,"",0,0,0],[498,498,2,4,1.496017858716934,0,0,"",0,0,0],[499,499,2,4,2.4363719413390066,0,0,"",0,0,0],[500,500,2,4,3.590442860920641,0,0,"",0,0,0],[501,501,2,4,1.572878077063185,0,0,"",0,0,0],[502,502,2,4,2.5309038149107614,0,0,"",0,0,0],[503,503,2,4,3.774907384951644,0,0,"",0,0,0],[504,504,0,4,0.21105575882532399,0,0,"",0,0,0],[505,505,1,4,0.41714549979593446,0,0,"",0,0,0],[506,506,0,4,0.36484408136038565,0,0,"",0,0,0],[507,507,1,4,0.5890573531782225,0,0,"",0,0,0],[508,508,1,4,0.9286940252809817,0,0,"",0,0,0],[509,509,0,4,0.21889427720384239,0,0,"",0,0,0],[510,510,1,4,0.4169118048380656,0,0,"",0,0,0],[511,511,1,4,0.8086732084227478,0,0,"",0,0,0],[512,512,2,4,1.5293136371944116,0,0,"",0,0,0],[513,513,1,4,0.7083927841529726,0,0,"",0,0,0],[514,514,2,4,1.3396693918032165,0,0,"",0,0,0],[515,515,1,4,0.7357305245808414,0,0,"",0,0,0],[516,516,2,4,1.3913688654731355,0,0,"",0,0,0],[517,517,0,4,0.43042419501501183,0,0,"",0,0,0],[518,518,1,4,0.8614380122149757,0,0,"",0,0,0],[519,519,0,4,0.42251896916163234,0,0,"",0,0,0],[520,520,1,4,0.5671661662627553,0,0,"",0,0,0],[521,521,1,4,0.9019737541683297,0,0,"",0,0,0],[522,522,0,4,0.5078482491777165,0,0,"",0,0,0],[523,523,1,4,0.875934624183211,0,0,"",0,0,0],[524,524,0,4,0.712499043362961,0,0,"",0,0,0],[525,525,1,4,1.1449592342087989,0,0,"",0,0,0],[526,526,1,4,1.7639222390268035,0,0,"",0,0,0],[527,527,0,4,0.2791315869170216,0,0,"",0,0,0],[528,528,1,4,0.4407340846058236,0,0,"",0,0,0],[529,529,2,4,4.696398029696092,0,0,"",0,0,0],[530,530,2,4,8.728427557630297,0,0,"",0,0,0],[531,531,2,4,4.466528887222399,0,0,"",0,0,0],[532,532,0,4,1.1548239188002358,0,0,"",0,0,0],[533,533,1,4,1.3016757516985555,0,0,"",0,0,0],[534,534,1,4,1.8935900338495448,0,0,"",0,0,0],[535,535,1,4,0.7952442654164003,0,0,"",0,0,0],[536,536,1,4,0.6692110684655476,0,0,"",0,0,0],[537,537,1,4,1.0348954153397336,0,0,"",0,0,0],[538,538,1,4,0.5879866753227858,0,0,"",0,0,0],[539,539,1,4,0.6093680089708869,0,0,"",0,0,0],[540,540,1,4,0.6657170819388558,0,0,"",0,0,0],[541,541,1,4,0.7310717000639759,0,0,"",0,0,0],[542,542,1,4,1.1222591886947,0,0,"",0,0,0],[543,543,0,4,0.3164619221140959,0,0,"",0,0,0],[544,544,1,4,0.5258136552049595,0,0,"",0,0,0],[545,545,1,4,0.8264524812133506,0,0,"",0,0,0],[546,546,0,4,0.6617858308591427,0,0,"",0,0,0],[547,547,1,4,1.3613879949102365,0,0,"",0,0,0],[548,548,0,4,0.3933692001610289,0,0,"",0,0,0],[549,549,1,4,0.8092166403312594,0,0,"",0,0,0],[550,550,0,4,0.4512653090637972,0,0,"",0,0,0],[551,551,0,4,0.44793121156873617,0,0,"",0,0,0],[552,552,1,4,0.6461254325779167,0,0,"",0,0,0],[553,553,1,4,1.114612391526862,0,0,"",0,0,0],[554,554,0,4,0.7387832632105304,0,0,"",0,0,0],[555,555,1,4,1.3509179670135414,0,0,"",0,0,0],[556,556,2,4,1.880853216948017,0,0,"",0,0,0],[557,557,0,4,0.4095431506678211,0,0,"",0,0,0],[558,558,1,4,0.7333972728882211,0,0,"",0,0,0],[559,559,0,4,0.9804973688507723,0,0,"",0,0,0],[560,560,1,4,1.6499403999971618,0,0,"",0,0,0],[561,561,0,4,0.5745729357106707,0,0,"",0,0,0],[562,562,0,4,0.40585414522953933,0,0,"",0,0,0],[563,563,1,4,0.7763467411717525,0,0,"",0,0,0],[564,564,2,4,2.213560932073025,0,0,"",0,0,0],[565,565,2,4,3.7038174469052874,0,0,"",0,0,0],[566,566,2,4,3.6116723439426224,0,0,"",0,0,0],[567,567,2,4,6.128134321243293,0,0,"",0,0,0],[568,568,0,4,0.372414824266346,0,0,"",0,0,0],[569,569,1,4,0.6438588207984728,0,0,"",0,0,0],[570,570,2,4,1.0686311079132966,0,0,"",0,0,0],[571,571,2,4,1.9818249637664775,0,0,"",0,0,0],[572,572,0,4,0.27999999999999997,0,0,"",0,0,0],[573,573,1,4,0.5264,0,0,"",0,0,0],[574,574,0,4,0.3673333333333333,0,0,"",0,0,0],[575,575,1,4,0.5928,0,0,"",0,0,0],[576,576,1,4,0.868933333333333,0,0,"",0,0,0],[577,577,0,4,0.4292,0,0,"",0,0,0],[578,578,1,4,0.65712,0,0,"",0,0,0],[579,579,1,4,1.0152799999999997,0,0,"",0,0,0],[580,580,2,4,0.6589557481824392,0,0,"",0,0,0],[581,581,2,4,1.2263058448142703,0,0,"",0,0,0],[582,582,0,4,0.4788920894453503,0,0,"",0,0,0],[583,583,1,4,0.7442454111380196,0,0,"",0,0,0],[584,584,1,4,1.1760333606379254,0,0,"",0,0,0],[585,585,0,4,0.4681355875064319,0,0,"",0,0,0],[586,586,1,4,0.7965292085930332,0,0,"",0,0,0],[587,587,2,4,0.8860073619516704,0,0,"",0,0,0],[588,588,0,4,1.439144083005758,0,0,"",0,0,0],[589,589,1,4,2.713814556525144,0,0,"",0,0,0],[590,590,0,4,0.5152973821008603,0,0,"",0,0,0],[591,591,1,4,0.9759101440604047,0,0,"",0,0,0],[592,592,0,4,0.44977518709402897,0,0,"",0,0,0],[593,593,1,4,0.7733447993019721,0,0,"",0,0,0],[594,594,2,4,1.344581772600639,0,0,"",0,0,0],[595,595,0,4,0.36449515059664694,0,0,"",0,0,0],[596,596,1,4,0.6471788504637644,0,0,"",0,0,0],[597,597,0,4,1.19544264837572,0,0,"",0,0,0],[598,598,1,4,2.299953265793024,0,0,"",0,0,0],[599,599,0,4,0.4419040803018608,0,0,"",0,0,0],[600,600,1,4,0.777751181331275,0,0,"",0,0,0],[601,601,1,4,1.0723539015325154,0,0,"",0,0,0],[602,602,1,4,1.1476156853741903,0,0,"",0,0,0],[603,603,1,4,2.0281499021522054,0,0,"",0,0,0],[604,604,2,4,3.0088396696537862,0,0,"",0,0,0],[605,605,0,4,0.2772693302215041,0,0,"",0,0,0],[606,606,1,4,0.48170373190721005,0,0,"",0,0,0],[607,607,0,4,0.6948502636459807,0,0,"",0,0,0],[608,608,1,4,1.1218673347593289,0,0,"",0,0,0],[609,609,1,4,1.8394581524882683,0,0,"",0,0,0],[610,610,2,4,4.861414611132579,0,1,"axew-nest",0,0,0],[611,611,2,4,7.4744249646163405,0,1,"axew-nest",0,0,0],[612,612,2,4,11.485092018800716,0,1,"axew-nest",0,0,0],[613,613,0,4,0.3516032068048598,0,0,"",0,0,0],[614,614,1,4,0.6985952240122787,0,0,"",0,0,0],[615,615,2,4,0.9360360046215497,0,0,"",0,0,0],[616,616,0,4,0.4732325792610586,0,0,"",0,0,0],[617,617,1,4,0.9216398428887501,0,0,"",0,0,0],[618,618,0,4,0.3898324015950102,0,0,"",0,0,0],[619,619,1,4,0.6961359369537293,0,0,"",0,0,0],[620,620,2,4,1.2172434097590923,0,0,"",0,0,0],[621,621,1,4,0.8467003395282564,0,0,"",0,0,0],[622,622,0,4,1.1988294914267679,0,0,"",0,0,0],[623,623,1,4,2.2932065123133816,0,0,"",0,0,0],[624,624,0,4,1.027766134578965,0,0,"",0,0,0],[625,625,1,4,1.777430844507151,0,0,"",0,0,0],[626,626,2,4,1.0150157858854747,0,0,"",0,0,0],[627,627,1,4,0.6581596316391826,0,0,"",0,0,0],[628,628,2,4,1.1508391273233705,0,0,"",0,0,0],[629,629,1,4,0.5798072945392798,0,0,"",0,0,0],[630,630,2,4,0.9590326061028087,0,0,"",0,0,0],[631,631,1,4,0.5359717736764543,0,0,"",0,0,0],[632,632,0,4,0.4934881147448858,0,0,"",0,0,0],[633,633,2,4,3.816222681599641,0,0,"",0,0,0],[634,634,2,4,5.735949790575227,0,0,"",0,0,0],[635,635,2,4,9.55991631762538,0,0,"",0,0,0],[636,636,2,4,5.570275397141509,0,1,"egg:636",0,0,0],[637,637,2,4,10.2121715614261,0,1,"egg:636",0,0,0],[638,638,3,4,4.464842081733106,1,0,"",0,0,0],[639,639,3,4,4.464842081733106,1,0,"",0,0,0],[640,640,3,4,4.464842081733106,1,0,"",0,0,0],[641,641,3,4,4.464842081733106,1,0,"",0,0,0],[642,642,3,4,4.464842081733106,1,0,"",0,0,0],[643,643,3,4,5.234642440652607,1,0,"",0,0,0],[644,644,3,4,5.234642440652607,1,0,"",0,0,0],[645,645,3,4,4.618802153517006,1,0,"",0,0,0],[646,646,3,4,5.080682368868706,1,0,"",0,0,0],[647,647,3,4,4.464842081733106,1,0,"",0,0,0],[648,648,3,4,4.618802153517006,1,0,"",0,0,0],[649,649,3,4,4.618802153517006,1,0,"",0,0,0],[650,650,2,5,1.6797666666666666,0,0,"",0,0,0],[651,651,2,5,2.6082,0,0,"",0,0,0],[652,652,2,5,3.9820666666666664,0,0,"",0,0,0],[653,653,2,5,2.002615583405964,0,0,"",0,0,0],[654,654,2,5,3.2015756623310985,0,0,"",0,0,0],[655,655,2,5,4.876727720372308,0,0,"",0,0,0],[656,656,2,5,1.908954729688476,0,0,"",0,0,0],[657,657,2,5,2.954624199454137,0,0,"",0,0,0],[658,658,2,5,4.510969456779773,0,0,"",0,0,0],[659,659,0,5,0.3283125471034389,0,0,"",0,0,0],[660,660,1,5,0.7031706705050869,0,0,"",0,0,0],[661,661,0,5,0.48158447483715977,0,0,"",0,0,0],[662,662,1,5,0.7940946880048707,0,0,"",0,0,0],[663,663,1,5,1.2101975328102152,0,0,"",0,0,0],[664,664,0,5,0.3097981632624446,0,0,"",0,0,0],[665,665,1,5,0.3959220526494042,0,0,"",0,0,0],[666,666,1,5,0.8912893157060531,0,0,"",0,0,0],[667,667,1,5,0.6685896791851271,0,0,"",0,0,0],[668,668,2,5,1.1023576173881608,0,0,"",0,0,0],[669,669,1,5,0.9426666666666664,0,0,"",0,0,0],[670,670,1,5,1.3850666666666664,0,0,"",0,0,0],[671,671,2,5,2.4042666666666657,0,0,"",0,0,0],[672,672,1,5,0.7361976981453134,0,0,"",0,0,0],[673,673,2,5,1.3403004950234105,0,0,"",0,0,0],[674,674,0,5,1.313284988232737,0,0,"",0,0,0],[675,675,1,5,2.241641617845534,0,0,"",0,0,0],[676,676,1,5,0.9832428849830754,0,0,"",0,0,0],[677,677,0,5,1.1963273824009684,0,0,"",0,0,0],[678,678,1,5,1.884468372503159,0,0,"",0,0,0],[679,679,1,5,1.6480593182103211,0,0,"",0,0,0],[680,680,1,5,2.7261436599072884,0,0,"",0,0,0],[681,681,2,5,3.5496662238376153,0,0,"",0,0,0],[682,682,2,5,1.5658308643057637,0,0,"",0,0,0],[683,683,2,5,2.5457379213229188,0,0,"",0,0,0],[684,684,2,5,1.700044938389115,0,0,"",0,0,0],[685,685,2,5,2.8716301598596194,0,0,"",0,0,0],[686,686,1,5,1.097826383650894,0,0,"",0,0,0],[687,687,2,5,2.204801320498879,0,0,"",0,0,0],[688,688,1,5,0.7157540722651735,0,0,"",0,0,0],[689,689,2,5,1.403439357382693,0,0,"",0,0,0],[690,690,0,5,0.8917899822516759,0,0,"",0,0,0],[691,691,1,5,1.6520409421212296,0,0,"",0,0,0],[692,692,1,5,0.7481966800247111,0,0,"",0,0,0],[693,693,2,5,1.3603576000449296,0,0,"",0,0,0],[694,694,0,5,0.33065402215967427,0,0,"",0,0,0],[695,695,1,5,0.6603927390676954,0,0,"",0,0,0],[696,696,2,5,3.5669469430893996,0,0,"",0,0,0],[697,697,2,5,6.1603735602748415,0,0,"",0,0,0],[698,698,2,5,2.7588105262957074,0,0,"",0,0,0],[699,699,2,5,4.764663925525073,0,0,"",0,0,0],[700,700,2,5,3.6847030820287086,0,0,"",0,0,0],[701,701,2,5,0.9747891751398703,0,0,"",0,0,0],[702,702,2,5,0.8998663848939892,0,0,"",0,0,0],[703,703,2,5,2.3839935371525622,0,0,"",0,0,0],[704,704,2,5,2.075919073567175,0,0,"",0,0,0],[705,705,2,5,3.7532616850094525,0,0,"",0,0,0],[706,706,2,5,5.812573405988089,0,0,"",0,0,0],[707,707,2,5,1.8090308434608273,0,0,"",0,0,0],[708,708,0,5,0.8071950366547107,0,0,"",0,0,0],[709,709,1,5,1.4858658150459527,0,0,"",0,0,0],[710,710,1,5,1.5293689150958765,0,0,"",0,0,0],[711,711,2,5,2.7062981876681658,0,0,"",0,0,0],[712,712,1,5,1.0023825525003252,0,0,"",0,0,0],[713,713,2,5,2.0337814420467124,0,0,"",0,0,0],[714,714,1,5,0.738308082568737,0,0,"",0,0,0],[715,715,2,5,1.9346685265678742,0,0,"",0,0,0],[716,716,3,5,5.234642440652607,1,0,"",0,0,0],[717,717,3,5,5.234642440652607,1,0,"",0,0,0],[718,718,3,5,4.618802153517006,1,0,"",0,0,0],[719,719,3,5,4.618802153517006,1,0,"",0,0,0],[720,720,3,5,4.618802153517006,1,0,"",0,0,0],[721,721,3,5,4.618802153517006,1,0,"",0,0,0],[17201,172,0,1,1.2038323757130038,1,1,"",0,1,1],[20101,20101,1,1,1.2177764801290734,0,0,"",0,0,0],[20102,20102,1,1,1.2177764801290734,0,0,"",0,0,0],[20103,20103,1,1,1.3340072963318705,0,0,"",0,0,0],[20104,20104,1,1,1.491465498539384,0,0,"",0,0,0],[20105,20105,1,1,1.491465498539384,0,0,"",0,0,0],[20106,20106,1,1,1.7221960141375054,0,0,"",0,0,0],[20107,20107,1,1,1.7221960141375054,0,0,"",0,0,0],[20108,20108,1,1,2.1092507358459467,0,0,"",0,0,0],[20109,20109,1,1,2.1092507358459467,0,0,"",0,0,0],[20110,20110,1,1,1.491465498539384,0,0,"",0,0,0],[20111,20111,1,1,1.7221960141375054,0,0,"",0,0,0],[20112,20112,1,1,1.7221960141375054,0,0,"",0,0,0],[20113,20113,1,1,2.1092507358459467,0,0,"",0,0,0],[20114,20114,1,1,2.1092507358459467,0,0,"",0,0,0],[20115,20115,1,1,1.240455830195766,0,0,"",0,0,0],[20116,20116,1,1,1.51924191622006,0,0,"",0,0,0],[20117,20117,1,1,1.51924191622006,0,0,"",0,0,0],[20118,20118,1,1,1.7542694585876293,0,0,"",0,0,0],[20119,20119,1,1,2.148532522444098,0,0,"",0,0,0],[20120,20120,1,1,1.2846139065450324,0,0,"",0,0,0],[20121,20121,1,1,1.5733242937593424,0,0,"",0,0,0],[20122,20122,1,1,1.8167184090490682,0,0,"",0,0,0],[20123,20123,1,1,2.2250165542455336,0,0,"",0,0,0],[20124,20124,1,1,1.6235493627645983,0,0,"",0,0,0],[20125,20125,1,1,1.8747133232695725,0,0,"",0,0,0],[20126,20126,1,1,2.5670569400255485,0,0,"",0,0,0],[20127,20127,1,1,2.5865292059695233,0,0,"",0,0,0],[35101,351,2,2,2.0692233647756186,0,0,"",0,0,1],[35102,351,2,2,2.0692233647756186,0,0,"",0,0,1],[35103,351,2,2,2.0692233647756186,0,0,"",0,0,1],[38601,386,3,2,4.618802153517006,1,0,"",0,0,1],[38602,386,3,2,4.618802153517006,1,0,"",0,0,1],[38603,386,3,2,4.618802153517006,1,0,"",0,0,1],[41201,412,0,3,0.3760973308374449,0,0,"",0,0,1],[41202,412,0,3,0.3760973308374449,0,0,"",0,0,1],[41301,413,1,3,0.8542782229021961,0,0,"",0,0,1],[41302,413,1,3,0.8542782229021961,0,0,"",0,0,1],[42101,421,1,3,0.9683962825207457,0,0,"",0,0,1],[42201,422,0,3,0.3472912775775998,0,0,"",0,0,1],[42301,423,1,3,0.6090954714437905,0,0,"",0,0,1],[47901,479,2,3,2.658831326228374,0,1,"rotom-heat",0,0,1],[47902,479,2,3,2.658831326228374,0,1,"rotom-wash",0,0,1],[47903,479,2,3,2.658831326228374,0,1,"rotom-frost",0,0,1],[47904,479,2,3,2.658831326228374,0,1,"rotom-fan",0,0,1],[47905,479,2,3,2.658831326228374,0,1,"rotom-mow",0,0,1],[48701,487,3,3,5.234642440652607,1,0,"",0,0,1],[49201,492,3,3,4.618802153517006,1,0,"",0,0,1],[49301,493,3,3,5.542562584220407,1,0,"",0,0,1],[49302,493,3,3,5.542562584220407,1,0,"",0,0,1],[49303,493,3,3,5.542562584220407,1,0,"",0,0,1],[49304,493,3,3,5.542562584220407,1,0,"",0,0,1],[49305,493,3,3,5.542562584220407,1,0,"",0,0,1],[49306,493,3,3,5.542562584220407,1,0,"",0,0,1],[49307,493,3,3,5.542562584220407,1,0,"",0,0,1],[49308,493,3,3,5.542562584220407,1,0,"",0,0,1],[49309,493,3,3,5.542562584220407,1,0,"",0,0,1],[49310,493,3,3,5.542562584220407,1,0,"",0,0,1],[49311,493,3,3,5.542562584220407,1,0,"",0,0,1],[49312,493,3,3,5.542562584220407,1,0,"",0,0,1],[49313,493,3,3,5.542562584220407,1,0,"",0,0,1],[49314,493,3,3,5.542562584220407,1,0,"",0,0,1],[49315,493,3,3,5.542562584220407,1,0,"",0,0,1],[49316,493,3,3,5.542562584220407,1,0,"",0,0,1],[49317,493,3,3,5.542562584220407,1,0,"",0,0,1],[52101,521,1,4,0.9019737541683297,0,0,"",0,0,1],[55001,550,0,4,0.4512653090637972,0,0,"",0,0,1],[55501,555,1,4,1.3509179670135414,0,0,"",0,0,1],[58501,585,0,4,0.4681355875064319,0,0,"",0,0,1],[58502,585,0,4,0.4681355875064319,0,0,"",0,0,1],[58503,585,0,4,0.4681355875064319,0,0,"",0,0,1],[58601,586,1,4,0.7965292085930332,0,0,"",0,0,1],[58602,586,1,4,0.7965292085930332,0,0,"",0,0,1],[58603,586,1,4,0.7965292085930332,0,0,"",0,0,1],[59201,592,0,4,0.44977518709402897,0,0,"",0,0,1],[59301,593,1,4,0.7733447993019721,0,0,"",0,0,1],[64101,641,3,4,4.464842081733106,1,0,"",0,0,1],[64201,642,3,4,4.464842081733106,1,0,"",0,0,1],[64501,645,3,4,4.618802153517006,1,0,"",0,0,1],[64601,646,3,4,5.080682368868706,1,0,"",0,0,1],[64602,646,3,4,5.080682368868706,1,0,"",0,0,1],[64801,648,3,4,4.618802153517006,1,0,"",0,0,1],[64901,649,3,4,4.618802153517006,1,0,"",0,0,1],[64902,649,3,4,4.618802153517006,1,0,"",0,0,1],[64903,649,3,4,4.618802153517006,1,0,"",0,0,1],[64904,649,3,4,4.618802153517006,1,0,"",0,0,1],[66601,666,1,5,0.8912893157060531,0,0,"",0,0,1],[66602,666,1,5,0.8912893157060531,0,0,"",0,0,1],[66603,666,1,5,0.8912893157060531,0,0,"",0,0,1],[66604,666,1,5,0.8912893157060531,0,0,"",0,0,1],[66605,666,1,5,0.8912893157060531,0,0,"",0,0,1],[66606,666,1,5,0.8912893157060531,0,0,"",0,0,1],[66607,666,1,5,0.8912893157060531,0,0,"",0,0,1],[66608,666,1,5,0.8912893157060531,0,0,"",0,0,1],[66609,666,1,5,0.8912893157060531,0,0,"",0,0,1],[66610,666,1,5,0.8912893157060531,0,0,"",0,0,1],[66611,666,1,5,0.8912893157060531,0,0,"",0,0,1],[66612,666,1,5,0.8912893157060531,0,0,"",0,0,1],[66613,666,1,5,0.8912893157060531,0,0,"",0,0,1],[66614,666,1,5,0.8912893157060531,0,0,"",0,0,1],[66615,666,1,5,0.8912893157060531,0,0,"",0,0,1],[66616,666,1,5,0.8912893157060531,0,0,"",0,0,1],[66617,666,1,5,0.8912893157060531,0,0,"",0,0,1],[66618,666,1,5,0.8912893157060531,0,0,"",0,0,1],[66619,666,1,5,0.8912893157060531,0,0,"",0,0,1],[66801,668,2,5,1.1023576173881608,0,0,"",0,0,1],[66901,669,1,5,0.9426666666666664,0,0,"",0,0,1],[66902,669,1,5,0.9426666666666664,0,0,"",0,0,1],[66903,669,1,5,0.9426666666666664,0,0,"",0,0,1],[66904,669,1,5,0.9426666666666664,0,0,"",0,0,1],[67001,670,1,5,1.3850666666666664,0,0,"",0,0,1],[67002,670,1,5,1.3850666666666664,0,0,"",0,0,1],[67003,670,1,5,1.3850666666666664,0,0,"",0,0,1],[67004,670,1,5,1.3850666666666664,0,0,"",0,0,1],[67101,671,2,5,2.4042666666666657,0,0,"",0,0,1],[67102,671,2,5,2.4042666666666657,0,0,"",0,0,1],[67103,671,2,5,2.4042666666666657,0,0,"",0,0,1],[67104,671,2,5,2.4042666666666657,0,0,"",0,0,1],[67601,676,1,5,0.9832428849830754,0,0,"",0,0,1],[67602,676,1,5,0.9832428849830754,0,0,"",0,0,1],[67603,676,1,5,0.9832428849830754,0,0,"",0,0,1],[67604,676,1,5,0.9832428849830754,0,0,"",0,0,1],[67605,676,1,5,0.9832428849830754,0,0,"",0,0,1],[67606,676,1,5,0.9832428849830754,0,0,"",0,0,1],[67607,676,1,5,0.9832428849830754,0,0,"",0,0,1],[67608,676,1,5,0.9832428849830754,0,0,"",0,0,1],[67609,676,1,5,0.9832428849830754,0,0,"",0,0,1],[67801,678,1,5,1.884468372503159,0,0,"",0,0,1],[68101,681,2,5,3.5496662238376153,0,0,"",0,0,1],[70031,3,2,5,4.825004895334304,1,0,"",0,0,1],[70061,6,2,5,2.945483561703692,1,0,"",0,0,1],[70062,6,2,5,2.945483561703692,1,0,"",0,0,1],[70091,9,2,5,4.321473230276916,1,0,"",0,0,1],[70151,15,1,5,1.2115622972014275,1,0,"",0,0,1],[70181,18,1,5,0.9386625758275756,1,0,"",0,0,1],[70651,65,2,5,1.7651669665369012,1,0,"",0,0,1],[70801,80,1,5,1.3454987199300237,1,0,"",0,0,1],[70941,94,2,5,1.576223804375978,1,0,"",0,0,1],[71001,710,1,5,1.5293689150958765,0,0,"",0,0,1],[71002,710,1,5,1.5293689150958765,0,0,"",0,0,1],[71003,710,1,5,1.5293689150958765,0,0,"",0,0,1],[71101,711,2,5,2.7062981876681658,0,0,"",0,0,1],[71102,711,2,5,2.7062981876681658,0,0,"",0,0,1],[71103,711,2,5,2.7062981876681658,0,0,"",0,0,1],[71151,115,1,5,1.7574076817858744,1,0,"",0,0,1],[71271,127,2,5,1.7626377540072866,1,0,"",0,0,1],[71301,130,2,5,0.9228029648847037,1,0,"",0,0,1],[71421,142,2,5,4.757366218122516,1,0,"",0,0,1],[71501,150,5,5,5.234642440652607,1,0,"",0,0,1],[71502,150,5,5,5.234642440652607,1,0,"",0,0,1],[71811,181,2,5,2.2095425741994648,1,0,"",0,0,1],[72001,720,3,5,4.618802153517006,1,0,"",0,0,1],[72081,208,2,5,1.6366701313092995,1,0,"",0,0,1],[72121,212,2,5,2.2473631363592905,1,0,"",0,0,1],[72141,214,2,5,2.962851479384157,1,0,"",0,0,1],[72291,229,2,5,2.1648362524680707,1,0,"",0,0,1],[72481,248,2,5,5.4896187408598776,1,0,"",0,0,1],[72541,254,2,5,4.008525872472507,1,0,"",0,0,1],[72571,257,2,5,3.5617608775394185,1,0,"",0,0,1],[72601,260,2,5,4.312562900363094,1,0,"",0,0,1],[72821,282,2,5,3.2392266666666654,1,0,"",0,0,1],[73021,302,1,5,0.8066986219565933,1,0,"",0,0,1],[73031,303,1,5,1.247280177025194,1,0,"",0,0,1],[73061,306,2,5,2.7060874016160645,1,0,"",0,0,1],[73081,308,1,5,0.712623562151388,1,0,"",0,0,1],[73101,310,1,5,1.6357926166846455,1,0,"",0,0,1],[73191,319,1,5,1.7585560123172483,1,0,"",0,0,1],[73231,323,1,5,1.1824964868164864,1,0,"",0,0,1],[73341,334,1,5,1.493034636794025,1,0,"",0,0,1],[73541,354,1,5,1.0230555644734063,1,0,"",0,0,1],[73591,359,1,5,2.493171667441561,1,0,"",0,0,1],[73621,362,1,5,1.4315282990067442,1,0,"",0,0,1],[73731,373,2,5,8.185897570822638,1,0,"",0,0,1],[73761,376,2,5,8.973478861623288,1,0,"",0,0,1],[73801,380,5,5,4.618802153517006,1,0,"",0,0,1],[73811,381,5,5,4.618802153517006,1,0,"",0,0,1],[73821,382,5,5,5.157662404760656,1,0,"",0,0,1],[73831,383,5,5,5.157662404760656,1,0,"",0,0,1],[73841,384,5,5,5.234642440652607,1,0,"",0,0,1],[74281,428,1,5,1.192810565747973,1,0,"",0,0,1],[74451,445,2,5,7.493487035766457,1,0,"",0,0,1],[74481,448,2,5,8.123318287498034,1,0,"",0,0,1],[74601,460,1,5,1.4502816966644787,1,0,"",0,0,1],[74751,475,2,5,3.2392266666666654,1,0,"",0,0,1],[75311,531,2,5,4.466528887222399,1,0,"",0,0,1],[77191,719,5,5,4.618802153517006,1,0,"",0,0,1]],"forms":[[35101,351],[35102,351],[35103,351],[38601,386],[38602,386],[38603,386],[41201,412],[41202,412],[41301,413],[41302,413],[42201,422],[42301,423],[47901,479],[47902,479],[47903,479],[47904,479],[47905,479],[48701,487],[49201,492],[49301,493],[49302,493],[49303,493],[49304,493],[49305,493],[49306,493],[49307,493],[49308,493],[49309,493],[49310,493],[49311,493],[49312,493],[49313,493],[49314,493],[49315,493],[49316,493],[49317,493],[64601,646],[64602,646],[64101,641],[64201,642],[64501,645],[64801,648],[58501,585],[58601,586],[58502,585],[58602,586],[58503,585],[58603,586],[64901,649],[64902,649],[64903,649],[64904,649],[72001,720],[52101,521],[59201,592],[59301,593],[66801,668],[67801,678],[66901,669],[67001,670],[67101,671],[66902,669],[67002,670],[67102,671],[66903,669],[67003,670],[67103,671],[66904,669],[67004,670],[67104,671],[71001,710],[71101,711],[71002,710],[71102,711],[71003,710],[71103,711],[66601,666],[66602,666],[66603,666],[66604,666],[66605,666],[66606,666],[66607,666],[66608,666],[66609,666],[66610,666],[66611,666],[66612,666],[66613,666],[66614,666],[66615,666],[66616,666],[66617,666],[66618,666],[66619,666],[67601,676],[67602,676],[67603,676],[67604,676],[67605,676],[67606,676],[67607,676],[67608,676],[67609,676],[17201,172],[42101,421],[55001,550],[55501,555],[68101,681],[70031,3],[70061,6],[70062,6],[70091,9],[70151,15],[70181,18],[70651,65],[70801,80],[70941,94],[71151,115],[71271,127],[71301,130],[71421,142],[71501,150],[71502,150],[71811,181],[72081,208],[72121,212],[72141,214],[72291,229],[72481,248],[72541,254],[72571,257],[72601,260],[72821,282],[73021,302],[73031,303],[73061,306],[73081,308],[73101,310],[73191,319],[73231,323],[73341,334],[73541,354],[73591,359],[73621,362],[73731,373],[73761,376],[73801,380],[73811,381],[73821,382],[73831,383],[73841,384],[74281,428],[74451,445],[74481,448],[74601,460],[74751,475],[75311,531],[77191,719]]};
 const pcTradeRows=new Map(PC_TRADE_CATALOG.rows.map(r=>[r[0],r]));
 const pcTradeFormsByBase=new Map();
@@ -15997,23 +16017,30 @@ pcToolRenderers.casino=function(body){
  const slotCount=[10,20,50,100,200].includes(+pcToolUI.casinoSlotCount)?+pcToolUI.casinoSlotCount:20;
  const mysteryCount=[10,20,50,100].includes(+pcToolUI.casinoMysteryCount)?+pcToolUI.casinoMysteryCount:20;
  let r;try{r=C.casinoReport(raw,{slotCount,mysteryCount})}catch(err){pcToolStatusLine(body,'游戏城分析失败：'+(err?.message||err),'tinfo');return}
- const ctrl=pcToolCard(body,'游戏城预测','');
- const grid=pcToolEl('div','tgrid');
- grid.append(pcToolSelect('老虎机预测转数',[10,20,50,100,200].map(n=>({value:n,label:n+' 转'})),slotCount,v=>{pcToolUI.casinoSlotCount=+v;pcToolRefresh()}).wrap);
- grid.append(pcToolSelect('弹珠台道具数',[10,20,50,100].map(n=>({value:n,label:n+' 个'})),mysteryCount,v=>{pcToolUI.casinoMysteryCount=+v;pcToolRefresh()}).wrap);
- ctrl.append(grid);
- const syncRow=pcToolEl('div','trow');
- const syncLabel=pcToolEl('span',view.live?'tgain':'tmuted',pcCasinoStamp(view));syncLabel.id='casinoLiveStatus';
- syncRow.append(syncLabel);ctrl.append(syncRow);
  const meta=$('toolMeta');if(meta)meta.textContent=view.live?'游戏城：实时读取本地存档':'游戏城：本地快照';
- if(!r.ready)ctrl.append(pcToolEl('div','tloss','缺少训练家 id/since，无法预测未来结果；以下仅展示当前计数。'));
 
- const summary=pcToolCard(body,'当前游戏城状态','');
- const srow=pcToolEl('div','trow');srow.append(pcToolPill('现金 '+pcToolFmtNum(r.money),'gold'),pcToolPill('代币 '+pcToolFmtNum(r.coins)),pcToolPill('理论长期：每 10,000 现金约 '+pcToolFmtNum(r.slots.theory?.per10k,2)+' 代币'));summary.append(srow);
- summary.append(pcToolEl('div','hint','理论值为所有结果等概率时的长期数学期望，不代表这几次一定会中；实际结果由存档随机序列决定。'));
+ const slots=r.slots,pr=slots.plan||{},plan=pr.plan;
+ const planCard=pcToolCard(body,'老虎机 · 预算方案（精确 DP）','只使用当前现金、按 2,500 为一单位；不把赢到的代币当现金继续花。');
+ const srow=pcToolEl('div','trow');
+ const syncLabel=pcToolEl('span',view.live?'tgain':'tmuted',pcCasinoStamp(view));syncLabel.id='casinoLiveStatus';
+ srow.append(pcToolPill('现金 '+pcToolFmtNum(r.money),'gold'),pcToolPill('代币 '+pcToolFmtNum(r.coins)),syncLabel);planCard.append(srow);
+ if(!r.ready)planCard.append(pcToolEl('div','tloss','缺少训练家 id/since，无法预测未来结果；以下仅展示当前计数。'));
+ if(plan&&plan.plays?.length){
+  planCard.append(pcToolEl('div','tinfo','预算 '+pcToolFmtNum(pr.budget)+'　·　方案花费 '+pcToolFmtNum(plan.totalCost)+'　·　预计代币 '+pcToolFmtNum(plan.totalCoins)+'　·　每 10,000 约 '+pcToolFmtNum(plan.per10k,2)+' 代币　·　剩余预算 '+pcToolFmtNum(plan.unusedBudget)));
+  for(const p of plan.plays)planCard.append(pcToolEl('div','titem',p.mult+'× 转 '+p.spins+' 次 · 花费 '+pcToolFmtNum(p.cost)+' · 代币 '+pcToolFmtNum(p.coins)+' · 每 10,000 约 '+pcToolFmtNum(p.per10k,2)));
+  planCard.append(pcToolEl('div','hint','这是预算内最大化代币的方案；同倍率可以在任意顺序执行。若只想看某倍率的下一步，见下表。'));
+ }else planCard.append(pcToolEl('div','hint','当前预算不足以形成正收益方案，或没有可预测的步数。'));
+ if(pr.bestSingleByCoins||pr.bestSingleByRate){
+  const det=pcToolEl('details');det.append(pcToolEl('summary','','查看预算内单倍率候选'));
+  if(pr.bestSingleByCoins){const b=pr.bestSingleByCoins;det.append(pcToolEl('div','titem','单倍率最多代币：'+b.mult+'× 转 '+b.spins+' 次 · 花费 '+pcToolFmtNum(b.cost)+' · 得 '+pcToolFmtNum(b.coins)+' 代币 · 每 10,000 约 '+pcToolFmtNum(b.per10k,2)))}
+  if(pr.bestSingleByRate){const b=pr.bestSingleByRate;det.append(pcToolEl('div','titem','单倍率最高比率：'+b.mult+'× 转 '+b.spins+' 次 · 花费 '+pcToolFmtNum(b.cost)+' · 得 '+pcToolFmtNum(b.coins)+' 代币 · 每 10,000 约 '+pcToolFmtNum(b.per10k,2)))}
+  planCard.append(det)
+ }
 
- const slots=r.slots;
  const slotCard=pcToolCard(body,'老虎机 · 未来 '+slotCount+' 转','六档各自独立；+N 为预计代币。每转花费 2,500 × 倍率。');
+ const slotTop=pcToolEl('div','trow');
+ slotTop.append(pcToolSelect('老虎机预测转数',[10,20,50,100,200].map(n=>({value:n,label:n+' 转'})),slotCount,v=>{pcToolUI.casinoSlotCount=+v;pcToolRefresh()}).wrap,pcToolPill('理论长期：每 10,000 现金约 '+pcToolFmtNum(r.slots.theory?.per10k,2)+' 代币'));
+ slotCard.append(slotTop);
  const wrap=pcToolEl('div','pc-slot-wrap');wrap.tabIndex=0;wrap.setAttribute('role','region');wrap.setAttribute('aria-label','老虎机六档倍率预测，可横向滑动');
  const tbl=pcToolEl('table','tbl pc-slot-table');const hr=pcToolEl('tr');hr.append(pcToolEl('th','','转数'));for(const m of C.constants.SLOT_MULTS)hr.append(pcToolEl('th','tnum',m+'×'));tbl.append(hr);
  const progress=pcToolEl('tr','pc-slot-counter');progress.append(pcToolEl('td','','已转'));
@@ -16035,21 +16062,6 @@ pcToolRenderers.casino=function(body){
  }
  wrap.append(tbl);slotCard.append(wrap);
 
- const pr=slots.plan||{};
- const plan=pr.plan;
- const planCard=pcToolCard(body,'老虎机 · 预算方案（精确 DP）','只使用当前现金、按 2,500 为一单位；不把赢到的代币当现金继续花。');
- if(plan&&plan.plays?.length){
-  planCard.append(pcToolEl('div','tinfo','预算 '+pcToolFmtNum(pr.budget)+'　·　方案花费 '+pcToolFmtNum(plan.totalCost)+'　·　预计代币 '+pcToolFmtNum(plan.totalCoins)+'　·　每 10,000 约 '+pcToolFmtNum(plan.per10k,2)+' 代币　·　剩余预算 '+pcToolFmtNum(plan.unusedBudget)));
-  for(const p of plan.plays)planCard.append(pcToolEl('div','titem',p.mult+'× 转 '+p.spins+' 次 · 花费 '+pcToolFmtNum(p.cost)+' · 代币 '+pcToolFmtNum(p.coins)+' · 每 10,000 约 '+pcToolFmtNum(p.per10k,2)));
-  planCard.append(pcToolEl('div','hint','这是预算内最大化代币的方案；同倍率可以在任意顺序执行。若只想看某倍率的下一步，见上表。'));
- }else planCard.append(pcToolEl('div','hint','当前预算不足以形成正收益方案，或没有可预测的步数。'));
- if(pr.bestSingleByCoins||pr.bestSingleByRate){
-  const det=pcToolEl('details');det.append(pcToolEl('summary','','查看预算内单倍率候选'));
-  if(pr.bestSingleByCoins){const b=pr.bestSingleByCoins;det.append(pcToolEl('div','titem','单倍率最多代币：'+b.mult+'× 转 '+b.spins+' 次 · 花费 '+pcToolFmtNum(b.cost)+' · 得 '+pcToolFmtNum(b.coins)+' 代币 · 每 10,000 约 '+pcToolFmtNum(b.per10k,2)))}
-  if(pr.bestSingleByRate){const b=pr.bestSingleByRate;det.append(pcToolEl('div','titem','单倍率最高比率：'+b.mult+'× 转 '+b.spins+' 次 · 花费 '+pcToolFmtNum(b.cost)+' · 得 '+pcToolFmtNum(b.coins)+' 代币 · 每 10,000 约 '+pcToolFmtNum(b.per10k,2)))}
-  planCard.append(det)
- }
-
  // Pachinko progress and mystery items.
  const pp=r.pachi?.progress;
  const pCard=pcToolCard(body,'弹珠台 · 累计发射进度 / 保底目标','使用代币发射。进度按存档；只读预测下一步差多少。');
@@ -16070,6 +16082,7 @@ pcToolRenderers.casino=function(body){
  const my=r.pachi?.mystery;
  if(my){
   const mCard=pcToolCard(body,'弹珠台 · 接下来 '+mysteryCount+' 次神秘道具','每出现一次“神秘道具”口袋，按累计计数依次取出下一个；这里预测的是口袋内容，不预测触发间隔。');
+  mCard.append(pcToolSelect('弹珠台道具数',[10,20,50,100].map(n=>({value:n,label:n+' 个'})),mysteryCount,v=>{pcToolUI.casinoMysteryCount=+v;pcToolRefresh()}).wrap);
   mCard.append(pcToolEl('div','tinfo','当前神秘道具计数 mys = '+pcToolFmtNum(my.startSeq)+'　·　接下来 '+my.count+' 个：'+(Object.entries(my.summary?.counts||{}).map(([k,n])=>{const meta=C.constants.ITEM_META[k];return (meta?.name||k)+' ×'+n}).join('、')||'—')));
   const mt=pcToolEl('table','tbl');const mh=pcToolEl('tr');for(const h of ['第几个','道具','说明','档位'])mh.append(pcToolEl('th','',h));mt.append(mh);
   for(const d of (my.drops||[]).slice(0,mysteryCount)){
@@ -18152,7 +18165,7 @@ function pcMountStandaloneOfflinePage(){
  hd.style.cssText='position:sticky;top:0;z-index:2;background:#123e41;color:#fff;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;';
  const titleWrap=pcToolEl('div');
  const titleB=pcToolEl('b','','离线预测');titleB.style.fontSize='15px';
- const titleS=pcToolEl('small','','v2.26.84');titleS.style.cssText='margin-left:6px;color:#bdddd6;font-size:11px;font-weight:500;';
+ const titleS=pcToolEl('small','','v2.26.85');titleS.style.cssText='margin-left:6px;color:#bdddd6;font-size:11px;font-weight:500;';
  titleWrap.append(titleB,titleS);
  const backAction=()=>{
   if(phase==='done'&&lastRes){
@@ -18755,6 +18768,11 @@ const pcWorkGroups=[
  ['daily','游戏城/交换',[['casino','游戏城','tool','casino'],['trade','交换检测','tool','trade'],['traderec','交换推荐','tool','traderec']]]
 ];
 if(pcMobile&&$('threads'))$('threads').value='1';
+else if(!pcMobile&&$('threads')){
+ const _hw=Number(navigator.hardwareConcurrency)||4,_sel=$('threads');
+ if(_hw>=8)_sel.add(new Option('8 个后台线程','8'));
+ if(_hw>=12)_sel.add(new Option(Math.min(16,_hw-2)+' 个后台线程',String(Math.min(16,_hw-2))));
+}
 const pcWorkLast=new Map();let pcWorkGroup='offline',pcWorkView='offline';
 function pcWorkButton(parent,label,active,fn){const b=document.createElement('button');b.type='button';b.textContent=label;b.setAttribute('aria-pressed',String(active));b.onclick=fn;parent.append(b);return b}
 function pcOpenWorkspace(groupId,viewId,skipMode=false){
