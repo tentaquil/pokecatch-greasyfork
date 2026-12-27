@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.26.81
+// @version      2.26.82
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/六洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -2116,6 +2116,7 @@ async function measureWildSp(req){
   const phaseOverride=req.phaseOverride&&req.phaseOverride!=='auto'?req.phaseOverride:null;
   const weatherOverride=req.weatherOverride&&req.weatherOverride!=='auto'?req.weatherOverride:null;
   const rareOverride=req.rareOverride==='nanab-berry'||req.rareOverride==='bluk-berry'||req.rareOverride==='cheri-berry'?req.rareOverride:'';
+  const dexOverride=req.dexOverride==='enigma-berry'||req.dexOverride==='off'?req.dexOverride:'';
   const onlyNew=!!req.onlyNew;
   const targetId=req.targetId!=null&&Number.isFinite(+req.targetId)?+req.targetId:null;
   const selectedCh=req.selectedCh!=null&&Number.isFinite(+req.selectedCh)?+req.selectedCh:null;
@@ -2136,6 +2137,8 @@ async function measureWildSp(req){
     G.WEATHER?.force?.(weatherOverride);
     S.buffs=JSON.parse(JSON.stringify(baseSave.buffs||{}));
     if(rareOverride)S.buffs.rare={key:rareOverride,until:atMs+3600000};
+    if(dexOverride==='enigma-berry')S.buffs.dex={key:'enigma-berry',until:atMs+3600000};
+    else if(dexOverride==='off')delete S.buffs.dex;
     const phaseKey=G.DAYTIME?.phase?.()?.key||'day';
     const weatherSlotEnd=G.WEATHER?.endsAt?.()||0;
     const safariType=G.Adventure?.safariType?.()||null;
@@ -2226,7 +2229,7 @@ async function measureWildSp(req){
       .slice(0,12);
     }
     results.push({
-     n:targetN,atMs,phaseKey,weatherOverride:weatherOverride||'auto',weatherSlotEnd,safariType,rareOverride:rareOverride||'save',
+     n:targetN,atMs,phaseKey,weatherOverride:weatherOverride||'auto',weatherSlotEnd,safariType,rareOverride:rareOverride||'save',dexOverride:dexOverride||'save',hasDex:!!(S.buffs?.dex?.key==='enigma-berry'&&S.buffs.dex.until>atMs&&!(S.buffs.dex.side==='from'&&baseSave.link?.side==='to')),
      currentRoutes,selectedRoutes,topPicks,targetHits,totalRoutes:allHits.length
     });
    }
@@ -2446,7 +2449,8 @@ function pcWildMeasureLocal(req){
   return ids.map((id,i)=>({id,p:raw[i]/sum}));
  };
  const rareMult=(id,rKey)=>!rKey||!D.buffBerries[rKey]?1:(D.buffBerries[rKey].only?(D.capRates[id]?.[2]===D.buffBerries[rKey].only?1:0):(D.capRates[id]?.[2]===D.buffBerries[rKey].tier?D.buffBerries[rKey].mult:1));
- const caughtHere=(id,reg)=>{const e=baseDex[id];return Array.isArray(e)?false:!!e?.regs?.[reg]};
+ const dexRegIdx=Array.isArray(baseSave.mz?.r)?Object.fromEntries(baseSave.mz.r.map((r,i)=>[r,i])):{};
+ const caughtHere=(id,reg)=>{const e=baseDex[id];if(!e)return false;if(Array.isArray(e)){const bi=dexRegIdx[reg];return bi!=null&&Number.isInteger(e[2])&&e[2]>=0?!!(e[2]&(1<<bi)):false}return !!e.regs?.[reg]};
  const applyBerries=(pool,ch,reg,rKey,hasDex)=>{
   if(!rKey&&!hasDex)return pool;
   const out=pool.map(([id,min,max,w])=>{
@@ -2495,6 +2499,7 @@ function pcWildMeasureLocal(req){
  const phaseOverride=req.phaseOverride&&req.phaseOverride!=="auto"?req.phaseOverride:null;
  const weatherOverride=req.weatherOverride&&req.weatherOverride!=="auto"?req.weatherOverride:null;
  const rareOverride=req.rareOverride==="nanab-berry"||req.rareOverride==="bluk-berry"||req.rareOverride==="cheri-berry"?req.rareOverride:"";
+ const dexOverride=req.dexOverride==="enigma-berry"||req.dexOverride==="off"?req.dexOverride:"";
  const onlyNew=!!req.onlyNew;
  const targetId=req.targetId!=null&&Number.isFinite(+req.targetId)?+req.targetId:null;
  const selectedCh=req.selectedCh!=null&&Number.isFinite(+req.selectedCh)?+req.selectedCh:null;
@@ -2512,7 +2517,7 @@ function pcWildMeasureLocal(req){
   const rareBuf=baseSave.buffs?.rare;
   const activeRareKey=rareOverride||((rareBuf?.until>atMs&&!(rareBuf.side==="from"&&baseSave.link?.side==="to"))?rareBuf.key:"");
   const dexBuf=baseSave.buffs?.dex;
-  const hasDex=!!(dexBuf?.key==="enigma-berry"&&dexBuf.until>atMs&&!(dexBuf.side==="from"&&baseSave.link?.side==="to"));
+  const hasDex=dexOverride==="enigma-berry"?true:dexOverride==="off"?false:!!(dexBuf?.key==="enigma-berry"&&dexBuf.until>atMs&&!(dexBuf.side==="from"&&baseSave.link?.side==="to"));
   const allHits=[];
   for(let ch=0;ch<=unlocked;ch++){
    const ci=D.ch[ch];if(!ci)continue;
@@ -2571,7 +2576,7 @@ function pcWildMeasureLocal(req){
     .sort((a,b)=>(cOrd[a.catch0]-cOrd[b.catch0])||a.ch-b.ch||a.minOff-b.minOff).slice(0,12);
   }
   results.push({
-   n:targetN,atMs,phaseKey,weatherOverride:weatherOverride||"auto",weatherSlotEnd,safariType:null,rareOverride:rareOverride||"save",
+   n:targetN,atMs,phaseKey,weatherOverride:weatherOverride||"auto",weatherSlotEnd,safariType:null,rareOverride:rareOverride||"save",dexOverride:dexOverride||"save",hasDex,
    currentRoutes,selectedRoutes,topPicks,targetHits,totalRoutes:allHits.length
   });
  }
@@ -5152,9 +5157,9 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 }
 </style>
 <div id="copyNotice" role="status" aria-live="polite" hidden></div>
-<button id="open" hidden title="PokeCatch 工具箱 v2.26.81 · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具箱"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
+<button id="open" hidden title="PokeCatch 工具箱 v2.26.82 · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具箱"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
 <main id="panel" hidden>
-<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>工具箱</b><span id="mobileVer">v2.26.81</span><small id="caption">v2.26.81</small></div><div class="tools"><button id="read" class="pc-hdr-icon" type="button" title="读取 / 刷新游戏存档" aria-label="读取或刷新游戏存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button id="copySave" class="pc-hdr-icon" type="button" title="复制完整存档 JSON" aria-label="复制完整存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><button id="clearHistory" class="pc-hdr-icon" type="button" hidden title="清空全部历史计算（不影响游戏存档）" aria-label="清空全部历史计算"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 11v6M14 11v6"/></svg></button><button id="mini" hidden title="精简悬浮监控（路闪 / 果子 / Mega 石）">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
+<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>工具箱</b><span id="mobileVer">v2.26.82</span><small id="caption">v2.26.82</small></div><div class="tools"><button id="read" class="pc-hdr-icon" type="button" title="读取 / 刷新游戏存档" aria-label="读取或刷新游戏存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button id="copySave" class="pc-hdr-icon" type="button" title="复制完整存档 JSON" aria-label="复制完整存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><button id="clearHistory" class="pc-hdr-icon" type="button" hidden title="清空全部历史计算（不影响游戏存档）" aria-label="清空全部历史计算"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 11v6M14 11v6"/></svg></button><button id="mini" hidden title="精简悬浮监控（路闪 / 果子 / Mega 石）">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
 <div id="slimBar" aria-live="polite"></div>
 <div id="slimHud" aria-live="polite"></div>
 <aside hidden><div id="source" role="status"></div><select id="history" hidden aria-label="最近计算记录"></select></aside>
@@ -5354,12 +5359,12 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 <div id="toolBody" role="tabpanel" aria-live="polite"></div>
 <section id="wf-workspace" hidden><details id="wf-panel" open><summary class="wf-internal-title">路闪预测</summary>
 <div id="wf-buffs" class="wf-buffs"></div>
-<div class="wf-layout"><details class="wf-controls" id="wf-controls"><summary class="wf-subhead">挂机设置 <small id="wf-selected-map">选择地图</small></summary><div class="grid"><label>地区<select id="wf-region"></select></label><label>章节<select id="wf-chapter"></select></label><label>野遇路段<select id="wf-step"></select></label><label>秒 / 野遇<input id="wf-pace" type="number" min="0.1" step="0.1" placeholder="自填"></label><label>接闪时段<select id="wf-phase"><option value="auto">自动 · 按预计到达时间</option><option value="morning">清晨 08–10</option><option value="day">白天 10–20</option><option value="night">夜晚 20–08</option></select></label><label>天气<select id="wf-weather"><option value="auto" selected>实时天气（精准）</option><option value="clear">无特殊天气</option><option value="rain">下雨</option><option value="storm">雷暴</option><option value="snow">下雪</option></select></label><label>稀有果预演<select id="wf-rare"><option value="save" selected>跟随当前存档</option><option value="nanab-berry">预演：蕉香果（稀有×2）</option><option value="bluk-berry">预演：墨莓果（少见×2）</option><option value="cheri-berry">预演：樱子果（仅常见）</option></select></label></div><div id="wf-pacehint" class="hint"></div><button id="wf-follow" type="button">跟随存档当前章节</button>
+<div class="wf-layout"><details class="wf-controls" id="wf-controls"><summary class="wf-subhead">挂机设置 <small id="wf-selected-map">选择地图</small></summary><div class="grid"><label>地区<select id="wf-region"></select></label><label>章节<select id="wf-chapter"></select></label><label>野遇路段<select id="wf-step"></select></label><label>秒 / 野遇<input id="wf-pace" type="number" min="0.1" step="0.1" placeholder="自填"></label><label>接闪时段<select id="wf-phase"><option value="auto">自动 · 按预计到达时间</option><option value="morning">清晨 08–10</option><option value="day">白天 10–20</option><option value="night">夜晚 20–08</option></select></label><label>天气<select id="wf-weather"><option value="auto" selected>实时天气（精准）</option><option value="clear">无特殊天气</option><option value="rain">下雨</option><option value="storm">雷暴</option><option value="snow">下雪</option></select></label><label>稀有果预演<select id="wf-rare"><option value="save" selected>跟随当前存档</option><option value="nanab-berry">预演：蕉香果（稀有×2）</option><option value="bluk-berry">预演：墨莓果（少见×2）</option><option value="cheri-berry">预演：樱子果（仅常见）</option></select></label><label>谜芝果预演<select id="wf-dex"><option value="save" selected>跟随当前存档</option><option value="enigma-berry">预演：吃谜芝果（未登×3）</option><option value="off">预演：不吃谜芝果</option></select></label></div><div id="wf-pacehint" class="hint"></div><button id="wf-follow" type="button">跟随存档当前章节</button>
 <details class="wf-settings"><summary>更多筛选</summary><div class="grid"><label>预测数量<select id="wf-count"><option>5</option><option selected>20</option><option>50</option></select></label><label>显示范围<select id="wf-scope"><option value="global">全局（防漏闪）</option><option value="local">仅所选地区</option></select></label></div><label>目标宝可梦（可选）<input id="wf-target" list="wf-species" placeholder="中文名或图鉴号"><datalist id="wf-species"></datalist></label><label>地图推荐优先级<select id="wf-priority"><option value="all">尽量抓住任何闪光</option><option value="new">优先未登记闪光</option></select></label></details>
 <details class="wf-settings"><summary>地区闪率与当前野怪池</summary><div id="wf-rates" class="hint"></div><div id="wf-pool" class="hint"></div></details></details>
 <div class="wf-main"><div class="wf-subhead">接下来所有闪点 <small>按野遇次数排序</small></div><div id="wf-results"><div class="wf-empty">读取存档后显示预测结果。</div></div></div></div>
 <details class="wf-source-fold"><summary>存档 / 测速状态</summary><div id="wf-status" class="wf-source">待读取存档</div><div id="wf-live-note" class="wf-live-note"></div></details>
-<details class="pc-notes-fold wf-explain"><summary>算法说明与限制</summary><div class="hint">线上模式直接调用同源原版隔离引擎按 wildsp 固定序列推演必出物种，同步使用官方实时天气（1小时整点切换）、时段、每日狩猎/调查点与稀有果修正。合众随机摇草现象（phenom）不参与固定推演；多段进化怪标出「基础/高阶」，具体进化阶数仍受随机抽取影响。</div><div class="hint">出闪与捕获使用官方 fixedRoll（wild / wildcatch），四次捕捉判定的最大值四次方为所需单球率。到达该 wildN 后下一次遇怪才消耗闪点。只读，不自动切图、不使用道具、不保证捕获。</div></details></details></section>
+<details class="pc-notes-fold wf-explain"><summary>算法说明与限制</summary><div class="hint">线上模式直接调用同源原版隔离引擎按 wildsp 固定序列推演必出物种，同步使用官方实时天气（1小时整点切换）、时段、每日狩猎/调查点与稀有果/谜芝果（当前地区未登录图鉴×3，可与稀有果叠加）修正。合众随机摇草现象（phenom）不参与固定推演；多段进化怪标出「基础/高阶」，具体进化阶数仍受随机抽取影响。</div><div class="hint">出闪与捕获使用官方 fixedRoll（wild / wildcatch），四次捕捉判定的最大值四次方为所需单球率。到达该 wildN 后下一次遇怪才消耗闪点。只读，不自动切图、不使用道具、不保证捕获。</div></details></details></section>
 <section id="mf-workspace" hidden>
 <div class="mf-filters"><label>来源<select id="mf-filter"><option value="all">全部野外来源</option><option value="wild">野遇掉落</option><option value="spot">调查点解锁</option></select></label><label>搜索<input id="mf-search" placeholder="如 波士可多拉、艾路雷朵"></label><label class="mf-check pc-chk-pill"><input id="mf-unfinished" type="checkbox" checked>隐藏已双版集齐</label></div>
 <div id="mf-summary" class="wf-source"></div><div id="mf-results"><div class="wf-empty">读取存档后显示石头进度。</div></div>
@@ -8344,7 +8349,7 @@ function createPanelTools(){
  if(clearHistoryBtn)clearHistoryBtn.onclick=clearAllHistory;
  $('resetPos').hidden=!online;
  if(online){
-  $('caption').textContent='v2.26.81';
+  $('caption').textContent='v2.26.82';
   grip.title='拖动移动面板，双击标题栏复位';
   grip.ondblclick=ev=>{if(!ev.target.closest('button'))reset()};
   $('resetPos').onclick=reset;
@@ -16738,8 +16743,19 @@ function renderExactBox(box,res,s,n,c,actualChapter,cardStatus,add,chooseCh){
   b.setAttribute('aria-pressed',String(curRare===rv));
   b.onclick=()=>{if(el('rare').value!==rv){el('rare').value=rv;refresh(true)}};
  }
+ const dexSeg=add(headR,'span','','wf-rare-seg');
+ const dexBtn=add(dexSeg,'button','谜芝果');dexBtn.type='button';
+ const dexNowOn=!!res.hasDex;
+ const saveDexUntil=Number(s.buffs?.dex?.until)||0;
+ const saveHasDex=s.buffs?.dex?.key==='enigma-berry'&&saveDexUntil>(res.atMs||Date.now())&&!(s.buffs.dex.side==='from'&&s.link?.side==='to');
+ dexBtn.setAttribute('aria-pressed',String(dexNowOn));
+ dexBtn.title=dexNowOn?'当前已计入谜芝果（未登×3），点击切换':'点击预演吃谜芝果（未登×3，可与蕉香果叠加）';
+ dexBtn.onclick=()=>{
+  el('dex').value=dexNowOn?(saveHasDex?'off':'save'):(saveHasDex?'save':'enigma-berry');
+  refresh(true);
+ };
  if(!res.topPicks||!res.topPicks.length){
-  add(box,'div','该闪点暂无满足筛选的可抓必出物种（可调低优先级或尝试蕉香果预演）','wf-exact-meta');
+  add(box,'div','该闪点暂无满足筛选的可抓必出物种（可调低优先级或尝试蕉香果/谜芝果预演）','wf-exact-meta');
  }else{
   const renderPick=(dest,h)=>{
    const chObj=allCh.find(x=>x.i===h.ch);
@@ -16799,7 +16815,7 @@ function renderTargetBanner(banner,exactResults,s,n,targetId,add){
  }
  if(!hits.length){
   banner.className='wf-target-banner empty';
-  add(banner,'div',`已精准扫描前 ${exactResults.length} 个闪点，暂无必出 ${fmtSpecies(targetId)} 的路线；可切换「蕉香果预演」或增加扫描数量。`);
+  add(banner,'div',`已精准扫描前 ${exactResults.length} 个闪点，暂无必出 ${fmtSpecies(targetId)} 的路线；可切换「蕉香果 / 谜芝果预演」或增加扫描数量。`);
   return;
  }
  banner.className='wf-target-banner';
@@ -16820,15 +16836,17 @@ function refresh(force=false,sample=null){
  const s=snapshot;if(!s){el('status').textContent='未找到有效存档，请点顶部刷新图标重试。';return}
  syncMaps(s);const rates=rateMap(s),c=allCh.find(c=>c.i===Number(el('chapter').value));if(!c)return;const actualChapter=allCh.find(ch=>ch.i===s.adv?.chapter);
  el('selected-map').textContent=c.regionName+' · '+mapName(c);
- const n=s.wildN, now=live?Date.now():Number(s.updatedAt)||Date.now(),rareUntil=Number(s.buffs?.rare?.until)||0,rareKey=rareUntil>now&&!(s.buffs.rare.side==='from'&&s.link?.side==='to')?s.buffs.rare.key:'', pace=Number(el('pace').value)||(live?mergedSpeed.pace(c.i):0), count=Number(el('count').value), mode=el('scope').value, target=resolveWildTarget(el('target').value),phase=selectedPhase(now),weather=selectedWeather(),weatherRaw=el('weather').value,rareOverride=el('rare').value,onlyNew=el('priority').value==='new',rows=weightedPool(c,el('step').value,rareKey,phase,weather),ids=rows.map(r=>r.id),key=JSON.stringify([seedOf(s),rates,count,mode,mode==='local'?c.reg:null]);
+ const n=s.wildN, now=live?Date.now():Number(s.updatedAt)||Date.now(),rareUntil=Number(s.buffs?.rare?.until)||0,rareKey=rareUntil>now&&!(s.buffs.rare.side==='from'&&s.link?.side==='to')?s.buffs.rare.key:'',dexUntil=Number(s.buffs?.dex?.until)||0,dexKey=dexUntil>now&&!(s.buffs.dex.side==='from'&&s.link?.side==='to')?s.buffs.dex.key:'',pace=Number(el('pace').value)||(live?mergedSpeed.pace(c.i):0), count=Number(el('count').value), mode=el('scope').value, target=resolveWildTarget(el('target').value),phase=selectedPhase(now),weather=selectedWeather(),weatherRaw=el('weather').value,rareOverride=el('rare').value,dexOverride=el('dex').value,onlyNew=el('priority').value==='new',rows=weightedPool(c,el('step').value,rareKey,phase,weather),ids=rows.map(r=>r.id),key=JSON.stringify([seedOf(s),rates,count,mode,mode==='local'?c.reg:null]);
  if(!cached||cached.key!==key||n<cached.n){cached={key,n,points:[],end:n}}
  cached.points=cached.points.filter(p=>p.n>=n&&p.n<n+30000);cached.n=n;
  if(cached.points.length<count){const more=scan(s,rates,count-cached.points.length,mode==='local'?rates[c.reg]:null,Math.max(n,cached.end));cached.points.push(...more.points);cached.end=more.end}
  const shiny=s.buffs?.shiny?.key==='starf-berry'&&!(s.buffs.shiny.side==='from'&&s.link?.side==='to')?Number(s.buffs.shiny.until)||0:0, gold=s.buffs?.capture?.key==='golden-razz-berry'&&!(s.buffs.capture.side==='from'&&s.link?.side==='to')?Number(s.buffs.capture.until)||0:0;
- const viewKey=JSON.stringify([key,n,rewindOnRestart(s),s.roam?.at,s.roam?.caught,c.i,actualChapter?.i,el('step').value,pace,mode,el('target').value,onlyNew,onlyNew?Object.keys(s.dex||{}).filter(k=>s.dex[k]?.shiny).sort():[],shiny,gold,rareKey,rareUntil,rareOverride,phase,weatherRaw,el('phase').value,Math.floor(now/30000)]);if(!force&&lastKey===viewKey)return;lastKey=viewKey;
+ const isDexShiny=d=>!!(Array.isArray(d)?d[3]:d?.shiny);
+ const regDexSig=Object.values(s.dex||{}).reduce((a,e)=>a+(Array.isArray(e)?(Number.isInteger(e[2])?e[2]:0):Object.keys(e?.regs||{}).length),0);
+ const viewKey=JSON.stringify([key,n,rewindOnRestart(s),s.roam?.at,s.roam?.caught,c.i,actualChapter?.i,el('step').value,pace,mode,el('target').value,onlyNew,onlyNew?Object.keys(s.dex||{}).filter(k=>isDexShiny(s.dex[k])).sort():[],shiny,gold,rareKey,rareUntil,rareOverride,dexKey,dexUntil,dexOverride,regDexSig,phase,weatherRaw,el('phase').value,Math.floor(now/30000)]);if(!force&&lastKey===viewKey)return;lastKey=viewKey;
  el('live-note').textContent=(live?mergedSpeed.label(c.i):'导入存档模式，不使用游戏实时测速')+'。已生成的野生战斗不在后续闪点内；群怪只占一个普通野遇编号。重挑战区间按剩余野遇次数（含闪点本身）计算；不是战斗场数。临近区间先暂停游戏并刷新；≈ 为估算区间，落入关卡不保证遇到指定种类。';
  el('status').textContent=`${live?'实时游戏存档':'导入存档'} · wildN ${n.toLocaleString()}（下一次判定序号即 ${n}） · ${s.updatedAt?time(s.updatedAt):'无保存时间'} 北京时间${live?'':' · 以存档时刻估算'}`;
- el('buffs').replaceChildren();for(const [name,inventory,until] of [['星桃果',s.items?.['starf-berry']??0,shiny],['金蔓莓',s.items?.['golden-razz-berry']??0,gold]]){const item=document.createElement('div');item.className='wf-buff '+(until>now?'active':'inactive');const title=document.createElement('strong');title.textContent=name+' '+inventory;const state=document.createElement('span');state.textContent=until>now?'· 至 '+time(until):'· 未生效';item.append(title,state);el('buffs').append(item)}
+ el('buffs').replaceChildren();for(const [name,inventory,until] of [['星桃果',s.items?.['starf-berry']??0,shiny],['金蔓莓',s.items?.['golden-razz-berry']??0,gold],['谜芝果',s.items?.['enigma-berry']??0,dexKey==='enigma-berry'?dexUntil:0]]){const item=document.createElement('div');item.className='wf-buff '+(until>now?'active':'inactive');const title=document.createElement('strong');title.textContent=name+' '+inventory;const state=document.createElement('span');state.textContent=until>now?'· 至 '+time(until):'· 未生效';item.append(title,state);el('buffs').append(item)}
  el('rates').textContent=data.maps.filter(m=>rates[m.reg]).map(m=>`${m.name} 1/${Math.round(1/rates[m.reg])}（果后 1/${Math.round(1/(rates[m.reg]*2))}）`).join(' ｜ ');
  el('pool').textContent='所选路段候选：'+ids.map(fmtSpecies).join('、')+'（'+poolLabel(c,phase,weather)+'；天气默认由原版引擎实时计算）';
  const rate=rates[c.reg]||WILD_BASE_RATE, points=mode==='local'?cached.points.filter(p=>p.v<rate*2):cached.points;
@@ -16838,13 +16856,12 @@ function refresh(force=false,sample=null){
  const chooseCh=chObj=>{manualMap=true;el('region').value=chObj.reg;syncCh(s,chObj.i);el('step').value='all';refresh(true)};
  if(!target.valid)add(dest,'div','目标未找到或不唯一，请输入完整中文名或图鉴号。','wf-targetnote');
  if(target.valid&&targetId!=null)add(dest,'div',`目标：${fmtSpecies(targetId)}（遇到目标时的预测判定）`,'wf-targetnote');
- const canExactWild=online;
+ const canExactWild=online||typeof PC_WILD_EXACT_DATA!=='undefined';
  const targetBanner=targetId!=null&&canExactWild?add(dest,'div','正在跨闪点精准检索 '+fmtSpecies(targetId)+'…','wf-target-banner empty'):null;
  const evalLimit=targetId!=null?Math.min(points.length,20):Math.min(points.length,3);
  const evalPoints=points.slice(0,evalLimit).map(p=>{const left=p.n-n+1,eta=pace>0?now+left*pace*1000:null;return {n:p.n,v:p.v,q:p.q,atMs:eta??now}});
- const shinyDexCount=Object.keys(s.dex||{}).filter(k=>s.dex[k]?.shiny).length;
- const dexUntil=Number(s.buffs?.dex?.until)||0,dexKey=dexUntil>now&&!(s.buffs.dex.side==='from'&&s.link?.side==='to')?s.buffs.dex.key:'';
- const exactCacheKey=canExactWild&&evalPoints.length?JSON.stringify([seedOf(s),evalPoints.map(x=>x.n+':'+Math.floor(x.atMs/3600000)).join(','),unlocked(s),phase,el('phase').value,weatherRaw,rareKey,dexKey,rareOverride,onlyNew,targetId,c.i,actualChapter?.i??-1,shinyDexCount]):'';
+ const shinyDexCount=Object.values(s.dex||{}).filter(isDexShiny).length;
+ const exactCacheKey=canExactWild&&evalPoints.length?JSON.stringify([seedOf(s),evalPoints.map(x=>x.n+':'+Math.floor(x.atMs/3600000)).join(','),unlocked(s),phase,el('phase').value,weatherRaw,rareKey,dexKey,rareOverride,dexOverride,regDexSig,onlyNew,targetId,c.i,actualChapter?.i??-1,shinyDexCount]):'';
  const cachedExact=exactCacheKey?exactWildCache.get(exactCacheKey):null;
  const exactByN=new Map((cachedExact?.results||[]).map(r=>[r.n,r]));
  if(targetBanner&&cachedExact?.results)renderTargetBanner(targetBanner,cachedExact.results,s,n,targetId,add);
@@ -16884,7 +16901,7 @@ function refresh(force=false,sample=null){
     btn.disabled=true;btn.textContent='推演中…';
     pcWildCall({
      type:'wildsp',raw:JSON.stringify(s),points:[{n:p.n,v:p.v,q:p.q,atMs:eta??now}],
-     phaseOverride:el('phase').value,weatherOverride:weatherRaw,rareOverride,
+     phaseOverride:el('phase').value,weatherOverride:weatherRaw,rareOverride,dexOverride,
      onlyNew,targetId,selectedCh:c.i,actualCh:actualChapter?.i??null
     }).then(res=>{
      const r=res?.results?.[0];
@@ -16926,7 +16943,7 @@ function refresh(force=false,sample=null){
   const reqId=++exactWildReqId;
   pcWildCall({
    type:'wildsp',raw:JSON.stringify(s),points:evalPoints,
-   phaseOverride:el('phase').value,weatherOverride:weatherRaw,rareOverride,
+   phaseOverride:el('phase').value,weatherOverride:weatherRaw,rareOverride,dexOverride,
    onlyNew,targetId,selectedCh:c.i,actualCh:actualChapter?.i??null
   }).then(res=>{
    if(exactWildCache.size>=40)exactWildCache.delete(exactWildCache.keys().next().value);
@@ -16955,7 +16972,7 @@ function refresh(force=false,sample=null){
 el('species').replaceChildren(...WILD_SPECIES_NAMES.map((name,i)=>new Option(`#${i+1} ${name}`)));
 el('region').onchange=()=>{manualMap=true;if(snapshot)syncCh(snapshot);refresh(true)};
 el('chapter').onchange=()=>{manualMap=true;syncStep();refresh(true)};
-for(const id of ['step','pace','count','scope','target','priority','phase','weather','rare'])el(id).addEventListener('change',()=>{if(id==='pace')paceByChapter.set(Number(el('chapter').value),el('pace').value);refresh(true)});
+for(const id of ['step','pace','count','scope','target','priority','phase','weather','rare','dex'])el(id).addEventListener('change',()=>{if(id==='pace')paceByChapter.set(Number(el('chapter').value),el('pace').value);refresh(true)});
 el('follow').onclick=()=>{manualMap=false;refresh(true)};
 el('panel').addEventListener('toggle',()=>refresh(true));
 let slimScanMemo=null;
@@ -17880,7 +17897,7 @@ function pcMountStandaloneOfflinePage(){
  hd.style.cssText='position:sticky;top:0;z-index:2;background:#123e41;color:#fff;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 12px;';
  const titleWrap=pcToolEl('div');
  const titleB=pcToolEl('b','','离线预测');titleB.style.fontSize='15px';
- const titleS=pcToolEl('small','','v2.26.81');titleS.style.cssText='margin-left:6px;color:#bdddd6;font-size:11px;font-weight:500;';
+ const titleS=pcToolEl('small','','v2.26.82');titleS.style.cssText='margin-left:6px;color:#bdddd6;font-size:11px;font-weight:500;';
  titleWrap.append(titleB,titleS);
  const backAction=()=>{
   if(phase==='done'&&lastRes){
