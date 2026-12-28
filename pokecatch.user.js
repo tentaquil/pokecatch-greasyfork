@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.27.16
+// @version      2.27.17
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/十二洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -44,7 +44,7 @@ SOFTWARE.
 */
 (function(){
 "use strict";
-const PC_APP_VER='v2.27.16';
+const PC_APP_VER='v2.27.17';
 const online=location.hostname==='pokecatch-online.app';
 /* ---------- v2.26.23 被动观察好友借出精灵（零额外请求，仅限即时战斗） ---------- */
 const pcOffPredEarly=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
@@ -6937,13 +6937,17 @@ nav [data-mode=under]{grid-column:1/-1}nav [data-mode=under]:not([aria-pressed=t
 #open[data-state=busy] .launch-status{background:#e6ad48}
 #open[data-state=result] .launch-status{background:#006c62}
 #open[data-update="1"]:not([data-state="busy"]) .launch-status{background:#f59e0b;box-shadow:0 0 0 2px #fff3d6}
-.pc-ver-btn{display:block;padding:1px 5px;margin:1px 0 0 -5px;border:1px solid transparent;border-radius:6px;background:transparent;color:inherit;text-align:left;line-height:1.2;font-weight:500}
+#grip>div:first-of-type{min-width:0;flex:1 1 auto;overflow:hidden}
+#grip .tools{flex:none}
+#close{flex:none;min-width:26px;min-height:26px;display:inline-flex;align-items:center;justify-content:center}
+.pc-ver-btn{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:1px 5px;margin:1px 0 0 -5px;border:1px solid transparent;border-radius:6px;background:transparent;color:inherit;text-align:left;line-height:1.2;font-weight:500}
 .pc-ver-btn:hover{background:#ffffff1f;filter:none}
-.pc-ver-btn.is-new{display:inline-flex;align-items:center;gap:4px;margin:2px 0 0;padding:1px 7px;border-radius:999px;background:#fff3d6;border-color:#efc874;color:#8a4f00}
+.pc-ver-btn.is-new{display:inline-flex;align-items:center;gap:3px;max-width:100%;margin:2px 0 0;padding:1px 6px;border-radius:999px;background:#fff3d6;border-color:#efc874;color:#8a4f00;font-size:11px}
 .pc-ver-btn.is-new:hover{background:#ffebb8;filter:none}
 .pc-ver-btn.is-new #caption,.pc-ver-btn.is-new #mobileVer{color:#8a4f00;font-weight:700;opacity:1}
 #pcUpdateCard{background:#f7fbfa;border-bottom:1px solid #d2e4de;padding:9px 12px;font-size:12px;color:#163b42;line-height:1.45}
-#pcUpdateCard .pc-upd-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-weight:700}
+#pcUpdateCard .pc-upd-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:nowrap;font-weight:700}
+#pcUpdateCard .pc-upd-head>span{min-width:0;flex:1}
 #pcUpdateCard .pc-upd-badge{display:inline-block;padding:1px 7px;border-radius:999px;font-size:11px;background:#eef5f2;color:#006c62;border:1px solid #cce0d9}
 #pcUpdateCard .pc-upd-badge.is-new{background:#fff3d6;color:#8a4f00;border-color:#efc874}
 #pcUpdateCard .pc-upd-badge.is-ok{background:#d7f3e6;color:#0b6240;border-color:#9cd8c4}
@@ -6954,8 +6958,9 @@ nav [data-mode=under]{grid-column:1/-1}nav [data-mode=under]:not([aria-pressed=t
 #pcUpdateCard .pc-upd-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px}
 #pcUpdateCard .pc-upd-actions button,#pcUpdateCard .pc-upd-actions a{font-size:12px;padding:5px 10px;border-radius:8px;text-decoration:none}
 #pcUpdateCard .pc-upd-actions a{color:#006c62;border:1px solid #c9dcda;background:#fff;font-weight:650}
-#pcUpdateCard .pc-upd-x{border:0;background:transparent;color:#577275;font-size:16px;padding:0 4px;line-height:1}
+#pcUpdateCard .pc-upd-x{flex:none;min-width:26px;min-height:26px;display:inline-flex;align-items:center;justify-content:center;border:0;background:transparent;color:#577275;font-size:16px;padding:0;line-height:1}
 @media(max-width:700px){#pcUpdateCard{padding:8px 10px}.pc-ver-btn.is-new{padding:1px 6px}}
+@media(max-width:425px){#panel.float #grip{padding:7px 8px;gap:4px}#panel.float #grip .tools{gap:3px}#grip .tools .pc-hdr-icon{width:26px;height:26px}#panel.float:not(.wide) #grip .tools button:not(.pc-hdr-icon):not(#close){padding:4px 5px;font-size:11.5px}}
 #open #badge{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #open:hover{background:#eaf4f0;filter:none}
 @media(max-width:700px){#panel.float,#panel.float.wide{width:calc(100vw - 16px);max-width:calc(100vw - 16px);right:8px;top:8px;max-height:70dvh}#panel.float.wide{max-height:86dvh}#panel.float #grip{padding:7px 9px;gap:5px}#open,#open.moved{right:10px;bottom:10px}#open.moved{bottom:auto}}
@@ -8860,8 +8865,9 @@ function pcCreateUpdater(){
   openBtn.dataset.update=avail?'1':'0';
   openBtn.title='PokeCatch 工具箱 '+cur+(avail?' · 发现新版 v'+st.latest:'')+' · 点击打开，拖动移位（Alt + Shift + P）';
   verBtn.classList.toggle('is-new',!!avail);
-  $('caption').textContent=avail?cur+' → v'+st.latest:cur;
-  $('mobileVer').textContent=avail?cur+' → v'+st.latest:cur;
+  $('caption').textContent=avail?'↑v'+st.latest:cur;
+  $('mobileVer').textContent=avail?'↑v'+st.latest:cur;
+  verBtn.title=avail?'发现新版本：'+cur+' → v'+st.latest+'（点击展开）':'查看版本与更新';
   if(card.hidden)return;
   const badge=st.phase==='checking'?['检查中…','']:avail?['新版 v'+st.latest,'is-new']:st.phase==='latest'?['已是最新','is-ok']:st.phase==='error'?['检查失败','is-err']:['待检查',''];
   const meta=['上次检查：'+pcUpdAgo(st.checkedAt)];

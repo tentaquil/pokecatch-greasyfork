@@ -1,17 +1,16 @@
 {
   "schema": 1,
-  "version": "2.27.16",
-  "tag": "v2.27.16",
-  "releasedAt": "2026-12-28T13:58:09.833Z",
+  "version": "2.27.17",
+  "tag": "v2.27.17",
+  "releasedAt": "2026-12-28T14:12:12.839Z",
   "changelog": [
-    "明确诊断与常驻一键更新入口：实测 iPhone 地址栏直开 fastly.jsdelivr.net 正常，确认 iOS Orion 暴力猴后台桥吞掉了 GM_xmlhttpRequest 全部回调；当所有请求超时时将晦涩的 超时 | 超时 | 超时 | 超时 替换为中文说明，且 #pcUpdateCard 在错误/最新/未检出等任意状态下始终保留「拉取最新脚本 / 手动拉取脚本」（油猴）或「打开更新页」（扩展）按钮，点一下即可唤起暴力猴原生更新确认页或扩展 updater.html",
-    "补齐 GM.xmlHttpRequest：声明 @grant GM.xmlHttpRequest 并作为 GM_xmlhttpRequest 缺失时的回退，兼容 Safari 原生 Userscripts 等 GM4 管理器",
-    "新增 build-release.mjs --purge：发版推送后一键刷新 jsDelivr @main 边缘缓存，避免 @main/update.json 停留旧版本"
+    "紧凑新版胶囊：顶栏 #caption / #mobileVer 由 v2.27.15 → v2.27.16 改为与当前版本号等宽的 ↑v2.27.17（完整变更方向保留在 title 与展开卡片内）",
+    "顶栏防溢出与窄屏适配：为 #grip > div:first-of-type 补充 min-width: 0; flex: 1 1 auto; overflow: hidden，为 #grip .tools、#close 和 #pcUpdateCard .pc-upd-x 补充 flex: none 与 26px × 26px 最小点击热区，并在 <= 425px 窄屏下收紧按钮间距与内边距，保证右上角 × 始终完整可点"
   ],
   "extensionZip": {
     "path": "dist/pokecatch-extension.zip",
-    "bytes": 1091744,
-    "sha256": "2bb4df22bed5074493cbe1b6b111d11f12bd10dfbf0eb1514033dd358ae46352"
+    "bytes": 1091892,
+    "sha256": "8a4206be1ce8b95b2af504ffc1c8a842ad5c8e7dcd5a19adfd23fded60b7f74d"
   },
   "userscript": {
     "path": "pokecatch.user.js"
