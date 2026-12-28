@@ -1,0 +1,21 @@
+{
+  "schema": 1,
+  "version": "2.27.10",
+  "tag": "v2.27.10",
+  "releasedAt": "2026-12-28T10:27:06.473Z",
+  "changelog": [
+    "点击展开的轻量更新提示：发现新版时仅将悬浮球状态点切为暖金色并把顶栏版本号胶囊高亮为 v2.27.9 → v2.27.10，不自动弹出横幅，点击版本号才展开 #pcUpdateCard 查看摘要、手动检查与开关自动检测",
+    "免油猴 MV3 扩展内置更新器：新增 extension-src/（update-mirrors.js、background.js、bridge.js、updater.html、updater.js），不占油猴单文件体积；后台 6 小时定时检查并在 ISOLATED 桥仅放行 4 个白名单消息；桌面 Chrome / Edge 首次授权插件目录后可按 tag 下载校验 SHA-256、内存全检解压、最后写入 manifest.json 并自动重载刷新游戏页；手机浏览器自动降级为校验下包与导入指引",
+    "油猴脚本同源检查与原来源跳转：新增 GM_xmlhttpRequest、GM_info 与精确 @connect 白名单，点击「前往更新」优先使用 GM_info.script.downloadURL 避免装出双份脚本，并同步菜单项「检查插件更新」",
+    "公开 update.json 与 Git tag 发版链路：升级 scripts/build-release.mjs 自动生成含 SHA-256 的 update.json 并同步 dist/pokecatch-extension.zip 至公开镜像仓，支持 --tag 幂等创建 v<version> tag，配合 data.jsdelivr.com 绕开 @main 12 小时边缘缓存",
+    "新增 scripts/test-updater.mjs 离线单测"
+  ],
+  "extensionZip": {
+    "path": "dist/pokecatch-extension.zip",
+    "bytes": 1088706,
+    "sha256": "066b6dcb98d48db57799002247974863222f630ad57f677c5df381b6a89d80a7"
+  },
+  "userscript": {
+    "path": "pokecatch.user.js"
+  }
+}

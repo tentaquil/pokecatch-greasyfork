@@ -1,13 +1,19 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.27.9
+// @version      2.27.10
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/十二洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
 // @run-at       document-start
 // @grant        GM_registerMenuCommand
 // @grant        GM_setClipboard
+// @grant        GM_xmlhttpRequest
+// @grant        GM_info
 // @grant        unsafeWindow
+// @connect      raw.githubusercontent.com
+// @connect      data.jsdelivr.com
+// @connect      fastly.jsdelivr.net
+// @connect      gcore.jsdelivr.net
 // @require      https://fastly.jsdelivr.net/gh/tentaquil/pokecatch-greasyfork@19fed8c60cbc06956a468643473c81ef293b0f30/engine/pokecatch-engine-0.6.35.js
 // @noframes
 // ==/UserScript==
@@ -37,7 +43,7 @@ SOFTWARE.
 */
 (function(){
 "use strict";
-const PC_APP_VER='v2.27.9';
+const PC_APP_VER='v2.27.10';
 const online=location.hostname==='pokecatch-online.app';
 /* ---------- v2.26.23 被动观察好友借出精灵（零额外请求，仅限即时战斗） ---------- */
 const pcOffPredEarly=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
@@ -6926,6 +6932,26 @@ nav [data-mode=under]{grid-column:1/-1}nav [data-mode=under]:not([aria-pressed=t
 #open .launch-status{width:7px;height:7px;background:#87aaa3;border-radius:50%;flex:none}
 #open[data-state=busy] .launch-status{background:#e6ad48}
 #open[data-state=result] .launch-status{background:#006c62}
+#open[data-update="1"]:not([data-state="busy"]) .launch-status{background:#f59e0b;box-shadow:0 0 0 2px #fff3d6}
+.pc-ver-btn{display:block;padding:1px 5px;margin:1px 0 0 -5px;border:1px solid transparent;border-radius:6px;background:transparent;color:inherit;text-align:left;line-height:1.2;font-weight:500}
+.pc-ver-btn:hover{background:#ffffff1f;filter:none}
+.pc-ver-btn.is-new{display:inline-flex;align-items:center;gap:4px;margin:2px 0 0;padding:1px 7px;border-radius:999px;background:#fff3d6;border-color:#efc874;color:#8a4f00}
+.pc-ver-btn.is-new:hover{background:#ffebb8;filter:none}
+.pc-ver-btn.is-new #caption,.pc-ver-btn.is-new #mobileVer{color:#8a4f00;font-weight:700;opacity:1}
+#pcUpdateCard{background:#f7fbfa;border-bottom:1px solid #d2e4de;padding:9px 12px;font-size:12px;color:#163b42;line-height:1.45}
+#pcUpdateCard .pc-upd-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;font-weight:700}
+#pcUpdateCard .pc-upd-badge{display:inline-block;padding:1px 7px;border-radius:999px;font-size:11px;background:#eef5f2;color:#006c62;border:1px solid #cce0d9}
+#pcUpdateCard .pc-upd-badge.is-new{background:#fff3d6;color:#8a4f00;border-color:#efc874}
+#pcUpdateCard .pc-upd-badge.is-ok{background:#d7f3e6;color:#0b6240;border-color:#9cd8c4}
+#pcUpdateCard .pc-upd-badge.is-err{background:#fde6e2;color:#933020;border-color:#f0b6ac}
+#pcUpdateCard .pc-upd-meta{color:#577275;font-size:11.5px;margin:3px 0 0;word-break:break-all}
+#pcUpdateCard .pc-upd-notes{margin:6px 0 0;padding:6px 10px 6px 22px;border:1px solid #dce8e6;border-radius:8px;background:#fff;font-size:12px}
+#pcUpdateCard .pc-upd-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:7px;font-size:12px}
+#pcUpdateCard .pc-upd-actions{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px}
+#pcUpdateCard .pc-upd-actions button,#pcUpdateCard .pc-upd-actions a{font-size:12px;padding:5px 10px;border-radius:8px;text-decoration:none}
+#pcUpdateCard .pc-upd-actions a{color:#006c62;border:1px solid #c9dcda;background:#fff;font-weight:650}
+#pcUpdateCard .pc-upd-x{border:0;background:transparent;color:#577275;font-size:16px;padding:0 4px;line-height:1}
+@media(max-width:700px){#pcUpdateCard{padding:8px 10px}.pc-ver-btn.is-new{padding:1px 6px}}
 #open #badge{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #open:hover{background:#eaf4f0;filter:none}
 @media(max-width:700px){#panel.float,#panel.float.wide{width:calc(100vw - 16px);max-width:calc(100vw - 16px);right:8px;top:8px;max-height:70dvh}#panel.float.wide{max-height:86dvh}#panel.float #grip{padding:7px 9px;gap:5px}#open,#open.moved{right:10px;bottom:10px}#open.moved{bottom:auto}}
@@ -7308,7 +7334,7 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 <div id="copyNotice" role="status" aria-live="polite" hidden></div>
 <button id="open" hidden title="PokeCatch 工具箱 ${PC_APP_VER} · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具箱"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
 <main id="panel" hidden>
-<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>工具箱</b><span id="mobileVer">${PC_APP_VER}</span><small id="caption">${PC_APP_VER}</small></div><div class="tools"><button id="read" class="pc-hdr-icon" type="button" title="读取 / 刷新游戏存档" aria-label="读取或刷新游戏存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button id="copySave" class="pc-hdr-icon" type="button" title="复制完整存档 JSON" aria-label="复制完整存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><button id="clearHistory" class="pc-hdr-icon" type="button" hidden title="清空全部历史计算（不影响游戏存档）" aria-label="清空全部历史计算"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 11v6M14 11v6"/></svg></button><button id="mini" hidden title="精简悬浮监控（路闪 / 果子 / Mega 石）">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
+<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>工具箱</b><button id="verBtn" class="pc-ver-btn" type="button" aria-expanded="false" title="查看版本与更新"><span id="mobileVer">${PC_APP_VER}</span><small id="caption">${PC_APP_VER}</small></button></div><div class="tools"><button id="read" class="pc-hdr-icon" type="button" title="读取 / 刷新游戏存档" aria-label="读取或刷新游戏存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button id="copySave" class="pc-hdr-icon" type="button" title="复制完整存档 JSON" aria-label="复制完整存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><button id="clearHistory" class="pc-hdr-icon" type="button" hidden title="清空全部历史计算（不影响游戏存档）" aria-label="清空全部历史计算"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 11v6M14 11v6"/></svg></button><button id="mini" hidden title="精简悬浮监控（路闪 / 果子 / Mega 石）">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="pcUpdateCard" hidden></div><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
 <div id="slimBar" aria-live="polite"></div>
 <div id="slimHud" aria-live="polite"></div>
 <aside hidden><div id="source" role="status"></div><select id="history" hidden aria-label="最近计算记录"></select></aside>
@@ -8783,10 +8809,104 @@ $('copySave').onclick=event=>{if(event.isTrusted)pcCopySave()};
 // END MIT: clipboard integration
 $('open').onclick=showPlanner;
 $('close').onclick=()=>{ui.hide();pcReleaseLiveCache()};
+const pcUpdRepo='tentaquil/pokecatch-greasyfork';
+const pcUpdRaw='https://raw.githubusercontent.com/'+pcUpdRepo+'/main/update.json';
+const pcUpdData='https://data.jsdelivr.com/v1/packages/gh/'+pcUpdRepo;
+const pcUpdCacheKey='pc-update-cache-v1',pcUpdAutoKey='pc-update-auto-v1',pcUpdCool=216e5;
+const pcUpdCmp=(a,b)=>{const pa=String(a||'').replace(/^v/i,'').split('.').map(x=>parseInt(x,10)||0),pb=String(b||'').replace(/^v/i,'').split('.').map(x=>parseInt(x,10)||0);for(let i=0;i<Math.max(pa.length,pb.length);i++){if((pa[i]||0)!==(pb[i]||0))return (pa[i]||0)-(pb[i]||0)}return 0};
+const pcUpdEsc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pcUpdHref=u=>/^https:\/\/[^\s"'<>]+$/.test(u)?pcUpdEsc(u):'';
+const pcUpdSafe=p=>typeof p==='string'&&p&&p[0]!=='/'&&!p.includes('\\')&&p.split('/').every(s=>s&&s!=='.'&&s!=='..');
+const pcUpdNorm=(raw,auto)=>{const cur=PC_APP_VER.slice(1),st={phase:'idle',current:cur,latest:'',tag:'',releasedAt:'',changelog:[],source:'',checkedAt:0,autoCheck:auto!==false,error:'',userscriptUrl:'',...(raw||{})};st.current=cur;st.autoCheck=auto!==false;if(st.latest&&pcUpdCmp(st.latest,cur)<=0&&st.phase==='available')st.phase='latest';return st};
+const pcUpdAgo=ts=>{if(!ts)return '尚未检查';const m=Math.max(0,Math.floor((Date.now()-ts)/6e4));return m<1?'刚刚':m<60?m+' 分钟前':m<1440?Math.floor(m/60)+' 小时前':Math.floor(m/1440)+' 天前'};
+const pcUpdGmGet=url=>new Promise((ok,no)=>{if(typeof GM_xmlhttpRequest!=='function')return no(Error('缺少 GM_xmlhttpRequest'));try{GM_xmlhttpRequest({method:'GET',url,timeout:6500,headers:{Accept:'application/json'},onload:r=>{if(r.status<200||r.status>=300)return no(Error('HTTP '+r.status));try{ok(JSON.parse(r.responseText))}catch{no(Error('JSON 解析失败'))}},onerror:()=>no(Error('网络失败')),ontimeout:()=>no(Error('超时'))})}catch(e){no(e)}});
+const pcUpdParse=j=>{if(!j||j.schema!==1||!/^\d+\.\d+\.\d+$/.test(j.version||'')||j.tag!=='v'+j.version||!pcUpdSafe(j.userscript?.path))throw Error('清单无效');return {version:j.version,tag:j.tag,releasedAt:String(j.releasedAt||''),changelog:Array.isArray(j.changelog)?j.changelog.filter(x=>typeof x==='string'&&x.trim()).slice(0,5):[],userscriptUrl:'https://fastly.jsdelivr.net/gh/'+pcUpdRepo+'@'+j.tag+'/'+j.userscript.path}};
+const pcUpdRace=tasks=>new Promise((ok,no)=>{let left=tasks.length,done=false,errs=[];if(!left)return no(Error('无更新源'));tasks.forEach(t=>Promise.resolve().then(t).then(v=>{if(!done){done=true;ok(v)}},e=>{errs.push(e?.message||e);if(!--left&&!done)no(Error(errs.join(' | ')))}))});
+async function pcUpdFetch(){
+ const b='?_t='+Date.now();
+ const byRaw=async()=>({m:pcUpdParse(await pcUpdGmGet(pcUpdRaw+b)),source:'raw.githubusercontent.com'});
+ const byTag=async()=>{const pkg=await pcUpdGmGet(pcUpdData+b);const vs=(pkg?.versions||[]).map(x=>typeof x==='string'?x:x?.version).filter(x=>typeof x==='string'&&/^v?\d+\.\d+\.\d+$/.test(x)).map(x=>x[0]==='v'?x:'v'+x).sort((a,c)=>pcUpdCmp(c,a));if(!vs[0])throw Error('无可用 tag');return pcUpdRace(['fastly','gcore'].map(h=>async()=>({m:pcUpdParse(await pcUpdGmGet('https://'+h+'.jsdelivr.net/gh/'+pcUpdRepo+'@'+vs[0]+'/update.json')),source:h+'.jsdelivr.net'})))};
+ try{return await pcUpdRace([byRaw,byTag])}catch{return pcUpdRace(['fastly','gcore'].map(h=>async()=>({m:pcUpdParse(await pcUpdGmGet('https://'+h+'.jsdelivr.net/gh/'+pcUpdRepo+'@main/update.json'+b)),source:h+'.jsdelivr.net'})))}
+}
+function pcCreateUpdater(){
+ const isExt=document.documentElement.dataset.pcExt==='1';
+ const verBtn=$('verBtn'),card=$('pcUpdateCard'),openBtn=$('open');
+ let st=pcUpdNorm(null,true),seq=0,pending=new Map(),inited=false,busy=false;
+ const readAuto=()=>{try{return localStorage.getItem(pcUpdAutoKey)!=='0'}catch{return true}};
+ const readCache=()=>{try{return JSON.parse(localStorage.getItem(pcUpdCacheKey)||'null')}catch{return null}};
+ const writeCache=v=>{try{localStorage.setItem(pcUpdCacheKey,JSON.stringify(v))}catch{}};
+ const bridge=(type,extra)=>new Promise(res=>{
+  const id='u'+(++seq)+'_'+Date.now(),t=setTimeout(()=>{pending.delete(id);res({ok:false,error:'扩展通信超时'})},12000);
+  pending.set(id,r=>{clearTimeout(t);res(r)});
+  window.postMessage({channel:'pc-upd-req',id,type,...(extra||{})},'*');
+ });
+ if(isExt)window.addEventListener('message',ev=>{
+  if(ev.source!==window||!ev.data)return;
+  if(ev.data.channel==='pc-upd-res'){const fn=pending.get(ev.data.id);if(fn){pending.delete(ev.data.id);fn(ev.data)}}
+  else if(ev.data.channel==='pc-upd-push'&&ev.data.state){st=pcUpdNorm(ev.data.state,ev.data.state.autoCheck);render()}
+ });
+ const getGmUrl=()=>{try{const sc=typeof GM_info!=='undefined'&&GM_info?.script;return String(sc?.downloadURL||sc?.updateURL||'')}catch{return ''}};
+ const setOpen=on=>{card.hidden=!on;verBtn.setAttribute('aria-expanded',String(on));if(on)render()};
+ const render=()=>{
+  const cur=PC_APP_VER,avail=st.phase==='available'&&st.latest&&pcUpdCmp(st.latest,st.current)>0;
+  openBtn.dataset.update=avail?'1':'0';
+  openBtn.title='PokeCatch 工具箱 '+cur+(avail?' · 发现新版 v'+st.latest:'')+' · 点击打开，拖动移位（Alt + Shift + P）';
+  verBtn.classList.toggle('is-new',!!avail);
+  $('caption').textContent=avail?cur+' → v'+st.latest:cur;
+  $('mobileVer').textContent=avail?cur+' → v'+st.latest:cur;
+  if(card.hidden)return;
+  const badge=st.phase==='checking'?['检查中…','']:avail?['新版 v'+st.latest,'is-new']:st.phase==='latest'?['已是最新','is-ok']:st.phase==='error'?['检查失败','is-err']:['待检查',''];
+  const meta=['上次检查：'+pcUpdAgo(st.checkedAt)];
+  if(st.source)meta.push('来源：'+st.source);
+  if(st.phase==='error'&&st.error)meta.push('错误：'+st.error);
+  const gmUrl=getGmUrl(),updUrl=gmUrl||st.userscriptUrl||'';
+  const notes=avail&&st.changelog?.length?'<ol class="pc-upd-notes">'+st.changelog.slice(0,3).map(x=>'<li>'+pcUpdEsc(x)+'</li>').join('')+'</ol>':'';
+  const safeUpdUrl=pcUpdHref(updUrl),safeAltUrl=pcUpdHref(st.userscriptUrl);
+  const actBtn=avail?(isExt?'<button type="button" class="primary" data-upd-act="open">打开更新页</button>':safeUpdUrl?'<button type="button" class="primary" data-upd-act="jump">前往更新</button>':''):'';
+  const altLink=avail&&!isExt&&safeAltUrl&&gmUrl&&gmUrl!==st.userscriptUrl?'<a href="'+safeAltUrl+'" target="_blank" rel="noopener">直链备用</a>':'';
+  card.innerHTML='<div class="pc-upd-head"><span>当前 '+pcUpdEsc(cur)+(st.latest?' · 云端 v'+pcUpdEsc(st.latest):'')+' <span class="pc-upd-badge '+badge[1]+'">'+pcUpdEsc(badge[0])+'</span></span><button type="button" class="pc-upd-x" data-upd-act="close" aria-label="收起">×</button></div>'
+   +'<div class="pc-upd-meta">'+pcUpdEsc(meta.join(' · '))+'</div>'+notes
+   +'<label class="pc-upd-row"><span>启动时自动检查更新（仅查公开版本号）</span><input type="checkbox" class="pc-sw" data-upd-auto'+(st.autoCheck?' checked':'')+'></label>'
+   +'<div class="pc-upd-actions">'+actBtn+'<button type="button" data-upd-act="check"'+(busy?' disabled':'')+'>'+(busy?'检查中…':'立即检查更新')+'</button>'+altLink+'<a href="https://github.com/'+pcUpdRepo+'" target="_blank" rel="noopener">更新记录</a></div>';
+  const chk=card.querySelector('[data-upd-auto]');if(chk)chk.onchange=()=>void setAuto(chk.checked);
+  card.querySelectorAll('[data-upd-act]').forEach(el=>el.onclick=()=>{
+   const a=el.dataset.updAct;
+   if(a==='close')setOpen(false);
+   else if(a==='check')void check(true);
+   else if(a==='open')void bridge('pc-upd-open');
+   else if(a==='jump'&&safeUpdUrl)window.open(updUrl,'_blank','noopener');
+  });
+ };
+ async function setAuto(enabled){
+  if(isExt){const r=await bridge('pc-upd-auto',{enabled});if(r?.state)st=pcUpdNorm(r.state,enabled);else st.autoCheck=enabled;render();return}
+  try{localStorage.setItem(pcUpdAutoKey,enabled?'1':'0')}catch{}
+  st.autoCheck=enabled;writeCache(st);render();
+ }
+ async function check(force){
+  if(busy)return st;
+  if(isExt){busy=true;st={...st,phase:'checking',error:''};render();const r=await bridge('pc-upd-check',{force:!!force});busy=false;st=r?.state?pcUpdNorm(r.state,r.state.autoCheck):{...st,phase:'error',error:r?.error||'扩展无响应'};render();return st}
+  const auto=readAuto(),prev=readCache();
+  if(!force&&prev?.checkedAt&&Date.now()-prev.checkedAt<pcUpdCool&&prev.phase!=='idle'&&prev.phase!=='error'){st=pcUpdNorm(prev,auto);render();return st}
+  busy=true;st=pcUpdNorm({...st,phase:'checking',error:''},auto);render();
+  try{const res=await pcUpdFetch(),m=res.m,has=pcUpdCmp(m.version,PC_APP_VER.slice(1))>0;st=pcUpdNorm({phase:has?'available':'latest',latest:m.version,tag:m.tag,releasedAt:m.releasedAt,changelog:m.changelog,source:res.source,checkedAt:Date.now(),userscriptUrl:m.userscriptUrl,error:''},auto);writeCache(st)}
+  catch(e){st=pcUpdNorm({...st,phase:prev?.phase==='available'?'available':'error',checkedAt:Date.now(),error:e?.message||'检查失败'},auto);writeCache(st)}
+  finally{busy=false;render()}
+  return st;
+ }
+ async function init(){
+  if(inited)return;inited=true;
+  if(isExt){const r=await bridge('pc-upd-get');if(r?.state)st=pcUpdNorm(r.state,r.state.autoCheck);render();if(st.autoCheck&&(st.phase==='idle'||!st.checkedAt||Date.now()-st.checkedAt>=pcUpdCool))void check(false)}
+  else{const auto=readAuto(),prev=readCache();st=pcUpdNorm(prev,auto);render();if(auto&&(!prev?.checkedAt||Date.now()-prev.checkedAt>=pcUpdCool))void check(false)}
+ }
+ verBtn.onclick=ev=>{ev.stopPropagation();setOpen(card.hidden)};
+ return {init,check,render,openAndCheck(){setOpen(true);void check(true)}};
+}
+let pcUpdater=null;
 if(online){
  if(typeof GM_registerMenuCommand==='function'){
   GM_registerMenuCommand('打开 PokeCatch 工具箱（只读）',showPlanner);
   GM_registerMenuCommand('复制游戏存档（含训练家信息）',pcCopySave);
+  GM_registerMenuCommand('检查插件更新',()=>{showPlanner();pcUpdater?.openAndCheck()});
  }
  window.addEventListener('keydown',ev=>{
   if(!ev.altKey||!ev.shiftKey||ev.ctrlKey||ev.metaKey||ev.code!=='KeyP'||ev.repeat)return;
@@ -10642,6 +10762,7 @@ function createPanelTools(){
  $('resetPos').hidden=!online;
  if(online){
   $('caption').textContent=PC_APP_VER;
+  if(!pcOffPredPage){pcUpdater=pcCreateUpdater();setTimeout(()=>pcUpdater?.init(),3000)}
   grip.title='拖动移动面板，双击标题栏复位';
   grip.ondblclick=ev=>{if(!ev.target.closest('button'))reset()};
   $('resetPos').onclick=reset;
