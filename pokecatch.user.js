@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.27.25
+// @version      2.27.26
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/十二洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -44,7 +44,7 @@ SOFTWARE.
 */
 (function(){
 "use strict";
-const PC_APP_VER='v2.27.25';
+const PC_APP_VER='v2.27.26';
 const online=location.hostname==='pokecatch-online.app';
 /* ---------- v2.26.23 被动观察好友借出精灵（零额外请求，仅限即时战斗） ---------- */
 const pcOffPredEarly=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
@@ -5306,35 +5306,29 @@ function* pcDaySolve(rounds,bays,clock,opt,keys,closeUsed,budget=50000){
 }
 
 function pcDayTargets(raw,s,opt,keys,starts,n){
- const cap=Math.min(1000,Math.max(360,s.under.best+35));
- const ctx=opt.fixedSeed?caveExactCtx(raw,s):null;
- const topStart=starts.at(-1);
+ const cap=Math.min(1000,Math.max(360,s.under.best+35)),ctx=opt.fixedSeed?caveExactCtx(raw,s):null,topStart=starts.at(-1);
  return Array.from({length:n},(_,i)=>{
-  const run=s.under.runN+i;
-  const gates=starts.map(from=>{
-   const ex=opt.fixedSeed?caveExactGeodes(raw,s,cap,from,run,ctx):null;
-   const sup=ex?ex.sups:[];
-   const leg=ex?ex.leg:0;
-   return {from,sup:sup.length,need:sup.at(-1)||0,sig:sup.join('/'),leg};
+  const run=s.under.runN+i,gates=starts.map(from=>{
+   const ex=opt.fixedSeed?caveExactGeodes(raw,s,cap,from,run,ctx):null,sup=ex?ex.sups:[];
+   return {from,sup:sup.length,need:sup.at(-1)||0,sig:sup.join('/'),leg:ex?ex.leg:0};
   });
-  gates.sort((a,b)=>b.sup-a.sup||a.need-b.need||(b.sup?b.from-a.from:0)||b.leg-a.leg||b.from-a.from);
-  const best=gates[0],focus=opt.objective==='loot'&&opt.fixedSeed;
-  const startSet=new Set([topStart]);
-  const supStarts=[];
+  gates.sort((a,b)=>b.sup-a.sup||a.need-b.need||b.leg-a.leg||b.from-a.from);
+  const best=gates[0],focus=opt.objective==='loot'&&opt.fixedSeed,startSet=new Set([topStart]),supStarts=[];
   if(focus){
    const seenSig=new Set();
    for(const g of gates){
     if(g.sup<=0)break;
     if(seenSig.has(g.sig))continue;
-    seenSig.add(g.sig);
-    startSet.add(g.from);
-    supStarts.push(g.from);
+    seenSig.add(g.sig);startSet.add(g.from);supStarts.push(g.from);
     if(supStarts.length>=2&&startSet.size>=3)break;
    }
-   if(!supStarts.length&&best.leg>(gates.find(x=>x.from===topStart)?.leg||0)+2&&best.from>=Math.min(75,topStart))startSet.add(best.from);
-  }else if(starts.length>1){
-   startSet.add(starts[0]);
-  }
+   const topLeg=gates.find(x=>x.from===topStart)?.leg||0,bestLeg=gates.slice().sort((a,b)=>b.leg-a.leg||b.from-a.from)[0];
+   if(supStarts.length===1&&best.need<=200&&best.leg>=topLeg+2)startSet.delete(topStart);
+   if(bestLeg&&bestLeg.leg>=topLeg+((!supStarts.length||best.need>s.under.best)?2:3)){
+    if(!supStarts.length&&bestLeg.from>=Math.min(75,topStart))startSet.delete(topStart);
+    startSet.add(bestLeg.from);
+   }
+  }else if(starts.length>1)startSet.add(starts[0]);
   startSet.delete(undefined);
   return {i,run,starts:[...startSet],supStarts,priority:focus?best.sup*10000+best.need+best.leg:0};
  });
@@ -5380,10 +5374,10 @@ function pcCaveFitTable(pool,s,keys){
  }
  return byCave;
 }
-function pcDayRosters(pool,n,closeUsed){
+function pcDayRosters(pool,n,closeUsed,preUsed=0n){
  const bit=j=>1n<<BigInt(j),make=(spread)=>{
   const groups=Array.from({length:n},()=>[]);
-  let used=closeUsed(0n);
+  let used=closeUsed(preUsed);
   for(let k=0;k<3*n;k++){
    const row=groups[spread?k%n:Math.floor(k/3)];
    let best=-1,value=-Infinity;
@@ -5394,7 +5388,7 @@ function pcDayRosters(pool,n,closeUsed){
     if(!caveLegal([...row.map(i=>pool[i]),m]))continue;
     const v=-j+data.species[m.id].types.filter(x=>!types.has(x)).length*(spread?4:2);
     if(v>value){best=j;value=v}
-    if(j>best+8)break;
+    if(best>=0&&j>best+8)break;
    }
    if(best>=0){row.push(best);used=closeUsed(used|bit(best))}
   }
@@ -5432,19 +5426,26 @@ function* pcDayPlan(s,opt,choices){
  const caveFitCache=new Map();
  const fitTriosFor=k=>{
   if(caveFitCache.has(k))return caveFitCache.get(k);
-  const fScores=fitTable.get(k)?.scores||[];
-  const byFit=pool.map((_,j)=>[j,fScores[j]||0]).sort((a,b)=>b[1]-a[1]).slice(0,9).map(x=>x[0]);
-  const pick=[...new Set([...byFit,...pool.slice(0,4).map((_,j)=>j)])];
-  const trios=[];
-  for(let a=0;a<pick.length;a++)for(let b=a+1;b<pick.length;b++)for(let c=b+1;c<pick.length;c++){
-   const t=[pick[a],pick[b],pick[c]];
-   if(!caveLegal(t.map(j=>pool[j])))continue;
-   trios.push({t,tk:t.slice().sort((x,y)=>x-y).join(':'),sc:t.reduce((sum,j)=>sum+(fScores[j]||0),0)});
+  const fs=fitTable.get(k)?.scores||[],rk=pool.map((_,j)=>[j,fs[j]||0]).sort((a,b)=>b[1]-a[1]),bf=[],sl=new Set();
+  let oc=0;
+  for(const [j] of rk){
+   const m=pool[j];
+   if(m.lent){if(sl.has(m.id)||bf.length-oc>=2)continue;sl.add(m.id)}else oc++;
+   bf.push(j);if(bf.length>=10&&oc>=8)break;
   }
-  trios.sort((a,b)=>b.sc-a.sc);
-  const out=trios.slice(0,2).map(x=>x.t);
-  caveFitCache.set(k,out);
-  return out;
+  const pk=[...new Set([...bf,...pool.slice(0,4).map((_,j)=>j)])],tr=[];
+  for(let a=0;a<pk.length;a++)for(let b=a+1;b<pk.length;b++)for(let c=b+1;c<pk.length;c++){
+   const t=[pk[a],pk[b],pk[c]];
+   if(caveLegal(t.map(j=>pool[j])))tr.push({t,sp:t.map(j=>pool[j].id).sort((x,y)=>x-y).join(':'),l:t.some(j=>pool[j].lent),sc:t.reduce((u,j)=>u+(fs[j]||0),0)});
+  }
+  tr.sort((a,b)=>b.sc-a.sc);
+  const out=[],sp=new Set();let lc=0;
+  for(const x of tr){
+   if(sp.has(x.sp)||(x.l&&lc>=1))continue;
+   sp.add(x.sp);if(x.l)lc++;out.push(x.t);
+   if(out.length>=(lc?4:3))break;
+  }
+  return caveFitCache.set(k,out),out;
  };
  function add(i,t,froms,themes){
   if(!t)return;
@@ -5467,9 +5468,6 @@ function* pcDayPlan(s,opt,choices){
   }
   return action;
  }
- // Two complete disjoint partitions plus exchanges between neighbouring
- // difficulty ranks, plus cave-fit trios for Supreme rounds. Round zero can
- // only use a visible or already queued cave.
  try{
  const isMob=pcIsMobile(),compactBudget=isMob||!!pcExactSession?.live;
  const unknownKeys=keys.filter(k=>!known.includes(k)).sort((a,b)=>(fitTable.get(a)?.top6||0)-(fitTable.get(b)?.top6||0));
@@ -5483,6 +5481,7 @@ function* pcDayPlan(s,opt,choices){
  const repUnknown=pickStratified(unknownKeys,compactBudget?3:Math.min(5,unknownKeys.length));
  const searchKeys=[...new Set([...known,...repUnknown])];
  const supCount=priority.filter(x=>x.priority>=10000).length;
+ const rosterMasks=new Set([...rosters[0],...rosters[1]].map(mask));
  for(const [rank,target] of priority.entries()){
   const {i,starts:probe,supStarts}=target,scope=i?searchKeys:known;
   const isSup=target.priority>=10000;
@@ -5493,7 +5492,7 @@ function* pcDayPlan(s,opt,choices){
   for(const t of baseCands)add(i,t,probe,scope);
   if(isSup){
    for(const t of rosters[0].slice(0,Math.min(compactBudget?3:5,supCount)))add(i,t,fitStarts,scope);
-   const maxPerCave=compactBudget?1:2;
+   const maxPerCave=compactBudget?2:4;
    for(const k of known){
     const baseIds=new Set(rounds[i].map(a=>a.mask.toString(36)));
     let added=0;
@@ -5558,7 +5557,41 @@ function* pcDayPlan(s,opt,choices){
   let r;while(!(r=g.next()).done)yield {...r.value,percent};
   return r.value;
  }
- yield* evaluate(2,49);
+ yield* evaluate(2,44);
+ {
+  const bts=[];
+  for(const target of priority){
+   if(target.priority<10000)break;
+   const i=target.i;
+   for(const k of known){
+    let bSup=-1,bAct=null,bO=null;
+    for(const a of rounds[i])if(rosterMasks.has(a.mask))for(const o of pcDayOptions(a,k,opt.goal,opt))if(o.cleared>0&&o.rewards[7]>bSup)bSup=o.rewards[7];
+    for(const a of rounds[i])if(!rosterMasks.has(a.mask))for(const o of pcDayOptions(a,k,opt.goal,opt))if(o.cleared>0&&o.rewards[7]>bSup+1e-6&&(!bO||pcMineOrder(o.score,bO.score)<0)){bAct=a;bO=o}
+    if(bAct)bts.push({i,k,act:bAct,g:bO.rewards[7]-Math.max(0,bSup),o:bO});
+   }
+  }
+  bts.sort((a,b)=>b.g-a.g||pcMineOrder(a.o.score,b.o.score));
+  const seenC=new Set(),seenK=new Set(),maxC=compactBudget?1:2;
+  let addedC=false;
+  for(const bt of bts){
+   const ck=bt.act.mask.toString(36);
+   if(seenC.has(ck)||seenK.has(bt.k))continue;
+   const comp=n>1?pcDayRosters(pool,n-1,closeUsed,bt.act.mask)[0]:[];
+   if(comp.length!==n-1)continue;
+   seenC.add(ck);seenK.add(bt.k);
+   const others=priority.filter(x=>x.i!==bt.i);
+   for(const [r,tg] of others.entries()){
+    const j=tg.i,sc=j?searchKeys:known;
+    if(comp[r]){add(j,comp[r],tg.starts,sc);addedC=true}
+    if(tg.priority>=10000){
+     const fs=tg.supStarts?.length?tg.supStarts:tg.starts;
+     for(const t of comp.slice(0,Math.min(3,supCount)))if(t){add(j,t,fs,sc);addedC=true}
+    }
+   }
+   if(seenC.size>=maxC)break;
+  }
+  if(addedC)yield* evaluate(45,47);
+ }
  {
   let needLow=false;
   for(const [rank,target] of priority.entries()){
@@ -5569,17 +5602,13 @@ function* pcDayPlan(s,opt,choices){
     for(const t of [rosters[0][rank],rosters[1][rank]])add(i,t,[starts[0]],scope);
    }
   }
-  if(needLow)yield* evaluate(45,49);
+  if(needLow)yield* evaluate(48,49);
  }
  const first=yield* solve(50);
- // Expand all starts for known bays and smart starts for refreshed bays.
- // Include every order for known fixed-seed trips (and PC Supreme refreshed trips).
  for(const [i,{action,b,o}] of first.winner.moves.entries()){
   const scope=b.scope.split(',');
   const expandStarts=b.key?starts:[...new Set([...targets[i].starts,o.from,...starts.filter(f=>f>=(compactBudget?100:75))])];
   add(i,action.t,expandStarts,scope);
-  // Let weak dispatches substitute an unused high-level member without
-  // disturbing the rest of the day. Cap the additional simulations.
   if(o.mean<200){
    const spare=pool.findIndex((m,j)=>m.level===100&&!(first.winner.used&(1n<<BigInt(j)))&&caveLegal([pool[action.t[0]],pool[action.t[1]],m]));
    if(spare>=0)add(i,[action.t[0],action.t[1],spare],targets[i].starts,scope);
@@ -5592,7 +5621,6 @@ function* pcDayPlan(s,opt,choices){
  const second=yield* solve(77);
  const better=(a,b)=>a.moves.length!==b.moves.length?a.moves.length>b.moves.length:pcMineOrder(a.score,b.score)<0;
  let winner=better(second.winner,first.winner)?second.winner:first.winner;
- // Exchange members in pairs with two-step deferred evaluation for multi-cave partners.
  const neighbours=winner.moves.map(m=>new Set([m.action]));
  const priorityPairs=priority.filter(x=>x.i<winner.moves.length);
  const swapPairs=[],seenPair=new Set();
@@ -5622,8 +5650,8 @@ function* pcDayPlan(s,opt,choices){
    const left=a.slice(),right=b.slice();
    [left[x],right[y]]=[right[y],left[x]];
    if(![left,right].every(t=>caveLegal(t.map(j=>pool[j]))))continue;
-   const fromA=[...new Set([mA.o.from,...(fixed&&exact&&mA.b.key?[starts.at(-1)]:[])])];
-   const fromB=[...new Set([mB.o.from,...(fixed&&exact&&mB.b.key?[starts.at(-1)]:[])])];
+   const fromA=[...new Set([mA.o.from,...(fixed&&exact&&mA.b.key?[starts.at(-1),...(targets[iA].supStarts||[])]:[])])];
+   const fromB=[...new Set([mB.o.from,...(fixed&&exact&&mB.b.key?[starts.at(-1),...(targets[iB].supStarts||[])]:[])])];
    if(deferB){
     const actA=add(iA,left,fromA,scA);
     deferredPartners.push({leadIdx:iA,leadAct:actA,leadMove:mA,partIdx:iB,partTeam:right,partFroms:fromB,partScope:scB});
