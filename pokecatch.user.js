@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.27.2
+// @version      2.27.3
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/十二洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -36,10 +36,14 @@ SOFTWARE.
 */
 (function(){
 "use strict";
-const PC_APP_VER='v2.27.2';
+const PC_APP_VER='v2.27.3';
 const online=location.hostname==='pokecatch-online.app';
 /* ---------- v2.26.23 被动观察好友借出精灵（零额外请求，仅限即时战斗） ---------- */
 const pcOffPredEarly=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
+const pcUnderExactEarly=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-under');
+const PC_UNDER_LAUNCH_KEY='pc-route-planner-under-launch-v1';
+const PC_UNDER_SYNC_KEY='pc-route-planner-under-sync-v1';
+const PC_UNDER_RETURN_KEY='pc-route-planner-under-return-v1';
 const PC_LOANS_STORAGE='pc-friend-loans-v1',PC_CLOUD_FRIENDS_KEY='pokecatch-cloud-friends',PC_CLOUD_KEPT_KEY='pokecatch-cloud-kept';
 const pcLoans={list:null,revision:0,seq:0,owner:null,receivedAt:0,day:null,source:null};
 let pcOnLoansUpdated=null;
@@ -201,8 +205,10 @@ function pcListenLoans(){
  };
  const pageWin=(typeof unsafeWindow!=='undefined'&&unsafeWindow)?unsafeWindow:window;
  const isFirefoxXray=pageWin!==window&&(typeof wrappedJSObject!=='undefined'||typeof XPCNativeWrapper!=='undefined'||/Gecko\/\d|Firefox|FxiOS/i.test(navigator?.userAgent||''));
- if(!isFirefoxXray)hookFetch(pageWin);
- if(typeof window!=='undefined'&&window!==pageWin)hookFetch(window);
+ if(!pcUnderExactEarly){
+  if(!isFirefoxXray)hookFetch(pageWin);
+  if(typeof window!=='undefined'&&window!==pageWin)hookFetch(window);
+ }
  try{
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)pcSyncSessionFriends()});
   window.addEventListener('storage',e=>{
@@ -5197,7 +5203,7 @@ function* caveSearch(s,opt){
    yield* pcExactWait(()=>pcProbeBlobWorker(),'检测浏览器原版引擎支持',0);
   }
   if(!pcCanUseBlobWorker()){
-   if(strictExact)throw Error('地下通道：当前浏览器环境禁用后台 Worker，无法运行原版精确引擎（固定种子排班不会自动降级为近似模拟；如仅需粗略参考，请在高级参数手动切至「本地快速模拟」）。');
+   if(strictExact)throw Error('地下通道：当前页面安全策略禁用后台 Worker，请点击上方「打开原版精算页」在独立页运行原版多核精算，或手动点击「本页近似估算」。');
    opt.simEngine='fast';opt.cspFallback=true;
   }else{
    try{yield* pcExactWait(()=>pcInitExact(pcToolRaw,opt,activeTask),'读取游戏原版模拟引擎',0)}
@@ -6527,6 +6533,19 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 .pc-ug-wash{display:inline-flex;align-items:center;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:700;background:#fff4d6;color:#8a5600;border:1px solid #ecc678;margin-left:6px}
 .pc-ug-unver{display:inline-flex;align-items:center;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:700;background:#fde9ec;color:#a93444;border:1px solid #f0b4be;margin-left:6px}
 .pc-ug-warn-banner{margin:6px 0;padding:8px 10px;border-radius:10px;background:#fff1f2;border:1px solid #f3b5be;color:#9f1239;font-size:12.5px;font-weight:700;line-height:1.45}
+.pc-ug-csp-bar{margin:7px 0 2px;padding:8px 10px;border:1px solid #b9dcd4;border-radius:10px;background:#eef8f5;font-size:12px;line-height:1.45;color:#174744}
+.pc-ug-csp-bar.is-fast{background:#fff5f6;border-color:#f0c2ca;color:#881337}
+.pc-ug-csp-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.pc-ug-csp-acts button{flex:1 1 130px;padding:6px 8px;font-size:12px;font-weight:700;border-radius:8px;border:1px solid #9dc9c0;background:#fff;color:#0b5f56;cursor:pointer}
+.pc-ug-csp-acts button.is-primary{background:#006c62;border-color:#006c62;color:#fff}
+.pc-ug-csp-acts button.is-warn{border-color:#eab5be;color:#9f1239;background:#fff7f8}
+.pc-ug-sync-banner{margin:6px 0;padding:8px 10px;border-radius:10px;background:#e6f7ef;border:1px solid #8fd1b5;color:#0b5d3b;font-size:12.5px;font-weight:700;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.pc-ug-sync-banner button{flex:none;background:#006c62;color:#fff;border:none;border-radius:8px;padding:6px 12px;font-size:12.5px;font-weight:700;cursor:pointer}
+.pc-under-wrap{position:fixed;inset:0;z-index:2147483647;background:#0e1d1f;overflow-y:auto;-webkit-overflow-scrolling:touch;pointer-events:auto;padding:6px 8px 24px}
+#panel.pc-under-solo{position:static!important;width:100%!important;max-width:640px!important;height:auto!important;max-height:none!important;margin:0 auto 20px!important;border-radius:14px!important;box-shadow:0 16px 42px rgba(0,0,0,.42)!important;transform:none!important}
+#panel.pc-under-solo header{cursor:default!important}
+#panel.pc-under-solo .mark{display:none}
+.pc-under-back-btn{background:#f6c876!important;color:#123e41!important;border:none!important;border-radius:8px!important;padding:5px 11px!important;font-weight:700!important;font-size:12.5px!important}
 .uDailyList button{width:100%;margin:5px 0}
 </style>
 <div class="grid" hidden>
@@ -6640,6 +6659,7 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 <div class="row"><label class="pc-chk-pill"><input type="checkbox" id="unban">模拟解除全部禁招</label><label id="shinyBox" class="pc-chk-pill" hidden><input type="checkbox" id="shiny">闪光首领</label></div>
 </details>
 </div><button class="primary" id="run">计算当前阵容</button>
+<div id="uUnderCspBar" class="pc-ug-csp-bar" hidden></div>
 <div id="directStars"></div>
 <div id="work" hidden><div class="split"><span id="stage"></span><b id="pct"></b></div><progress id="progress" max="100"></progress></div>
 <div id="msg" role="alert"></div><div id="cached" class="hint" hidden></div><div id="results" aria-live="polite"></div>
@@ -7181,7 +7201,8 @@ function startPush(){
 
 function stop(){
  pcExactClose();cancelStars();runningPool?.close();runningPool=null;interim=null;
- task++;busy=false;$('work').hidden=true;if($('workspaceTitle'))$('workspaceTitle').hidden=true;$('run').textContent=mode==='under'?'推荐队伍并模拟层数':mode==='tower'?'模拟对战塔':mode==='bloc'?'计算十人阵容':mode==='world'?(wbStage()==='capture'?'计算捕获战胜率':'计算世界首领配队'):'计算当前阵容'
+ task++;busy=false;$('work').hidden=true;if($('workspaceTitle'))$('workspaceTitle').hidden=true;$('run').textContent=mode==='under'?'推荐队伍并模拟层数':mode==='tower'?'模拟对战塔':mode==='bloc'?'计算十人阵容':mode==='world'?(wbStage()==='capture'?'计算捕获战胜率':'计算世界首领配队'):'计算当前阵容';
+ try{pcSyncUnderRunUi()}catch{}
 }
 function config(){
  if(mode==='world')return wbConfig();
@@ -8108,6 +8129,10 @@ $('run').onclick=()=>{
  }
  if(online&&(!save||source==='游戏存档')&&!game())return;
  if(!save){$('msg').textContent='尚未读到游戏存档，请点顶部刷新图标重试。';return}
+ if(pcUnderNeedsStandalone()){
+  pcOpenUnderStandalone(pcMobile?'solo':'tab');
+  return;
+ }
  update();
  const opt=config();
  if(mode==='world'&&opt.stage==='shield'){drawWorld(opt);ui.commit(opt);return}
@@ -8132,12 +8157,28 @@ $('run').onclick=()=>{
     stop();$('results').replaceChildren();
     if(opt.mode==='under'&&online&&source==='游戏存档'){
      const current=pcLiveRead().save;
-     if(!current||pcHistoryHash([current.trainer?.id,current.under?.n,current.under?.day,current.under?.next,current.under?.slots?.map(a=>a.id)])!==pcHistoryHash([pcToolRaw.trainer?.id,pcToolRaw.under?.n,pcToolRaw.under?.day,pcToolRaw.under?.next,pcToolRaw.under?.slots?.map(a=>a.id)])){
+     if(!current||pcUnderSaveSig(current)!==pcUnderSaveSig(pcToolRaw)){
       $('msg').textContent='探险序号或槽位已变化，请读取新存档后重新排班。';return
      }
     }
     if(e){r.value.elapsed=(performance.now()-started)/1000;if(e.zone.worldBoss)drawWorldCapture(e,r.value,opt);else drawResults(e,r.value)}else drawExtra(r.value,opt);
-    ui.commit(opt,r.value);return
+    ui.commit(opt,r.value);
+    if(opt.mode==='under'&&opt.simEngine==='exact'&&online&&pcToolRaw){
+     pcSaveUnderSyncedResult(pcToolRaw,opt,r.value);
+     if(pcUnderExactEarly){
+      const doneBar=document.createElement('div');
+      doneBar.className='pc-ug-sync-banner';
+      const txt=document.createElement('span');
+      txt.textContent='✓ 原版精确排班完成（原版引擎 v'+(opt.engineVersion||'?')+' · 已自动同步回游戏页）';
+      const back=document.createElement('button');
+      back.type='button';
+      back.textContent='返回游戏查看并派车';
+      back.onclick=()=>pcReturnFromUnderStandalone(pcUnderLaunchMode);
+      doneBar.append(txt,back);
+      $('results').prepend(doneBar);
+     }
+    }
+    return
    }
    $('stage').textContent=r.value.label;$('pct').textContent=r.value.percent+'%';$('progress').value=r.value.percent;ui.updateBadge();
    setTimeout(step,r.value.wait||pcExactPending?40:0)
@@ -8655,6 +8696,206 @@ function pcSyncUnderSkipUI(){
   }
  }
 }
+let pcUnderLaunchMode='solo',pcLastAppliedUnderSyncAt=0,pcApplyingUnderSync=false;
+const pcUnderSelectIds=['uTheme','uDay','uObjective','uPace','uLow','uStart','uGoal','uTime','uSamples','uSchedSamples','uCores','uOne','uTwo','uThree'];
+const pcUnderCheckIds=['uGrowth','uFree','uFriend','uCompare','uDirect'];
+function pcUnderSaveSig(raw){
+ if(!raw||typeof raw!=='object')return '';
+ return String(pcHistoryHash([raw.trainer?.id,raw.under?.n,raw.under?.day,raw.under?.sent,raw.under?.next,raw.under?.slots?.map(a=>a.id)]));
+}
+function pcUnderNeedsStandalone(){
+ return mode==='under'&&online&&!pcUnderExactEarly&&!pcCanUseBlobWorker()&&val('uEngine')==='exact';
+}
+function pcUnderCaptureFields(){
+ const fields={skipCaves:pcUnderSkipCaves.slice()};
+ for(const id of pcUnderSelectIds)if($(id))fields[id]=$(id).value;
+ for(const id of pcUnderCheckIds)if($(id))fields[id]=!!$(id).checked;
+ return fields;
+}
+function pcUnderApplyFields(fields){
+ if(!fields||typeof fields!=='object')return;
+ if(Array.isArray(fields.skipCaves)){
+  const clean=caveSkipOrder.filter(k=>fields.skipCaves.includes(k)&&k in caveNames);
+  if(clean.length<Object.keys(caveNames).length){
+   pcUnderSkipCaves=clean;
+   pcSaveUnderSkip();
+   pcSyncUnderSkipUI();
+  }
+ }
+ for(const id of pcUnderSelectIds){
+  const el=$(id),v=fields[id];
+  if(!el||v===undefined||v===null)continue;
+  if(el.tagName!=='SELECT'||[...el.options].some(o=>o.value===String(v)&&!o.disabled))el.value=String(v);
+ }
+ for(const id of pcUnderCheckIds){
+  const el=$(id);
+  if(el&&typeof fields[id]==='boolean')el.checked=fields[id];
+ }
+}
+function pcUnderStandaloneUrl(launchMode){
+ const m=launchMode==='tab'?'tab':'solo';
+ let appParam='';
+ try{
+  const first=pcCurrentAppUrls()[0];
+  if(first)appParam='&app='+encodeURIComponent(new URL(first,location.href).pathname);
+ }catch{}
+ return location.origin+'/privacy#pc-under='+m+appParam;
+}
+function pcOpenUnderStandalone(launchMode){
+ if(!online){alert('独立原版精算页仅在游戏网页在线版可用。');return}
+ try{pcSyncSessionFriends();pcSaveLoansCache();}catch{}
+ try{
+  localStorage.setItem(PC_UNDER_LAUNCH_KEY,JSON.stringify({at:Date.now(),autoRun:true,fields:pcUnderCaptureFields(),sig:pcUnderSaveSig(pcToolRaw)}));
+ }catch{}
+ const url=pcUnderStandaloneUrl(launchMode);
+ if(launchMode==='tab'){
+  const w=window.open(url,'_blank');
+  if(!w)location.assign(pcUnderStandaloneUrl('solo'));
+  return;
+ }
+ location.assign(url);
+}
+function pcSaveUnderSyncedResult(raw,opt,result){
+ if(!online||!raw||!opt||!result)return;
+ try{
+  localStorage.setItem(PC_UNDER_SYNC_KEY,JSON.stringify({sig:pcUnderSaveSig(raw),ver:PC_APP_VER,at:Date.now(),opt,result,fields:pcUnderCaptureFields()}));
+ }catch{}
+}
+function pcRunUnderFastHere(){
+ $('uEngine').value='fast';
+ update();
+ $('run').click();
+}
+function pcSyncUnderRunUi(){
+ const bar=$('uUnderCspBar');
+ if(!bar)return;
+ const showBar=mode==='under'&&online&&!pcUnderExactEarly&&!pcCanUseBlobWorker();
+ bar.hidden=!showBar;
+ if(!showBar){bar.replaceChildren();return}
+ const isFast=val('uEngine')==='fast';
+ bar.classList.toggle('is-fast',isFast);
+ bar.replaceChildren();
+ const note=document.createElement('div');
+ note.textContent=isFast
+  ?'当前为本地近似模拟，楼层与晶洞落点未经原版核验（可能偏差数十层）。'
+  :'游戏主页安全策略禁用后台线程，原版引擎需在同源独立页多核运行，算完自动同步回本页。';
+ const acts=document.createElement('div');acts.className='pc-ug-csp-acts';
+ if(isFast){
+  if(!busy)$('run').textContent='本页近似估算（不准 · 未核验）';
+  const exactBtn=document.createElement('button');exactBtn.type='button';exactBtn.className='is-primary';
+  exactBtn.textContent='改用独立页原版多核精算（推荐 · 精准）';
+  exactBtn.onclick=()=>{$('uEngine').value='exact';pcSyncUnderRunUi();pcOpenUnderStandalone(pcMobile?'solo':'tab')};
+  acts.append(exactBtn);
+ }else{
+  if(!busy)$('run').textContent=pcMobile?'打开原版精算页（多核精确 · 推荐）':'打开原版精算页（新标签多核 · 推荐）';
+  const altBtn=document.createElement('button');altBtn.type='button';
+  altBtn.textContent=pcMobile?'新标签页精算':'本页跳转精算';
+  altBtn.onclick=()=>pcOpenUnderStandalone(pcMobile?'tab':'solo');
+  const fastBtn=document.createElement('button');fastBtn.type='button';fastBtn.className='is-warn';
+  fastBtn.textContent='本页近似估算（不准·未核验）';
+  fastBtn.onclick=pcRunUnderFastHere;
+  acts.append(altBtn,fastBtn);
+ }
+ bar.append(note,acts);
+}
+function pcTryApplyUnderSynced(fromEvent=false){
+ if(!online||pcUnderExactEarly||busy||pcApplyingUnderSync)return;
+ let entry=null;
+ try{entry=JSON.parse(localStorage.getItem(PC_UNDER_SYNC_KEY)||'null')}catch{return}
+ if(!entry?.sig||!entry.result||!entry.opt||!entry.at)return;
+ if(entry.at===pcLastAppliedUnderSyncAt)return;
+ if(fromEvent&&source==='游戏存档'){
+  const live=pcLiveRead();
+  if(!save||(live?.save&&pcUnderSaveSig(live.save)!==pcUnderSaveSig(pcToolRaw)))game();
+ }
+ if(!pcToolRaw||pcUnderSaveSig(pcToolRaw)!==entry.sig)return;
+ if(mode!=='under'){
+  if(fromEvent)try{pcCopyNotice('独立原版精算已完成，切到地下通道即可查看')}catch{}
+  return;
+ }
+ pcApplyingUnderSync=true;
+ try{
+  pcLastAppliedUnderSyncAt=entry.at;
+  if(entry.fields)pcUnderApplyFields(entry.fields);
+  $('uEngine').value='exact';
+  refreshUnder();
+  $('results').replaceChildren();
+  drawUnder(entry.result,entry.opt);
+  ui.commit(entry.opt,entry.result);
+  const banner=document.createElement('div');
+  banner.className='pc-ug-sync-banner';
+  const hm=new Date(entry.at).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false});
+  banner.textContent='✓ 已同步独立原版精算结果（'+hm+' · 原版引擎 v'+(entry.opt.engineVersion||'?')+' · 与当前存档一致）';
+  $('results').prepend(banner);
+  pcSyncUnderRunUi();
+ }finally{
+  pcApplyingUnderSync=false;
+ }
+}
+function pcReturnFromUnderStandalone(launchMode=pcUnderLaunchMode){
+ stop();
+ try{localStorage.setItem(PC_UNDER_RETURN_KEY,String(Date.now()))}catch{}
+ if(launchMode==='tab'&&window.opener&&!window.opener.closed){
+  try{window.close()}catch{}
+  setTimeout(()=>{try{pcCopyNotice('精算结果已同步，请切回原游戏标签页查看')}catch{}},150);
+  return;
+ }
+ location.replace('/');
+}
+function pcMountStandaloneUnderPage(){
+ const params=new URLSearchParams(location.hash.replace(/^#/,''));
+ pcUnderLaunchMode=params.get('pc-under')==='tab'?'tab':'solo';
+ document.title='地下通道 · 原版精算';
+ for(const id of ['open','workspaceNav','workspaceSub','mini','resizeView','resetPos','close','clearHistory','copySave']){
+  const el=$(id);if(el)el.hidden=true;
+ }
+ const gripTitle=$('grip')?.querySelector('b');
+ if(gripTitle)gripTitle.textContent='地下通道 · 原版精算';
+ const toolsEl=$('grip')?.querySelector('.tools');
+ if(toolsEl){
+  const backBtn=document.createElement('button');
+  backBtn.type='button';
+  backBtn.className='pc-under-back-btn';
+  backBtn.textContent='返回游戏';
+  backBtn.onclick=()=>pcReturnFromUnderStandalone(pcUnderLaunchMode);
+  toolsEl.append(backBtn);
+ }
+ const wrap=document.createElement('div');wrap.className='pc-under-wrap';
+ const panel=$('panel');
+ panel.classList.remove('float','wide','slim');
+ panel.classList.add('pc-under-solo');
+ panel.hidden=false;
+ wrap.append(panel);
+ root.append(wrap);
+ try{pcLoadLoansCache();pcSyncSessionFriends()}catch{}
+ game();
+ pcOpenWorkspace('under','under',false);
+ let req=null,shouldAutoRun=false;
+ try{
+  req=JSON.parse(localStorage.getItem(PC_UNDER_LAUNCH_KEY)||'null');
+  if(req?.fields)pcUnderApplyFields(req.fields);
+  if(req?.autoRun&&Date.now()-(+req.at||0)<600000){
+   shouldAutoRun=true;
+   req.autoRun=false;
+   localStorage.setItem(PC_UNDER_LAUNCH_KEY,JSON.stringify(req));
+  }
+ }catch{}
+ $('uEngine').value='exact';
+ update();
+ if(req?.fields){
+  pcUnderApplyFields(req.fields);
+  refreshUnder();
+ }
+ pcProbeBlobWorker().then(ok=>{
+  refreshUnder();
+  pcSyncUnderRunUi();
+  if(ok&&shouldAutoRun&&save&&!busy){
+   $('run').click();
+  }else if(!ok){
+   $('msg').textContent='当前独立页仍无法启动后台 Worker，请确认浏览器未禁用 Web Worker 后重试。';
+  }
+ });
+}
 function underOptions(){
  const s=save,u=s?.under,day=blocDay();
  const best=u?.best||0,autoStart=val('uStart')==='auto'&&['daily','bays'].includes(val('uTheme')),goal=val('uGoal')===''?underOptionsForDefault(best):+val('uGoal'),start=autoStart?caveStarts.filter(f=>f<=Math.max(1,best)).at(-1):val('uStart')==='auto'?1:+val('uStart');
@@ -8777,7 +9018,7 @@ function refreshUnder(){
  pcRenderUnderDaily();
  const u=save?.under;
  const embVer=document.getElementById('pcExactEmbedded')?.dataset?.version;
- $('uEngine').options[0].textContent=online?(pcCanUseBlobWorker()?'原版引擎 · 自动读取当前游戏':'本地内置引擎'):(embVer?('原版引擎 · 内置 v'+embVer):'原版引擎 · 未内置（请切近似模拟）');
+ $('uEngine').options[0].textContent=online?(pcCanUseBlobWorker()?'原版引擎 · 自动读取当前游戏':'原版引擎 · 独立页多核精算（推荐）'):(embVer?('原版引擎 · 内置 v'+embVer):'原版引擎 · 未内置（请切近似模拟）');
  $('uDirect').disabled=['daily','bays','all'].includes(val('uTheme'));
  $('uManual').hidden=['bays','daily'].includes(val('uTheme'));$('uGrowth').disabled=['bays','daily'].includes(val('uTheme'));
  if(!u){pcSyncUnderPills(null);$('uInfo').textContent='请先读取游戏存档';return}
@@ -8827,6 +9068,8 @@ function refreshUnder(){
    o.disabled=!!m&&o.value!==val(id)&&!caveLegal([...others,m]);
   }
  }
+ pcSyncUnderRunUi();
+ if(mode==='under'&&online&&!pcUnderExactEarly&&!busy&&!$('panel').hidden&&!pcApplyingUnderSync)pcTryApplyUnderSynced(false);
 }
 function underOptionsForDefault(best){
  return [25,50,75,100,150,200,250,300,350,400,500,600,700,800,900,1000].find(g=>g>best)||1000
@@ -9763,6 +10006,7 @@ function createPanelTools(){
   $('cached').hidden=false;
   $('cached').textContent=(same?(live?'当前参数已计算 · ':'本机历史快照 · '):'历史结果（存档或设置已变化，非当前结果） · ')+item.at+(live?' · 可直接查看':item.payload?.type==='daily'?' · 可继续选择各队起点':' · 仅回看，交互功能需重新计算');
   if(same)$('run').textContent='重新计算';
+  try{pcSyncUnderRunUi()}catch{}
   if(live&&mode==='candy')refreshTimes();
   setMini()
  }
@@ -9787,6 +10031,7 @@ function createPanelTools(){
   viewed.set(mode,entry.id);previous='live:'+entry.id;persist();
   $('cached').textContent='计算于 '+at+' · '+(persistent&&persistedIds.has(entry.id)?'本机历史已保存':'本页历史已保存（本机存储受限）')+' · 本类独立 '+group.size+'/'+pcHistoryLimit+' 条';
   $('cached').hidden=false;$('run').textContent='重新计算';
+  try{pcSyncUnderRunUi()}catch{}
   list();setMini();adjust();scrollToResults()
  }
  function saveDailyChoices(choices){
@@ -20419,7 +20664,7 @@ function pcSyncWorkspaceMode(next){
 }
 (function initWorkspace(){
  if(pcOffPredPage){pcMountStandaloneOfflinePage();return}
- pcProbeBlobWorker().then(ok=>{if(ok){try{if(mode==='under')refreshUnder()}catch{}}});
+ pcProbeBlobWorker().then(()=>{try{if(mode==='under'){refreshUnder();pcSyncUnderRunUi()}}catch{}});
  $('workspaceNav').dataset.ready='1';
  // Keep a single shared save source / history strip, no secondary import buttons.
  const history=$('history');$('battleWorkspace').insertBefore(history,$('battleWorkspace').firstChild);
@@ -20445,7 +20690,19 @@ function pcSyncWorkspaceMode(next){
    }
   }catch{}
  };
+ if(pcUnderExactEarly){pcMountStandaloneUnderPage();return}
  pcOpenWorkspace(online?'offline':'battle',online?'offline':'catch',true);
+ if(online){
+  window.addEventListener('storage',e=>{if(e.key===PC_UNDER_SYNC_KEY)pcTryApplyUnderSynced(true)});
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&mode==='under'&&!$('panel').hidden)pcTryApplyUnderSynced(false)});
+  try{
+   const retAt=+localStorage.getItem(PC_UNDER_RETURN_KEY)||0;
+   if(retAt&&Date.now()-retAt<120000){
+    localStorage.removeItem(PC_UNDER_RETURN_KEY);
+    setTimeout(()=>{try{showPlanner();pcOpenWorkspace('under','under');pcTryApplyUnderSynced(false)}catch{}},60);
+   }
+  }catch{}
+ }
 })();
 }
 const pcSafeBoot=()=>{try{pcBootUI()}catch(e){try{console.error('[PokeCatch 工具箱]',e)}catch{}}};
