@@ -1,19 +1,17 @@
 {
   "schema": 1,
-  "version": "2.27.15",
-  "tag": "v2.27.15",
-  "releasedAt": "2026-12-28T13:13:17.986Z",
+  "version": "2.27.16",
+  "tag": "v2.27.16",
+  "releasedAt": "2026-12-28T13:58:09.833Z",
   "changelog": [
-    "自愈过期 checking 状态且永不落盘：extension-src/background.js 不再将 phase: 'checking' 写入 chrome.storage.local（仅在内存中以 inFlightCheck 表达），遇到旧版遗留的持久化 checking 状态时自动自愈，冷却期不再将 checking 当作有效缓存，并加 15s 外层硬超时与 sendResponse 异常兜底",
-    "油猴 pcUpdGmGet 补齐 onabort 与 JS 硬超时：防止管理器中止或忽略 timeout 导致 #pcUpdateCard 永久卡住，同时在 init() 遇到 checking 时主动重新等待并拉取",
-    "更新页防阻塞超时：extension-src/updater.js 在初始化前先执行一次 paint()，并为 bg() 加 15s 超时、为 IndexedDB openDb()/idbGet() 加 onblocked 与 3s 超时",
-    "全链路响应体超时与信号透传：extension-src/update-mirrors.js 的超时覆盖 resp.json() / resp.arrayBuffer() 读取过程，并将外层 AbortSignal 透传进 raceTasks",
-    "新增 3 项卡死防回归单测"
+    "明确诊断与常驻一键更新入口：实测 iPhone 地址栏直开 fastly.jsdelivr.net 正常，确认 iOS Orion 暴力猴后台桥吞掉了 GM_xmlhttpRequest 全部回调；当所有请求超时时将晦涩的 超时 | 超时 | 超时 | 超时 替换为中文说明，且 #pcUpdateCard 在错误/最新/未检出等任意状态下始终保留「拉取最新脚本 / 手动拉取脚本」（油猴）或「打开更新页」（扩展）按钮，点一下即可唤起暴力猴原生更新确认页或扩展 updater.html",
+    "补齐 GM.xmlHttpRequest：声明 @grant GM.xmlHttpRequest 并作为 GM_xmlhttpRequest 缺失时的回退，兼容 Safari 原生 Userscripts 等 GM4 管理器",
+    "新增 build-release.mjs --purge：发版推送后一键刷新 jsDelivr @main 边缘缓存，避免 @main/update.json 停留旧版本"
   ],
   "extensionZip": {
     "path": "dist/pokecatch-extension.zip",
-    "bytes": 1091524,
-    "sha256": "bd123afc98b916ece811514164b9e42172a9adb92342b7421beb615e3a20924a"
+    "bytes": 1091744,
+    "sha256": "2bb4df22bed5074493cbe1b6b111d11f12bd10dfbf0eb1514033dd358ae46352"
   },
   "userscript": {
     "path": "pokecatch.user.js"

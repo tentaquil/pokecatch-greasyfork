@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.27.15
+// @version      2.27.16
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/十二洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -8,6 +8,7 @@
 // @grant        GM_registerMenuCommand
 // @grant        GM_setClipboard
 // @grant        GM_xmlhttpRequest
+// @grant        GM.xmlHttpRequest
 // @grant        GM_info
 // @grant        unsafeWindow
 // @connect      raw.githubusercontent.com
@@ -43,7 +44,7 @@ SOFTWARE.
 */
 (function(){
 "use strict";
-const PC_APP_VER='v2.27.15';
+const PC_APP_VER='v2.27.16';
 const online=location.hostname==='pokecatch-online.app';
 /* ---------- v2.26.23 被动观察好友借出精灵（零额外请求，仅限即时战斗） ---------- */
 const pcOffPredEarly=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
@@ -8822,7 +8823,8 @@ const pcUpdHref=u=>/^https:\/\/[^\s"'<>]+$/.test(u)?pcUpdEsc(u):'';
 const pcUpdSafe=p=>typeof p==='string'&&p&&p[0]!=='/'&&!p.includes('\\')&&p.split('/').every(s=>s&&s!=='.'&&s!=='..');
 const pcUpdNorm=(raw,auto,allowChecking)=>{const cur=PC_APP_VER.slice(1),st={phase:'idle',current:cur,latest:'',tag:'',releasedAt:'',changelog:[],source:'',checkedAt:0,autoCheck:auto!==false,error:'',userscriptUrl:'',...(raw||{})};st.current=cur;st.autoCheck=auto!==false;if(st.phase==='checking'&&!allowChecking){st.phase=st.latest?(pcUpdCmp(st.latest,cur)>0?'available':'latest'):'idle';st.checkedAt=0}if(st.latest&&pcUpdCmp(st.latest,cur)<=0&&st.phase==='available')st.phase='latest';return st};
 const pcUpdAgo=ts=>{if(!ts)return '尚未检查';const m=Math.max(0,Math.floor((Date.now()-ts)/6e4));return m<1?'刚刚':m<60?m+' 分钟前':m<1440?Math.floor(m/60)+' 小时前':Math.floor(m/1440)+' 天前'};
-const pcUpdGmGet=url=>new Promise((ok,no)=>{if(typeof GM_xmlhttpRequest!=='function')return no(Error('缺少 GM_xmlhttpRequest'));let done=false,req=null;const t=setTimeout(()=>{try{req?.abort?.()}catch{}fin(no,Error('超时'))},7500),fin=(fn,v)=>{if(done)return;done=true;clearTimeout(t);fn(v)};try{req=GM_xmlhttpRequest({method:'GET',url,timeout:6500,headers:{Accept:'application/json'},onload:r=>{if(r.status<200||r.status>=300)return fin(no,Error('HTTP '+r.status));try{fin(ok,JSON.parse(r.responseText))}catch{fin(no,Error('JSON 解析失败'))}},onerror:()=>fin(no,Error('网络失败')),ontimeout:()=>fin(no,Error('超时')),onabort:()=>fin(no,Error('请求中止'))})}catch(e){fin(no,e)}});
+const pcUpdGmGet=url=>new Promise((ok,no)=>{const gmXhr=typeof GM_xmlhttpRequest==='function'?GM_xmlhttpRequest:(typeof GM!=='undefined'&&typeof GM?.xmlHttpRequest==='function'?GM.xmlHttpRequest:null);if(!gmXhr)return no(Error('缺少 GM_xmlhttpRequest'));let done=false,req=null;const t=setTimeout(()=>{try{req?.abort?.()}catch{}fin(no,Error('超时'))},7500),fin=(fn,v)=>{if(done)return;done=true;clearTimeout(t);fn(v)};try{req=gmXhr({method:'GET',url,timeout:6500,headers:{Accept:'application/json'},onload:r=>{if(r.status<200||r.status>=300)return fin(no,Error('HTTP '+r.status));try{fin(ok,JSON.parse(r.responseText))}catch{fin(no,Error('JSON 解析失败'))}},onerror:()=>fin(no,Error('网络失败')),ontimeout:()=>fin(no,Error('超时')),onabort:()=>fin(no,Error('请求中止'))})}catch(e){fin(no,e)}});
+const pcUpdErrText=(raw,ext)=>{const s=String(raw||'检查失败');if(!ext&&(/^超时(\s*\|\s*超时)+$/.test(s)||s==='检查更新超时'))return '脚本管理器未返回跨源回调（iOS Orion + 暴力猴已知限制），请直接点下方「拉取最新脚本」由管理器更新';return s};
 const pcUpdParse=(j,ref)=>{if(!j||j.schema!==1||!/^\d+\.\d+\.\d+$/.test(j.version||'')||j.tag!=='v'+j.version||!pcUpdSafe(j.userscript?.path))throw Error('清单无效');const r=ref||j.tag;return {version:j.version,tag:j.tag,releasedAt:String(j.releasedAt||''),changelog:Array.isArray(j.changelog)?j.changelog.filter(x=>typeof x==='string'&&x.trim()).slice(0,5):[],userscriptUrl:'https://fastly.jsdelivr.net/gh/'+pcUpdRepo+'@'+r+'/'+j.userscript.path}};
 const pcUpdRace=tasks=>new Promise((ok,no)=>{let left=tasks.length,done=false,errs=[];if(!left)return no(Error('无更新源'));tasks.forEach(t=>Promise.resolve().then(t).then(v=>{if(!done){done=true;ok(v)}},e=>{errs.push(e?.message||e);if(!--left&&!done)no(Error(errs.join(' | ')))}))});
 const pcUpdBest=(tasks,graceMs=1500)=>new Promise((ok,no)=>{let left=tasks.length,done=false,timer=null,out=[],errs=[];if(!left)return no(Error('无更新源'));const fin=()=>{if(done)return;done=true;if(timer)clearTimeout(timer);out.length?ok(out):no(Error(errs.join(' | ')))};tasks.forEach(t=>Promise.resolve().then(t).then(v=>{if(done)return;out.push(v);if(!timer&&left>1)timer=setTimeout(fin,graceMs)},e=>{errs.push(e?.message||e)}).finally(()=>{if(!--left&&!done)fin()}))});
@@ -8864,11 +8866,11 @@ function pcCreateUpdater(){
   const badge=st.phase==='checking'?['检查中…','']:avail?['新版 v'+st.latest,'is-new']:st.phase==='latest'?['已是最新','is-ok']:st.phase==='error'?['检查失败','is-err']:['待检查',''];
   const meta=['上次检查：'+pcUpdAgo(st.checkedAt)];
   if(st.source)meta.push('来源：'+st.source);
-  if(st.phase==='error'&&st.error)meta.push('错误：'+st.error);
-  const gmUrl=getGmUrl(),updUrl=gmUrl||st.userscriptUrl||'';
+  if(st.phase==='error'&&st.error)meta.push('提示：'+pcUpdErrText(st.error,isExt));
+  const gmUrl=getGmUrl(),updUrl=gmUrl||st.userscriptUrl||('https://fastly.jsdelivr.net/gh/'+pcUpdRepo+'@main/pokecatch.user.js');
   const notes=avail&&st.changelog?.length?'<ol class="pc-upd-notes">'+st.changelog.slice(0,3).map(x=>'<li>'+pcUpdEsc(x)+'</li>').join('')+'</ol>':'';
   const safeUpdUrl=pcUpdHref(updUrl),safeAltUrl=pcUpdHref(st.userscriptUrl);
-  const actBtn=avail?(isExt?'<button type="button" class="primary" data-upd-act="open">打开更新页</button>':safeUpdUrl?'<button type="button" class="primary" data-upd-act="jump">前往更新</button>':''):'';
+  const actBtn=isExt?'<button type="button"'+(avail?' class="primary"':'')+' data-upd-act="open">打开更新页</button>':safeUpdUrl?'<button type="button"'+(avail||st.phase==='error'?' class="primary"':'')+' data-upd-act="jump">'+(avail?'前往更新':st.phase==='error'?'拉取最新脚本':'手动拉取脚本')+'</button>':'';
   const altLink=avail&&!isExt&&safeAltUrl&&gmUrl&&gmUrl!==st.userscriptUrl?'<a href="'+safeAltUrl+'" target="_blank" rel="noopener">直链备用</a>':'';
   card.innerHTML='<div class="pc-upd-head"><span>当前 '+pcUpdEsc(cur)+(st.latest?' · 云端 v'+pcUpdEsc(st.latest):'')+' <span class="pc-upd-badge '+badge[1]+'">'+pcUpdEsc(badge[0])+'</span></span><button type="button" class="pc-upd-x" data-upd-act="close" aria-label="收起">×</button></div>'
    +'<div class="pc-upd-meta">'+pcUpdEsc(meta.join(' · '))+'</div>'+notes
