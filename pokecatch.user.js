@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.26.89
+// @version      2.26.90
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/十二洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -2950,8 +2950,26 @@ function* pcExactMeasure(team,N,seed,from,opt,key){
 function caveVerifiedLabel(opt){if(opt.cspFallback)return '本地内置引擎 · v'+(data.battleAudit?.version||'0.6.35');if(['daily','bays'].includes(opt.theme))return opt.simEngine==='exact'?'原版引擎 '+(opt.engineVersion||'')+' · 按本地序号模拟':'近似战斗与掉落期望';return opt.simEngine==='exact'?'原版游戏引擎 '+(opt.engineVersion?'v'+opt.engineVersion:'')+' · 候选复筛及最终楼层/奖励均由原版独立复测':'本地近似模拟 · 未经原版复测'}
 
 const caveNames={flooded:'水淹',volcanic:'火山',crystal:'水晶',dark:'幽暗',ancient:'远古',galleries:'坑道',lush:'繁茂',industrial:'工业',frozen:'冰封',ossuary:'骸骨',hideout:'巢穴',meteor:'陨石'};
+const caveSkipOrder=['ancient','dark','meteor','hideout','frozen','industrial','crystal','lush','ossuary','volcanic','flooded','galleries'];
+const caveDefaultSkip=['ancient','dark','meteor'];
+const caveSkipPresets=[
+ ['none','不排除',[]],
+ ['classic2','经典2洞',['ancient','dark']],
+ ['rec3','推荐3洞',['ancient','dark','meteor']],
+ ['strict4','严格4洞',['ancient','dark','meteor','hideout']],
+ ['strict5','严格5洞',['ancient','dark','meteor','hideout','frozen']]
+];
+const PC_UNDER_SKIP_KEY='pc_under_skip_caves_v1';
 const caveDeepKeys=new Set(['ancient','dark']);
-const caveAllowedKey=(k,opt)=>!opt?.excludeDeep||!caveDeepKeys.has(k);
+function caveSkipList(opt){
+ if(Array.isArray(opt?.skipCaves)){
+  const s=new Set(opt.skipCaves.filter(k=>k in caveNames));
+  return caveSkipOrder.filter(k=>s.has(k));
+ }
+ return opt?.excludeDeep?['ancient','dark']:[];
+}
+const caveSkipLabel=opt=>caveSkipList(opt).map(k=>caveNames[k]).join(' / ');
+const caveAllowedKey=(k,opt)=>!caveSkipList(opt).includes(k);
 const caveActiveKeys=opt=>Object.keys(caveNames).filter(k=>caveAllowedKey(k,opt));
 const caveStarts=[1,25,50,75,100,150];
 const caveType=k=>towerZh[towerTypes.indexOf(k)]||k;
@@ -3844,7 +3862,7 @@ function* pcMineSchedule({s,opt,pool,slots,plans,models,keys,requested,choices,s
   if(rows.length===all.length)add('*',rows)
  }
  const clock=pcMineWindow(Date.now(),opt.today),bays=pcMineBays(u,opt,clock.begin);
- if(!bays.length){for(const k of Object.keys(models))models[k].releaseCaveCache?.();throw Error(opt.excludeDeep?'地下通道：当前可用槽位均为远古 / 幽暗，已按「排除远古 / 幽暗洞窟」跳过；请取消勾选该开关后再计算。':'地下通道当前没有可用槽位。');}
+ if(!bays.length){for(const k of Object.keys(models))models[k].releaseCaveCache?.();const sk=caveSkipLabel(opt);throw Error(sk?'地下通道：当前可用槽位均为已排除洞窟（'+sk+'），请调整「排除洞窟」后再计算。':'地下通道当前没有可用槽位。');}
  const {winner,visited}=yield* pcMineBeam(rounds,bays,clock,opt,pinned,exact?64:90,exact?2:9,closeUsed);
  if(!winner.moves.length){for(const k of Object.keys(models))models[k].releaseCaveCache?.();throw Error('地下通道重置前没有可用槽位，请改选重置后预演。');}
  // Stage 1.5: Local 6-permutation screening on winning moves in fixed-seed mode.
@@ -4094,12 +4112,12 @@ function* pcMineSchedule({s,opt,pool,slots,plans,models,keys,requested,choices,s
   return {index:i+1,trip:firstTrip+i,runN:base+i,bay,key,waiting,at,end,team,chosen:team.map(m=>m.uid),recommended:picked.from,options,themeOptions,themeRanks,suggestedKey,possibleKeys,upgrades:[],count:rounds[i].length,orderMatters:!!orderInfo.matters,orderRange:orderInfo.range}
  });
  if(new Set(results.flatMap(x=>x.chosen)).size!==3*results.length)throw Error('地下通道排班出现重复成员，请重新计算。');
- return {daily:true,joint:true,schedule:true,fixedSeed,twoStageExact:exact,verifyTests:verifyTasks.length,base,clock,bays,visited,results,starts,requested:requested.length,pool:choices.length,screened:pool.length,plans:plans.length,tests:tasks.length,schedN,pace,excludeDeep:!!opt.excludeDeep,levelMode:opt.levelMode,objective:opt.objective};
+ return {daily:true,joint:true,schedule:true,fixedSeed,twoStageExact:exact,verifyTests:verifyTasks.length,base,clock,bays,visited,results,starts,requested:requested.length,pool:choices.length,screened:pool.length,plans:plans.length,tests:tasks.length,schedN,pace,excludeDeep:caveSkipList(opt).length>0,skipCaves:caveSkipList(opt),levelMode:opt.levelMode,objective:opt.objective};
 }
 
 function* caveDailySearch(s,opt,choices){
  const allKeys=caveActiveKeys(opt),requested=caveJointSlots(s,opt),models={},profiles={};
- if(!requested.length)throw Error(opt.excludeDeep?'地下通道：当前可用槽位均为远古 / 幽暗，已按「排除远古 / 幽暗洞窟」跳过；请取消勾选该开关后再计算。':'地下通道没有读到可用槽位的主题，请手选洞窟。');
+ if(!requested.length){const sk=caveSkipLabel(opt);throw Error(sk?'地下通道：当前可用槽位均为已排除洞窟（'+sk+'），请调整「排除洞窟」后再计算。':'地下通道没有读到可用槽位的主题，请手选洞窟。');}
  // There must be two non-Megas per group. Do not manufacture unavailable teams.
  let count=Math.min(requested.length,Math.floor(choices.length/3),Math.floor(choices.filter(m=>!data.forms[m.id]?.mega).length/2));
  const groups=new Map();for(const m of choices){const g=caveGroup(m);groups.set(g,(groups.get(g)||0)+1)}
@@ -5538,6 +5556,11 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 .pc-ug-pill{flex:none;padding:2px 8px;border-radius:999px;border:1px solid #c9dcd7;background:#f7faf9;color:#2f5553;font-size:11.5px;font-weight:650;line-height:1.35;white-space:nowrap;cursor:pointer;font-variant-numeric:tabular-nums}
 .pc-ug-pill[aria-pressed="true"]{background:#006c62;border-color:#006c62;color:#fff}
 .pc-ug-toggles{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 6px}
+.pc-skip-btn{cursor:pointer;font-family:inherit;font-weight:650;font-size:11.5px;color:#2f5553;background:#f7faf9;border:1px solid #c9dcd7;border-radius:999px;padding:3px 9px;line-height:1.35}
+.pc-skip-btn.is-on{background:#e7f4f0;border-color:#78b3a8;color:#0e5850}
+.pc-ug-skip-panel{background:#fff;border:1px solid #d5e6e1;border-radius:10px;padding:7px 8px;margin:0 0 6px;display:flex;flex-direction:column;gap:5px}
+.pc-ug-skip-wrap{display:flex;flex-wrap:wrap;gap:4px;flex:1;min-width:0}
+.pc-ug-skip-cave[aria-pressed="true"]{background:#fdecec;border-color:#df8d8d;color:#9b2c2c}
 .pc-ug-card{border-left:3.5px solid #006c62!important;padding:9px 10px!important}
 .pc-ug-card.is-pending{border-left-color:#2f7f74!important}
 .pc-ug-card.has-sup{border-left-color:#d98200!important;border-color:#ecc97b!important;background:#fffdf7!important}
@@ -5690,8 +5713,9 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 <div id="uPillCfg" class="pc-ug-cfg"></div>
 <div class="pc-ug-toggles">
 <label id="uFriendBox" class="pc-chk-pill"><input type="checkbox" id="uFriend"><span id="uFriendLabel">借好友</span></label>
-<label id="uSkipDeepBox" class="pc-chk-pill"><input type="checkbox" id="uSkipDeep" checked><span>排除远古/幽暗</span></label>
+<button type="button" id="uSkipBtn" class="pc-skip-btn" aria-expanded="false">排除：远古/幽暗/陨石 ▾</button>
 </div>
+<div id="uSkipPanel" class="pc-ug-skip-panel" hidden></div>
 <style>
 .uDailyRoster{margin:6px 0;padding:8px;border:1px solid #889c9870;border-radius:10px;background:#6c928312}
 .uDailyTitle{font-size:13px;font-weight:700;margin-bottom:3px}
@@ -7746,12 +7770,93 @@ for(const f of caveStarts)addOption($('uStart'),'第 '+f+' 层',f);
 $('uStart').value='auto';$('uObjective').value='loot';
 $('uTime').value=$('time').value;
 $('uGoal').oninput=update;
+function pcLoadUnderSkip(){
+ try{
+  const raw=JSON.parse(localStorage.getItem(PC_UNDER_SKIP_KEY)||'null');
+  if(Array.isArray(raw)){
+   const clean=[...new Set(raw.filter(k=>k in caveNames))];
+   if(clean.length<Object.keys(caveNames).length)return caveSkipOrder.filter(k=>clean.includes(k));
+  }
+ }catch{}
+ return caveDefaultSkip.slice();
+}
+let pcUnderSkipCaves=pcLoadUnderSkip();
+let pcUnderSkipOpen=false;
+function pcSaveUnderSkip(){
+ try{localStorage.setItem(PC_UNDER_SKIP_KEY,JSON.stringify(pcUnderSkipCaves))}catch{}
+}
+function pcSetUnderSkip(list){
+ const clean=caveSkipOrder.filter(k=>list.includes(k)&&k in caveNames);
+ if(clean.length>=Object.keys(caveNames).length)return;
+ pcUnderSkipCaves=clean;
+ pcSaveUnderSkip();
+ pcSyncUnderSkipUI();
+ update();
+}
+function pcInitUnderSkipUI(){
+ const btn=$('uSkipBtn'),panel=$('uSkipPanel');
+ if(!btn||!panel||panel.dataset.ready)return;
+ panel.dataset.ready='1';
+ btn.onclick=()=>{pcUnderSkipOpen=!pcUnderSkipOpen;pcSyncUnderSkipUI()};
+ const pRow=document.createElement('div');pRow.className='pc-ug-prow';
+ const pLbl=document.createElement('span');pLbl.className='pc-ug-plbl';pLbl.textContent='预设';
+ const pWrap=document.createElement('div');pWrap.className='pc-ug-skip-wrap';
+ pcUnderPillGroups.skipPresets=new Map();
+ for(const [id,txt,keys] of caveSkipPresets){
+  const b=document.createElement('button');b.type='button';b.className='pc-ug-pill';b.textContent=txt;
+  b.onclick=()=>pcSetUnderSkip(keys);
+  pWrap.append(b);pcUnderPillGroups.skipPresets.set(id,{btn:b,keys});
+ }
+ pRow.append(pLbl,pWrap);
+ const cRow=document.createElement('div');cRow.className='pc-ug-prow';cRow.style.alignItems='flex-start';
+ const cLbl=document.createElement('span');cLbl.className='pc-ug-plbl';cLbl.textContent='12洞';cLbl.style.paddingTop='3px';
+ const cWrap=document.createElement('div');cWrap.className='pc-ug-skip-wrap';
+ pcUnderPillGroups.skipCaves=new Map();
+ for(const k of caveSkipOrder){
+  const b=document.createElement('button');b.type='button';b.className='pc-ug-pill pc-ug-skip-cave';
+  b.textContent=caveNames[k];
+  b.title=caveNames[k]+' · '+(data.caves[k]?.types||[]).map(caveType).join('/');
+  b.onclick=()=>{
+   const next=pcUnderSkipCaves.includes(k)?pcUnderSkipCaves.filter(x=>x!==k):[...pcUnderSkipCaves,k];
+   pcSetUnderSkip(next);
+  };
+  cWrap.append(b);pcUnderPillGroups.skipCaves.set(k,b);
+ }
+ cRow.append(cLbl,cWrap);
+ panel.append(pRow,cRow);
+}
+function pcSyncUnderSkipUI(){
+ pcInitUnderSkipUI();
+ const btn=$('uSkipBtn'),panel=$('uSkipPanel');if(!btn||!panel)return;
+ const multi=['daily','bays','all'].includes(val('uTheme'));
+ btn.hidden=!multi;
+ panel.hidden=!multi||!pcUnderSkipOpen;
+ btn.setAttribute('aria-expanded',String(multi&&pcUnderSkipOpen));
+ const n=pcUnderSkipCaves.length,arrow=pcUnderSkipOpen?' ▴':' ▾';
+ btn.classList.toggle('is-on',n>0);
+ btn.textContent=n===0?'排除洞窟：无'+arrow:n<=3?'排除：'+pcUnderSkipCaves.map(k=>caveNames[k]).join('/')+arrow:'排除 '+n+' 洞（'+pcUnderSkipCaves.slice(0,2).map(k=>caveNames[k]).join('/')+'…）'+arrow;
+ btn.title=n?'已排除：'+pcUnderSkipCaves.map(k=>caveNames[k]).join(' / '):'当前未排除任何洞窟';
+ const curKey=pcUnderSkipCaves.join(',');
+ if(pcUnderPillGroups.skipPresets){
+  for(const {btn:pb,keys} of pcUnderPillGroups.skipPresets.values()){
+   const pk=caveSkipOrder.filter(k=>keys.includes(k)).join(',');
+   pb.setAttribute('aria-pressed',String(pk===curKey));
+  }
+ }
+ if(pcUnderPillGroups.skipCaves){
+  for(const [k,cb] of pcUnderPillGroups.skipCaves){
+   const on=pcUnderSkipCaves.includes(k);
+   cb.setAttribute('aria-pressed',String(on));
+   cb.textContent=(on?'× ':'')+caveNames[k];
+  }
+ }
+}
 function underOptions(){
  const s=save,u=s?.under,day=blocDay();
  const best=u?.best||0,autoStart=val('uStart')==='auto'&&['daily','bays'].includes(val('uTheme')),goal=val('uGoal')===''?underOptionsForDefault(best):+val('uGoal'),start=autoStart?caveStarts.filter(f=>f<=Math.max(1,best)).at(-1):val('uStart')==='auto'?1:+val('uStart');
  const theme=val('uTheme'),today=val('uDay')==='today'||val('uDay')==='auto'&&!!u&&u.unlocked&&caveAvailable(s,day)>0&&(theme==='daily'||u.occupied<u.bays);
  const rawSched=val('uSchedSamples'),fixedSeed=rawSched==='fixed';
- return {mode:'under',theme,day,today,simEngine:val('uEngine'),direct:!['daily','bays','all'].includes(theme)&&$('uDirect').checked,levelMode:val('uLow')==='compare'?'compare':val('uLow')==='full'?'full':'actual',objective:val('uObjective'),pace:val('uPace')||'balanced',cores:val('uCores')||'auto',low:val('uLow')==='100'?100:1,start,autoStart,goal,night:val('uTime')==='night',unban:$('uFree').checked,allowFriend:!!$('uFriend')?.checked,excludeDeep:!!$('uSkipDeep')?.checked,fixedSeed,schedSamples:fixedSeed?1:(+rawSched||3),growth:!['daily','bays'].includes(theme)&&$('uGrowth').checked,samples:+val('uSamples'),
+ return {mode:'under',theme,day,today,simEngine:val('uEngine'),direct:!['daily','bays','all'].includes(theme)&&$('uDirect').checked,levelMode:val('uLow')==='compare'?'compare':val('uLow')==='full'?'full':'actual',objective:val('uObjective'),pace:val('uPace')||'balanced',cores:val('uCores')||'auto',low:val('uLow')==='100'?100:1,start,autoStart,goal,night:val('uTime')==='night',unban:$('uFree').checked,allowFriend:!!$('uFriend')?.checked,skipCaves:pcUnderSkipCaves.slice(),excludeDeep:pcUnderSkipCaves.length>0,fixedSeed,schedSamples:fixedSeed?1:(+rawSched||3),growth:!['daily','bays'].includes(theme)&&$('uGrowth').checked,samples:+val('uSamples'),
  custom:!['bays','daily'].includes(theme)&&($('uCompare').checked||$('uDirect').checked)?caveSelectors.map(val):[]}
 }
 // Small collapsible daily roster, rendered from the same read-only save as the planner.
@@ -7883,7 +7988,7 @@ function refreshUnder(){
   if($('uFriendLabel'))$('uFriendLabel').textContent=fh.count>0?('借好友 ('+fh.count+')'):(fh.level==='missing'?'借好友 (未同步)':'借好友 (0)');
   $('uFriendBox').title=fh.text||'';
  }
- if($('uSkipDeepBox'))$('uSkipDeepBox').hidden=!['daily','bays','all'].includes(val('uTheme'));
+ pcSyncUnderSkipUI();
  if($('uAdvSum'))$('uAdvSum').textContent='高级参数与自选队';
  $('uSamples').parentElement.hidden=['daily','bays'].includes(opt.theme);
  if($('uSchedSamples'))$('uSchedSamples').parentElement.hidden=false;
@@ -7892,7 +7997,7 @@ function refreshUnder(){
  $('source').textContent=source+' · 可选 '+pool.length+' 只 · '+(opt.today?'按今日使用记录':'重置后预演');
  $('uInfo').textContent='最高'+u.best+' · 槽'+(u.bays-u.occupied)+'/'+u.bays+' · 剩'+left+'/'+u.limit+(u.next.length?' · '+u.next.map(k=>caveNames[k]).join('/'):'');
  $('uScope').textContent=(opt.today?'扣除今天已派出的个体。':'预演未扣除今日已用成员，请在重置后核对实际主题。')+
-  (opt.theme==='daily'?'全日 '+(opt.today?left:u.limit)+' 趟，'+(opt.fixedSeed?'按当前线上 SOLO 固定序号 #'+u.runN+' 起逐层精准推演掉落与晶洞。':'每组（队伍 × 洞窟 × 起点）按 '+opt.schedSamples+' 组独立样本种子均值与官方掉率表期望晶洞评估；联网出发可能使用新种子。'):opt.theme==='bays'?'与全日模式共用联合搜索，空槽成员不重复分配。':opt.theme==='all'?'各洞独立比较，可出现相同成员。':'')+(opt.excludeDeep&&['daily','bays','all'].includes(opt.theme)?'已排除远古 / 幽暗洞窟。':'')+'同队最多一只 Mega；百变怪不纳入模拟。'+caveLevelLabel(opt)+'（等级预演保持星阶、口味、禁招不变）。'+(opt.objective==='loot'?'排班先看至尊、传说晶洞和其他掉落。':opt.objective==='mean'?'以平均到达楼层选队。':'以目标层通过率优先，持平比较平均层数。');
+  (opt.theme==='daily'?'全日 '+(opt.today?left:u.limit)+' 趟，'+(opt.fixedSeed?'按当前线上 SOLO 固定序号 #'+u.runN+' 起逐层精准推演掉落与晶洞。':'每组（队伍 × 洞窟 × 起点）按 '+opt.schedSamples+' 组独立样本种子均值与官方掉率表期望晶洞评估；联网出发可能使用新种子。'):opt.theme==='bays'?'与全日模式共用联合搜索，空槽成员不重复分配。':opt.theme==='all'?'各洞独立比较，可出现相同成员。':'')+(caveSkipLabel(opt)&&['daily','bays','all'].includes(opt.theme)?'已排除 '+caveSkipLabel(opt)+' 洞窟。':'')+'同队最多一只 Mega；百变怪不纳入模拟。'+caveLevelLabel(opt)+'（等级预演保持星阶、口味、禁招不变）。'+(opt.objective==='loot'?'排班先看至尊、传说晶洞和其他掉落。':opt.objective==='mean'?'以平均到达楼层选队。':'以目标层通过率优先，持平比较平均层数。');
  const fingerprint=pool.map(x=>[x.uid,x.level,x.id,x.rank,x.shiny].join('/')).join(',');
  if(fingerprint!==lastCavePool){
   lastCavePool=fingerprint;
@@ -8034,7 +8139,7 @@ function drawCaveDaily(r,opt,initialChoices={}){
  const sumFold=el(header,'details','','pc-ug-fold');el(sumFold,'summary','查看收益明细与排班参数');
  const allLoot=el(sumFold,'div','','tinfo');
  el(sumFold,'div',caveLevelLabel(opt)+' · '+(opt.theme==='bays'?'当前槽位':opt.today?'今日剩余':'重置后全日')+' · '+teams.length+'/'+r.requested+' 队 · '+teams.length*3+' 个不同成员 · '+r.starts.join(' / ')+' 层起点对比','hint');
- if(r.schedule)el(sumFold,'div','比较 '+r.tests+' 组模拟、'+r.visited+' 条排班分支。'+(r.fixedSeed?'按当前线上 SOLO 固定序号 #'+r.base+' 起逐层精准推演。':'按本地序号试算，联网派遣可能使用不同种子。')+'待刷新洞按'+(Object.keys(caveNames).length-(r.excludeDeep?caveDeepKeys.size:0))+'种主题等权估计，实际刷新后请重新计算。','hint');
+ if(r.schedule)el(sumFold,'div','比较 '+r.tests+' 组模拟、'+r.visited+' 条排班分支。'+(r.fixedSeed?'按当前线上 SOLO 固定序号 #'+r.base+' 起逐层精准推演。':'按本地序号试算，联网派遣可能使用不同种子。')+'待刷新洞按'+(Object.keys(caveNames).length-caveSkipList(r).length)+'种主题等权估计，实际刷新后请重新计算。','hint');
  const goal=row(sumFold,'预计通过目标队数','—'),duration=row(sumFold,'探险时长合计（非并行耗时）','—'),draws=row(sumFold,'预计奖励抽取次数','—');
  const cash=row(sumFold,'预计现金 / 碎片','—'),rare=row(sumFold,'预计升级糖（rare-candy）','—'),geo=row(sumFold,'预计各档晶洞','—');
  row(sumFold,'已知 / 待刷新主题',known.length+' / '+reserve.length+' 队');
@@ -8115,7 +8220,7 @@ function drawCaveDaily(r,opt,initialChoices={}){
   pcRenderUgTeam(a,team.team,!!team.orderMatters);
   let activeOptions=team.options,activeTheme='';
   const ctrlBox=el(a,'div','','pc-ug-ctrl');
-  const nCaves=Object.keys(caveNames).length-(r.excludeDeep?caveDeepKeys.size:0),caveSpan=nCaves+'洞';
+  const nCaves=Object.keys(caveNames).length-caveSkipList(r).length,caveSpan=nCaves+'洞';
   let teamThemeOpts=team.themeOptions;
   if(!team.key&&!teamThemeOpts&&Array.isArray(team.options)){
    teamThemeOpts={};
@@ -12124,7 +12229,7 @@ function createPanelTools(){
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  const LIVE = {"version":"0.6.35","bundle":"app.cd5ebdd3b7.js","generatedAt":"2026-12-27","constants":{"SHINY_RATE":0.00048828125,"UNDERGROUND":{"TEAM":3,"PER_DAY":8,"PER_BOUGHT":[1,1,0],"SLOTS":1,"SLOT_BUY":[150,500,1000],"LOOT_MULT":1.2,"LV0":30,"STEP":0.7,"OVER":0.007,"CAMP":0.17,"GUARD_EVERY":10,"GUARD_MULT":2,"GUARD_POOL":10,"FOE_RANKS":{"FROM":100,"EVERY":50,"AFTER":0.01},"EXTRA_FIGHTS":{"FROM":250,"TO":400,"MAX":2},"DEEP_FROM":200,"DEEP_OVER":0.002,"DEEP2_FROM":250,"DEEP2_OVER":0.003,"FLOORS":1000,"STEP_MS":2800,"FLOOR_EXTRA":0.83,"WALL_MS":30000,"WALL_SLOW":[1.8,1.8,1.2,1],"WALL_FROM":{"25":28000,"50":25000,"75":22000,"100":18000,"150":10000},"START_FLOORS":[25,50,75,100,150],"START_BONUS":{"50":1.05,"75":1.1,"100":1.15,"150":1.3},"GEODE_UP":[0.1,0.06,0.03],"GEM_PRICE":[100,170,340,1000,5000],"GEM_FUSE":3,"GEM_FUSE_MEGA":5,"GEM_FUSE_TOP":2,"MEGA_STONES":{"KEYS":["aerodactylite","steelixite","sablenite"],"RATE":0.1,"PITY":{"FROM":10,"STEP":0.025}},"MEGA_SHINY_FIRST":0.1,"MILESTONES":[{"floor":100,"geode":3,"look":"roark"},{"floor":150,"frame":"vein"},{"floor":200,"geode":3,"look":"byron"}],"THEMES":[{"key":"flooded","types":["water","grass","electric"]},{"key":"volcanic","types":["fire","rock","ground"]},{"key":"crystal","types":["ice","psychic","steel"]},{"key":"dark","types":["ghost","dark","poison"]},{"key":"ancient","types":["dragon","fighting","fairy"]},{"key":"galleries","types":["normal","bug","flying"]},{"key":"lush","types":["grass","bug","fairy"]},{"key":"industrial","types":["electric","steel","poison"]},{"key":"frozen","types":["ice","water","flying"]},{"key":"ossuary","types":["ghost","ground","rock"]},{"key":"hideout","types":["fighting","dark","normal"]},{"key":"meteor","types":["dragon","fire","psychic"]}],"WALL_DEEP":{"FROM":250,"MS":5000}}},"regions":{"kanto":{"key":"kanto","dex":[1,151],"firstChapter":0,"lastLeagueChapter":13,"championBadge":"Maître","pools":[["bug:0","poison:0","normal:0","flying:0","electric:0","ground:0","fairy:0","fire:0","grass:0","water:0","fighting:0","psychic:0","rock:0","steel:0","ghost:0"],["bug:1","flying:1","poison:1","normal:1","electric:1","ground:1","fairy:1","fire:1","grass:1","water:1","fighting:1","psychic:1","rock:1","steel:1","ice:1","ghost:1"],["grass:2","poison:2","fire:2","flying:2","water:2","psychic:2","ice:2","ghost:2","fighting:2","normal:2","bug:2","electric:2","rock:2","dragon:2"],["ice:3","flying:3","electric:3","fire:3","psychic:3"]]},"johto":{"key":"johto","dex":[152,251],"firstChapter":14,"lastLeagueChapter":29,"championBadge":"Maître Johto","pools":[["normal:0","flying:0","bug:0","poison:0","water:0","electric:0","fairy:0","psychic:0","grass:0","ground:0","dark:0","ghost:0","ice:0","fire:0"],["normal:1","flying:1","bug:1","poison:1","water:1","electric:1","psychic:1","grass:1","fairy:1","rock:1","ground:1","steel:1","fire:1","ice:1","dragon:1","fighting:1"],["grass:2","fire:2","water:2","fairy:2","flying:2","electric:2","psychic:2","dark:2","normal:2","steel:2","ground:2","bug:2","rock:2","fighting:2","ice:2"],["electric:3","fire:3","water:3","psychic:3","flying:3","grass:3"]]},"hoenn":{"key":"hoenn","dex":[252,386],"firstChapter":31,"lastLeagueChapter":47,"championBadge":"Maître Hoenn","pools":[["dark:0","normal:0","bug:0","water:0","grass:0","flying:0","ground:0","fighting:0","fairy:0","rock:0","steel:0","psychic:0","electric:0","poison:0","fire:0","ghost:0","ice:0"],["dark:1","normal:1","bug:1","flying:1","poison:1","water:1","grass:1","psychic:1","fairy:1","fighting:1","ghost:1","steel:1","rock:1","electric:1","fire:1","ground:1","dragon:1","ice:1"],["grass:2","fire:2","fighting:2","water:2","ground:2","psychic:2","fairy:2","normal:2","steel:2","rock:2","bug:2","dragon:2","flying:2"],["rock:3","ice:3","steel:3","dragon:3","psychic:3","water:3","ground:3","flying:3"]]},"sinnoh":{"key":"sinnoh","dex":[387,493],"firstChapter":48,"lastLeagueChapter":64,"championBadge":"Maître Sinnoh","pools":[["normal:0","flying:0","bug:0","electric:0","grass:0","poison:0","water:0","ghost:0","dark:0","steel:0","psychic:0","rock:0","fairy:0","ground:0","fighting:0","ice:0"],["normal:1","flying:1","water:1","bug:1","electric:1","grass:1","poison:1","ground:1","ghost:1","dark:1","psychic:1","steel:1","fighting:1","ice:1","rock:1"],["grass:2","ground:2","fire:2","fighting:2","water:2","steel:2","rock:2","ghost:2","dark:2","dragon:2","flying:2","normal:2","electric:2","fairy:2","ice:2","psychic:2"],["psychic:3","steel:3","dragon:3","water:3","fire:3","normal:3","ghost:3","dark:3","grass:3"]]},"unova":{"key":"unova","dex":[494,649],"firstChapter":66,"lastLeagueChapter":82,"championBadge":"Maître Unys","pools":[["normal:0","dark:0","psychic:0","flying:0","electric:0","rock:0","fighting:0","bug:0","poison:0","grass:0","fairy:0","water:0","ground:0","fire:0","ghost:0","ice:0","steel:0"],["normal:1","dark:1","grass:1","fire:1","water:1","psychic:1","flying:1","electric:1","rock:1","fighting:1","ground:1","bug:1","poison:1","fairy:1","ghost:1","ice:1","steel:1","dragon:1"],["grass:2","fire:2","fighting:2","water:2","ground:2","steel:2","normal:2","rock:2","flying:2","dark:2","electric:2","dragon:2","ice:2","bug:2"],["psychic:3","fire:3","steel:3","fighting:3","rock:3","grass:3","flying:3","electric:3","dragon:3","ground:3","ice:3","water:3","normal:3","bug:3"]]},"kalos":{"key":"kalos","dex":[650,721],"firstChapter":84,"lastLeagueChapter":100,"championBadge":"Maître Kalos","pools":[["normal:0","flying:0","bug:0","fighting:0","psychic:0","poison:0","water:0","electric:0","ghost:0","grass:0"],["normal:1","ground:1","fire:1","flying:1","bug:1","fairy:1","grass:1","fighting:1","dark:1","psychic:1","steel:1","ghost:1","rock:1","water:1","poison:1","dragon:1","electric:1","ice:1"],["grass:2","fighting:2","fire:2","psychic:2","water:2","dark:2","normal:2","fairy:2","steel:2","ghost:2","rock:2","dragon:2","ice:2","flying:2","electric:2"],["fairy:3","dark:3","flying:3","dragon:3","ground:3","rock:3","psychic:3","ghost:3","fire:3","water:3"]]}},"pool4":["psychic:4","fighting:4","dragon:4","water:4","ground:4","fire:4","flying:4","rock:4","fairy:4"],"plateForms":{"49301":"fire","49302":"water","49303":"grass","49304":"electric","49305":"ice","49306":"fighting","49307":"poison","49308":"ground","49309":"flying","49310":"psychic","49311":"bug","49312":"rock","49313":"ghost","49314":"dragon","49315":"dark","49316":"steel","49317":"fairy"},"formGroups":{"172":[17201],"201":[20101,20102,20103,20104,20105,20106,20107,20108,20109,20110,20111,20112,20113,20114,20115,20116,20117,20118,20119,20120,20121,20122,20123,20124,20125,20126,20127],"351":[35101,35102,35103],"386":[38601,38602,38603],"412":[41201,41202],"413":[41301,41302],"421":[42101],"422":[42201],"423":[42301],"479":[47901,47902,47903,47904,47905],"487":[48701],"492":[49201],"493":[49301,49302,49303,49304,49305,49306,49307,49308,49309,49310,49311,49312,49313,49314,49315,49316,49317],"521":[52101],"550":[55001],"555":[55501],"585":[58501,58502,58503],"586":[58601,58602,58603],"592":[59201],"593":[59301],"641":[64101],"642":[64201],"645":[64501],"646":[64601,64602],"648":[64801],"649":[64901,64902,64903,64904],"666":[66601,66602,66603,66604,66605,66606,66607,66608,66609,66610,66611,66612,66613,66614,66615,66616,66617,66618,66619],"668":[66801],"669":[66901,66902,66903,66904],"670":[67001,67002,67003,67004],"671":[67101,67102,67103,67104],"676":[67601,67602,67603,67604,67605,67606,67607,67608,67609],"678":[67801],"681":[68101],"710":[71001,71002,71003],"711":[71101,71102,71103],"720":[72001]},"meta":{"megaOpen":true,"kalosWip":false}};
+  const LIVE = {"version":"0.6.35","bundle":"app.443c0fff1a.js","generatedAt":"2026-12-27","constants":{"SHINY_RATE":0.00048828125,"UNDERGROUND":{"TEAM":3,"PER_DAY":8,"PER_BOUGHT":[1,1,0],"SLOTS":1,"SLOT_BUY":[150,500,1000],"LOOT_MULT":1.2,"LV0":30,"STEP":0.7,"OVER":0.007,"CAMP":0.17,"GUARD_EVERY":10,"GUARD_MULT":2,"GUARD_POOL":10,"FOE_RANKS":{"FROM":100,"EVERY":50,"AFTER":0.01},"EXTRA_FIGHTS":{"FROM":250,"TO":400,"MAX":2},"DEEP_FROM":200,"DEEP_OVER":0.002,"DEEP2_FROM":250,"DEEP2_OVER":0.003,"FLOORS":1000,"STEP_MS":2800,"FLOOR_EXTRA":0.83,"WALL_MS":30000,"WALL_SLOW":[1.8,1.8,1.2,1],"WALL_FROM":{"25":28000,"50":25000,"75":22000,"100":18000,"150":10000},"START_FLOORS":[25,50,75,100,150],"START_BONUS":{"50":1.05,"75":1.1,"100":1.15,"150":1.3},"GEODE_UP":[0.1,0.06,0.03],"GEM_PRICE":[100,170,340,1000,5000],"GEM_FUSE":3,"GEM_FUSE_MEGA":5,"GEM_FUSE_TOP":2,"MEGA_STONES":{"KEYS":["aerodactylite","steelixite","sablenite"],"RATE":0.1,"PITY":{"FROM":10,"STEP":0.025}},"MEGA_SHINY_FIRST":0.1,"MILESTONES":[{"floor":100,"geode":3,"look":"roark"},{"floor":150,"frame":"vein"},{"floor":200,"geode":3,"look":"byron"}],"THEMES":[{"key":"flooded","types":["water","grass","electric"]},{"key":"volcanic","types":["fire","rock","ground"]},{"key":"crystal","types":["ice","psychic","steel"]},{"key":"dark","types":["ghost","dark","poison"]},{"key":"ancient","types":["dragon","fighting","fairy"]},{"key":"galleries","types":["normal","bug","flying"]},{"key":"lush","types":["grass","bug","fairy"]},{"key":"industrial","types":["electric","steel","poison"]},{"key":"frozen","types":["ice","water","flying"]},{"key":"ossuary","types":["ghost","ground","rock"]},{"key":"hideout","types":["fighting","dark","normal"]},{"key":"meteor","types":["dragon","fire","psychic"]}],"WALL_DEEP":{"FROM":250,"MS":5000}}},"regions":{"kanto":{"key":"kanto","dex":[1,151],"firstChapter":0,"lastLeagueChapter":13,"championBadge":"Maître","pools":[["bug:0","poison:0","normal:0","flying:0","electric:0","ground:0","fairy:0","fire:0","grass:0","water:0","fighting:0","psychic:0","rock:0","steel:0","ghost:0"],["bug:1","flying:1","poison:1","normal:1","electric:1","ground:1","fairy:1","fire:1","grass:1","water:1","fighting:1","psychic:1","rock:1","steel:1","ice:1","ghost:1"],["grass:2","poison:2","fire:2","flying:2","water:2","psychic:2","ice:2","ghost:2","fighting:2","normal:2","bug:2","electric:2","rock:2","dragon:2"],["ice:3","flying:3","electric:3","fire:3","psychic:3"]]},"johto":{"key":"johto","dex":[152,251],"firstChapter":14,"lastLeagueChapter":29,"championBadge":"Maître Johto","pools":[["normal:0","flying:0","bug:0","poison:0","water:0","electric:0","fairy:0","psychic:0","grass:0","ground:0","dark:0","ghost:0","ice:0","fire:0"],["normal:1","flying:1","bug:1","poison:1","water:1","electric:1","psychic:1","grass:1","fairy:1","rock:1","ground:1","steel:1","fire:1","ice:1","dragon:1","fighting:1"],["grass:2","fire:2","water:2","fairy:2","flying:2","electric:2","psychic:2","dark:2","normal:2","steel:2","ground:2","bug:2","rock:2","fighting:2","ice:2"],["electric:3","fire:3","water:3","psychic:3","flying:3","grass:3"]]},"hoenn":{"key":"hoenn","dex":[252,386],"firstChapter":31,"lastLeagueChapter":47,"championBadge":"Maître Hoenn","pools":[["dark:0","normal:0","bug:0","water:0","grass:0","flying:0","ground:0","fighting:0","fairy:0","rock:0","steel:0","psychic:0","electric:0","poison:0","fire:0","ghost:0","ice:0"],["dark:1","normal:1","bug:1","flying:1","poison:1","water:1","grass:1","psychic:1","fairy:1","fighting:1","ghost:1","steel:1","rock:1","electric:1","fire:1","ground:1","dragon:1","ice:1"],["grass:2","fire:2","fighting:2","water:2","ground:2","psychic:2","fairy:2","normal:2","steel:2","rock:2","bug:2","dragon:2","flying:2"],["rock:3","ice:3","steel:3","dragon:3","psychic:3","water:3","ground:3","flying:3"]]},"sinnoh":{"key":"sinnoh","dex":[387,493],"firstChapter":48,"lastLeagueChapter":64,"championBadge":"Maître Sinnoh","pools":[["normal:0","flying:0","bug:0","electric:0","grass:0","poison:0","water:0","ghost:0","dark:0","steel:0","psychic:0","rock:0","fairy:0","ground:0","fighting:0","ice:0"],["normal:1","flying:1","water:1","bug:1","electric:1","grass:1","poison:1","ground:1","ghost:1","dark:1","psychic:1","steel:1","fighting:1","ice:1","rock:1"],["grass:2","ground:2","fire:2","fighting:2","water:2","steel:2","rock:2","ghost:2","dark:2","dragon:2","flying:2","normal:2","electric:2","fairy:2","ice:2","psychic:2"],["psychic:3","steel:3","dragon:3","water:3","fire:3","normal:3","ghost:3","dark:3","grass:3"]]},"unova":{"key":"unova","dex":[494,649],"firstChapter":66,"lastLeagueChapter":82,"championBadge":"Maître Unys","pools":[["normal:0","dark:0","psychic:0","flying:0","electric:0","rock:0","fighting:0","bug:0","poison:0","grass:0","fairy:0","water:0","ground:0","fire:0","ghost:0","ice:0","steel:0"],["normal:1","dark:1","grass:1","fire:1","water:1","psychic:1","flying:1","electric:1","rock:1","fighting:1","ground:1","bug:1","poison:1","fairy:1","ghost:1","ice:1","steel:1","dragon:1"],["grass:2","fire:2","fighting:2","water:2","ground:2","steel:2","normal:2","rock:2","flying:2","dark:2","electric:2","dragon:2","ice:2","bug:2"],["psychic:3","fire:3","steel:3","fighting:3","rock:3","grass:3","flying:3","electric:3","dragon:3","ground:3","ice:3","water:3","normal:3","bug:3"]]},"kalos":{"key":"kalos","dex":[650,721],"firstChapter":84,"lastLeagueChapter":100,"championBadge":"Maître Kalos","pools":[["normal:0","flying:0","bug:0","fighting:0","psychic:0","poison:0","water:0","electric:0","ghost:0","grass:0"],["normal:1","ground:1","fire:1","flying:1","bug:1","fairy:1","grass:1","fighting:1","dark:1","psychic:1","steel:1","ghost:1","rock:1","water:1","poison:1","dragon:1","electric:1","ice:1"],["grass:2","fighting:2","fire:2","psychic:2","water:2","dark:2","normal:2","fairy:2","steel:2","ghost:2","rock:2","dragon:2","ice:2","flying:2","electric:2"],["fairy:3","dark:3","flying:3","dragon:3","ground:3","rock:3","psychic:3","ghost:3","fire:3","water:3"]]}},"pool4":["psychic:4","fighting:4","dragon:4","water:4","ground:4","fire:4","flying:4","rock:4","fairy:4"],"plateForms":{"49301":"fire","49302":"water","49303":"grass","49304":"electric","49305":"ice","49306":"fighting","49307":"poison","49308":"ground","49309":"flying","49310":"psychic","49311":"bug","49312":"rock","49313":"ghost","49314":"dragon","49315":"dark","49316":"steel","49317":"fairy"},"formGroups":{"172":[17201],"201":[20101,20102,20103,20104,20105,20106,20107,20108,20109,20110,20111,20112,20113,20114,20115,20116,20117,20118,20119,20120,20121,20122,20123,20124,20125,20126,20127],"351":[35101,35102,35103],"386":[38601,38602,38603],"412":[41201,41202],"413":[41301,41302],"421":[42101],"422":[42201],"423":[42301],"479":[47901,47902,47903,47904,47905],"487":[48701],"492":[49201],"493":[49301,49302,49303,49304,49305,49306,49307,49308,49309,49310,49311,49312,49313,49314,49315,49316,49317],"521":[52101],"550":[55001],"555":[55501],"585":[58501,58502,58503],"586":[58601,58602,58603],"592":[59201],"593":[59301],"641":[64101],"642":[64201],"645":[64501],"646":[64601,64602],"648":[64801],"649":[64901,64902,64903,64904],"666":[66601,66602,66603,66604,66605,66606,66607,66608,66609,66610,66611,66612,66613,66614,66615,66616,66617,66618,66619],"668":[66801],"669":[66901,66902,66903,66904],"670":[67001,67002,67003,67004],"671":[67101,67102,67103,67104],"676":[67601,67602,67603,67604,67605,67606,67607,67608,67609],"678":[67801],"681":[68101],"710":[71001,71002,71003],"711":[71101,71102,71103],"720":[72001]},"meta":{"megaOpen":true,"kalosWip":false}};
   const U = LIVE.constants.UNDERGROUND;
   const SHINY_RATE = LIVE.constants.SHINY_RATE;
   const MILESTONES = U.MILESTONES || [];
