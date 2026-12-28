@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.26.90
+// @version      2.26.91
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/十二洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -4842,7 +4842,9 @@ function pcNurserySig(s){
  const eggs=(p.eggs||[]).map(e=>e?(e.uid??e.k??'')+':'+(e.id??'')+':'+(e.sp??e.slot??'')+':'+(e.so??'')+':'+(e.bx??'')+':'+(e.hatchAt??''):'').join(',');
  const bx=p.bx?.n??p.bx??0;
  const berry=s.items?.['belue-berry']??0;
- return [p.open?1:0,p.laid??'',p.egg??'',p.eggGoal??'',bx,berry,mons,eggs].join('|');
+ let shDex=0;if(s.dex)for(const k in s.dex)if(s.dex[k]?.shiny)shDex++;
+ const shOwn=(s.mons||[]).reduce((n,m)=>n+(m?.shiny?1:0),0);
+ return [p.open?1:0,p.laid??'',p.egg??'',p.eggGoal??'',bx,berry,shDex,shOwn,mons,eggs].join('|');
 }
 function pcReleaseLiveCache(){pcLiveRaw=null;pcLiveParsed=null}
 function pcLiveTickFast(){try{const raw=localStorage.getItem('gachamon-save-v1');if(!raw)return 0;const m=raw.match(/"lastTick"\s*:\s*(\d+(?:\.\d+)?)/)||raw.match(/"updatedAt"\s*:\s*(\d+(?:\.\d+)?)/);return m?Math.round(+m[1]):pcOfflineAnchorOf(pcLiveRead()?.save)}catch{return 0}}
@@ -13881,7 +13883,7 @@ const PC_TOOL_ITEMS={
  "mystery-candy": "彩虹宝可方块"
 };
 /* ===== 2.15 预测工具渲染 ===== */
-const pcToolUI={pbView:'batch',pbBudget:'stock',pbRainbowCap:2,pbRainbowExact:true,pbBatchTarget:'auto',pbBatchHate:'auto',pbBatchRank:0,pbBatchShiny:false,pbBatchLv100:false,pbBatchRare:false,pbBatchHideMax:true,pbBatchSort:'rainbow',pbBatchQuery:'',pbBatchLimit:60,pbUid:null,pbHate:null,pbTarget:null,pbCount:20,underHorizon:24,underOrder:null,underShowAll:false,underSeqFloor:0,underSeqView:'20',nurseryCount:10,nurseryMode:'eggs',casinoSlotCount:20,casinoMysteryCount:20,wildRegion:'',wildScan:20000,wildCount:10,wildAdvOpen:false,gpSelected:null,gpGoal:'max',gpFuse:'leftover',gpFilter:'shiny',gpQuery:'',gpCandOpen:false};
+const pcToolUI={pbView:'batch',pbBudget:'stock',pbRainbowCap:2,pbRainbowExact:true,pbBatchTarget:'auto',pbBatchHate:'auto',pbBatchRank:0,pbBatchShiny:false,pbBatchLv100:false,pbBatchRare:false,pbBatchHideMax:true,pbBatchSort:'rainbow',pbBatchQuery:'',pbBatchLimit:60,pbUid:null,pbHate:null,pbTarget:null,pbCount:20,underHorizon:24,underOrder:null,underShowAll:false,underSeqFloor:0,underSeqView:'20',nurseryCount:10,nurseryMode:'eggs',nurseryRecMode:'dex',nurseryRecReg:'',nurseryRecKind:'all',nurseryRecShowAll:false,casinoSlotCount:20,casinoMysteryCount:20,wildRegion:'',wildScan:20000,wildCount:10,wildAdvOpen:false,gpSelected:null,gpGoal:'max',gpFuse:'leftover',gpFilter:'shiny',gpQuery:'',gpCandOpen:false};
 function pcToolItemName(id){return (typeof PC_TOOL_ITEMS!=='undefined'&&PC_TOOL_ITEMS&&PC_TOOL_ITEMS[id])||globalThis.PokeCatchCasino?.constants?.ITEM_META?.[id]?.name||id}
 function pcToolTypeName(t){return globalThis.PokeCatchUnderground?.TYPE_ZH?.[t]||t}
 
@@ -14436,6 +14438,185 @@ pcToolRenderers.pokeblock=function(body){
  ],'规则与说明');
 };
 
+/* ---------- 培育屋 · 闪光培育推荐 ---------- */
+function pcNurseryShinyRec(raw,N){
+ const openRegs=pcTradeRegionSet(raw);
+ const regStats={};
+ for(const r of PC_DEX_REGIONS){
+  let all=0,got=0;
+  for(let id=r.min;id<=r.max;id++){
+   const sp=data.species[id];if(!sp)continue;
+   if(sp.legendary||sp.mythical||PC_TRADE_QUEST_IDS.has(id))continue;
+   all++;if(pcTradeBaseShinyGot(raw,id))got++;
+  }
+  const step=all?Math.min(10,Math.floor(got*10/all)):10;
+  const need=step<10?Math.ceil((step+1)*all/10)-got:0;
+  regStats[r.key]={...r,open:openRegs.has(r.key),got,all,step,bonus:step*2,need};
+ }
+ const baseOf=id=>+(data.forms?.[id]?.base||id);
+ const dexExclude=id=>{const sp=data.species[id];return !sp||sp.legendary||sp.mythical||PC_TRADE_QUEST_IDS.has(id)};
+ const teamSet=new Set((raw.team||[]).map(String));
+ const penUidSet=new Set((raw.pension?.mons||[]).map(x=>x?.mon?.uid).filter(u=>u!=null).map(String));
+ const ownedMap=new Map();
+ const addOwned=(m,where)=>{
+  if(!m||typeof m!=='object'||m.id==null||!m.shiny||m.lent)return;
+  const uid=m.uid!=null?String(m.uid):'';
+  if(uid.startsWith('f:'))return;
+  const key=uid||(m.id+':'+ownedMap.size);
+  if(ownedMap.has(key)){
+   if(where==='培育屋'||(ownedMap.get(key).where==='盒子'&&where!=='盒子'))ownedMap.get(key).where=where;
+   return;
+  }
+  ownedMap.set(key,{m,base:baseOf(+m.id),where:teamSet.has(uid)&&where==='盒子'?'队伍':where,inPen:penUidSet.has(uid)});
+ };
+ for(const m of raw.mons||[])addOwned(m,'盒子');
+ for(const x of raw.pension?.mons||[])if(x?.mon)addOwned(x.mon,'培育屋');
+ for(const sl of raw.under?.slots||[])for(const m of sl?.mons||[])addOwned(m,'地下');
+ for(const x of raw.candy?.run?.mons||[])addOwned(x?.mon||x,'糖果');
+ const ownedAll=[...ownedMap.values()];
+ const ownedByBase=new Map();
+ for(const o of ownedAll){
+  ownedByBase.set(o.base,(ownedByBase.get(o.base)||0)+1);
+ }
+ const fams=new Map();
+ for(const o of ownedAll){
+  if(!N.canLay(raw,o.m,{isMaker:false,nurseWaiting:false}))continue;
+  const eggId=+N.eggSpeciesOf(raw,o.m.id);
+  if(!eggId||eggId===132||!data.species[eggId])continue;
+  let fam=fams.get(eggId);
+  if(!fam){fam={eggId,eggName:pcToolName(eggId),inPen:false,parentsMap:new Map()};fams.set(eggId,fam)}
+  if(o.inPen)fam.inPen=true;
+  const pKey=o.base;
+  let pe=fam.parentsMap.get(pKey);
+  if(!pe){pe={id:+o.m.id,base:o.base,name:pcToolName(o.base),count:0,inPen:false,wheres:new Set()};fam.parentsMap.set(pKey,pe)}
+  pe.count++;if(o.inPen)pe.inPen=true;pe.wheres.add(o.where);
+ }
+ const breedRecs=[],directRecs=[],livingRecs=[],livingDirectRecs=[];
+ for(const fam of fams.values()){
+  const eggId=fam.eggId;
+  // BFS reachable species in currently open regions
+  const members=[],memberSet=new Set();
+  const q=[eggId];
+  while(q.length){
+   const cur=q.shift();
+   if(memberSet.has(cur)||!data.species[cur])continue;
+   const rk=pcTradeRecRegOf(cur);
+   if(rk&&!openRegs.has(rk))continue;
+   memberSet.add(cur);members.push(cur);
+   for(const to of (PC_EVO_GRAPH[cur]||[])){
+    if(!memberSet.has(to)&&data.species[to]){
+     const tr=pcTradeRecRegOf(to);
+     if(!tr||openRegs.has(tr))q.push(to);
+    }
+   }
+  }
+  const hasBranch=members.some(v=>(PC_EVO_GRAPH[v]||[]).filter(c=>memberSet.has(c)).length>1);
+  const parents=[...fam.parentsMap.values()].sort((a,b)=>(b.inPen?1:0)-(a.inPen?1:0)||b.count-a.count||a.base-b.base).map(p=>({...p,whereText:[...p.wheres].join('/')}));
+
+  // Mode A: 补闪光图鉴 (exact bottom-up tree cover DP)
+  const missing=members.filter(id=>!dexExclude(id)&&!pcTradeBaseShinyGot(raw,id));
+  if(missing.length){
+   const missSet=new Set(missing);
+   let totalDirect=0;
+   const directNodes=[];
+   function solve(v){
+    const ch=(PC_EVO_GRAPH[v]||[]).filter(c=>memberSet.has(c));
+    let childNeed=0,childPaths=[];
+    for(const c of ch){
+     const res=solve(c);
+     childNeed+=res.need;
+     childPaths.push(...res.paths);
+    }
+    let need=childNeed>0?childNeed:(missSet.has(v)?1:0);
+    let paths=childNeed>0?childPaths.map(p=>(missSet.has(v)?[v,...p]:p)):(missSet.has(v)?[[v]]:[]);
+    const avail=ownedByBase.get(v)||0;
+    if(avail>0&&childNeed>0){
+     const used=Math.min(avail,need);
+     if(used>0){
+      totalDirect+=used;
+      directNodes.push({id:v,name:pcToolName(v),count:used});
+      need-=used;
+     }
+    }
+    return {need,paths};
+   }
+   const ans=solve(eggId);
+   const minEggs=ans.need;
+   const byReg={};
+   for(const mid of missing){const rk=pcTradeRecRegOf(mid);if(rk)byReg[rk]=(byReg[rk]||0)+1}
+   const regs=Object.keys(byReg);
+   let minRegNeed=999;const tierUpRegs=[];
+   for(const rk of regs){
+    const st=regStats[rk];if(!st||st.need<=0)continue;
+    if(st.need<minRegNeed)minRegNeed=st.need;
+    if(byReg[rk]>=st.need)tierUpRegs.push(rk);
+   }
+   const rec={
+    eggId,eggName:fam.eggName,parents,inPen:fam.inPen,hasBranch,
+    minEggs,totalDirect,directNodes,missing,missingCount:missing.length,
+    ratio:minEggs>0?missing.length/minEggs:missing.length,
+    paths:ans.paths,byReg,regs,minRegNeed,tierUpRegs
+   };
+   if(minEggs>0)breedRecs.push(rec);
+   else directRecs.push(rec);
+  }
+
+  // Mode B: 全阶/分支留存 (living family)
+  const livMembers=members.filter(id=>!dexExclude(id));
+  if(livMembers.length>=2){
+   const totalOwnedShinies=livMembers.reduce((a,id)=>a+(ownedByBase.get(id)||0),0);
+   const missingPhysical=livMembers.filter(id=>!(ownedByBase.get(id)>0));
+   if(missingPhysical.length){
+    const needEggs=Math.max(0,livMembers.length-totalOwnedShinies);
+    const livRegs=[...new Set(missingPhysical.map(pcTradeRecRegOf).filter(Boolean))];
+    const lRec={
+     eggId,eggName:fam.eggName,parents,inPen:fam.inPen,hasBranch,
+     totalMembers:livMembers.length,totalOwnedShinies,needEggs,missingPhysical,regs:livRegs
+    };
+    if(needEggs>0)livingRecs.push(lRec);
+    else livingDirectRecs.push(lRec);
+   }
+  }
+ }
+ breedRecs.sort((a,b)=>
+  b.ratio-a.ratio||
+  (b.tierUpRegs.length>0?1:0)-(a.tierUpRegs.length>0?1:0)||
+  a.minRegNeed-b.minRegNeed||
+  b.missingCount-a.missingCount||
+  a.minEggs-b.minEggs||
+  a.eggId-b.eggId
+ );
+ directRecs.sort((a,b)=>
+  (b.tierUpRegs.length>0?1:0)-(a.tierUpRegs.length>0?1:0)||
+  a.minRegNeed-b.minRegNeed||
+  b.missingCount-a.missingCount||
+  a.eggId-b.eggId
+ );
+ livingRecs.sort((a,b)=>
+  (b.hasBranch?1:0)-(a.hasBranch?1:0)||
+  a.needEggs-b.needEggs||
+  b.totalMembers-a.totalMembers||
+  a.eggId-b.eggId
+ );
+ const regBreedGain={},regDirectGain={};
+ for(const r of breedRecs)for(const [k,v] of Object.entries(r.byReg))regBreedGain[k]=(regBreedGain[k]||0)+v;
+ for(const r of directRecs)for(const [k,v] of Object.entries(r.byReg))regDirectGain[k]=(regDirectGain[k]||0)+v;
+ const nearRegions=PC_DEX_REGIONS.map(r=>({
+  ...regStats[r.key],
+  breedGain:regBreedGain[r.key]||0,
+  directGain:regDirectGain[r.key]||0
+ })).filter(r=>r.open&&r.need>0&&r.need<=6&&(r.breedGain+r.directGain)>0)
+   .sort((a,b)=>a.need-b.need||b.directGain-a.directGain||b.breedGain-a.breedGain);
+
+ return {
+  regStats,breedRecs,directRecs,livingRecs,livingDirectRecs,nearRegions,
+  totalFamilies:breedRecs.length,
+  totalBreedEggs:breedRecs.reduce((a,x)=>a+x.minEggs,0),
+  totalDexGain:breedRecs.reduce((a,x)=>a+x.missingCount,0),
+  directDexGain:directRecs.reduce((a,x)=>a+x.missingCount,0)
+ };
+}
+
 /* ---------- 培育屋 ---------- */
 pcToolRenderers.nursery=function(body){
  const N=globalThis.PCC_NURSERY;let raw=pcToolSave();if(online){const live=pcLiveRead().save;if(live?.pension)raw=live}
@@ -14569,6 +14750,145 @@ pcToolRenderers.nursery=function(body){
    }
    det.append(stbl);
    sCard.append(det);
+  }
+ }
+
+ // Card 1.8: Shiny breeding recommendations (branch/chain optimal eggs + region dex tier-up).
+ {
+  const sr=pcNurseryShinyRec(raw,N);
+  const recMode=pcToolUI.nurseryRecMode==='living'?'living':'dex';
+  const recReg=pcToolUI.nurseryRecReg||'';
+  const recKind=['branch','chain'].includes(pcToolUI.nurseryRecKind)?pcToolUI.nurseryRecKind:'all';
+  const regZhMap=Object.fromEntries(PC_DEX_REGIONS.map(r=>[r.key,r.zh]));
+  const subText=recMode==='dex'
+   ?('可孵补 '+sr.totalDexGain+' 闪图鉴 · '+sr.totalFamilies+' 家族'+(sr.directDexGain?'（另有 '+sr.directDexGain+' 可直接进化）':''))
+   :('可补齐 '+sr.livingRecs.length+' 个全阶/分支家族');
+  const recCard=pcToolCard(body,'闪光培育推荐',subText);
+
+  if(recMode==='dex'&&sr.nearRegions.length){
+   const nParts=sr.nearRegions.slice(0,3).map(r=>{
+    const bits=[];
+    if(r.directGain)bits.push('直进 '+r.directGain);
+    if(r.breedGain)bits.push('孵补 '+r.breedGain);
+    return r.zh+'差 '+r.need+' 升 +'+(r.bonus+2)+'%（'+bits.join('/')+'）';
+   });
+   recCard.append(pcToolEl('div','tinfo tgain','地区冲档：'+nParts.join(' · ')));
+  }
+
+  const baseList=recMode==='dex'?sr.breedRecs:sr.livingRecs;
+  const regCounts={};
+  for(const item of baseList)for(const rk of item.regs)regCounts[rk]=(regCounts[rk]||0)+1;
+  const ctrl=pcToolEl('div','pc-ug-cfg');ctrl.style.margin='6px 0';
+  const mkRecRow=(lbl,items,cur,onPick)=>{
+   const row=pcToolEl('div','pc-ug-prow');
+   row.append(pcToolEl('span','pc-ug-plbl',lbl));
+   const wrap=pcToolEl('div','pc-ug-pills');wrap.style.flexWrap='wrap';
+   for(const [k,txt] of items){
+    const b=pcToolEl('button','pc-ug-pill',txt);b.type='button';
+    b.setAttribute('aria-pressed',String(cur===k));
+    b.onclick=()=>{onPick(k);pcToolRefresh()};
+    wrap.append(b);
+   }
+   row.append(wrap);ctrl.append(row);
+  };
+  mkRecRow('模式',[['dex','补闪光图鉴'],['living','全阶/分支留存']],recMode,v=>{pcToolUI.nurseryRecMode=v;pcToolUI.nurseryRecShowAll=false});
+  if(recMode==='dex'){
+   mkRecRow('类型',[['all','全部'],['branch','仅分支'],['chain','仅补链']],recKind,v=>{pcToolUI.nurseryRecKind=v;pcToolUI.nurseryRecShowAll=false});
+  }
+  const regItems=[['','全部']];
+  for(const r of PC_DEX_REGIONS)if(regCounts[r.key])regItems.push([r.key,r.zh+' '+regCounts[r.key]]);
+  if(regItems.length>2)mkRecRow('地区',regItems,recReg,v=>{pcToolUI.nurseryRecReg=v;pcToolUI.nurseryRecShowAll=false});
+  recCard.append(ctrl);
+
+  let filtered=baseList.slice();
+  if(recReg)filtered=filtered.filter(x=>x.regs.includes(recReg));
+  if(recMode==='dex'&&recKind==='branch')filtered=filtered.filter(x=>x.hasBranch);
+  if(recMode==='dex'&&recKind==='chain')filtered=filtered.filter(x=>!x.hasBranch);
+
+  const fmtParents=ps=>{
+   if(!ps?.length)return '—';
+   const head=ps.slice(0,2).map(p=>'✨'+p.name+(p.count>1?'×'+p.count:'')).join(' / ');
+   return ps.length>2?head+' 等'+ps.length+'种':head;
+  };
+  const fmtParentWhere=ps=>{
+   const ws=[...new Set((ps||[]).map(p=>p.whereText).filter(Boolean))];
+   return ws.join(' / ');
+  };
+
+  if(!filtered.length){
+   const emptyMsg=(!sr.totalFamilies&&!sr.directDexGain&&recMode==='dex')
+    ?'当前所有已有闪光亲本的家族图鉴已全部补齐。'
+    :'当前筛选条件下暂无推荐培育项。';
+   recCard.append(pcToolEl('div','tinfo',emptyMsg));
+  }else{
+   const showAll=!!pcToolUI.nurseryRecShowAll;
+   const shown=showAll?filtered:filtered.slice(0,12);
+   const rtbl=pcToolEl('table','tbl');
+   const rhr=pcToolEl('tr');
+   for(const h of (recMode==='dex'?['亲本 → 孵闪','进化补齐路线','图鉴收益']:['亲本 → 孵闪','当前 / 缺口阶段','需孵闪']))rhr.append(pcToolEl('th','',h));
+   rtbl.append(rhr);
+   for(const x of shown){
+    const tr=pcToolEl('tr');
+    const c1=pcToolEl('td');
+    const line1=pcToolEl('div');line1.append(fmtParents(x.parents)+' → '+x.eggName+(recMode==='dex'?' ×'+x.minEggs:''));
+    const badges=pcToolEl('div');badges.style.cssText='display:flex;flex-wrap:wrap;gap:3px;margin-top:2px';
+    if(x.inPen)badges.append(pcToolPill('在育','green'));
+    badges.append(pcToolPill(x.hasBranch?'分支':'补链','muted'));
+    if(recMode==='dex'&&x.tierUpRegs.length)badges.append(pcToolPill('冲档','gold'));
+    c1.append(line1,badges);
+    const wt=fmtParentWhere(x.parents);if(wt)c1.append(pcToolEl('div','tmuted',wt));
+
+    const c2=pcToolEl('td');
+    if(recMode==='dex'){
+     const pStr=x.paths.map(p=>p.map(pcToolName).join('→')).join('；');
+     c2.append(pcToolEl('div','',pStr||x.missing.map(pcToolName).join(' / ')));
+     if(x.totalDirect>0)c2.append(pcToolEl('div','hint','另 '+x.directNodes.map(d=>d.name+'×'+d.count).join('、')+' 可直接进化'));
+    }else{
+     c2.append(pcToolEl('div','','已有 '+x.totalOwnedShinies+'/'+x.totalMembers));
+     c2.append(pcToolEl('div','hint','缺 '+x.missingPhysical.map(pcToolName).join(' / ')));
+    }
+
+    const c3=pcToolEl('td',recMode==='dex'&&x.ratio>1?'tgain':'');
+    if(recMode==='dex'){
+     c3.append(pcToolEl('div','','+'+x.missingCount+' 闪图鉴'));
+     const regLine=Object.entries(x.byReg).map(([rk,n])=>(regZhMap[rk]||rk)+'+'+n).join(' ');
+     if(regLine)c3.append(pcToolEl('div','tmuted',regLine));
+    }else{
+     c3.append(pcToolEl('div','','需孵 '+x.needEggs+' 闪'));
+     const regLine=x.regs.map(rk=>regZhMap[rk]||rk).join('/');
+     if(regLine)c3.append(pcToolEl('div','tmuted',regLine));
+    }
+    tr.append(c1,c2,c3);
+    rtbl.append(tr);
+   }
+   recCard.append(rtbl);
+   if(filtered.length>12){
+    const moreBtn=pcToolBtn(showAll?'收起至前 12 项':'展开全部 '+filtered.length+' 项',()=>{pcToolUI.nurseryRecShowAll=!showAll;pcToolRefresh()},'pc-ug-morebtn');
+    moreBtn.style.marginTop='6px';
+    recCard.append(moreBtn);
+   }
+  }
+
+  if(recMode==='dex'&&sr.directRecs.length){
+   const dFold=pcToolEl('details','pc-ug-fold');
+   dFold.style.marginTop='6px';
+   dFold.append(pcToolEl('summary','','无需孵蛋：已有 '+sr.directRecs.length+' 组闪光可直接进化补 '+sr.directDexGain+' 图鉴'));
+   for(const d of sr.directRecs){
+    const regTxt=Object.entries(d.byReg).map(([rk,n])=>(regZhMap[rk]||rk)+' +'+n+(d.tierUpRegs.includes(rk)?' 升档!':'')).join(' / ');
+    const src=d.directNodes.length?d.directNodes.map(n=>'✨'+n.name+(n.count>1?'×'+n.count:'')).join('、'):fmtParents(d.parents);
+    const tgt=d.paths.map(p=>p.map(pcToolName).join('→')).join('；')||d.missing.map(pcToolName).join(' / ');
+    dFold.append(pcToolEl('div','hint',src+'（'+fmtParentWhere(d.parents)+'）→ 进化 '+tgt+'（'+regTxt+'）'));
+   }
+   recCard.append(dFold);
+  }
+  if(recMode==='living'&&sr.livingDirectRecs.length){
+   const lFold=pcToolEl('details','pc-ug-fold');
+   lFold.style.marginTop='6px';
+   lFold.append(pcToolEl('summary','','数量已够：'+sr.livingDirectRecs.length+' 个家族可直接进化补齐'));
+   for(const d of sr.livingDirectRecs){
+    lFold.append(pcToolEl('div','hint',fmtParents(d.parents)+'（'+d.totalOwnedShinies+'/'+d.totalMembers+'）→ 可进化补 '+d.missingPhysical.map(pcToolName).join(' / ')));
+   }
+   recCard.append(lFold);
   }
  }
 
