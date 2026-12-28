@@ -1,18 +1,18 @@
 {
   "schema": 1,
-  "version": "2.27.13",
-  "tag": "v2.27.13",
-  "releasedAt": "2026-12-28T12:03:06.011Z",
+  "version": "2.27.14",
+  "tag": "v2.27.14",
+  "releasedAt": "2026-12-28T12:46:22.161Z",
   "changelog": [
-    "同步隔离原版引擎：新增 engine/pokecatch-engine-0.6.351.js 并以固定 commit SHA 锁定 fastly.jsdelivr.net @require",
-    "对齐 Game.neverShiny 规则：好友礼物异色蛋剩余家族池现汇总 dex[id].shiny、mons、pension.mons、under.slots（不含借用）及交换在途（tradeOut/worldOuts/tradeIn/mktOut）并按 famRoot（未知图腾归 201 / FORMS.baseOf）归并，全集曾拥有时回退至当前未持有，并在「收集 / 任务」面板拆分展示「当前持有 / 曾拥有 / 剩余优先新家族」",
-    "同步快照与文案：更新 LIVE（version/bundle/generatedAt）与多处规则版本说明至 v0.6.351（静态物种/招式/克制表/地下/交易表无变动，boot.js SPREAD 60→240、CONFIG.DEV_WORD.ALL_BEFORE、MegaChapters.bothFound、Raids.lentWaits/lentNext/lentJoin、Game.dropAway 均无需额外改动）",
-    "测试自适应：更新 test-fixes-and-features.mjs 与 test-underground.mjs 至 0.6.351，Feature 3 动态提取命名空间与 performance 别名，Feature 5 逐项校验 Game.neverShiny"
+    "多源并发择高版本：extension-src/update-mirrors.js 与用户脚本 pcUpdFetch() 改为同时查询 raw.githubusercontent.com @main、data.jsdelivr.com 最新 tag 与 fastly/gcore @main（首个响应后留出 1500ms 宽限窗，避免慢速或被墙节点卡住超时），按最高 semver 版本号选取而非「先到先得」，杜绝旧 tag 比新 @main 先返回导致漏报新版",
+    "未打 tag 版本的 @main SHA-256 兜底下载：downloadExtensionZip() 在 @v<version> 全源 404 或失败时自动回退至 @main 并强制核对 ZIP 文件头与 SHA-256，剔除旧缓存包，油猴脚本在胜出源非确认 tag 时改用 @main/pokecatch.user.js 直链避免 404",
+    "发版脚本提醒：build-release.mjs 同步镜像仓后输出 --tag 与 push --tags 提醒",
+    "新增 3 项防回归单测（旧 tag 抢跑、缺 tag ZIP 回退与油猴 pcUpdFetch）"
   ],
   "extensionZip": {
     "path": "dist/pokecatch-extension.zip",
-    "bytes": 1089708,
-    "sha256": "90328a1e377b45b4f78c01873133045a3a41bdcb351e83a6c9fbb8efa79a3ad4"
+    "bytes": 1090434,
+    "sha256": "a8ebe5b4ba611228c7d59f4b29d4bf29bf8de76ad4d8a0687d5be9cbd8065a25"
   },
   "userscript": {
     "path": "pokecatch.user.js"

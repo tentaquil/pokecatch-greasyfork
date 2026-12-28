@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.27.13
+// @version      2.27.14
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/十二洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -43,7 +43,7 @@ SOFTWARE.
 */
 (function(){
 "use strict";
-const PC_APP_VER='v2.27.13';
+const PC_APP_VER='v2.27.14';
 const online=location.hostname==='pokecatch-online.app';
 /* ---------- v2.26.23 被动观察好友借出精灵（零额外请求，仅限即时战斗） ---------- */
 const pcOffPredEarly=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
@@ -8823,13 +8823,16 @@ const pcUpdSafe=p=>typeof p==='string'&&p&&p[0]!=='/'&&!p.includes('\\')&&p.spli
 const pcUpdNorm=(raw,auto)=>{const cur=PC_APP_VER.slice(1),st={phase:'idle',current:cur,latest:'',tag:'',releasedAt:'',changelog:[],source:'',checkedAt:0,autoCheck:auto!==false,error:'',userscriptUrl:'',...(raw||{})};st.current=cur;st.autoCheck=auto!==false;if(st.latest&&pcUpdCmp(st.latest,cur)<=0&&st.phase==='available')st.phase='latest';return st};
 const pcUpdAgo=ts=>{if(!ts)return '尚未检查';const m=Math.max(0,Math.floor((Date.now()-ts)/6e4));return m<1?'刚刚':m<60?m+' 分钟前':m<1440?Math.floor(m/60)+' 小时前':Math.floor(m/1440)+' 天前'};
 const pcUpdGmGet=url=>new Promise((ok,no)=>{if(typeof GM_xmlhttpRequest!=='function')return no(Error('缺少 GM_xmlhttpRequest'));try{GM_xmlhttpRequest({method:'GET',url,timeout:6500,headers:{Accept:'application/json'},onload:r=>{if(r.status<200||r.status>=300)return no(Error('HTTP '+r.status));try{ok(JSON.parse(r.responseText))}catch{no(Error('JSON 解析失败'))}},onerror:()=>no(Error('网络失败')),ontimeout:()=>no(Error('超时'))})}catch(e){no(e)}});
-const pcUpdParse=j=>{if(!j||j.schema!==1||!/^\d+\.\d+\.\d+$/.test(j.version||'')||j.tag!=='v'+j.version||!pcUpdSafe(j.userscript?.path))throw Error('清单无效');return {version:j.version,tag:j.tag,releasedAt:String(j.releasedAt||''),changelog:Array.isArray(j.changelog)?j.changelog.filter(x=>typeof x==='string'&&x.trim()).slice(0,5):[],userscriptUrl:'https://fastly.jsdelivr.net/gh/'+pcUpdRepo+'@'+j.tag+'/'+j.userscript.path}};
+const pcUpdParse=(j,ref)=>{if(!j||j.schema!==1||!/^\d+\.\d+\.\d+$/.test(j.version||'')||j.tag!=='v'+j.version||!pcUpdSafe(j.userscript?.path))throw Error('清单无效');const r=ref||j.tag;return {version:j.version,tag:j.tag,releasedAt:String(j.releasedAt||''),changelog:Array.isArray(j.changelog)?j.changelog.filter(x=>typeof x==='string'&&x.trim()).slice(0,5):[],userscriptUrl:'https://fastly.jsdelivr.net/gh/'+pcUpdRepo+'@'+r+'/'+j.userscript.path}};
 const pcUpdRace=tasks=>new Promise((ok,no)=>{let left=tasks.length,done=false,errs=[];if(!left)return no(Error('无更新源'));tasks.forEach(t=>Promise.resolve().then(t).then(v=>{if(!done){done=true;ok(v)}},e=>{errs.push(e?.message||e);if(!--left&&!done)no(Error(errs.join(' | ')))}))});
-async function pcUpdFetch(){
+const pcUpdBest=(tasks,graceMs=1500)=>new Promise((ok,no)=>{let left=tasks.length,done=false,timer=null,out=[],errs=[];if(!left)return no(Error('无更新源'));const fin=()=>{if(done)return;done=true;if(timer)clearTimeout(timer);out.length?ok(out):no(Error(errs.join(' | ')))};tasks.forEach(t=>Promise.resolve().then(t).then(v=>{if(done)return;out.push(v);if(!timer&&left>1)timer=setTimeout(fin,graceMs)},e=>{errs.push(e?.message||e)}).finally(()=>{if(!--left&&!done)fin()}))});
+async function pcUpdFetch(graceMs=1500){
  const b='?_t='+Date.now();
- const byRaw=async()=>({m:pcUpdParse(await pcUpdGmGet(pcUpdRaw+b)),source:'raw.githubusercontent.com'});
- const byTag=async()=>{const pkg=await pcUpdGmGet(pcUpdData+b);const vs=(pkg?.versions||[]).map(x=>typeof x==='string'?x:x?.version).filter(x=>typeof x==='string'&&/^v?\d+\.\d+\.\d+$/.test(x)).map(x=>x[0]==='v'?x:'v'+x).sort((a,c)=>pcUpdCmp(c,a));if(!vs[0])throw Error('无可用 tag');return pcUpdRace(['fastly','gcore'].map(h=>async()=>({m:pcUpdParse(await pcUpdGmGet('https://'+h+'.jsdelivr.net/gh/'+pcUpdRepo+'@'+vs[0]+'/update.json')),source:h+'.jsdelivr.net'})))};
- try{return await pcUpdRace([byRaw,byTag])}catch{return pcUpdRace(['fastly','gcore'].map(h=>async()=>({m:pcUpdParse(await pcUpdGmGet('https://'+h+'.jsdelivr.net/gh/'+pcUpdRepo+'@main/update.json'+b)),source:h+'.jsdelivr.net'})))}
+ const byRaw=async()=>({m:pcUpdParse(await pcUpdGmGet(pcUpdRaw+b),'main'),source:'raw.githubusercontent.com',tagConfirmed:false});
+ const byTag=async()=>{const pkg=await pcUpdGmGet(pcUpdData+b);const vs=(pkg?.versions||[]).map(x=>typeof x==='string'?x:x?.version).filter(x=>typeof x==='string'&&/^v?\d+\.\d+\.\d+$/.test(x)).map(x=>x[0]==='v'?x:'v'+x).sort((a,c)=>pcUpdCmp(c,a));if(!vs[0])throw Error('无可用 tag');return pcUpdRace(['fastly','gcore'].map(h=>async()=>({m:pcUpdParse(await pcUpdGmGet('https://'+h+'.jsdelivr.net/gh/'+pcUpdRepo+'@'+vs[0]+'/update.json'),vs[0]),source:h+'.jsdelivr.net',tagConfirmed:true})))};
+ const byCdn=()=>pcUpdRace(['fastly','gcore'].map(h=>async()=>({m:pcUpdParse(await pcUpdGmGet('https://'+h+'.jsdelivr.net/gh/'+pcUpdRepo+'@main/update.json'+b),'main'),source:h+'.jsdelivr.net',tagConfirmed:false})));
+ const list=await pcUpdBest([byRaw,byTag,byCdn],graceMs);
+ return list.sort((a,c)=>pcUpdCmp(c.m.version,a.m.version)||((c.tagConfirmed?1:0)-(a.tagConfirmed?1:0)))[0];
 }
 function pcCreateUpdater(){
  const isExt=document.documentElement.dataset.pcExt==='1';
