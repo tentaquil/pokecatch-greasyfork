@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.27.3
+// @version      2.27.4
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/十二洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -36,7 +36,7 @@ SOFTWARE.
 */
 (function(){
 "use strict";
-const PC_APP_VER='v2.27.3';
+const PC_APP_VER='v2.27.4';
 const online=location.hostname==='pokecatch-online.app';
 /* ---------- v2.26.23 被动观察好友借出精灵（零额外请求，仅限即时战斗） ---------- */
 const pcOffPredEarly=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
@@ -6289,6 +6289,16 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 .pc-ug-fold>summary::before{content:"▸ ";font-size:11px;opacity:.8}
 .pc-ug-fold[open]>summary::before{content:"▾ "}
 .pc-ug-subcard{padding:8px 10px;border:1px solid #dce8e4;border-radius:10px;background:#fafdfb;margin:6px 0}
+.pc-gem-matrix{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px;margin:6px 0}
+@media(max-width:480px){.pc-gem-matrix{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.pc-gem-cell{display:flex;align-items:center;justify-content:space-between;gap:4px;padding:5px 7px;border:1px solid #cfe0da;border-radius:8px;background:#fff;color:#173d40;font-size:12px;cursor:pointer;text-align:left}
+.pc-gem-cell small{font-size:11px;color:#557370;font-weight:700}
+.pc-gem-cell.sale{border-color:#189b6e;background:#ecfbf4}
+.pc-gem-cell.need{border-color:#d45b52;background:#fff4f3}
+.pc-gem-cell.on{background:#0d6e63;border-color:#0d6e63;color:#fff}
+.pc-gem-cell.on small{color:#d5f5ef}
+.pc-gem-src-row{padding:7px 9px;border:1px solid #dbe7e3;border-radius:9px;background:#fafdfb;margin:5px 0;font-size:12px}
+.pc-gem-src-head{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:3px}
 #panel.slim > aside{display:none!important}
 #panel.slim #workspaceChrome{display:none!important}
 #panel.float.slim{width:fit-content!important;max-width:min(340px,calc(100vw - 16px))!important;max-height:min(48dvh,380px)!important;border-radius:11px;box-shadow:0 8px 22px -10px rgba(15,54,54,.45)}
@@ -14079,7 +14089,7 @@ function createPanelTools(){
   var RULES_V06247 = Object.freeze({ rankMax: 5, fuse: 3, fuseTop: 2, fuseMega: 5 });
   var DEFAULT_RULES = RULES_V06247;
 
-  var WHERE = Object.freeze({ box: '盒子', nursery: '培育屋', underground: '地下通道', away: '交易/寄售中' });
+  var WHERE = Object.freeze({ box: '盒子', nursery: '培育屋', underground: '地下通道', candy: '糖果工厂', away: '交易/寄售中' });
 
   /* ---------------- 小工具 ---------------- */
 
@@ -14262,7 +14272,8 @@ function createPanelTools(){
         where: WHERE[source] || source,
         inBox: source === 'box',
         inTeam: teamUids.has(uid),
-        away: source === 'away'
+        away: source === 'away',
+        fav: !!mon.fav
       };
       byUid.set(uid, entry);
       list.push(entry);
@@ -14280,6 +14291,12 @@ function createPanelTools(){
         if (!sm || sm.lent || String(sm.uid || '').startsWith('f:')) continue;
         put(sm, 'underground');
       }
+    }
+    var candyMons = s.candy && s.candy.run && Array.isArray(s.candy.run.mons) ? s.candy.run.mons : [];
+    for (var cm = 0; cm < candyMons.length; cm++) {
+      var cItem = candyMons[cm] && candyMons[cm].mon ? candyMons[cm].mon : candyMons[cm];
+      if (!cItem || cItem.lent || String(cItem.uid || '').startsWith('f:')) continue;
+      put(cItem, 'candy');
     }
 
     if (includeAway) {
@@ -14371,7 +14388,7 @@ function createPanelTools(){
       var name = monName(dex, id, mon);
       out.push({
         uid: e.uid, id: id, name: name, displayName: (shiny ? '闪光·' : '') + name,
-        shiny: shiny, legend: legend, worthless: legend === null ? null : (!shiny && !legend),
+        shiny: shiny, legend: legend, fav: !!e.fav, worthless: legend === null ? null : (!shiny && !legend),
         tier: tier, tierName: tier === null ? '' : TIERS[tier], types: types,
         level: level, levelReady: level >= MAX_LEVEL, rank: rank,
         where: e.where, source: e.source, sourceDetail: e.sourceDetail,
@@ -14478,7 +14495,200 @@ function createPanelTools(){
     return s;
   }
 
-  function analyze(save, uids, options) {
+  function effectiveStock(inv, type, tier, rules) {
+    var rr = rulesFor(rules);
+    var src = inv && typeof inv === 'object' ? inv : {};
+    var raw = function (g) { return Math.max(0, Math.floor(Number(src[type + ':' + g]) || 0)); };
+    var g0 = raw(0), g1 = raw(1), g2 = raw(2), direct = raw(tier);
+    if (tier <= 0 || tier > rr.fuseTop) {
+      return { direct: direct, craftable: 0, total: direct, g0: g0, g1: g1, g2: g2 };
+    }
+    var acc = g0;
+    for (var g = 1; g <= tier; g++) acc = raw(g) + Math.floor(acc / rr.fuse);
+    return { direct: direct, craftable: Math.max(0, acc - direct), total: acc, g0: g0, g1: g1, g2: g2 };
+  }
+
+  function buildRankPlanText(tier, byType, need, rules, dex) {
+    var rr = rulesFor(rules);
+    var tierName = TIERS[tier] || '';
+    var rem = need;
+    var parts = [];
+    for (var i = 0; i < byType.length; i++) {
+      if (rem <= 0) break;
+      var item = byType[i];
+      var tp = typeLabel(item.type, dex);
+      var sub = [];
+      var useDirect = Math.min(rem, item.direct);
+      rem -= useDirect;
+      if (useDirect > 0) sub.push(useDirect + ' 颗' + tierName);
+      if (rem > 0 && tier === 1 && tier <= rr.fuseTop && item.g0 >= rr.fuse) {
+        var c1 = Math.min(rem, Math.floor(item.g0 / rr.fuse));
+        if (c1 > 0) { rem -= c1; sub.push((c1 * rr.fuse) + ' 颗普通(合' + c1 + '少见)'); }
+      } else if (rem > 0 && tier === 2 && tier <= rr.fuseTop) {
+        var d1 = Math.min(rem, Math.floor(item.g1 / rr.fuse));
+        var rem1 = item.g1 - d1 * rr.fuse;
+        if (d1 > 0) { rem -= d1; sub.push((d1 * rr.fuse) + ' 颗少见(合' + d1 + '稀有)'); }
+        if (rem > 0 && item.g0 >= rr.fuse) {
+          var from0 = Math.floor(item.g0 / rr.fuse);
+          var extra2 = Math.min(rem, Math.floor((rem1 + from0) / rr.fuse));
+          if (extra2 > 0) {
+            var need1 = extra2 * rr.fuse;
+            var use1 = Math.min(rem1, need1);
+            var use0 = (need1 - use1) * rr.fuse;
+            rem -= extra2;
+            var mix = [];
+            if (use1 > 0) mix.push(use1 + '少见');
+            if (use0 > 0) mix.push(use0 + '普通');
+            sub.push(mix.join('+') + '(合' + extra2 + '稀有)');
+          }
+        }
+      }
+      if (sub.length) parts.push(tp + '：' + sub.join(' + '));
+    }
+    if (rem <= 0) return '方案：' + parts.join('；') + ' → 可升至目标阶';
+    return (parts.length ? '可用：' + parts.join('；') + ' · ' : '') + '还差 ' + rem + ' 颗' + tierName;
+  }
+
+  function rankCheckList(save, options) {
+    var opts = options || {};
+    var dex = resolveDex(opts);
+    var rules = rulesFor(opts.rules);
+    if (!dex || !save || typeof save !== 'object') return [];
+    var targetRank = clampInt(opts.targetRank, 1, rules.rankMax, rules.rankMax);
+    var inv = normalizeStock(save.under && save.under.gems);
+    var index = indexMons(save, { includeAway: !!opts.includeAway });
+    var out = [];
+    for (var i = 0; i < index.list.length; i++) {
+      var e = index.list[i];
+      var m = e.mon;
+      var tr = dex.tierOf(m.id);
+      var tn = tr === null || tr === undefined || tr === '' ? NaN : Number(tr);
+      var tier = Number.isInteger(tn) && tn >= 0 && tn <= MAX_TIER ? tn : null;
+      var types = normalizeTypes(dex.typesOf(m.id));
+      if (tier === null || !types.length) continue;
+      var rank = normRank(m.rank, rules.rankMax);
+      var level = Math.max(1, Math.floor(Number(m.level) || 1));
+      var need = 0;
+      for (var rk = rank + 1; rk <= targetRank; rk++) need += rk;
+      var byType = types.map(function (tp) {
+        var st = effectiveStock(inv, tp, tier, rules);
+        return { type: tp, direct: st.direct, craftable: st.craftable, total: st.total, g0: st.g0, g1: st.g1, g2: st.g2 };
+      }).sort(function (a, b) { return b.total - a.total || b.direct - a.direct; });
+      var direct = 0, craftable = 0, total = 0;
+      for (var bt = 0; bt < byType.length; bt++) {
+        direct += byType[bt].direct;
+        craftable += byType[bt].craftable;
+        total += byType[bt].total;
+      }
+      var already = rank >= targetRank;
+      var ok = already || total >= need;
+      var missing = already ? 0 : Math.max(0, need - total);
+      var shiny = !!m.shiny;
+      var legend = dex.isLegend ? !!dex.isLegend(m.id) : false;
+      var name = monName(dex, m.id, m);
+      out.push({
+        uid: e.uid, id: m.id, name: name, displayName: (shiny ? '闪光·' : '') + name,
+        shiny: shiny, legend: legend, fav: !!e.fav,
+        where: e.where, inTeam: e.inTeam, inBox: e.inBox,
+        level: level, rank: rank, targetRank: targetRank,
+        tier: tier, tierName: TIERS[tier], types: types,
+        direct: direct, craftable: craftable, total: total,
+        need: need, missing: missing, ok: ok, already: already,
+        byType: byType,
+        planText: already ? '' : buildRankPlanText(tier, byType, need, rules, dex)
+      });
+    }
+    out.sort(function (a, b) {
+      return (Number(b.shiny) - Number(a.shiny)) ||
+        (Number(b.legend) - Number(a.legend)) ||
+        (b.tier - a.tier) || (b.level - a.level) || (b.rank - a.rank) ||
+        ((Number(a.id) || 0) - (Number(b.id) || 0)) ||
+        String(a.uid).localeCompare(String(b.uid));
+    });
+    return out;
+  }
+
+  /* 双属性增广路分配：尊重同档先后顺序，自动改选另一属性以减少总缺口/合成耗损。 */
+  function distributeTier(list, pool, futureTypes, strategy) {
+    var allocated = new Map();
+    var orders = list.map(function (r) {
+      var seen = {}, keys = [];
+      for (var i = 0; i < r.keys.length; i++) {
+        if (!seen[r.keys[i]]) { seen[r.keys[i]] = true; keys.push(r.keys[i]); }
+      }
+      return { keys: keys, need: r.need, pay: {} };
+    });
+    var free = function (k) {
+      var p = pool[k];
+      return (p ? p.own + p.fused : 0) - (allocated.get(k) || 0);
+    };
+    var assign = function (o, k, delta) {
+      o.pay[k] = (o.pay[k] || 0) + delta;
+      allocated.set(k, (allocated.get(k) || 0) + delta);
+    };
+    var priority = function (k) {
+      var p = pool[k];
+      var ownLeft = Math.max(0, (p ? p.own : 0) - (allocated.get(k) || 0));
+      var unneeded = !futureTypes.has(keyType(k));
+      return free(k) + (strategy === 'native' && ownLeft > 0 ? 1e5 : 0) + (strategy === 'preserve' && unneeded ? 1e5 : 0);
+    };
+    function augment(o, seen) {
+      var keys = o.keys.filter(function (k) { return !seen.has(k); }).sort(function (a, b) { return priority(b) - priority(a); });
+      for (var i = 0; i < keys.length; i++) {
+        if (free(keys[i]) > 0) { assign(o, keys[i], 1); return true; }
+      }
+      for (var j = 0; j < keys.length; j++) {
+        var k = keys[j];
+        if (seen.has(k)) continue;
+        seen.add(k);
+        for (var oi = 0; oi < orders.length; oi++) {
+          var prev = orders[oi];
+          if (prev === o || !prev.pay[k]) continue;
+          if (augment(prev, seen)) { assign(prev, k, -1); assign(o, k, 1); return true; }
+        }
+      }
+      return false;
+    }
+    for (var i = 0; i < orders.length; i++) {
+      for (var j = 0; j < orders[i].need; j++) {
+        if (!augment(orders[i], new Set())) break;
+      }
+    }
+    return orders.map(function (o) { return o.pay; });
+  }
+
+  function recipesFor(rows, inv, rules, dex) {
+    var rr = rulesFor(rules);
+    var need = {};
+    for (var i = 0; i < rows.length; i++) {
+      var tk = rows[i].taken || {};
+      var keys = Object.keys(tk);
+      for (var j = 0; j < keys.length; j++) need[keys[j]] = (need[keys[j]] || 0) + tk[keys[j]];
+    }
+    var steps = [];
+    for (var tier = Math.min(MAX_TIER, rr.fuseTop); tier > 0; tier--) {
+      var nk = Object.keys(need);
+      for (var k = 0; k < nk.length; k++) {
+        var key = nk[k];
+        if (keyTier(key) !== tier) continue;
+        var have = Math.max(0, Math.floor(Number(inv[key]) || 0));
+        var n = Math.max(0, need[key] - have);
+        if (!n) continue;
+        var tp = keyType(key);
+        var from = tp + ':' + (tier - 1);
+        var cost = n * rr.fuse;
+        steps.push({
+          from: from, to: key, n: n, cost: cost, consumed: cost, tier: tier - 1,
+          fromName: TIERS[tier - 1] + '·' + typeLabel(tp, dex) + '宝石',
+          toName: TIERS[tier] + '·' + typeLabel(tp, dex) + '宝石'
+        });
+        need[from] = (need[from] || 0) + cost;
+      }
+    }
+    return steps.reverse();
+  }
+
+  function runAnalyze(save, uids, options, strategy) {
     var opts = options || {};
     var dex = resolveDex(opts);
     var rules = rulesFor(opts.rules);
@@ -14488,10 +14698,11 @@ function createPanelTools(){
 
     var base = {
       ok: false, version: VERSION, gameVersion: GAME_VERSION, appBuild: APP_BUILD,
-      goal: goal, mode: fuseMode, fuseMode: fuseMode, rules: rules,
+      goal: goal, mode: fuseMode, fuseMode: fuseMode, strategy: strategy, rules: rules,
       selected: 0, rows: [], processOrder: [], missing: [], unsupported: [], duplicates: [],
       totalNeed: 0, totalUsed: 0, totalShort: 0, totalOwnUsed: 0, totalFusedUsed: 0,
-      inv: {}, remaining: {}, pool: {}, spent: {}, fusions: [], keyStats: {}, tierSummary: [], stockCounts: [0, 0, 0, 0, 0]
+      inv: {}, remaining: {}, pool: {}, spent: {}, fusions: [], recipes: [], gapKeys: [],
+      keyStats: {}, tierSummary: [], stockCounts: [0, 0, 0, 0, 0]
     };
 
     if (!dex) { base.error = 'MISSING_DEX'; base.message = 'analyze 需要 dex（tierOf/typesOf）或 data；可传 {data: 插件内嵌 data}。'; return base; }
@@ -14598,10 +14809,19 @@ function createPanelTools(){
 
       var spentTier = 0;
       var shortTier = 0;
+      var tierList = [];
+      for (var ql = 0; ql < queue.length; ql++) if (queue[ql].tier === tier) tierList.push(queue[ql]);
+      var futureTypes = new Set();
+      for (var ft = 0; ft < queue.length; ft++) {
+        var qr = queue[ft];
+        if (qr.tier > tier && qr.tier <= rules.fuseTop && qr.need > 0) {
+          for (var ftt = 0; ftt < qr.types.length; ftt++) futureTypes.add(qr.types[ftt]);
+        }
+      }
+      var planned = strategy === 'order' ? null : distributeTier(tierList, pool, futureTypes, strategy);
 
-      for (var ri = 0; ri < queue.length; ri++) {
-        var row = queue[ri];
-        if (row.tier !== tier) continue;
+      for (var ri = 0; ri < tierList.length; ri++) {
+        var row = tierList[ri];
         var keys = row.keys;
         var ownAvailable = 0, fusedAvailable = 0;
         for (var kk = 0; kk < keys.length; kk++) {
@@ -14623,7 +14843,9 @@ function createPanelTools(){
           if (!p) continue;
           var total = p.own + p.fused;
           if (total <= 0) continue;
-          var take = Math.min(left, total);
+          var wantCap = planned ? (planned[ri][key] || 0) : left;
+          var take = Math.min(left, total, wantCap);
+          if (!take) continue;
           var ownTake = Math.min(take, p.own);
           var fuseTake = take - ownTake;
           p.own -= ownTake; p.fused -= fuseTake;
@@ -14767,6 +14989,31 @@ function createPanelTools(){
       }
     }
 
+    var gapMap = new Map();
+    for (var gi = 0; gi < rows.length; gi++) {
+      var gr = rows[gi];
+      if (!(gr.short > 0)) continue;
+      var dual = gr.types.length > 1;
+      for (var gt = 0; gt < gr.types.length; gt++) {
+        var gtp = gr.types[gt];
+        var gk = gtp + ':' + gr.tier;
+        var ge = gapMap.get(gk);
+        if (!ge) { ge = { key: gk, type: gtp, tier: gr.tier, tierName: TIERS[gr.tier], typeName: typeLabel(gtp, dex), short: 0, exactShort: 0, dual: false, byNames: [], alts: [] }; gapMap.set(gk, ge); }
+        ge.short += gr.short;
+        if (!dual) ge.exactShort += gr.short;
+        else ge.dual = true;
+        if (ge.byNames.indexOf(gr.name) < 0) ge.byNames.push(gr.name);
+        if (dual) {
+          for (var ga = 0; ga < gr.types.length; ga++) {
+            if (gr.types[ga] !== gtp && ge.alts.indexOf(gr.types[ga]) < 0) ge.alts.push(gr.types[ga]);
+          }
+        }
+      }
+    }
+    var gapKeys = Array.from(gapMap.values()).sort(function (a, b) {
+      return (b.tier - a.tier) || (b.short - a.short) || a.key.localeCompare(b.key);
+    });
+
     base.ok = true;
     base.totalNeed = totalNeed;
     base.totalUsed = totalUsed;
@@ -14777,9 +15024,44 @@ function createPanelTools(){
     base.pool = poolOut;
     base.spent = spentMap;
     base.fusions = fusions;
+    base.recipes = recipesFor(rows, inv, rules, dex);
+    base.gapKeys = gapKeys;
     base.keyStats = keyStats;
     base.tierSummary = tierSummary;
     return base;
+  }
+
+  function analyze(save, uids, options) {
+    var opts = options || {};
+    var allocation = opts.allocation === 'order' ? 'order' : 'smart';
+    var base = runAnalyze(save, uids, opts, 'order');
+    if (!base.ok || !base.rows.length || allocation === 'order') {
+      base.allocation = allocation;
+      base.saved = 0;
+      base.savedGems = 0;
+      return base;
+    }
+    var tests = [base, runAnalyze(save, uids, opts, 'native')];
+    if (base.mode !== 'off' && base.rows.some(function (r) { return r.types.length > 1; })) {
+      tests.push(runAnalyze(save, uids, opts, 'preserve'));
+    }
+    var costOf = function (x) {
+      var sum = 0;
+      for (var i = 0; i < (x.recipes || []).length; i++) sum += x.recipes[i].cost || 0;
+      return sum;
+    };
+    tests.sort(function (a, b) {
+      if (a.totalShort !== b.totalShort) return a.totalShort - b.totalShort;
+      for (var i = 0; i < a.rows.length; i++) {
+        if (a.rows[i].short !== b.rows[i].short) return a.rows[i].short - b.rows[i].short;
+      }
+      return costOf(a) - costOf(b);
+    });
+    var best = tests[0];
+    best.allocation = 'smart';
+    best.saved = Math.max(0, base.totalShort - best.totalShort);
+    best.savedGems = Math.max(0, costOf(base) - costOf(best));
+    return best;
   }
 
   var plan = analyze;
@@ -14829,6 +15111,8 @@ function createPanelTools(){
     dexFromData: dexFromData,
     indexMons: indexMons,
     listCandidates: listCandidates,
+    effectiveStock: effectiveStock,
+    rankCheckList: rankCheckList,
     snapshotFromSave: snapshotFromSave,
     analyze: analyze,
     plan: plan,
@@ -15030,7 +15314,7 @@ const PC_TOOL_ITEMS={
  "mystery-candy": "彩虹宝可方块"
 };
 /* ===== 2.15 预测工具渲染 ===== */
-const pcToolUI={pbView:'batch',pbBudget:'stock',pbRainbowCap:2,pbRainbowExact:true,pbBatchTarget:'auto',pbBatchHate:'auto',pbBatchRank:0,pbBatchShiny:false,pbBatchLv100:false,pbBatchRare:false,pbBatchHideMax:true,pbBatchSort:'rainbow',pbBatchQuery:'',pbBatchLimit:60,pbUid:null,pbHate:null,pbTarget:null,pbCount:20,underHorizon:24,underOrder:null,underShowAll:false,underSeqFloor:0,underSeqView:'20',nurseryCount:10,nurseryMode:'eggs',nurseryRecMode:'dex',nurseryRecReg:'',nurseryRecKind:'all',nurseryRecShowAll:false,casinoSlotCount:20,casinoMysteryCount:20,wildRegion:'',wildScan:20000,wildCount:10,wildAdvOpen:false,gpSelected:null,gpGoal:'max',gpFuse:'leftover',gpFilter:'shiny',gpQuery:'',gpCandOpen:false};
+const pcToolUI={pbView:'batch',pbBudget:'stock',pbRainbowCap:2,pbRainbowExact:true,pbBatchTarget:'auto',pbBatchHate:'auto',pbBatchRank:0,pbBatchShiny:false,pbBatchLv100:false,pbBatchRare:false,pbBatchHideMax:true,pbBatchSort:'rainbow',pbBatchQuery:'',pbBatchLimit:60,pbUid:null,pbHate:null,pbTarget:null,pbCount:20,underHorizon:24,underGeoType:'',underOrder:null,underShowAll:false,underSeqFloor:0,underSeqView:'20',nurseryCount:10,nurseryMode:'eggs',nurseryRecMode:'dex',nurseryRecReg:'',nurseryRecKind:'all',nurseryRecShowAll:false,casinoSlotCount:20,casinoMysteryCount:20,wildRegion:'',wildScan:20000,wildCount:10,wildAdvOpen:false,gpSelected:null,gpTab:'plan',gpGoal:'max',gpFuse:'leftover',gpAlloc:'smart',gpFilter:'shiny',gpQuery:'',gpCandOpen:false,gpCheckTarget:5,gpCheckShiny:true,gpCheckLegend:false,gpCheckFav:false,gpCheckOnly:'all',gpCheckQuery:'',gpSourceTier:3,gpSourceType:'water'};
 function pcToolItemName(id){return (typeof PC_TOOL_ITEMS!=='undefined'&&PC_TOOL_ITEMS&&PC_TOOL_ITEMS[id])||globalThis.PokeCatchCasino?.constants?.ITEM_META?.[id]?.name||id}
 function pcToolTypeName(t){return globalThis.PokeCatchUnderground?.TYPE_ZH?.[t]||t}
 
@@ -17946,7 +18230,7 @@ pcToolRenderers.under=function(body){
  let orderArr=Array.isArray(pcToolUI.underOrder)?pcToolUI.underOrder.map(String):null;
  if(orderArr&&(orderArr.length!==rawSlotIds.length||!orderArr.every(id=>rawSlotIds.includes(id))||new Set(orderArr).size!==rawSlotIds.length))orderArr=null;
  if(!orderArr)pcToolUI.underOrder=null;
- let b;try{b=U.build(raw,now,orderArr?{horizon,order:orderArr}:{horizon})}catch(err){pcToolStatusLine(body,'地下通道预测失败：'+(err?.message||err),'tinfo');return}
+ let b;const geoFilterType=String(pcToolUI.underGeoType||'');const geoScanH=geoFilterType?Math.max(horizon,120):horizon;try{b=U.build(raw,now,orderArr?{horizon:geoScanH,order:orderArr}:{horizon:geoScanH})}catch(err){pcToolStatusLine(body,'地下通道预测失败：'+(err?.message||err),'tinfo');return}
  const baseSlots=b.slots||[];
  const fmtReturn=(slot,tNow)=>{
   if(slot.recalled)return '已召回 · 可领取';
@@ -18191,22 +18475,51 @@ pcToolRenderers.under=function(body){
  const geoCard=pcToolCard(body,'','');
  const geoHead=pcToolEl('div','pc-ug-card-head');
  geoHead.append(pcToolEl('b','','开晶洞序列'));
+ const geoCtrls=pcToolEl('div','trow');geoCtrls.style.cssText='gap:6px;align-items:center';
+ const geoTypeOpts=[{value:'',label:'全部属性'},...(globalThis.Gemplan?.TYPE_NAMES?Object.keys(U.TYPE_ZH||{}):[]).map(k=>({value:k,label:(U.TYPE_ZH[k]||k)+'系'}))];
+ const gtSel=pcToolSelect('找宝石',geoTypeOpts,geoFilterType,v=>{pcToolUI.underGeoType=v;pcToolRefresh()});
+ gtSel.wrap.style.cssText='display:flex;align-items:center;gap:4px;margin:0;font-size:12px';
  const hSel=pcToolSelect('颗数',[12,24,48].map(n=>({value:n,label:n+' 颗'})),horizon,v=>{pcToolUI.underHorizon=+v;pcToolRefresh()});
- hSel.wrap.style.cssText='display:flex;align-items:center;gap:6px;margin:0;font-size:12px';
- geoHead.append(hSel.wrap);geoCard.append(geoHead);
+ hSel.wrap.style.cssText='display:flex;align-items:center;gap:4px;margin:0;font-size:12px';
+ geoCtrls.append(gtSel.wrap,hSel.wrap);
+ geoHead.append(geoCtrls);geoCard.append(geoHead);
  if(geo&&geo.ready===false){geoCard.append(pcToolEl('div','tinfo',geo.why||'无法预测'));}
  else if(geo){
   const shown=[],hidden=[];
   for(const t of geo.tiers||[]){
    const totalStock=(t.stock||0)+(t.extra||0);
-   const rows=(t.rows||[]).slice(0,Math.max(horizon,totalStock));
+   const baseRows=(t.rows||[]).slice(0,Math.max(geoScanH,totalStock));
+   const rows=geoFilterType?baseRows.filter(r=>r.type===geoFilterType):baseRows.slice(0,Math.max(horizon,totalStock));
    const item=pcToolEl('div','pc-ug-subcard');
-   const nextRow=rows[0];
+   const nextRow=baseRows[0];
    const head=pcToolEl('div','pc-ug-card-head');
    head.append(pcToolEl('b','',U.geodeName(t.tier)+' · 库存 '+(t.stock||0)+(t.extra?' + 在途 '+t.extra:'')));
    head.append(pcToolEl('span','hint',t.nextUp?('再开 '+t.nextUp+' 颗升阶'):('已开 '+(t.opened??0))));
    item.append(head);
    if(!t.ready){item.append(pcToolEl('div','tinfo',t.why||'无法预测'));}
+   else if(geoFilterType){
+    const tpZh=U.TYPE_ZH?.[geoFilterType]||geoFilterType;
+    if(!rows.length){
+     item.append(pcToolEl('div','pc-ug-ret','找 '+tpZh+'系：未来 '+baseRows.length+' 颗未命中'));
+    }else{
+     const hitTxt=rows.slice(0,8).map(r=>'第'+r.n+'颗'+(r.gemTier!==t.tier?'('+r.name+')':'')).join('、')+(rows.length>8?' 等':'');
+     item.append(pcToolEl('div','pc-ug-ret tgain','找 '+tpZh+'系 · 未来 '+baseRows.length+' 颗命中 '+rows.length+' 次：'+hitTxt));
+     const det=pcToolEl('details','pc-ug-fold');det.open=true;
+     det.append(pcToolEl('summary','','展开命中的 '+rows.length+' 颗明细'));
+     const tbl=pcToolEl('table','tbl pc-geo-table');const hr=pcToolEl('tr');for(const h of ['颗','结果','状态 / 晶洞石'])hr.append(pcToolEl('th','',h));tbl.append(hr);
+     for(const row of rows){
+      const tr=pcToolEl('tr');
+      const c1=pcToolEl('td','tnum');c1.append(pcToolEl('b','',String(row.n)),pcToolEl('span','pc-geo-idx','#'+row.index));
+      const c2=pcToolEl('td','',row.name);
+      const c3=pcToolEl('td');c3.append(pcToolEl('span','pc-geo-st'+(row.inStock?' ok':''),row.inStock?'可开':'未来'));
+      if(row.up)c3.append(pcToolEl('span','pc-geo-st up','升阶'));
+      if(row.stone)c3.append(pcToolEl('span','pc-geo-stone',pcToolItemName(row.stone.key)+(row.stone.shiny?'✨':'')));
+      if(row.stoneRate!=null)c3.append(pcToolEl('span','pc-geo-idx',(row.stoneRate*100).toFixed(1)+'% · 连空'+row.stoneDry));
+      tr.append(c1,c2,c3);tbl.append(tr);
+     }
+     det.append(tbl);item.append(det);
+    }
+   }
    else if(!rows.length){item.append(pcToolEl('div','tinfo','暂无预测行。'));}
    else{
     item.append(pcToolEl('div','pc-ug-ret','下颗：'+nextRow.name+(nextRow.up?'（升阶）':'')+(nextRow.stone?' · '+pcToolItemName(nextRow.stone.key)+(nextRow.stone.shiny?'✨':''):'')));
@@ -18230,7 +18543,7 @@ pcToolRenderers.under=function(body){
     }
     det.append(tbl);item.append(det);
    }
-   if(t.stock||t.extra)shown.push(item);else hidden.push(item);
+   if(t.stock||t.extra||(geoFilterType&&rows.length))shown.push(item);else hidden.push(item);
   }
   for(const c of shown)geoCard.append(c);
   if(hidden.length){
@@ -18248,21 +18561,612 @@ pcToolRenderers.under=function(body){
  ],'规则与说明');
 };
 
-/* ---------- 培养目标（宝石缺口 / 合成规划） ---------- */
+/* ---------- 宝石缺口 / 全箱升阶自查 / 全渠道获取诊断 ---------- */
+const PC_GEMPLAN_STORE='pc-gemplan-sel-v1';
+const PC_ELITE_ITEMS=new Set(['487:1','720:1','649:1','649:2','649:3','649:4']);
+const PC_NO_ELITE_IDS=new Set([38601,38602,38603,64901,64902,64903,64904]);
+const PC_GEM_TYPES=['normal','fire','water','electric','grass','ice','fighting','poison','ground','flying','psychic','bug','rock','ghost','dragon','dark','steel','fairy'];
+const PC_GEM_PRICES=[100,170,340,1000,5000];
+const PC_GEM_SHARDS=[5,10,20,50];
+const PC_REG_ZH={kanto:'关都',johto:'城都',hoenn:'丰缘',sinnoh:'神奥',unova:'合众',kalos:'卡洛斯'};
+const pcGemGeodeCacheMap=new WeakMap();
+
+function pcGemLoadSelected(byUid,raw){
+ try{
+  const s=localStorage.getItem(PC_GEMPLAN_STORE);
+  if(s){const arr=JSON.parse(s);if(Array.isArray(arr))return arr.map(String).filter(uid=>byUid.has(uid))}
+ }catch{}
+ return (raw.team||[]).map(String).filter(uid=>byUid.has(uid));
+}
+function pcGemSaveSelected(uids){
+ try{localStorage.setItem(PC_GEMPLAN_STORE,JSON.stringify((uids||[]).map(String).slice(0,24)))}catch{}
+}
+function pcGemGeodeBuild(save){
+ const U=globalThis.PokeCatchUnderground;
+ if(!U||!save)return null;
+ const u=save.under||{};
+ const sig=[U.trainerKey?.(save)||'',(u.opened||[]).join(','),(u.geodes||[]).join(','),(u.slots||[]).length,save.adv?.unlocked||0,(save.adv?.badges||[]).length,u.stoneDry??''].join('|');
+ const prev=pcGemGeodeCacheMap.get(save);
+ if(prev&&prev.sig===sig)return prev.data;
+ let out=null;
+ try{out=U.build(save,{horizon:200})}catch{out=null}
+ pcGemGeodeCacheMap.set(save,{sig,data:out});
+ return out;
+}
+function pcGemNextRaidDate(bossId,now=Date.now()){
+ if(typeof weeklyRaid!=='function'||typeof raidIds==='undefined')return null;
+ const idx=raidIds.indexOf(+bossId);
+ if(idx<0)return null;
+ const w=weeklyRaid(now);
+ if(!w||!w.week)return null;
+ const isLive=now>=w.from&&now<w.to;
+ if(w.id===+bossId)return {week:w.week,isLive,source:w.source};
+ const curIdx=raidIds.indexOf(+w.id);
+ if(curIdx<0)return null;
+ const deltaWeeks=(idx-curIdx+raidIds.length)%raidIds.length||raidIds.length;
+ const d=new Date(Date.parse(w.week+'T12:00:00Z')+deltaWeeks*7*86400000).toISOString().slice(0,10);
+ return {week:d,isLive:false,source:'guess'};
+}
+function pcGemSources(save,key){
+ const G=globalThis.Gemplan;
+ const U=globalThis.PokeCatchUnderground;
+ const parts=String(key||'water:3').split(':');
+ const type=parts[0]||'water';
+ const tier=Math.max(0,Math.min(4,Math.floor(Number(parts[1])||0)));
+ const canonKey=type+':'+tier;
+ const dex=G.dexFromData(data);
+ const rules=G.rulesFor();
+ const inv=(save&&save.under&&save.under.gems)||{};
+ const stock=Math.max(0,Math.floor(Number(inv[canonKey])||0));
+ const tierName=G.TIERS[tier]||('档'+tier);
+ const typeName=G.TYPE_NAMES?.[type]||type;
+ const name=tierName+'·'+typeName+'宝石';
+ const eff=G.effectiveStock(inv,type,tier,rules);
+
+ // Which unmaxed owned shiny/legend/mega mons accept this gem key
+ const idx=G.indexMons(save,{includeAway:true});
+ const neededBy=[];
+ const globalNeededSet=new Set();
+ for(const e of idx.list){
+  const m=e.mon;
+  const mt=dex.tierOf(m.id);
+  const mTypes=dex.typesOf(m.id)||[];
+  const rank=Math.max(0,Math.floor(Number(m.rank)||0));
+  if(mt==null||rank>=rules.rankMax)continue;
+  const isImp=!!m.shiny||(dex.isLegend?!!dex.isLegend(m.id):false);
+  if(isImp&&mt<=3)for(const tp of mTypes)globalNeededSet.add(tp+':'+mt);
+  if(mt===tier&&mTypes.includes(type)&&isImp){
+   neededBy.push({uid:e.uid,id:m.id,name:(m.shiny?'闪光·':'')+pcToolName(m.id),rank,level:+m.level||1,where:e.where});
+  }
+ }
+
+ // 1. Low-tier fusion
+ const fusion={canFuse:tier>=1&&tier<=rules.fuseTop,craftable:eff.craftable,g0:eff.g0,g1:eff.g1,g2:eff.g2};
+
+ // 2. Legendary Elite (tier 3)
+ const eliteLegends=[];
+ let eliteLegendTotal=0;
+ if(tier===3){
+  const elMap=(save&&save.elite)||{};
+  for(const z of (data.list||[])){
+   if(z.mega||PC_NO_ELITE_IDS.has(z.id))continue;
+   const types=dex.typesOf(z.id)||[];
+   if(!types.length)continue;
+   const el=elMap[z.id];
+   const tiers=[];
+   for(let t=1;t<=4;t++){
+    if(PC_ELITE_ITEMS.has(z.id+':'+t))continue;
+    const gType=(t===3&&types[1])?types[1]:types[0];
+    if(gType!==type)continue;
+    const claimed=!!(el?.got?.[t]==='gem'||(!el?.r&&(el?.t||0)>=t));
+    if(!claimed)tiers.push(t);
+   }
+   if(tiers.length){
+    eliteLegends.push({id:z.id,name:pcToolName(z.id),reg:z.reg||'',regZh:PC_REG_ZH[z.reg]||z.reg||'',tiers,count:tiers.length});
+    eliteLegendTotal+=tiers.length;
+   }
+  }
+ }
+
+ // 3. Regional Elite League (tier 3)
+ const eliteLeagues=[];
+ let eliteLeaguePending=0,eliteLeagueTodo=0;
+ if(tier===3){
+  const lgMap=(save&&save.eliteLeague)||{};
+  const ltMap=data.leagueTypes||{};
+  for(const reg of Object.keys(ltMap)){
+   if(!(ltMap[reg]||[]).includes(type))continue;
+   const st=lgMap[reg]||{};
+   const best=Math.max(0,Math.floor(Number(st.t)||0));
+   const gems=st.gems||{};
+   const pendingTiers=[],todoTiers=[];
+   for(let t=1;t<=5;t++){
+    if(t<=best&&gems[t]===null)pendingTiers.push(t);
+    else if(t>best)todoTiers.push(t);
+   }
+   eliteLeaguePending+=pendingTiers.length;
+   eliteLeagueTodo+=todoTiers.length;
+   if(pendingTiers.length||todoTiers.length){
+    eliteLeagues.push({reg,regZh:PC_REG_ZH[reg]||reg,best,pendingTiers,todoTiers});
+   }
+  }
+ }
+
+ // 4. Tuesday Legendary Mega Elite (tier 4)
+ const megaRaids=[];
+ let megaRaidTotal=0;
+ if(tier===4){
+  const elMap=(save&&save.elite)||{};
+  const rIds=typeof raidIds!=='undefined'?raidIds:[71501,73801,73821,77191,71502,73841,73811,73831];
+  for(const id of rIds){
+   const types=dex.typesOf(id)||[];
+   if(!types.length)continue;
+   const el=elMap[id];
+   const tiers=[];
+   for(const t of [1,2,4,5]){
+    const gType=(t===5&&types[1])?types[1]:types[0];
+    if(gType!==type)continue;
+    const claimed=!!(el?.got?.[t]==='gem');
+    if(!claimed)tiers.push(t);
+   }
+   if(tiers.length){
+    const sched=pcGemNextRaidDate(id);
+    megaRaids.push({id,name:pcToolName(id),tiers,count:tiers.length,nextDate:sched?.week||null,isLive:!!sched?.isLive,source:sched?.source||'guess'});
+    megaRaidTotal+=tiers.length;
+   }
+  }
+  megaRaids.sort((a,b)=>String(a.nextDate||'9999').localeCompare(String(b.nextDate||'9999')));
+ }
+
+ // 5. Underground Geodes (cached horizon 200)
+ const geoBuild=pcGemGeodeBuild(save);
+ const geo=geoBuild?.geodes;
+ const tierGeo=geo?.tiers?.[tier];
+ const hits=[];
+ const upHits=[];
+ if(geo?.ready){
+  if(tierGeo?.ready){
+   for(const r of tierGeo.rows||[]){
+    if(r.key===canonKey)hits.push({n:r.n,index:r.index,inStock:!!r.inStock});
+   }
+  }
+  const maxLow=Math.min(2,tier-1);
+  for(let lt=0;lt<=maxLow;lt++){
+   const lg=geo.tiers?.[lt];
+   if(!lg?.ready)continue;
+   for(const r of lg.rows||[]){
+    if(r.key===canonKey)upHits.push({fromTier:lt,geodeName:U.geodeName(lt),n:r.n,index:r.index,inStock:!!r.inStock});
+   }
+  }
+ }
+ const geodes={
+  ready:!!geo?.ready,
+  why:geo?.why||'',
+  stock:tierGeo?.stock||0,
+  extra:tierGeo?.extra||0,
+  opened:tierGeo?.opened??0,
+  hits:hits.slice(0,8),
+  hitCount:hits.length,
+  upHits:upHits.slice(0,6),
+  horizon:geo?.horizon||200
+ };
+
+ // 6. Underground Shop live check
+ let shop;
+ if(tier>=4){
+  shop={notInShop:true};
+ }else{
+  const offer=(save&&save.under&&save.under.offer)||{};
+  const onSaleNow=Array.isArray(offer.ids)&&offer.ids.includes(canonKey);
+  const price=PC_GEM_PRICES[tier];
+  const shards=Math.max(0,Math.floor(Number(save?.items?.['event-shard'])||0));
+  const money=Math.max(0,Math.floor(Number(save?.money)||0));
+  const rr=Math.max(0,Math.floor(Number(offer.rr)||0));
+  const nextRerollCost=5000*(2**rr);
+  // Compute exact Ks() box pool (ONLY save.mons in unlocked region dex + owned plate forms)
+  const gp=U?.gemPools?U.gemPools(save):{regionsUsed:[],plateOwned:[]};
+  const allowedRegions=new Set(gp.regionsUsed||[]);
+  const dexRanges=(U?.tables?.regions||{});
+  const plateForms=(U?.tables?.plateForms||{});
+  const inAllowedDex=id=>{
+   const pf=plateForms[id];
+   if(pf)return true;
+   for(const rk of allowedRegions){
+    const meta=dexRanges[rk];
+    if(meta&&id>=meta.dex[0]&&id<=meta.dex[1])return true;
+   }
+   return false;
+  };
+  const poolMaxLv=new Map();
+  const boxMatches=[];
+  for(const m of (save?.mons||[])){
+   if(!m||m.id==null||!inAllowedDex(m.id))continue;
+   const mt=dex.tierOf(m.id);
+   if(mt==null||mt>3)continue;
+   const mTypes=dex.typesOf(m.id)||[];
+   const lv=+m.level||1;
+   for(const tp of mTypes){
+    const k=tp+':'+mt;
+    const prev=poolMaxLv.get(k)||0;
+    if(lv>prev)poolMaxLv.set(k,lv);
+    if(k===canonKey&&boxMatches.length<4){
+     const nm=pcToolName(m.id)+' Lv.'+lv;
+     if(!boxMatches.includes(nm))boxMatches.push(nm);
+    }
+   }
+  }
+  const inBoxPool=poolMaxLv.has(canonKey);
+  const hasLv100InBox=(poolMaxLv.get(canonKey)||0)>=100;
+  const N=poolMaxLv.size;
+  let M=0;for(const lv of poolMaxLv.values())if(lv>=100)M++;
+  let hitProb=0;
+  if(inBoxPool&&N>0){
+   if(N<=8)hitProb=1;
+   else if(M===0)hitProb=8/N;
+   else if(hasLv100InBox)hitProb=1/M+((M-1)/M)*(7/(N-1));
+   else hitProb=7/(N-1);
+  }
+  // Check if user owns matching mons outside box (only matters when not inBoxPool or !hasLv100InBox)
+  const awayMatches=[];
+  for(const e of idx.list){
+   if(e.inBox)continue;
+   const m=e.mon;
+   const mt=dex.tierOf(m.id);
+   const mTypes=dex.typesOf(m.id)||[];
+   if(mt===tier&&mTypes.includes(type)&&awayMatches.length<4){
+    awayMatches.push(pcToolName(m.id)+' Lv.'+(+m.level||1)+'（'+e.where+'）');
+   }
+  }
+  // Recycle estimate (surplus 0..3 tier gems not needed by any unmaxed shiny/legend mon and != canonKey)
+  let recycleShards=0;
+  const surplusList=[];
+  for(const [gk,cntRaw] of Object.entries(inv)){
+   const n=Math.max(0,Math.floor(Number(cntRaw)||0));
+   const gt=G.keyTier(gk);
+   if(n<=0||!Number.isInteger(gt)||gt<0||gt>3||gk===canonKey)continue;
+   if(globalNeededSet.has(gk))continue;
+   const val=n*PC_GEM_SHARDS[gt];
+   recycleShards+=val;
+   surplusList.push({key:gk,tier:gt,n,val,name:G.TIERS[gt]+'·'+(G.TYPE_NAMES?.[G.keyType(gk)]||G.keyType(gk))});
+  }
+  surplusList.sort((a,b)=>b.val-a.val);
+  shop={
+   notInShop:false,onSaleNow,inBoxPool,hasLv100InBox,boxMatches,awayMatches,
+   boxPoolSize:N,boxLv100Count:M,hitProb,price,shards,canBuyNow:Math.floor(shards/price),
+   rr,nextRerollCost,money,
+   recycleShards,surplusTop:surplusList.slice(0,5)
+  };
+ }
+
+ return {
+  key:canonKey,type,tier,typeName,tierName,name,stock,neededBy,
+  fusion,eliteLegends,eliteLegendTotal,eliteLeagues,eliteLeaguePending,eliteLeagueTodo,
+  megaRaids,megaRaidTotal,geodes,shop
+ };
+}
+
+function pcGemJumpToSource(key){
+ const [tp,tr]=String(key||'water:3').split(':');
+ pcToolUI.gpSourceType=PC_GEM_TYPES.includes(tp)?tp:'water';
+ pcToolUI.gpSourceTier=Math.max(0,Math.min(4,Number(tr)||0));
+ pcToolUI.gpTab='source';
+ pcToolRefresh();
+}
+function pcGemJumpToBattle(targetMode,targetId){
+ if(typeof pcOpenWorkspace==='function'){
+  pcOpenWorkspace('battle',targetMode);
+  if(targetMode==='catch'&&targetId!=null){
+   const sel=$('target');
+   if(sel&&Array.from(sel.options).some(o=>o.value===String(targetId))){
+    sel.value=String(targetId);
+    sel.dispatchEvent(new Event('change'));
+   }
+  }
+ }
+}
+function pcGemRenderSourceCard(host,src,compact){
+ const U=globalThis.PokeCatchUnderground;
+ const wrap=pcToolEl('div','');
+ // 0. Stock & demand
+ const sRow=pcToolEl('div','pc-gem-src-row');
+ const sHead=pcToolEl('div','pc-gem-src-head');
+ sHead.append(pcToolEl('b','',src.name+' · 库存 '+src.stock+' 颗'));
+ if(src.tier>=1&&src.tier<=2&&src.fusion.craftable>0)sHead.append(pcToolPill('低阶可合 +'+src.fusion.craftable,'green'));
+ if(src.shop?.onSaleNow)sHead.append(pcToolPill('商店正在售卖','green'));
+ sRow.append(sHead);
+ if(src.neededBy.length){
+  sRow.append(pcToolEl('div','hint','未满星闪光/神兽需求（'+src.neededBy.length+' 只）：'+src.neededBy.slice(0,6).map(x=>x.name+'★'+x.rank).join('、')+(src.neededBy.length>6?' 等':'')));
+ }else if(!compact){
+  sRow.append(pcToolEl('div','hint','当前没有未满星的闪光/神兽需要此宝石。'));
+ }
+ wrap.append(sRow);
+
+ // 1. Low-tier fusion
+ if(src.tier>=1){
+  const fRow=pcToolEl('div','pc-gem-src-row');
+  if(src.fusion.canFuse){
+   fRow.append(pcToolEl('div','pc-gem-src-head',src.fusion.craftable>0?('低阶 3:1 可合成：'+src.fusion.craftable+' 颗'):'低阶 3:1 可合成：当前材料不足'));
+   const bits=['普通 '+src.fusion.g0];if(src.tier===2)bits.push('少见 '+src.fusion.g1);
+   fRow.append(pcToolEl('div','hint','当前同属性库存：'+bits.join(' · ')));
+  }else{
+   fRow.append(pcToolEl('div','hint',src.tierName+'档不能由低阶宝石合成。'));
+  }
+  wrap.append(fRow);
+ }
+
+ // 2. Legendary Elite (tier 3)
+ if(src.tier===3){
+  const eRow=pcToolEl('div','pc-gem-src-row');
+  const eHead=pcToolEl('div','pc-gem-src-head');
+  eHead.append(pcToolEl('b','','精英神兽必得：'+src.eliteLegendTotal+' 颗'));
+  eRow.append(eHead);
+  if(!src.eliteLegends.length){
+   eRow.append(pcToolEl('div','hint','所有能掉 '+src.typeName+' 系传说宝石的神兽精英档位均已领完。'));
+  }else{
+   for(const z of src.eliteLegends){
+    const line=pcToolEl('div','trow end');line.style.margin='3px 0';
+    line.append(pcToolEl('span','',z.name+'（'+z.regZh+'）· 精英 '+z.tiers.map(t=>'I II III IV V'.split(' ')[t-1]).join('/')+'（+'+z.count+'）'));
+    const jb=pcToolBtn('去配队',()=>pcGemJumpToBattle('catch',z.id));jb.style.cssText='padding:2px 8px;font-size:11px';
+    line.append(jb);eRow.append(line);
+   }
+  }
+  wrap.append(eRow);
+
+  // 3. Regional Elite League (tier 3)
+  const lRow=pcToolEl('div','pc-gem-src-row');
+  const lHead=pcToolEl('div','pc-gem-src-head');
+  lHead.append(pcToolEl('b','','地区精英联盟自选：待领 '+src.eliteLeaguePending+' / 未打 '+src.eliteLeagueTodo+' 颗'));
+  if(src.eliteLeagues.length){
+   const jb=pcToolBtn('去联盟配队',()=>pcGemJumpToBattle('league'));jb.style.cssText='padding:2px 8px;font-size:11px';
+   lHead.append(jb);
+  }
+  lRow.append(lHead);
+  if(!src.eliteLeagues.length){
+   lRow.append(pcToolEl('div','hint','含 '+src.typeName+' 系的地区精英联盟 5 档均已通并领完。'));
+  }else{
+   for(const lg of src.eliteLeagues){
+    const bits=[];
+    if(lg.pendingTiers.length)bits.push('已通待选：'+lg.pendingTiers.join('/'));
+    if(lg.todoTiers.length)bits.push('未打：'+lg.todoTiers.join('/'));
+    lRow.append(pcToolEl('div',lg.pendingTiers.length?'tinfo tgain':'hint',lg.regZh+'精英联盟 · '+bits.join(' · ')));
+   }
+  }
+  wrap.append(lRow);
+ }
+
+ // 4. Tuesday Mega Elite (tier 4)
+ if(src.tier===4){
+  const mRow=pcToolEl('div','pc-gem-src-row');
+  const mHead=pcToolEl('div','pc-gem-src-head');
+  mHead.append(pcToolEl('b','','周二传说 Mega 精英：未领 '+src.megaRaidTotal+' 颗'));
+  if(src.megaRaids.length){
+   const jb=pcToolBtn('去周二 Mega',()=>{if(typeof pcOpenWorkspace==='function')pcOpenWorkspace('mega','raid')});jb.style.cssText='padding:2px 8px;font-size:11px';
+   mHead.append(jb);
+  }
+  mRow.append(mHead);
+  if(!src.megaRaids.length){
+   mRow.append(pcToolEl('div','hint','所有能掉 '+src.typeName+' 系至尊宝石的周二 Mega 档位均已领完。'));
+  }else{
+   for(const mr of src.megaRaids){
+    const dt=mr.nextDate?(mr.isLive?'开启中 '+mr.nextDate:('下次 '+mr.nextDate+(mr.source==='guess'?' 推测':''))):'轮换中';
+    mRow.append(pcToolEl('div',mr.isLive?'tinfo tgain':'hint',mr.name+' · 精英 '+mr.tiers.map(t=>'I II III IV V'.split(' ')[t-1]).join('/')+'（+'+mr.count+'）· '+dt));
+   }
+  }
+  wrap.append(mRow);
+ }
+
+ // 5. Underground Geodes
+ const gRow=pcToolEl('div','pc-gem-src-row');
+ const gHead=pcToolEl('div','pc-gem-src-head');
+ gHead.append(pcToolEl('b','','地下晶洞出货位（扫描 '+src.geodes.horizon+' 颗）'));
+ if(src.geodes.ready){
+  const jb=pcToolBtn('看晶洞明细',()=>{pcToolUI.underGeoType=src.type;if(typeof pcOpenWorkspace==='function')pcOpenWorkspace('under','loot')});jb.style.cssText='padding:2px 8px;font-size:11px';
+  gHead.append(jb);
+ }
+ gRow.append(gHead);
+ if(!src.geodes.ready){
+  gRow.append(pcToolEl('div','hint',src.geodes.why||'无法预测晶洞序列'));
+ }else{
+  const gName=U?.geodeName?U.geodeName(src.tier):('晶洞'+src.tier);
+  const stockTxt='库存 '+src.geodes.stock+(src.geodes.extra?' + 在途 '+src.geodes.extra:'')+' · 已开 '+src.geodes.opened;
+  if(src.geodes.hits.length){
+   gRow.append(pcToolEl('div','tinfo tgain',gName+'（'+stockTxt+'）：第 '+src.geodes.hits.map(h=>h.n+(h.inStock?'★':'')).join('、')+' 颗'+(src.geodes.hitCount>src.geodes.hits.length?' 等（共'+src.geodes.hitCount+'次）':'')));
+  }else{
+   gRow.append(pcToolEl('div','hint',gName+'（'+stockTxt+'）：未来 '+src.geodes.horizon+' 颗未命中'));
+  }
+  if(src.geodes.upHits.length){
+   gRow.append(pcToolEl('div','hint','低档升阶命中：'+src.geodes.upHits.map(u=>u.geodeName+' 第'+u.n+'颗'+(u.inStock?'★':'')).join('、')));
+  }
+ }
+ wrap.append(gRow);
+
+ // 6. Underground Shop live check
+ const sh=pcToolEl('div','pc-gem-src-row');
+ const shHead=pcToolEl('div','pc-gem-src-head');
+ shHead.append(pcToolEl('b','','地下商店实时体检'));
+ sh.append(shHead);
+ if(src.shop.notInShop){
+  sh.append(pcToolEl('div','hint','至尊宝石不上商店柜台出售，只能靠至尊晶洞与周二传说 Mega 精英获取。'));
+ }else{
+  if(src.shop.onSaleNow)sh.append(pcToolEl('div','tinfo tgain','★ 当前柜台正在售卖！单价 '+src.shop.price+' 碎片（不限购），当前碎片 '+src.shop.shards+'（可直接买 '+src.shop.canBuyNow+' 颗）'));
+  if(!src.shop.inBoxPool){
+   sh.append(pcToolEl('div','tloss','⚠ 当前盒子（save.mons）里没有符合条件的 '+src.typeName+' 系 '+src.tierName+' 宝可梦，商店刷不出此宝石！'));
+   if(src.shop.awayMatches.length)sh.append(pcToolEl('div','tloss','在外部找到：'+src.shop.awayMatches.join('、')+' —— 需先收回盒子才会进商店池。'));
+  }else{
+   const probPct=(src.shop.hitProb*100).toFixed(1)+'%';
+   sh.append(pcToolEl('div','tinfo','✅ 在商店池内'+(src.shop.hasLv100InBox?'（享 Lv.100 保底）':'（盒内暂无 Lv.100，无保底）')+' · 单次刷新命中约 '+probPct+'（池大小 '+src.shop.boxPoolSize+'）'));
+   if(src.shop.boxMatches.length)sh.append(pcToolEl('div','hint','盒内资格样本：'+src.shop.boxMatches.join('、')));
+   if(!src.shop.hasLv100InBox&&src.shop.awayMatches.length)sh.append(pcToolEl('div','hint','提醒：外部有 '+src.shop.awayMatches.join('、')+'，收回盒子可享 Lv.100 保底槽位。'));
+  }
+  sh.append(pcToolEl('div','hint','单价 '+src.shop.price+' 碎片（不限购）· 当前碎片 '+src.shop.shards+'（够买 '+src.shop.canBuyNow+' 颗）· 下次重抽 '+pcToolFmtNum(src.shop.nextRerollCost)+' ₽（金币 '+pcToolFmtNum(src.shop.money)+'）'));
+  if(src.shop.recycleShards>0){
+   const topTxt=src.shop.surplusTop.map(x=>x.name+'×'+x.n+'(+'+x.val+')').join('、');
+   sh.append(pcToolEl('div','hint','碎片凑齐参考：未满星闪/神用不到的闲置宝石共可碎约 '+src.shop.recycleShards+' 碎片（例：'+topTxt+'）'));
+  }
+ }
+ wrap.append(sh);
+ if(src.tier<=3&&!compact)wrap.append(pcToolEl('div','hint','补充：地下商店为随机刷新不可预测；游戏城推币机亦有低概率掉落 0～3 档宝石。'));
+ return wrap;
+}
+
 pcToolRenderers.gemplan=function(body){
  const G=globalThis.Gemplan;const raw=pcToolSave();
- if(!G||!raw){pcToolEmpty(body,'读取存档后可用培养目标规划。');return}
+ if(!G||!raw){pcToolEmpty(body,'读取存档后可用宝石缺口规划。');return}
  let all;try{all=G.listCandidates(raw,{data})}catch(err){pcToolStatusLine(body,'培养目标候选读取失败：'+(err?.message||err),'tinfo');return}
  const candidates=all.filter(c=>c.tier!=null);
  const byUid=new Map(candidates.map(c=>[String(c.uid),c]));
- if(pcToolUI.gpSelected===null){
-  pcToolUI.gpSelected=(raw.team||[]).map(String).filter(uid=>byUid.has(uid));
- }
+ if(pcToolUI.gpSelected===null)pcToolUI.gpSelected=pcGemLoadSelected(byUid,raw);
  pcToolUI.gpSelected=pcToolUI.gpSelected.map(String).filter(uid=>byUid.has(uid));
  const selected=pcToolUI.gpSelected;
+ const setSelected=next=>{pcToolUI.gpSelected=next.slice(0,24);pcGemSaveSelected(pcToolUI.gpSelected);pcToolRefresh()};
+
+ const curTab=['plan','check','source'].includes(pcToolUI.gpTab)?pcToolUI.gpTab:'plan';
+ const navCard=pcToolCard(body,'宝石缺口与获取规划','');
+ const tabRow=pcToolEl('div','pc-ug-pills');tabRow.style.flexWrap='wrap';
+ for(const [k,lbl] of [['plan','多目标协同'],['check','全箱升阶自查'],['source','按宝石查去哪拿']]){
+  const b=pcToolEl('button','pc-ug-pill',lbl);b.type='button';
+  b.setAttribute('aria-pressed',String(curTab===k));
+  b.onclick=()=>{pcToolUI.gpTab=k;pcToolRefresh()};
+  tabRow.append(b);
+ }
+ navCard.append(tabRow);
+
+ // Shared plan compute when selected non-empty (also highlights shortages in source matrix)
+ let curPlan=null;
+ if(selected.length){
+  try{curPlan=G.analyze(raw,selected,{data,goal:pcToolUI.gpGoal==='next'?'next':'max',fuseMode:pcToolUI.gpFuse==='off'?'off':'leftover',allocation:pcToolUI.gpAlloc==='order'?'order':'smart'})}catch{}
+ }
+
+ if(curTab==='check'){
+  const target=Math.max(1,Math.min(5,Number(pcToolUI.gpCheckTarget)||5));
+  const cCard=pcToolCard(body,'全箱升阶自查','含同属性低阶 3:1 可合成量（只读）');
+  const topRow=pcToolEl('div','tgrid');
+  topRow.append(pcToolSelect('目标星级',[1,2,3,4,5].map(n=>({value:n,label:'升至 ★'+n})),target,v=>{pcToolUI.gpCheckTarget=+v;pcToolRefresh()}).wrap);
+  topRow.append(pcToolSelect('显示范围',[{value:'all',label:'全部'},{value:'ok',label:'仅可升/已达'},{value:'lack',label:'仅缺口'}],pcToolUI.gpCheckOnly||'all',v=>{pcToolUI.gpCheckOnly=v;pcToolRefresh()}).wrap);
+  const sWrap=pcToolEl('label');sWrap.append(pcToolEl('span','','搜索'));
+  const sInp=pcToolEl('input');sInp.type='text';sInp.value=pcToolUI.gpCheckQuery||'';sInp.placeholder='名称 / #图鉴 / 属性';
+  sInp.onchange=()=>{pcToolUI.gpCheckQuery=sInp.value;pcToolRefresh()};
+  sInp.onkeydown=ev=>{if(ev.key==='Enter'){pcToolUI.gpCheckQuery=sInp.value;pcToolRefresh()}};
+  sWrap.append(sInp);topRow.append(sWrap);cCard.append(topRow);
+  const pills=pcToolEl('div','pc-ug-pills');pills.style.cssText='flex-wrap:wrap;margin-top:6px';
+  for(const [fk,fl] of [['gpCheckShiny','仅闪光'],['gpCheckLegend','仅神兽'],['gpCheckFav','仅收藏']]){
+   const b=pcToolEl('button','pc-ug-pill',fl);b.type='button';
+   b.setAttribute('aria-pressed',String(!!pcToolUI[fk]));
+   b.onclick=()=>{pcToolUI[fk]=!pcToolUI[fk];pcToolRefresh()};
+   pills.append(b);
+  }
+  cCard.append(pills);
+  const q=String(pcToolUI.gpCheckQuery||'').trim().toLowerCase();
+  const rows=G.rankCheckList(raw,{data,targetRank:target}).filter(m=>{
+   if(pcToolUI.gpCheckShiny&&!m.shiny)return false;
+   if(pcToolUI.gpCheckLegend&&!m.legend)return false;
+   if(pcToolUI.gpCheckFav&&!m.fav)return false;
+   if(pcToolUI.gpCheckOnly==='ok'&&!m.ok)return false;
+   if(pcToolUI.gpCheckOnly==='lack'&&(m.ok||m.already))return false;
+   if(q&&![m.displayName,m.name,'#'+m.id,m.tierName,...m.types.map(t=>G.TYPE_NAMES?.[t]||t)].join(' ').toLowerCase().includes(q))return false;
+   return true;
+  });
+  const okCnt=rows.filter(r=>r.ok).length;
+  cCard.append(pcToolEl('div','hint','匹配 '+rows.length+' 只（可升至 ★'+target+'：'+okCnt+' 只）'+(rows.length>80?' · 仅显示前 80 只':'')));
+  const listEl=pcToolEl('div','tlist');
+  for(const m of rows.slice(0,80)){
+   const item=pcToolEl('div','titem');
+   const head=pcToolEl('div','trow end');
+   head.append(pcToolEl('b','',(m.fav?'★ ':'')+(m.displayName||m.name)+' · Lv.'+m.level+' ★'+m.rank));
+   head.append(pcToolPill(m.already?('已达 ★'+target):(m.ok?('足够 '+m.total+'/'+m.need):('差 '+m.missing+' 颗')),m.already?'muted':m.ok?'green':'red'));
+   item.append(head);
+   const meta=m.tierName+' · '+m.types.map(t=>G.TYPE_NAMES?.[t]||t).join('/')+(m.where&&m.where!=='盒子'?' · '+m.where:'')+(m.craftable>0?' · 现'+m.direct+'+可合'+m.craftable:'');
+   item.append(pcToolEl('div','hint',meta));
+   if(m.planText)item.append(pcToolEl('div',m.ok?'tinfo tgain':'tloss',m.planText));
+   const acts=pcToolEl('div','trow');acts.style.marginTop='4px';
+   const inSel=selected.includes(m.uid);
+   if(!m.already){
+    const addB=pcToolBtn(inSel?'已在协同':'+协同',()=>{if(!inSel)setSelected([...selected,m.uid])});
+    addB.disabled=inSel;addB.style.cssText='padding:2px 8px;font-size:11px';acts.append(addB);
+   }
+   if(m.missing>0){
+    const primaryKey=m.types[0]+':'+m.tier;
+    const srcB=pcToolBtn('查去哪拿',()=>pcGemJumpToSource(primaryKey));
+    srcB.style.cssText='padding:2px 8px;font-size:11px';acts.append(srcB);
+   }
+   if(acts.childNodes.length)item.append(acts);
+   listEl.append(item);
+  }
+  if(!rows.length)listEl.append(pcToolEl('div','tinfo','没有符合筛选条件的宝可梦。'));
+  cCard.append(listEl);
+  return;
+ }
+
+ if(curTab==='source'){
+  const tier=Math.max(0,Math.min(4,Number(pcToolUI.gpSourceTier)||0));
+  const type=PC_GEM_TYPES.includes(pcToolUI.gpSourceType)?pcToolUI.gpSourceType:'water';
+  const inv=(raw.under&&raw.under.gems)||{};
+  const offerSet=new Set(Array.isArray(raw.under?.offer?.ids)?raw.under.offer.ids:[]);
+  const needSet=new Set((curPlan?.gapKeys||[]).map(g=>g.key));
+
+  const mCard=pcToolCard(body,'按宝石查去哪拿','点选档位与属性，实时诊断全渠道来源');
+  const tBar=pcToolEl('div','pc-ug-pills');tBar.style.flexWrap='wrap';
+  G.TIERS.forEach((tn,ti)=>{
+   const b=pcToolEl('button','pc-ug-pill',tn);b.type='button';
+   b.setAttribute('aria-pressed',String(tier===ti));
+   b.onclick=()=>{pcToolUI.gpSourceTier=ti;pcToolRefresh()};
+   tBar.append(b);
+  });
+  mCard.append(tBar);
+  const grid=pcToolEl('div','pc-gem-matrix');
+  for(const tp of PC_GEM_TYPES){
+   const k=tp+':'+tier;
+   const cnt=Math.max(0,Math.floor(Number(inv[k])||0));
+   const cls='pc-gem-cell'+(tp===type?' on':offerSet.has(k)?' sale':needSet.has(k)?' need':'');
+   const btn=pcToolEl('button',cls);btn.type='button';
+   btn.append(pcToolEl('span','',G.TYPE_NAMES?.[tp]||tp),pcToolEl('small','',String(cnt)+(offerSet.has(k)?'售':'')));
+   btn.onclick=()=>{pcToolUI.gpSourceType=tp;pcToolRefresh()};
+   grid.append(btn);
+  }
+  mCard.append(grid);
+  mCard.append(pcToolEl('div','hint','绿框=商店正在卖 · 红框=当前协同规划缺口 · 数字=当前库存'));
+
+  let src;
+  try{src=pcGemSources(raw,type+':'+tier)}catch(err){pcToolStatusLine(body,'宝石来源诊断失败：'+(err?.message||err),'tinfo');return}
+  const dCard=pcToolCard(body,src.name+' · 全渠道来源诊断','');
+  dCard.append(pcGemRenderSourceCard(dCard,src,false));
+  return;
+ }
+
+ // Default tab: plan (多目标协同)
+ const controls=pcToolCard(body,'多目标协同规划','');
+ const crow0=pcToolEl('div','tgrid');
+ crow0.append(pcToolSelect('目标',[{value:'max',label:'升满 ★5'},{value:'next',label:'只算下一星'}],pcToolUI.gpGoal,v=>{pcToolUI.gpGoal=v;pcToolRefresh()}).wrap);
+ crow0.append(pcToolSelect('低阶宝石',[{value:'leftover',label:'低阶用剩才折算'},{value:'off',label:'完全不折算'}],pcToolUI.gpFuse,v=>{pcToolUI.gpFuse=v;pcToolRefresh()}).wrap);
+ crow0.append(pcToolSelect('双属性分配',[{value:'smart',label:'智能协调'},{value:'order',label:'严格按序'}],pcToolUI.gpAlloc||'smart',v=>{pcToolUI.gpAlloc=v;pcToolRefresh()}).wrap);
+ controls.append(crow0);
+
+ const selCard=pcToolCard(body,'已选培养目标（顺序即同档优先级）',selected.length?('已选 '+selected.length+' 只 · 已自动保存'):'还没有选择目标');
+ const selBox=pcToolEl('div','tlist');
+ selected.forEach((uid,i)=>{
+  const c=byUid.get(uid);if(!c)return;const row=pcToolEl('div','titem');
+  const head=pcToolEl('div','trow end');head.append(pcToolEl('b','',i+1+'. '+(c.displayName||c.name)+' · Lv.'+c.level+' · ★'+c.rank+' · '+c.tierName+' '+(c.types||[]).map(t=>G.TYPE_NAMES?.[t]||t).join('/')));
+  const acts=pcToolEl('span','trow');
+  const up=pcToolBtn('↑',()=>{if(i>0){const a=pcToolUI.gpSelected.slice();a.splice(i-1,0,a.splice(i,1)[0]);setSelected(a)}});up.title='提前';up.disabled=i===0;
+  const down=pcToolBtn('↓',()=>{if(i<pcToolUI.gpSelected.length-1){const a=pcToolUI.gpSelected.slice();a.splice(i+1,0,a.splice(i,1)[0]);setSelected(a)}});down.title='往后';down.disabled=i===selected.length-1;
+  const rm=pcToolBtn('移除',()=>setSelected(pcToolUI.gpSelected.filter(x=>x!==uid)));
+  acts.append(up,down,rm);head.append(acts);row.append(head);
+  const notes=[];if(c.where&&c.where!=='盒子')notes.push('在'+c.where+'，回来才能升星');if(c.level<100)notes.push('Lv.'+c.level+'，升星前需练到100');if(c.worthless)notes.push('非闪光/神兽，练了只是花宝石');
+  if(notes.length)row.append(pcToolEl('div',c.worthless?'tloss':'hint',notes.join(' · ')));
+  selBox.append(row)
+ });
+ if(!selected.length)selBox.append(pcToolEl('div','hint','默认选入当前队伍；也可一键导入未满星神兽 / 至尊 Mega，或展开下方候选勾选。'));
+ selCard.append(selBox);
+ const selActions=pcToolEl('div','trow');selActions.style.flexWrap='wrap';
+ selActions.append(pcToolBtn('当前队伍',()=>setSelected((raw.team||[]).map(String).filter(uid=>byUid.has(uid)))));
+ selActions.append(pcToolBtn('未满星神兽',()=>setSelected(candidates.filter(c=>c.legend&&c.tier===3&&c.rank<c.fullRank).map(c=>c.uid))));
+ selActions.append(pcToolBtn('未满星至尊 Mega',()=>setSelected(candidates.filter(c=>c.tier===4&&c.rank<c.fullRank).map(c=>c.uid))));
+ selActions.append(pcToolBtn('清空',()=>setSelected([])));
+ selCard.append(selActions);
+
  const filter=['shiny','all','team','box','nursery','under'].includes(pcToolUI.gpFilter)?pcToolUI.gpFilter:'shiny';
  const query=String(pcToolUI.gpQuery||'').trim();
- const match=(c)=>{
+ const match=c=>{
   if(filter==='shiny'&&!(c.shiny||c.legend))return false;
   if(filter==='team'&&!c.inTeam)return false;
   if(filter==='box'&&c.where!=='盒子')return false;
@@ -18270,38 +19174,11 @@ pcToolRenderers.gemplan=function(body){
   if(filter==='under'&&c.where!=='地下通道')return false;
   if(!query)return true;
   const q=query.toLowerCase();
-  const hay=[c.displayName,c.name,String(c.id),c.tierName,...(c.types||[]).map(t=>G.TYPE_NAMES?.[t]||t)].join(' ').toLowerCase();
-  return hay.includes(q)
+  return [c.displayName,c.name,String(c.id),c.tierName,...(c.types||[]).map(t=>G.TYPE_NAMES?.[t]||t)].join(' ').toLowerCase().includes(q);
  };
- const filtered=candidates.filter(match);
- const openable=filtered.filter(c=>c.rank<c.fullRank);
+ const openable=candidates.filter(match).filter(c=>c.rank<c.fullRank);
  const shown=openable.slice(0,100);
- const controls=pcToolCard(body,'培养目标 · 宝石缺口','');
- controls.append(pcToolSelect('目标',[{value:'max',label:'升满 ★5'},{value:'next',label:'只算下一星'}],pcToolUI.gpGoal,v=>{pcToolUI.gpGoal=v;pcToolRefresh()}).wrap);
- controls.append(pcToolSelect('低阶宝石',[{value:'leftover',label:'低阶用剩才折算'},{value:'off',label:'完全不折算'}],pcToolUI.gpFuse,v=>{pcToolUI.gpFuse=v;pcToolRefresh()}).wrap);
-
- const selCard=pcToolCard(body,'已选培养目标（顺序即同档优先级）',selected.length?('已选 '+selected.length+' 只'):'还没有选择目标');
- const selBox=pcToolEl('div','tlist');
- selected.forEach((uid,i)=>{
-  const c=byUid.get(uid);if(!c)return;const row=pcToolEl('div','titem');
-  const head=pcToolEl('div','trow end');head.append(pcToolEl('b','',i+1+'. '+(c.displayName||c.name)+' · Lv.'+c.level+' · ★'+c.rank+' · '+c.tierName+' '+(c.types||[]).map(t=>G.TYPE_NAMES?.[t]||t).join('/')));
-  const acts=pcToolEl('span','trow');
-  const up=pcToolBtn('↑',()=>{if(i>0){const a=pcToolUI.gpSelected;a.splice(i-1,0,a.splice(i,1)[0]);pcToolRefresh()}});up.title='提前';up.disabled=i===0;
-  const down=pcToolBtn('↓',()=>{if(i<pcToolUI.gpSelected.length-1){const a=pcToolUI.gpSelected;a.splice(i+1,0,a.splice(i,1)[0]);pcToolRefresh()}});down.title='往后';down.disabled=i===selected.length-1;
-  const rm=pcToolBtn('移除',()=>{pcToolUI.gpSelected=pcToolUI.gpSelected.filter(x=>x!==uid);pcToolRefresh()});
-  acts.append(up,down,rm);head.append(acts);row.append(head);
-  const notes=[];if(c.where&&c.where!=='盒子')notes.push('在'+(c.where==='培育屋'?'培育屋':c.where)+'，回来才能升星');if(c.level<100)notes.push('Lv.'+c.level+'，升星前需练到100');if(c.worthless)notes.push('非闪光/神兽，练了只是花宝石');
-  if(notes.length)row.append(pcToolEl('div',c.worthless?'tloss':'hint',notes.join(' · ')));
-  selBox.append(row)
- });
- if(!selected.length)selBox.append(pcToolEl('div','hint','默认会选入当前队伍；也可以从下方候选里勾选任意培养目标。'));
- selCard.append(selBox);
- const selActions=pcToolEl('div','trow');
- selActions.append(pcToolBtn('选入当前队伍',()=>{pcToolUI.gpSelected=(raw.team||[]).map(String).filter(uid=>byUid.has(uid));pcToolRefresh()}));
- selActions.append(pcToolBtn('清空',()=>{pcToolUI.gpSelected=[];pcToolRefresh()}));
- selCard.append(selActions);
-
- const candCard=pcToolEl('div','tcard');candCard.append(pcToolEl('h3','','候选宝可梦'));candCard.append(pcToolEl('div','hint','默认只列闪光与神兽；可按位置/全部筛选或搜索名称、图鉴号、属性。已满星的不会出现在候选里。'));
+ const candCard=pcToolEl('div','tcard');candCard.append(pcToolEl('h3','','候选宝可梦'));
  const crow=pcToolEl('div','tgrid');
  crow.append(pcToolSelect('筛选',[
   {value:'shiny',label:'闪光与神兽'},{value:'all',label:'全部'},{value:'team',label:'当前队伍'},{value:'box',label:'仅盒子'},{value:'nursery',label:'培育屋'},{value:'under',label:'地下通道'}
@@ -18313,23 +19190,67 @@ pcToolRenderers.gemplan=function(body){
  for(const c of shown){
   const isSel=selected.includes(String(c.uid));
   const l=pcToolEl('label','tchk');
-  const cb=pcToolEl('input');cb.type='checkbox';cb.checked=isSel;cb.onchange=()=>{if(cb.checked){if(!pcToolUI.gpSelected.includes(String(c.uid)))pcToolUI.gpSelected.push(String(c.uid))}else{pcToolUI.gpSelected=pcToolUI.gpSelected.filter(x=>x!==String(c.uid))}pcToolRefresh()};
-  l.append(cb);l.append(document.createTextNode((c.shiny?'✨ ':'')+(c.legend?'★ ':'')+(c.displayName||c.name)+' · Lv.'+c.level+' ★'+c.rank+' · '+c.tierName+' '+(c.types||[]).map(t=>G.TYPE_NAMES?.[t]||t).join('/')+(c.where&&c.where!=='盒子'?' · '+c.where:'')+(c.inTeam?' · 队伍':'')));
-  grid.append(l)
+  const cb=pcToolEl('input');cb.type='checkbox';cb.checked=isSel;
+  cb.onchange=()=>{if(cb.checked){if(!pcToolUI.gpSelected.includes(String(c.uid)))setSelected([...pcToolUI.gpSelected,String(c.uid)])}else{setSelected(pcToolUI.gpSelected.filter(x=>x!==String(c.uid)))}};
+  l.append(cb,document.createTextNode((c.shiny?'✨ ':'')+(c.legend?'★ ':'')+(c.displayName||c.name)+' · Lv.'+c.level+' ★'+c.rank+' · '+c.tierName+' '+(c.types||[]).map(t=>G.TYPE_NAMES?.[t]||t).join('/')+(c.where&&c.where!=='盒子'?' · '+c.where:'')+(c.inTeam?' · 队伍':'')));
+  grid.append(l);
  }
  if(!shown.length)grid.append(pcToolEl('div','tinfo','当前筛选没有可培养的候选。'));
  candCard.append(grid);
  const candWrap=pcToolEl('details');candWrap.open=pcToolUI.gpCandOpen||!selected.length;candWrap.append(pcToolEl('summary','','候选宝可梦 · 点击展开/收起（筛选 '+openable.length+' 只）'));candWrap.append(candCard);candWrap.ontoggle=()=>{pcToolUI.gpCandOpen=candWrap.open};body.append(candWrap);
 
- if(!selected.length){pcToolCard(body,'结果','先选择至少一只培养目标；候选列表在上方，可按名称搜索。');return}
- let p;try{p=G.analyze(raw,selected,{data,goal:pcToolUI.gpGoal==='next'?'next':'max',fuseMode:pcToolUI.gpFuse==='off'?'off':'leftover'})}catch(err){pcToolStatusLine(body,'培养目标分析失败：'+(err?.message||err),'tinfo');return}
- if(p.ok===false){pcToolCard(body,'结果','计算失败：'+(p.message||p.error||'未知原因'));return}
- const res=pcToolCard(body,'结果 · '+(p.goal==='next'?'只升下一星':'升满 ★5')+' · '+(p.mode==='off'?'不折算':'低阶用剩才折算'),'');
- const headRow=pcToolEl('div','trow');headRow.append(pcToolPill(p.totalShort?'还差 '+p.totalShort+' 颗':'库存足够',p.totalShort?'red':'green'));headRow.append(pcToolPill('总需求 '+p.totalNeed+' 颗'));headRow.append(pcToolPill('已分配 '+p.totalUsed+' 颗（本档 '+p.totalOwnUsed+' + 低阶折算 '+p.totalFusedUsed+'）'));res.append(headRow);
+ if(!selected.length){pcToolCard(body,'结果','先选择至少一只培养目标；或切到「按宝石查去哪拿」直接查询任意宝石。');return}
+ const p=curPlan;
+ if(!p||p.ok===false){pcToolCard(body,'结果','计算失败：'+(p?.message||p?.error||'未知原因'));return}
+
+ const res=pcToolCard(body,'结果 · '+(p.goal==='next'?'只升下一星':'升满 ★5')+' · '+(p.allocation==='smart'?'智能协调':'严格按序'),'');
+ const headRow=pcToolEl('div','trow');headRow.style.flexWrap='wrap';
+ headRow.append(pcToolPill(p.totalShort?'还差 '+p.totalShort+' 颗':'库存足够',p.totalShort?'red':'green'));
+ headRow.append(pcToolPill('总需求 '+p.totalNeed+' 颗'));
+ headRow.append(pcToolPill('已分配 '+p.totalUsed+' 颗（本档 '+p.totalOwnUsed+' + 低阶 '+p.totalFusedUsed+'）'));
+ res.append(headRow);
+ if(p.saved>0||p.savedGems>0){
+  const sv=[];if(p.saved>0)sv.push('少缺 '+p.saved+' 颗');if(p.savedGems>0)sv.push('省 '+p.savedGems+' 颗合成材料');
+  res.append(pcToolEl('div','tinfo tgain','智能协调优化：相比严格按序 '+sv.join(' · ')));
+ }
  if(p.missing?.length)res.append(pcToolEl('div','tloss','未找到：'+p.missing.join('、')));
  if(p.unsupported?.length)res.append(pcToolEl('div','tloss','无法计算宝石档位：'+p.unsupported.map(x=>x.name||x.uid).join('、')));
- if(p.duplicates?.length)res.append(pcToolEl('div','hint','重复的选择已合并：'+p.duplicates.join('、')));
- if(p.fusions?.length)res.append(pcToolEl('div','hint','为补高端缺口，本次规划需要 '+p.fusions.length+' 组合成（3:1；详见下方）。'));
+
+ // On-demand minimal fusion recipes
+ if(p.recipes?.length){
+  const rCard=pcToolEl('div','pc-gem-src-row');
+  rCard.append(pcToolEl('b','','按需合成清单（从低阶开始，共 '+p.recipes.length+' 步）'));
+  for(const rc of p.recipes){
+   rCard.append(pcToolEl('div','hint',rc.fromName+' ×'+rc.cost+' → '+rc.toName+' ×'+rc.n));
+  }
+  res.append(rCard);
+ }
+
+ // Aggregated gap summary with inline source quick-check
+ if(p.gapKeys?.length){
+  const gBox=pcToolEl('div','pc-gem-src-row');
+  gBox.append(pcToolEl('b','','本次缺口宝石 · 一键查去哪拿'));
+  for(const gk of p.gapKeys){
+   let src=null;try{src=pcGemSources(raw,gk.key)}catch{}
+   const bits=[];
+   if(src){
+    if(src.tier<=2&&src.fusion.craftable>0)bits.push('可合'+src.fusion.craftable);
+    if(src.eliteLegendTotal>0)bits.push('精英神兽'+src.eliteLegendTotal);
+    if(src.eliteLeaguePending>0)bits.push('联盟待选'+src.eliteLeaguePending);
+    if(src.eliteLeagueTodo>0)bits.push('联盟未打'+src.eliteLeagueTodo);
+    if(src.megaRaidTotal>0)bits.push('周二Mega'+src.megaRaidTotal);
+    if(src.geodes.hits.length)bits.push('晶洞第'+src.geodes.hits[0].n+'颗');
+    if(src.shop?.onSaleNow)bits.push('商店在卖!');
+    else if(src.shop&&!src.shop.notInShop&&!src.shop.inBoxPool)bits.push('不在盒子!');
+    else if(src.shop&&!src.shop.notInShop)bits.push('商店'+(src.shop.hitProb*100).toFixed(0)+'%');
+   }
+   const line=pcToolEl('div','trow end');line.style.margin='4px 0';
+   line.append(pcToolEl('span','',gk.tierName+'·'+gk.typeName+' 缺 '+gk.short+(gk.dual?'（双属性任一）':'')+(bits.length?' · '+bits.join(' / '):'')));
+   const jb=pcToolBtn('查详情',()=>pcGemJumpToSource(gk.key));jb.style.cssText='padding:2px 8px;font-size:11px';
+   line.append(jb);gBox.append(line);
+  }
+  res.append(gBox);
+ }
 
  const rows=(p.rows||[]).slice().sort((a,b)=>a.turn-b.turn);
  for(const r of rows){
@@ -18337,7 +19258,7 @@ pcToolRenderers.gemplan=function(body){
   const top=pcToolEl('div','trow end');top.append(pcToolEl('b','',(r.displayName||r.name||'')+' · ★'+r.rank+' → ★'+r.targetRank));
   top.append(pcToolPill(r.short?'缺口 '+r.short:r.need?'可升':'已满星',r.short?'red':(r.need?'green':'')));
   item.append(top);
-  item.append(pcToolEl('div','hint',r.tierName+' · '+(r.types||[]).map(t=>G.TYPE_NAMES?.[t]||t).join(' / ')+'　·　需 '+r.need+' 颗　·　可用 '+r.have+' 颗（本档 '+r.ownAvailable+' + 低阶折算 '+r.fusedAvailable+'）　·　本次用 '+r.used+' 颗'));
+  item.append(pcToolEl('div','hint',r.tierName+' · '+(r.types||[]).map(t=>G.TYPE_NAMES?.[t]||t).join(' / ')+'　·　需 '+r.need+' 颗　·　可用 '+r.have+' 颗（本档 '+r.ownAvailable+' + 低阶 '+r.fusedAvailable+'）　·　本次用 '+r.used+' 颗'));
   if(r.gapText)item.append(pcToolEl('div',r.short?'tloss':'hint',r.gapText));
   const warn=[];
   if(r.where&&r.where!=='盒子')warn.push('目前在'+r.where+'，需要取回盒子才能升星');
@@ -18345,24 +19266,18 @@ pcToolRenderers.gemplan=function(body){
   if(r.worthless)warn.push('非闪光/非神兽：只为战力学，升星会白花宝石');
   if(warn.length)item.append(pcToolEl('div',r.worthless?'tloss':'hint',warn.join(' · ')));
   if(r.rivalNote)item.append(pcToolEl('div','hint',r.rivalNote));
-  res.append(item)
+  res.append(item);
  }
  const sumRows=p.tierSummary||[];
  if(sumRows.length){
-  const det=pcToolEl('details');det.append(pcToolEl('summary','','各档宝石库存与分配（库存不够时缺口只在本档显示）'));
+  const det=pcToolEl('details');det.append(pcToolEl('summary','','各档宝石库存与分配'));
   const tbl=pcToolEl('table','tbl');const hr=pcToolEl('tr');for(const h of ['档位','原有','低阶折入','本档用掉','折给更高档','剩余','还缺'])hr.append(pcToolEl('th','',h));tbl.append(hr);
   for(const t of sumRows){const tr=pcToolEl('tr');for(const v of [t.tierName,t.own,t.fusedIn,t.spent,t.fusedOut,t.leftover,t.short||0])tr.append(pcToolEl('td','tnum',String(v)));tbl.append(tr)}
-  det.append(tbl);res.append(det)
- }
- if(p.fusions?.length){
-  const det=pcToolEl('details');det.append(pcToolEl('summary','','合成清单（'+p.fusions.length+' 组）'));
-  for(const f of p.fusions)det.append(pcToolEl('div','titem',f.fromName+' ×'+f.consumed+' → '+f.toName+' ×'+f.n));
-  res.append(det)
+  det.append(tbl);res.append(det);
  }
  pcToolNotes(body,[
-  '把选中的几只当成一个整体：低档目标先用本档宝石，用剩的才按 3:1 折给高档；传说与至尊不能由低阶合成。',
-  '当前 v0.6.247：GEM_FUSE=3，最多合到稀有（档位 2）；实际只能 普通→少见、少见→稀有。升星前须在盒子且 Lv.100；升星后回到 Lv.5。',
-  '模块按 v0.6.247（'+G.GAME_VERSION+'）核对；顺序贪心不是全局最优，调换同档目标优先顺序会改变缺口归属。只读，不合成、不升星。'
+  '智能协调使用双属性增广路（尊重同档目标顺序），自动减少总缺口与低阶合成耗损；3:1 仅允许 普通→少见、少见→稀有（传说与至尊不可合成）。',
+  '来源诊断已对齐 v0.6.35：精英神兽剔除 6 个道具档（骑拉帝纳/胡帕/盖诺赛克特），地区精英联盟按 leagueTypes 过滤（仅卡洛斯含水系，共 5 档）。只读，不合成、不升星。'
  ],'规则与说明');
 };
 
