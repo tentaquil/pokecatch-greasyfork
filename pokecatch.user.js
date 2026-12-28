@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.27.20
+// @version      2.27.21
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/十二洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -44,7 +44,7 @@ SOFTWARE.
 */
 (function(){
 "use strict";
-const PC_APP_VER='v2.27.20';
+const PC_APP_VER='v2.27.21';
 const online=location.hostname==='pokecatch-online.app';
 /* ---------- v2.26.23 被动观察好友借出精灵（零额外请求，仅限即时战斗） ---------- */
 const pcOffPredEarly=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
@@ -6780,6 +6780,11 @@ nav [data-mode=under]{grid-column:1/-1}nav [data-mode=under]:not([aria-pressed=t
 .pc-tr-chain .have{opacity:.55}
 .pc-tr-try{flex:none;padding:5px 10px;font-size:12px;font-weight:650;border-radius:8px;border:1px solid #9ccbc0;background:#eef8f5;color:#085c53;cursor:pointer;white-space:nowrap}
 .pc-tr-try:hover{background:#dcf2ec}
+.pc-tr-acts{display:flex;gap:5px;flex:none;align-items:center}
+.pc-tr-mkt{flex:none;padding:5px 10px;font-size:12px;font-weight:700;border-radius:8px;border:1px solid #7cc2b4;background:#e6f5f1;color:#006c62;cursor:pointer;white-space:nowrap}
+.pc-tr-mkt:hover{background:#d4eee7}
+@media(max-width:480px){.pc-tr-acts{flex-direction:column;align-items:stretch}}
+#panel.float:not(.wide) .pc-tr-acts{flex-direction:column;align-items:stretch}
 .pc-tr-chip{display:inline-flex;align-items:center;padding:2px 7px;border-radius:999px;font-size:11px;font-weight:600;background:#f2f6f5;color:#4f6d6c;border:1px solid #d4e4e1;cursor:pointer;margin:0 0 6px}
 .pc-tr-chip[aria-pressed="true"]{background:#e4f3ef;color:#085c53;border-color:#98c9bc}
 #toolBody .tlist{display:grid;gap:5px;margin:6px 0}
@@ -6808,6 +6813,19 @@ nav [data-mode=under]{grid-column:1/-1}nav [data-mode=under]:not([aria-pressed=t
 #toolBody .pc-wb-wish{display:inline-flex;align-items:center;gap:4px;padding:3px 8px;border-radius:999px;font-size:11.5px;font-weight:600;border:1px solid #e3cf9b;background:#fff8e6;color:#7a5310;cursor:pointer;line-height:1.3}
 #toolBody .pc-wb-wish.zero{background:#f3f7f6;border-color:#d8e6e3;color:#627c7d}
 #toolBody .pc-wb-wish[aria-pressed="true"]{background:#b97c10;border-color:#b97c10;color:#fff}
+#toolBody .pc-wb-search{display:flex;gap:5px;align-items:center;flex-wrap:wrap;margin:0 0 7px}
+#toolBody .pc-wb-inp{flex:1 1 160px;min-width:0;padding:5px 9px;font-size:12.5px;border:1px solid #c9dcda;border-radius:8px;background:#fff;color:#173e40}
+#toolBody .pc-wb-tbtn,#toolBody .pc-wb-pin,#toolBody .pc-wb-x{flex:none;padding:5px 8px;font-size:12px;font-weight:600;border-radius:8px;border:1px solid #c9dcda;background:#fff;color:#275356;cursor:pointer;white-space:nowrap}
+#toolBody .pc-wb-tbtn[aria-pressed="true"],#toolBody .pc-wb-pin[aria-pressed="true"],#toolBody .pc-wb-wish.pin[aria-pressed="true"],#toolBody .pc-wb-sbar button[aria-pressed="true"]{background:#006c62;border-color:#006c62;color:#fff}
+#toolBody .pc-wb-pin{border-color:#7cc2b4;background:#e6f5f1;color:#006c62}
+#toolBody .pc-wb-wish.pin{border-color:#8ec8bc;background:#edf8f5;color:#085c53}
+#toolBody .pc-wb-rm{margin-left:2px;opacity:.75;font-weight:700;padding:0 2px}
+#toolBody .pc-wb-sres{background:#f5fbf9;border:1px solid #cde5df;border-radius:10px;padding:7px 9px;margin:0 0 8px}
+#toolBody .pc-wb-shead{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;font-size:12px;font-weight:650;color:#134c47;margin-bottom:4px}
+#toolBody .pc-wb-clr{border:0;background:none;color:#006c62;font-size:12px;font-weight:650;cursor:pointer;padding:2px 4px;text-decoration:underline}
+#toolBody .pc-wb-sbar{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap;margin:6px 0 4px}
+#toolBody .pc-wb-g{display:flex;gap:4px;flex-wrap:wrap}
+#toolBody .pc-wb-sbar button{padding:3px 7px;font-size:11.5px;border-radius:7px;border:1px solid #c9dcda;background:#fff;color:#275356;font-weight:600;cursor:pointer}
 #toolBody .pc-wb-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 0;border-bottom:1px solid #8a9f9e28;font-size:12px}
 #toolBody .pc-wb-main{min-width:0;flex:1}
 #toolBody .pc-wb-title{display:flex;align-items:center;gap:4px;flex-wrap:wrap;line-height:1.35}
@@ -11914,2180 +11932,1957 @@ function createPanelTools(){
   };
 });
 
-/* PokeCatch · 宝可方块 / 彩虹宝可方块预测与喂食规划（纯计算模块）
- *
- * 对齐线上 v0.6.247（app.f62bce8f30.js）的：
- *   - CONFIG.TASTES（MAX/CAP/LIN/LIKE0/DIS0/RAISED/FLAVORS）
- *   - a.TASTES.{eff,finv,BASE,ups,topLv,mult,natureOf,feed,draw,valid}
- *   - Game.fixedRoll / Game.useMystery / Game.feedTaste / Game.tastesOpen / Game.bagOk
- *   - 存档：trainer.{id,since}、mons[].{uid,taste,td}、items、tower.bp、adv.unlocked、link
- * 参考实现：PokeCatch 传说精英 v1.38.4 src/pokeblock.js（其 TASTES 数学与 v0.6.247 逐项一致）。
- *
- * 边界：本文件不读写 DOM、网络、localStorage 或其他存档；不修改传入的 save / mon / taste。
- * 它只“预测/建议”，不会执行喂食、不会扣方块、不会改 td、不会改口味，也不会自动操作游戏。
- *
- * 用法（Node）：
- *   const PB = require('./pokeblock.js');
- *   const inv  = PB.inventory(save);                       // save 可以是原始存档对象 / JSON 文本
- *   const seq  = PB.forecast(save, 'uid123', 20);          // 未来 20 颗彩虹方块的口味序列
- *   const plan = PB.planFeed(mon.taste, 'atk');            // 当前口味直接喂满“攻击”的曲线与成本
- *   const cmp  = PB.comparePlans(save, 'uid123', 'atk', { acceptHates: ['spa'] });
- *   const all  = PB.analyzeMon(save, 'uid123');            // 一次性给出序列、库存、5 个目标的方案与推荐
- *
- * 用法（浏览器/Userscript，把本文件内容并入 IIFE 或直接加载后）：
- *   const PB = window.PokeBlock;
- *
- * 接口要点（详见 report.md）：
- *   - 预测需要存档含 trainer.id 与 trainer.since；缺少时 forecast() 返回 []，direct 方案仍可计算。
- *   - 彩虹方块的抽签键为 fixedRoll("taste", `${mon.uid}:${td}`, sub)（sub=0 抽讨厌，sub=1 抽喜欢），
- *     td 为本次使用前的计数，每次使用后 +1；这与 liveness 的 useMystery 完全一致。
- *   - “口味已开放 / 背包可用”属于游戏运行时状态：本模块只能从存档做保守推断
- *     （adv.unlocked >= 66 推断合众章节已开；link 存在时按 reg 推断 bagOk），
- *     也可由调用方用 opts.tastesOpen / opts.bagOk 明确覆盖。推断值为 null 表示“未知，不阻断计算”。
- */
+/* PokeCatch · 宝可方块 */
 (function (root, factory) {
-  'use strict';
-  var api = factory();
-  if (typeof module === 'object' && module && module.exports) module.exports = api;
-  if (root) root.PokeBlock = api;
+'use strict';
+var api = factory();
+if (typeof module === 'object' && module && module.exports) module.exports = api;
+if (root) root.PokeBlock = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
-  'use strict';
-
-  var VERSION = '0.6.247';
-  var ORDER = ['atk', 'def', 'spa', 'spd', 'spe'];
-  var RAINBOW_ITEM = 'mystery-candy';
-  var UNOVA_CHAPTER = 66; // STORY.firstChapterOf('unova')（v0.6.247 章节表；用于 tastesOpen 启发式）
-
-  var CFG = {
-    MAX: 25,          // 单个被提升能力的等级上限
-    CAP: 0.2,         // 正向口味总增幅上限（+20%）
-    LIN: 0.4,         // eff() 线性占比
-    LIKE0: 0.1,       // 新口味初始喜欢项 +10%
-    DIS0: 0.2,        // 讨厌项 -20%
-    RAISED: 2,        // 最多同时保留 2 个正向项
-    BP_COLOR: 20,     // 彩色方块：20 对战点数（unova 商店，v0.6.247 SHOP）
-    BP_RAINBOW: 150,  // 彩虹方块：150 对战点数（unova 商店，需合众联盟）
-  };
-
-  // 能力 ↔ 口味 ↔ 方块（与游戏 CONFIG.TASTES.FLAVORS / ITEM 一致）
-  var META = {
-    atk: { stat: 'atk', name: '攻击', short: '攻', flavor: '辣味', item: 'taste-spicy', block: '红色宝可方块', color: '#e5534b' },
-    def: { stat: 'def', name: '防御', short: '防', flavor: '酸味', item: 'taste-sour', block: '黄色宝可方块', color: '#d4a72c' },
-    spa: { stat: 'spa', name: '特攻', short: '特攻', flavor: '涩味', item: 'taste-dry', block: '蓝色宝可方块', color: '#3b8fe8' },
-    spd: { stat: 'spd', name: '特防', short: '特防', flavor: '苦味', item: 'taste-bitter', block: '绿色宝可方块', color: '#3fb950' },
-    spe: { stat: 'spe', name: '速度', short: '速', flavor: '甜味', item: 'taste-sweet', block: '粉红色宝可方块', color: '#db61a2' },
-  };
-  var ITEM_TO_STAT = { 'taste-spicy': 'atk', 'taste-sour': 'def', 'taste-dry': 'spa', 'taste-bitter': 'spd', 'taste-sweet': 'spe' };
-
-  // 由“喜欢项 + 讨厌项”推导出的性格显示名（只用于展示，不参与数值；与游戏 NATURE 表对应）
-  var NATURE = {
-    atk: { def: '怕寂寞', spa: '固执', spd: '顽皮', spe: '勇敢' },
-    def: { atk: '大胆', spa: '淘气', spd: '乐天', spe: '悠闲' },
-    spa: { atk: '内敛', def: '慢吞吞', spd: '马虎', spe: '冷静' },
-    spd: { atk: '温和', def: '温顺', spa: '慎重', spe: '自大' },
-    spe: { atk: '胆小', def: '急躁', spa: '爽朗', spd: '天真' },
-  };
-
-  // fixedRoll 的种子（v0.6.247 与 v0.6.01 相同）
-  var SEEDS = [24348, 41597, 15337, 49222];
-
-  function arr(x) { return Array.isArray(x) ? x : (x == null ? [] : [x]); }
-  function isStat(k) { return typeof k === 'string' && Object.prototype.hasOwnProperty.call(META, k); }
-  function num(v, d) { var n = +v; return Number.isFinite(n) ? n : (d == null ? 0 : d); }
-  function floor0(v) { var n = Math.floor(num(v, 0)); return n > 0 ? n : 0; }
-  function round6(x) { return Math.round(x * 1e6) / 1e6; }
-  function clone(x) { return x == null ? x : JSON.parse(JSON.stringify(x)); }
-
-
-  // eff(level)：等级 → 该能力正向增幅比例（0..0.2）
-  function eff(lv) {
-    var m = Math.min(Math.max(num(lv, 0), 0), CFG.MAX) / CFG.MAX;
-    return CFG.CAP * ((1 - CFG.LIN) * (1 - Math.pow(1 - m, 2)) + CFG.LIN * m);
-  }
-
-  // finv(target)：逆函数（二分 50 次，与游戏一致）
-  function finv(target) {
-    var lo = 0, hi = CFG.MAX;
-    for (var i = 0; i < 50; i++) {
-      var mid = (lo + hi) / 2;
-      if (eff(mid) < target) lo = mid; else hi = mid;
-    }
-    return (lo + hi) / 2;
-  }
-
-  var BASE = finv(CFG.LIKE0); // ≈ 9.03770043814459
-
-  function ups(taste) {
-    if (!taste || !taste.up) return [];
-    return ORDER.filter(function (k) { return taste.up[k] > 0; }).sort(function (a, b) { return taste.up[b] - taste.up[a]; });
-  }
-
-  function topLv(taste) {
-    return Math.max(0, ORDER.reduce(function (m, k) { return Math.max(m, (taste && taste.up && taste.up[k]) || 0); }, 0));
-  }
-
-  // 单个能力的最终倍率（不含 HP；与游戏 TASTES.mult / 2.14 gameTasteMult 一致）
-  function mult(taste, stat) {
-    if (!taste || !isStat(stat)) return 1;
-    return 1 + eff((taste.up && taste.up[stat]) || 0) - (stat === taste.h ? CFG.DIS0 : 0);
-  }
-
-  function natureOf(taste) {
-    if (!taste || !taste.h) return null;
-    var list = ups(taste);
-    var up = list[0] || null;
-    return up
-      ? { key: up + taste.h, name: (NATURE[up] && NATURE[up][taste.h]) || '', up: up, dn: taste.h, ups: list }
-      : { key: 'none', name: null, up: null, dn: taste.h, ups: [] };
-  }
-
-  // 与游戏 TASTES.valid 等价（额外要求 hate 是已知能力）
-  function valid(taste) {
-    if (!taste || typeof taste !== 'object' || Array.isArray(taste) || !isStat(taste.h)) return false;
-    var up = taste.up || {};
-    var keys = Object.keys(up);
-    if (keys.some(function (k) { return !isStat(k) || k === taste.h || !(up[k] > 0) || up[k] > CFG.MAX + 1e-6; })) return false;
-    return keys.length <= CFG.RAISED && Number.isFinite(+(taste.n || 0));
-  }
-
-  function feed(taste, stat) {
-    if (!taste || !taste.h) return { no: 'none' };
-    if (!isStat(stat)) return { no: 'bad' };
-    if (stat === taste.h) return { no: 'hate' };
-    var up = Object.assign({}, taste.up);
-    var sw = Object.assign({}, taste.sw);
-    var reset = null;
-    var curUps = ups(taste);
-    if (!(up[stat] > 0) && curUps.length >= CFG.RAISED) {
-      reset = curUps[curUps.length - 1];
-      up[reset] = 0;
-      delete sw[reset];
-    }
-    var other = ORDER.filter(function (k) { return k !== stat && up[k] > 0; }).sort(function (a, b) { return up[b] - up[a]; })[0];
-    if (other) {
-      var w = sw[other] || { e0: eff(up[other]), n: Math.max(1, Math.ceil(up[other] - 1e-9)), i: 0 };
-      var nextI = w.i + 1;
-      if (nextI >= w.n) {
-        up[other] = 0;
-        delete sw[other];
-      } else {
-        sw[other] = Object.assign({}, w, { i: nextI });
-        up[other] = finv(w.e0 * Math.pow(1 - nextI / w.n, 2));
-      }
-      var remCap = CFG.CAP - ORDER.filter(function (k) { return k !== stat; }).reduce(function (acc, k) { return acc + eff(up[k] || 0); }, 0);
-      up[stat] = Math.min(CFG.MAX, (up[stat] || 0) + 1, finv(Math.max(0, remCap)));
-    } else {
-      if ((up[stat] || 0) >= CFG.MAX - 1e-9) return { no: 'max' };
-      up[stat] = Math.min(CFG.MAX, (up[stat] || 0) + 1);
-    }
-    delete sw[stat];
-    for (var i = 0; i < ORDER.length; i++) {
-      var k = ORDER[i];
-      if (up[k] > 1e-9) up[k] = Math.round(up[k] * 1e6) / 1e6;
-      else delete up[k];
-    }
-    return { t: { h: taste.h, up: up, sw: sw, n: (taste.n || 0) + 1 }, reset: reset };
-  }
-
-  function draw(prevTaste, rngFn) {
-    var prevHate = prevTaste && prevTaste.h;
-    var hatePool = ORDER.filter(function (k) { return k !== prevHate; });
-    var r0 = rngFn();
-    var hate = hatePool[Math.min(hatePool.length - 1, Math.floor(r0 * hatePool.length))];
-    var likePool = ORDER.filter(function (k) { return k !== hate; });
-    var r1 = rngFn();
-    var like = likePool[Math.min(likePool.length - 1, Math.floor(r1 * likePool.length))];
-    return {
-      h: hate,
-      up: (function () { var u = {}; u[like] = Math.round(BASE * 1e6) / 1e6; return u; })(),
-      sw: {},
-      n: 0,
-    };
-  }
-
-  // 构造合法的自定义口味（测试/自定义模拟用；不是游戏操作）
-  function makeTaste(like, hate, pct) {
-    if (!hate || !isStat(hate)) return null;
-    var up = {};
-    if (like && isStat(like) && like !== hate) {
-      var p = Math.max(0, Math.min(20, +(pct == null ? 20 : pct)));
-      if (p > 0) {
-        var lv = p >= 20 ? CFG.MAX : Math.round(finv(p / 100) * 1e6) / 1e6;
-        if (lv > 0) up[like] = lv;
-      }
-    }
-    return { h: hate, up: up, sw: {}, n: 0 };
-  }
-
-  // 简短口味描述，如「固执 (+20%攻 / -20%特攻)」或「未开口味 (???)」
-  function formatTaste(taste, short) {
-    if (!taste || !taste.h) return short ? '未开' : '未开口味 (???)';
-    var nat = natureOf(taste);
-    var upParts = ups(taste).map(function (k) {
-      return '+' + Math.round(eff(taste.up[k]) * 1000) / 10 + '%' + (short ? META[k].short : META[k].name);
-    });
-    var dnPart = '-20%' + (short ? META[taste.h].short : META[taste.h].name);
-    var detail = (upParts.length ? upParts.join(' ') + ' / ' : '') + dnPart;
-    return (nat && nat.name ? nat.name + ' ' : '') + '(' + detail + ')';
-  }
-
-  function hash(text, seeds) {
-    var sd = Array.isArray(seeds) && seeds.length === 4 ? seeds : SEEDS;
-    var a = 1779033703 ^ (sd[0] << 16 | sd[1]);
-    var b = 3144134277 ^ (sd[2] << 16 | sd[3]);
-    for (var i = 0; i < text.length; i++) {
-      var ch = text.charCodeAt(i);
-      a = Math.imul(a ^ ch, 2654435761);
-      b = Math.imul(b ^ ch, 1597334677);
-    }
-    a = Math.imul(a ^ a >>> 16, 2246822507) ^ Math.imul(b ^ b >>> 13, 3266489909);
-    b = Math.imul(b ^ b >>> 16, 2246822507) ^ Math.imul(a ^ a >>> 13, 3266489909);
-    return (4294967296 * (2097151 & b) + (a >>> 0)) / 9007199254740992;
-  }
-
-  function trainerOf(save) {
-    if (!save || typeof save !== 'object') return null;
-    if (save.trainer && typeof save.trainer === 'object') return save.trainer;
-    if ('id' in save || 'since' in save) return save;
-    return null;
-  }
-
-  function trainerKey(save) {
-    var t = trainerOf(save) || {};
-    return (t.since == null ? '' : t.since) + ':' + (t.id == null ? '' : t.id);
-  }
-
-  function hasTrainer(save) {
-    var t = trainerOf(save);
-    return !!(t && t.id != null && t.since != null);
-  }
-
-  // fixedRoll(context,index,sub)：key = `${since}:${id}|context|index|sub`；sub 缺省 0
-  function fixedRoll(save, context, index, sub, seeds) {
-    return hash(trainerKey(save) + '|' + context + '|' + index + '|' + (sub || 0), seeds);
-  }
-
-  function unwrapSave(input) {
-    var s = input;
-    if (typeof s === 'string') {
-      try { s = JSON.parse(s.trim().replace(/^\uFEFF/, '')); } catch (e) { return null; }
-    }
-    if (typeof s === 'string') {
-      try { s = JSON.parse(s); } catch (e) { return null; }
-    }
-    if (!s || typeof s !== 'object') return null;
-    if (s.data) {
-      var d = s.data;
-      if (typeof d === 'string') { try { d = JSON.parse(d); } catch (e) { d = null; } }
-      if (d && typeof d === 'object') s = d;
-    }
-    return s;
-  }
-
-  function normalizeSave(input) {
-    var s = unwrapSave(input);
-    if (!s) return null;
-    var mons = Array.isArray(s.mons) ? s.mons : (s.mz && Array.isArray(s.mz.m) ? s.mz.m : null);
-    var regions = (s.mz && Array.isArray(s.mz.r)) ? s.mz.r : null;
-    var out = Object.assign({}, s);
-    out.mons = Array.isArray(mons) ? mons.map(function (m) { return normalizeMon(m, regions); }) : [];
-    return out;
-  }
-
-  // 单只宝可梦归一化：兼容存档对象、SaveWire 数组 [uid,id,level,xp,regIdx,whereIdx,caughtDelta,extras]
-  // regionNames 可选（原始存档 s.mz.r），用于把线格式里的 reg 下标还原为区域名。
-  function normalizeMon(m, regionNames) {
-    if (!m || typeof m !== 'object') return null;
-    var src = m;
-    if (Array.isArray(m)) {
-      var extras = (m[7] && typeof m[7] === 'object' && !Array.isArray(m[7])) ? m[7] : {};
-      src = Object.assign({}, extras, {
-        uid: m[0] != null ? m[0] : extras.uid,
-        id: m[1] != null ? m[1] : extras.id,
-        level: m[2] != null ? m[2] : extras.level,
-      });
-      if (src.reg == null && typeof m[4] === 'string') src.reg = m[4];
-      if (src.reg == null && typeof m[4] === 'number' && regionNames && regionNames[m[4]] != null) src.reg = regionNames[m[4]];
-    } else {
-      src = Object.assign({}, m);
-    }
-    var mon = Object.assign({}, src, {
-      uid: src.uid == null ? undefined : String(src.uid),
-      id: src.id == null ? undefined : +src.id,
-      level: src.level == null ? undefined : +src.level,
-      td: src.td == null ? 0 : floor0(src.td),
-      reg: src.reg === 'kanto2' ? 'johto' : src.reg,
-    });
-    if (mon.taste != null) {
-      if (valid(mon.taste)) mon.taste = clone(mon.taste);
-      else delete mon.taste; // 与游戏读档时的 migrate 一致：无效口味会被移除
-    } else {
-      delete mon.taste;
-    }
-    return mon;
-  }
-
-  function monList(saveOrMons) {
-    if (Array.isArray(saveOrMons)) return saveOrMons;
-    var s = saveOrMons && typeof saveOrMons === 'object' ? saveOrMons : null;
-    if (!s) return [];
-    var list = Array.isArray(s.mons) ? s.mons : (s.mz && Array.isArray(s.mz.m) ? s.mz.m : []);
-    return list;
-  }
-
-  function regionsOf(save) {
-    if (!save || typeof save !== 'object') return null;
-    return (save.mz && Array.isArray(save.mz.r)) ? save.mz.r : null;
-  }
-
-  function getMon(save, uid) {
-    if (uid == null) return null;
-    var key = String(uid);
-    var list = monList(save);
-    var regions = regionsOf(save);
-    for (var i = 0; i < list.length; i++) {
-      var raw = list[i];
-      var u = Array.isArray(raw) ? (raw[0] != null ? String(raw[0]) : (raw[7] && raw[7].uid != null ? String(raw[7].uid) : null)) : (raw && raw.uid != null ? String(raw.uid) : null);
-      if (u === key) return normalizeMon(raw, regions);
-    }
-    return null;
-  }
-
-  function monsOfSpecies(save, speciesId) {
-    var id = +speciesId;
-    var out = [];
-    var list = monList(save);
-    var regions = regionsOf(save);
-    for (var i = 0; i < list.length; i++) {
-      var raw = list[i];
-      var rid = Array.isArray(raw) ? (raw[1] != null ? +raw[1] : (raw[7] && raw[7].id != null ? +raw[7].id : NaN)) : (raw && raw.id != null ? +raw.id : NaN);
-      if (rid === id) out.push(normalizeMon(raw, regions));
-    }
-    out.sort(function (a, b) { return ((b.level || 0) - (a.level || 0)) || ((b.rank || 0) - (a.rank || 0)); });
-    return out;
-  }
-
-  function resolveMon(save, ref, opts) {
-    opts = opts || {};
-    if (ref && typeof ref === 'object') return normalizeMon(ref);
-    // opts.uid 明确指定时优先（即使同时传了物种 id）
-    if (opts.uid != null) {
-      var explicit = getMon(save, opts.uid);
-      if (explicit) return explicit;
-    }
-    if (ref == null && opts.uid != null) ref = opts.uid;
-    if (ref == null && opts.id != null) ref = opts.id;
-    if (ref != null) {
-      var byUid = getMon(save, ref);
-      if (byUid) return byUid;
-      if (/^\d+$/.test(String(ref))) {
-        var list = monsOfSpecies(save, +ref);
-        if (list.length) return list[0];
-      }
-    }
-    if (opts.uid != null) return getMon(save, opts.uid);
-    return null;
-  }
-
-  function inventory(input) {
-    var s = unwrapSave(input) || {};
-    var items = (s.items && typeof s.items === 'object') ? s.items : {};
-    var n = function (k) { return Math.max(0, Math.floor(num(items[k], 0))); };
-    var colors = {};
-    for (var i = 0; i < ORDER.length; i++) colors[ORDER[i]] = n(META[ORDER[i]].item);
-    return {
-      rainbow: n(RAINBOW_ITEM),
-      colors: colors,
-      totalColors: ORDER.reduce(function (acc, k) { return acc + colors[k]; }, 0),
-      bp: Math.max(0, Math.floor(num((s.tower && s.tower.bp) != null ? s.tower.bp : s.bp, 0))),
-    };
-  }
-
-  /* 一个方案（rainbow/color）相对于库存的缺口与补购 BP。 */
-  function shortage(plan, inv, targetStat) {
-    var iv = inv && inv.colors ? inv : { rainbow: 0, colors: {}, bp: 0 };
-    var rainbow = Math.max(0, Math.floor(num(plan && plan.rainbow, 0)));
-    var color = Math.max(0, Math.floor(num(plan && plan.color, 0)));
-    var missR = Math.max(0, rainbow - (iv.rainbow || 0));
-    var missC = Math.max(0, color - ((iv.colors && iv.colors[targetStat]) || 0));
-    var needBp = missR * CFG.BP_RAINBOW + missC * CFG.BP_COLOR;
-    return {
-      missRainbow: missR,
-      missColor: missC,
-      needBp: needBp,
-      outOfPocketBp: needBp,
-      inStock: missR === 0 && missC === 0,
-      affordable: (iv.bp || 0) >= needBp,
-      shortBp: Math.max(0, needBp - (iv.bp || 0)),
-    };
-  }
-
-  function canPredict(save, mon) {
-    var s = unwrapSave(save) || save;
-    var m = mon && typeof mon === 'object' ? mon : resolveMon(s, mon);
-    return !!(hasTrainer(s) && m && m.uid != null && m.uid !== '');
-  }
-
-  // 单只宝可梦未来 count 颗彩虹方块的结果（确定性；与 useMystery 的键/顺序一致）
-  // 注意：只读 save 的 trainer（和按引用解析时的 mons），不修改任何输入；也不写 td。
-  function forecast(save, ref, count, opts) {
-    opts = opts || {};
-    var s = unwrapSave(save);
-    if (!s || !hasTrainer(s)) return [];
-    var mon = resolveMon(s, ref, opts);
-    if (!mon || mon.uid == null || mon.uid === '') return [];
-    // 与参考模块一致：count 缺省或为 0 时按 10 处理；负数按 1；上限 500
-    var n = Math.max(1, Math.min(500, Math.floor(num(count, 10) || 10)));
-    var td0 = floor0(mon.td);
-    var cur = mon.taste && valid(mon.taste) ? mon.taste : null;
-    var rows = [];
-    for (var i = 0; i < n; i++) {
-      var td = td0 + i;
-      var sub = 0, r0 = 0, r1 = 0;
-      var next = draw(cur, function () {
-        var r = fixedRoll(s, 'taste', mon.uid + ':' + td, sub, opts.seeds);
-        if (sub === 0) r0 = r; else if (sub === 1) r1 = r;
-        sub++;
-        return r;
-      });
-      var like = ups(next)[0];
-      var nat = natureOf(next);
-      rows.push({
-        step: i + 1,
-        td: td,
-        hate: next.h,
-        like: like,
-        nature: nat ? nat.name : '',
-        likePct: Math.round(eff(next.up[like]) * 10000) / 100,
-        taste: next,
-        r0: r0,
-        r1: r1,
-      });
-      cur = next;
-    }
-    return rows;
-  }
-
-  function matches(row, rule) {
-    if (!row || !rule) return false;
-    var hates = arr(rule.hates).filter(function (k) { return isStat(k); });
-    var like = rule.like && isStat(rule.like) ? rule.like : '';
-    if (hates.length && hates.indexOf(row.hate) < 0) return false;
-    if (like && row.hate === like) return false;
-    if (rule.mode === 'exact' && like && row.like !== like) return false;
-    return true;
-  }
-
-  function findMatches(save, ref, rule, limit, maxHits, opts) {
-    opts = opts || {};
-    var cap = Math.max(1, Math.min(500, Math.floor(num(limit, 200))));
-    var want = Math.max(1, Math.min(20, Math.floor(num(maxHits, 5))));
-    var rows = forecast(save, ref, cap, opts);
-    var hits = [];
-    for (var i = 0; i < rows.length; i++) {
-      if (matches(rows[i], rule)) {
-        hits.push(rows[i]);
-        if (hits.length >= want) break;
-      }
-    }
-    return { hits: hits, scanned: rows.length, rows: rows };
-  }
-
-  function emptyPlan(no, extra) {
-    return Object.assign({ ok: false, no: no, steps: 0, bp: 0, curve: [], milestones: {} }, extra || {});
-  }
-
-  function planFeed(taste, targetStat, opts) {
-    opts = opts || {};
-    if (!isStat(targetStat)) return emptyPlan('bad');
-    if (!taste || !taste.h || !isStat(taste.h)) return emptyPlan('none');
-    if (taste.h === targetStat) return emptyPlan('hate');
-    var maxSteps = Math.max(1, Math.min(200, Math.floor(num(opts.maxSteps, 80))));
-    var cur = clone(taste);
-    var startPct = eff((cur.up && cur.up[targetStat]) || 0) * 100;
-    var startMult = mult(cur, targetStat);
-    var startMods = {}, finalMods = {}, modGain = {};
-    ORDER.forEach(function (k) { startMods[k] = mult(taste, k); });
-    var curve = [];
-    var milestones = {
-      p15: startPct >= 15 - 1e-6 ? 0 : null,
-      p18: startPct >= 18 - 1e-6 ? 0 : null,
-      p20: startPct >= 20 - 1e-6 ? 0 : null,
-    };
-    var step = 0;
-    var prevPct = startPct;
-    while (step < maxSteps) {
-      var r = feed(cur, targetStat);
-      if (r.no) break;
-      step++;
-      cur = r.t;
-      var pct = eff((cur.up && cur.up[targetStat]) || 0) * 100;
-      var others = ups(cur).filter(function (k) { return k !== targetStat; }).map(function (k) {
-        return { stat: k, pct: eff(cur.up[k]) * 100 };
-      });
-      curve.push({
-        step: step,
-        pct: Math.round(pct * 100) / 100,
-        delta: Math.round((pct - prevPct) * 100) / 100,
-        mult: mult(cur, targetStat),
-        others: others,
-        reset: r.reset || null,
-      });
-      if (milestones.p15 == null && pct >= 15 - 1e-6) milestones.p15 = step;
-      if (milestones.p18 == null && pct >= 18 - 1e-6) milestones.p18 = step;
-      if (milestones.p20 == null && pct >= 20 - 1e-6) milestones.p20 = step;
-      prevPct = pct;
-    }
-    var endPct = prevPct;
-    var finalMult = mult(cur, targetStat);
-    ORDER.forEach(function (k) { finalMods[k] = mult(cur, k); modGain[k] = finalMods[k] - startMods[k]; });
-    return {
-      ok: true,
-      no: null,
-      startPct: Math.round(startPct * 100) / 100,
-      endPct: Math.round(endPct * 100) / 100,
-      startMult: startMult,
-      endMult: finalMult,
-      gainPct: Math.round((endPct - startPct) * 100) / 100,
-      gainMult: finalMult - startMult,
-      startMods: startMods,
-      finalMods: finalMods,
-      modGain: modGain,
-      steps: step,
-      bp: step * CFG.BP_COLOR,
-      curve: curve,
-      milestones: milestones,
-      finalTaste: cur,
-      finalTasteText: formatTaste(cur),
-      complete: endPct >= 20 - 1e-6,
-    };
-  }
-
-  /* 当前口味是否是某个目标的“精确”喜欢项（高亮用） */
-  function isExact(taste, targetStat) {
-    return !!(taste && ups(taste)[0] === targetStat);
-  }
-
-  function normalizeCompareOpts(arg, scanLimitMaybe) {
-    if (Array.isArray(arg) || typeof arg === 'string') return { acceptHates: arg, scanLimit: scanLimitMaybe };
-    return arg || {};
-  }
-
-  function planTotal(plan) {
-    return (plan.rainbow || 0) * CFG.BP_RAINBOW + (plan.color || 0) * CFG.BP_COLOR;
-  }
-
-  function chooseBetter(a, b) {
-    if (!a) return b || null;
-    if (!b) return a;
-    if (b.totalBp < a.totalBp) return b;
-    if (b.totalBp === a.totalBp && (b.rainbow || 0) < (a.rainbow || 0)) return b;
-    if (b.totalBp === a.totalBp && (b.rainbow || 0) === (a.rainbow || 0) && (b.color || 0) < (a.color || 0)) return b;
-    return a;
-  }
-
-  function makeDirect(mon, targetStat, inv, feedOpts) {
-    var t = mon && mon.taste && valid(mon.taste) ? mon.taste : null;
-    if (!t) return null;
-    var pf = planFeed(t, targetStat, feedOpts);
-    if (!pf.ok) return null;
-    var plan = {
-      kind: 'direct',
-      rainbow: 0,
-      color: pf.steps,
-      totalBp: pf.bp,
-      hate: t.h,
-      like: ups(t)[0] || targetStat,
-      nature: (natureOf(t) || {}).name || '',
-      exact: ups(t)[0] === targetStat,
-      milestones: pf.milestones,
-      feed: pf,
-      taste: clone(t),
-    };
-    plan.stock = shortage(plan, inv, targetStat);
-    return plan;
-  }
-
-  function comparePlans(save, ref, targetStat, optsArg, scanLimitMaybe) {
-    var opts = normalizeCompareOpts(optsArg, scanLimitMaybe);
-    if (!isStat(targetStat)) {
-      return { direct: null, candidates: [], bestBp: null, bestExact: null, bestFewRainbow: null, bestInStock: null, bestAffordable: null, target: targetStat || null, acceptHates: [], inventory: null, rows: [], scanned: 0 };
-    }
-    var s = normalizeSave(save);
-    var inv = opts.inventory && opts.inventory.colors ? opts.inventory : inventory(s || save);
-    var acceptHates = arr(opts.acceptHates).filter(function (k) { return isStat(k) && k !== targetStat; });
-    var hateOk = function (h) { return h !== targetStat && (!acceptHates.length || acceptHates.indexOf(h) >= 0); };
-    var mon = resolveMon(s || save, ref, opts);
-    var feedOpts = opts.feedOpts || {};
-    var maxRainbow = Math.max(1, Math.min(500, Math.floor(num(opts.maxRainbow, 1e9))));
-    var scanLimit = Math.max(1, Math.min(500, Math.floor(num(opts.scanLimit, 60))));
-    scanLimit = Math.min(scanLimit, maxRainbow);
-
-    var direct = opts.includeDirect === false ? null : makeDirect(mon, targetStat, inv, feedOpts);
-    if (direct && !hateOk(direct.hate)) direct = null;
-
-    var rows = s ? forecast(s, mon, scanLimit, opts) : [];
-    var candidates = [];
-    for (var i = 0; i < rows.length; i++) {
-      var r = rows[i];
-      if (!hateOk(r.hate)) continue;
-      var pf = planFeed(r.taste, targetStat, feedOpts);
-      if (!pf.ok) continue;
-      var cand = {
-        kind: 'rainbow',
-        step: r.step,
-        td: r.td,
-        rainbow: r.step,
-        color: pf.steps,
-        totalBp: r.step * CFG.BP_RAINBOW + pf.bp,
-        hate: r.hate,
-        like: r.like,
-        nature: r.nature,
-        exact: r.like === targetStat,
-        milestones: pf.milestones,
-        feed: pf,
-        taste: r.taste,
-      };
-      cand.stock = shortage(cand, inv, targetStat);
-      candidates.push(cand);
-    }
-
-    var all = (direct ? [direct] : []).concat(candidates);
-    var bestBp = null;
-    for (var j = 0; j < all.length; j++) bestBp = chooseBetter(bestBp, all[j]);
-    var bestExact = null;
-    for (var k = 0; k < candidates.length; k++) {
-      if (candidates[k].exact) { bestExact = candidates[k]; break; }
-    }
-    var bestFewRainbow = candidates.length ? candidates[0] : null;
-    var bestInStock = null;
-    for (var m = 0; m < all.length; m++) {
-      if (all[m].stock && all[m].stock.inStock) bestInStock = chooseBetter(bestInStock, all[m]);
-    }
-    var bestAffordable = null;
-    for (var q = 0; q < all.length; q++) {
-      var p = all[q];
-      if (!p.stock) continue;
-      if (!bestAffordable) { bestAffordable = p; continue; }
-      var bpA = p.stock.outOfPocketBp, bpB = bestAffordable.stock.outOfPocketBp;
-      if (bpA < bpB || (bpA === bpB && (p.totalBp < bestAffordable.totalBp || (p.totalBp === bestAffordable.totalBp && (p.rainbow || 0) < (bestAffordable.rainbow || 0))))) bestAffordable = p;
-    }
-    return {
-      direct: direct,
-      candidates: candidates,
-      bestBp: bestBp,
-      bestExact: bestExact,
-      bestFewRainbow: bestFewRainbow,
-      bestInStock: bestInStock,
-      bestAffordable: bestAffordable,
-      target: targetStat,
-      acceptHates: acceptHates,
-      inventory: inv,
-      rows: rows,
-      scanned: rows.length,
-    };
-  }
-
-  // 0.6.247：tastesOpen() = STORY.regionUnlocked('unova', S.adv)；firstChapterOf('unova') = 66。
-  // 存档 adv.unlocked >= 66 是必要且（游戏中）通常充分的启发式；无法从纯存档确认 REGIONS.unova.open。
-  function tastesOpen(input, opts) {
-    opts = opts || {};
-    if (opts.tastesOpen != null) return !!opts.tastesOpen;
-    var s = unwrapSave(input);
-    if (!s) return null;
-    // 原始存档在 adv.unlocked；2.14 的 decode() 把 unlocked 放在顶层
-    var unlocked = (s.adv && s.adv.unlocked != null) ? s.adv.unlocked : s.unlocked;
-    if (unlocked == null) return null;
-    return +unlocked >= UNOVA_CHAPTER;
-  }
-
-  // 0.6.247：feedTaste/useMystery 都要求 bagOk(mon)（不在不匹配的链接区域）。
-  // opts.bagOk 可覆盖；返回 null 表示从存档无法判断（例如缺 reg 或 link 信息不全）。
-  function bagOk(input, mon, opts) {
-    opts = opts || {};
-    if (opts.bagOk != null) return !!opts.bagOk;
-    var s = unwrapSave(input);
-    if (!s) return null;
-    var link = s.link;
-    if (!link) return true;
-    // 2.14 decode() 把 link 压成目标区域字符串（丢失 side），无法判断背包归属
-    if (typeof link === 'string' || !link.to) return null;
-    var m = mon && typeof mon === 'object' ? mon : null;
-    if (!m || !m.reg) return null;
-    var reg = m.reg === 'kanto2' ? 'johto' : m.reg;
-    // 与 Game.onSide 一致：无 link 可用；side==='from' 时当前背包属于 from（不含 to），否则属于 to。
-    return link.side === 'from' ? reg !== link.to : reg === link.to;
-  }
-
-  function readiness(save, ref, opts) {
-    opts = opts || {};
-    var s = normalizeSave(save);
-    var mon = resolveMon(s || save, ref, opts);
-    var trainerOk = hasTrainer(s);
-    var to = tastesOpen(s, opts);
-    var bo = mon ? bagOk(s, mon, opts) : null;
-    var warnings = [];
-    if (!trainerOk) warnings.push('存档缺少 trainer.id / trainer.since，无法预测彩虹方块序列。');
-    if (mon && mon.uid == null) warnings.push('该宝可梦缺少 uid，无法用固定随机键预测。');
-    if (to === false) warnings.push('口味功能尚未开放（需推进到合众，adv.unlocked >= 66）。');
-    if (bo === false) warnings.push('该宝可梦在当前连接区域无法使用背包里的方块（bagOk=false）。');
-    if (bo === null && s && s.link) warnings.push('无法从存档判断该宝可梦在当前连接区域能否使用背包（bagOk 未知）。');
-    if (mon && mon.id === 676) warnings.push('Furfrou（676）：口味变化可能触发形态修剪（ya/trim），本模块只计算口味，不模拟换装；以游戏内实际形态为准。');
-    return {
-      trainerOk: trainerOk,
-      hasUid: !!(mon && mon.uid != null && mon.uid !== ''),
-      tastesOpen: to,
-      bagOk: bo,
-      canPredict: !!(trainerOk && mon && mon.uid != null && mon.uid !== ''),
-      canFeedNow: (to === false || bo === false) ? false : (to === true && bo === true ? true : null),
-      isUnopened: !!(mon && !mon.taste),
-      warnings: warnings,
-    };
-  }
-
-  function defaultTargetFor(mon) {
-    // 参考模块的轻量默认：已有正向口味沿用主项；否则物攻并避开特攻。
-    var curUp = mon && mon.taste && ups(mon.taste)[0];
-    if (curUp) {
-      var hate = curUp === 'spa' ? 'atk' : curUp === 'atk' ? 'spa' : 'spa';
-      return { like: curUp, hates: [hate === curUp ? 'def' : hate] };
-    }
-    return { like: 'atk', hates: ['spa'] };
-  }
-
-  function suggestTargets(mon, opts) {
-    opts = opts || {};
-    var m = mon && typeof mon === 'object' ? mon : null;
-    var hate = m && m.taste ? m.taste.h : null;
-    var upList = m && m.taste ? ups(m.taste).slice() : [];
-    var priority = arr(opts.priority).filter(function (k) { return isStat(k) && k !== hate; });
-    var bs = opts.baseStats || null;
-    if (!priority.length) {
-      priority = ['atk', 'def', 'spa', 'spd', 'spe'].filter(function (k) { return k !== hate; });
-      if (bs && isStat('atk') && isStat('spa') && !upList.length) {
-        var phys = num(bs.atk, 0), spec = num(bs.spa, 0);
-        priority = spec > phys ? ['spa', 'spe', 'atk', 'def', 'spd'].filter(function (k) { return k !== hate; }) : ['atk', 'spe', 'spa', 'def', 'spd'].filter(function (k) { return k !== hate; });
-      }
-    } else {
-      ORDER.forEach(function (k) { if (priority.indexOf(k) < 0 && k !== hate) priority.push(k); });
-    }
-    var out = [];
-    upList.forEach(function (k) { if (k !== hate && out.indexOf(k) < 0) out.push(k); });
-    priority.forEach(function (k) { if (k !== hate && out.indexOf(k) < 0) out.push(k); });
-    return out;
-  }
-
-  function analyzeMon(save, ref, opts) {
-    opts = opts || {};
-    var s = normalizeSave(save);
-    var mon = resolveMon(s || save, ref, opts);
-    var inv = opts.inventory && opts.inventory.colors ? opts.inventory : inventory(s || save);
-    var ready = readiness(s || save, mon, opts);
-    var forecastCount = Math.max(0, Math.min(500, Math.floor(num(opts.forecastCount, 20))));
-    var rows = (ready.canPredict && forecastCount > 0) ? forecast(s, mon, forecastCount, opts) : [];
-    var targetList = Array.isArray(opts.targets) && opts.targets.length
-      ? opts.targets.filter(function (k) { return isStat(k); })
-      : suggestTargets(mon, opts);
-    if (mon && mon.taste && !(Array.isArray(opts.targets) && opts.targets.length)) targetList = targetList.filter(function (k) { return k !== mon.taste.h; });
-    var targets = {};
-    for (var i = 0; i < targetList.length; i++) {
-      var t = targetList[i];
-      var cmp = comparePlans(s || save, mon, t, {
-        acceptHates: opts.acceptHates || [],
-        scanLimit: opts.scanLimit != null ? opts.scanLimit : 60,
-        maxRainbow: opts.maxRainbow,
-        includeDirect: opts.includeDirect,
-        feedOpts: opts.feedOpts || { maxSteps: opts.maxSteps },
-        inventory: inv,
-        seeds: opts.seeds,
-      });
-      targets[t] = Object.assign({}, cmp, {
-        stat: t,
-        name: META[t].name,
-        short: META[t].short,
-        currentPct: Math.round(eff((mon && mon.taste && mon.taste.up && mon.taste.up[t]) || 0) * 10000) / 100,
-        currentMult: mult(mon && mon.taste, t),
-      });
-    }
-    var warnings = ready.warnings.slice();
-    if (!mon) warnings.push('未找到该宝可梦（请检查 uid / 物种 id / 存档是否包含 Box）。');
-    if (mon && !rows.length && ready.canPredict && forecastCount > 0) warnings.push('序列为空（数量为 0 或预测失败）。');
-    return {
-      mon: mon,
-      monText: mon ? formatTaste(mon.taste) : '',
-      inventory: inv,
-      readiness: ready,
-      canPredict: ready.canPredict,
-      sequence: rows,
-      forecastCount: rows.length,
-      targets: targets,
-      orderedTargets: targetList,
-      defaultTarget: defaultTargetFor(mon),
-      warnings: warnings,
-      version: VERSION,
-    };
-  }
-
-  function scanRoster(save, monsOrOpts, optsArg) {
-    var s = normalizeSave(save);
-    var opts = optsArg || {};
-    var mons = monsOrOpts;
-    if (!Array.isArray(monsOrOpts)) {
-      mons = monList(s || save);
-      if (monsOrOpts && typeof monsOrOpts === 'object') opts = monsOrOpts;
-    }
-    if (!s || !hasTrainer(s)) return [];
-    var maxSteps = Math.max(1, Math.min(20, Math.floor(num(opts.maxSteps, 3))));
-    var like = opts.like && isStat(opts.like) ? opts.like : '';
-    var hates = arr(opts.hates).filter(function (k) { return isStat(k); });
-    var mode = opts.mode === 'hate' ? 'hate' : 'exact';
-    var onlyUnopened = !!opts.onlyUnopened;
-    var out = [];
-    var list = arr(mons);
-    for (var i = 0; i < list.length; i++) {
-      var m = normalizeMon(list[i]);
-      if (!m || !m.uid) continue;
-      if (onlyUnopened && m.taste && m.taste.h) continue;
-      var rows = forecast(s, m, maxSteps, opts);
-      var hit = null;
-      for (var k = 0; k < rows.length; k++) {
-        if (matches(rows[k], { mode: mode, like: like, hates: hates })) { hit = rows[k]; break; }
-      }
-      if (hit) out.push({ mon: m, hit: hit, td: m.td });
-    }
-    out.sort(function (a, b) {
-      return (a.hit.step - b.hit.step) || ((b.mon.level || 0) - (a.mon.level || 0)) || ((b.mon.rank || 0) - (a.mon.rank || 0));
-    });
-    return out;
-  }
-
-  return {
-    VERSION: VERSION,
-    ORDER: ORDER,
-    CFG: CFG,
-    META: META,
-    ITEM_TO_STAT: ITEM_TO_STAT,
-    NATURE: NATURE,
-    RAINBOW_ITEM: RAINBOW_ITEM,
-    SEEDS: SEEDS,
-    UNOVA_CHAPTER: UNOVA_CHAPTER,
-    BASE: BASE,
-    // taste math
-    eff: eff,
-    finv: finv,
-    ups: ups,
-    topLv: topLv,
-    mult: mult,
-    natureOf: natureOf,
-    valid: valid,
-    feed: feed,
-    draw: draw,
-    makeTaste: makeTaste,
-    formatTaste: formatTaste,
-    // rng / save
-    hash: hash,
-    trainerKey: trainerKey,
-    hasTrainer: hasTrainer,
-    fixedRoll: fixedRoll,
-    unwrapSave: unwrapSave,
-    normalizeSave: normalizeSave,
-    normalizeMon: normalizeMon,
-    getMon: getMon,
-    monsOfSpecies: monsOfSpecies,
-    resolveMon: resolveMon,
-    // inventory
-    inventory: inventory,
-    shortage: shortage,
-    // forecast / matching
-    canPredict: canPredict,
-    forecast: forecast,
-    matches: matches,
-    findMatches: findMatches,
-    // planning
-    planFeed: planFeed,
-    comparePlans: comparePlans,
-    isExact: isExact,
-    defaultTargetFor: defaultTargetFor,
-    suggestTargets: suggestTargets,
-    readiness: readiness,
-    tastesOpen: tastesOpen,
-    bagOk: bagOk,
-    analyzeMon: analyzeMon,
-    scanRoster: scanRoster,
-  };
+'use strict';
+var VERSION = '0.6.247';
+var ORDER = ['atk', 'def', 'spa', 'spd', 'spe'];
+var RAINBOW_ITEM = 'mystery-candy';
+var UNOVA_CHAPTER = 66; // STORY.firstChapterOf('unova')（v0.6.247 章节表；用于 tastesOpen 启发式）
+var CFG = {
+MAX: 25,          // 单个被提升能力的等级上限
+CAP: 0.2,         // 正向口味总增幅上限（+20%）
+LIN: 0.4,         // eff() 线性占比
+LIKE0: 0.1,       // 新口味初始喜欢项 +10%
+DIS0: 0.2,        // 讨厌项 -20%
+RAISED: 2,        // 最多同时保留 2 个正向项
+BP_COLOR: 20,     // 彩色方块：20 对战点数（unova 商店，v0.6.247 SHOP）
+BP_RAINBOW: 150,  // 彩虹方块：150 对战点数（unova 商店，需合众联盟）
+};
+var META = {
+atk: { stat: 'atk', name: '攻击', short: '攻', flavor: '辣味', item: 'taste-spicy', block: '红色宝可方块', color: '#e5534b' },
+def: { stat: 'def', name: '防御', short: '防', flavor: '酸味', item: 'taste-sour', block: '黄色宝可方块', color: '#d4a72c' },
+spa: { stat: 'spa', name: '特攻', short: '特攻', flavor: '涩味', item: 'taste-dry', block: '蓝色宝可方块', color: '#3b8fe8' },
+spd: { stat: 'spd', name: '特防', short: '特防', flavor: '苦味', item: 'taste-bitter', block: '绿色宝可方块', color: '#3fb950' },
+spe: { stat: 'spe', name: '速度', short: '速', flavor: '甜味', item: 'taste-sweet', block: '粉红色宝可方块', color: '#db61a2' },
+};
+var ITEM_TO_STAT = { 'taste-spicy': 'atk', 'taste-sour': 'def', 'taste-dry': 'spa', 'taste-bitter': 'spd', 'taste-sweet': 'spe' };
+var NATURE = {
+atk: { def: '怕寂寞', spa: '固执', spd: '顽皮', spe: '勇敢' },
+def: { atk: '大胆', spa: '淘气', spd: '乐天', spe: '悠闲' },
+spa: { atk: '内敛', def: '慢吞吞', spd: '马虎', spe: '冷静' },
+spd: { atk: '温和', def: '温顺', spa: '慎重', spe: '自大' },
+spe: { atk: '胆小', def: '急躁', spa: '爽朗', spd: '天真' },
+};
+var SEEDS = [24348, 41597, 15337, 49222];
+function arr(x) { return Array.isArray(x) ? x : (x == null ? [] : [x]); }
+function isStat(k) { return typeof k === 'string' && Object.prototype.hasOwnProperty.call(META, k); }
+function num(v, d) { var n = +v; return Number.isFinite(n) ? n : (d == null ? 0 : d); }
+function floor0(v) { var n = Math.floor(num(v, 0)); return n > 0 ? n : 0; }
+function round6(x) { return Math.round(x * 1e6) / 1e6; }
+function clone(x) { return x == null ? x : JSON.parse(JSON.stringify(x)); }
+function eff(lv) {
+var m = Math.min(Math.max(num(lv, 0), 0), CFG.MAX) / CFG.MAX;
+return CFG.CAP * ((1 - CFG.LIN) * (1 - Math.pow(1 - m, 2)) + CFG.LIN * m);
+}
+function finv(target) {
+var lo = 0, hi = CFG.MAX;
+for (var i = 0; i < 50; i++) {
+var mid = (lo + hi) / 2;
+if (eff(mid) < target) lo = mid; else hi = mid;
+}
+return (lo + hi) / 2;
+}
+var BASE = finv(CFG.LIKE0); // ≈ 9.03770043814459
+function ups(taste) {
+if (!taste || !taste.up) return [];
+return ORDER.filter(function (k) { return taste.up[k] > 0; }).sort(function (a, b) { return taste.up[b] - taste.up[a]; });
+}
+function topLv(taste) {
+return Math.max(0, ORDER.reduce(function (m, k) { return Math.max(m, (taste && taste.up && taste.up[k]) || 0); }, 0));
+}
+function mult(taste, stat) {
+if (!taste || !isStat(stat)) return 1;
+return 1 + eff((taste.up && taste.up[stat]) || 0) - (stat === taste.h ? CFG.DIS0 : 0);
+}
+function natureOf(taste) {
+if (!taste || !taste.h) return null;
+var list = ups(taste);
+var up = list[0] || null;
+return up
+? { key: up + taste.h, name: (NATURE[up] && NATURE[up][taste.h]) || '', up: up, dn: taste.h, ups: list }
+: { key: 'none', name: null, up: null, dn: taste.h, ups: [] };
+}
+function valid(taste) {
+if (!taste || typeof taste !== 'object' || Array.isArray(taste) || !isStat(taste.h)) return false;
+var up = taste.up || {};
+var keys = Object.keys(up);
+if (keys.some(function (k) { return !isStat(k) || k === taste.h || !(up[k] > 0) || up[k] > CFG.MAX + 1e-6; })) return false;
+return keys.length <= CFG.RAISED && Number.isFinite(+(taste.n || 0));
+}
+function feed(taste, stat) {
+if (!taste || !taste.h) return { no: 'none' };
+if (!isStat(stat)) return { no: 'bad' };
+if (stat === taste.h) return { no: 'hate' };
+var up = Object.assign({}, taste.up);
+var sw = Object.assign({}, taste.sw);
+var reset = null;
+var curUps = ups(taste);
+if (!(up[stat] > 0) && curUps.length >= CFG.RAISED) {
+reset = curUps[curUps.length - 1];
+up[reset] = 0;
+delete sw[reset];
+}
+var other = ORDER.filter(function (k) { return k !== stat && up[k] > 0; }).sort(function (a, b) { return up[b] - up[a]; })[0];
+if (other) {
+var w = sw[other] || { e0: eff(up[other]), n: Math.max(1, Math.ceil(up[other] - 1e-9)), i: 0 };
+var nextI = w.i + 1;
+if (nextI >= w.n) {
+up[other] = 0;
+delete sw[other];
+} else {
+sw[other] = Object.assign({}, w, { i: nextI });
+up[other] = finv(w.e0 * Math.pow(1 - nextI / w.n, 2));
+}
+var remCap = CFG.CAP - ORDER.filter(function (k) { return k !== stat; }).reduce(function (acc, k) { return acc + eff(up[k] || 0); }, 0);
+up[stat] = Math.min(CFG.MAX, (up[stat] || 0) + 1, finv(Math.max(0, remCap)));
+} else {
+if ((up[stat] || 0) >= CFG.MAX - 1e-9) return { no: 'max' };
+up[stat] = Math.min(CFG.MAX, (up[stat] || 0) + 1);
+}
+delete sw[stat];
+for (var i = 0; i < ORDER.length; i++) {
+var k = ORDER[i];
+if (up[k] > 1e-9) up[k] = Math.round(up[k] * 1e6) / 1e6;
+else delete up[k];
+}
+return { t: { h: taste.h, up: up, sw: sw, n: (taste.n || 0) + 1 }, reset: reset };
+}
+function draw(prevTaste, rngFn) {
+var prevHate = prevTaste && prevTaste.h;
+var hatePool = ORDER.filter(function (k) { return k !== prevHate; });
+var r0 = rngFn();
+var hate = hatePool[Math.min(hatePool.length - 1, Math.floor(r0 * hatePool.length))];
+var likePool = ORDER.filter(function (k) { return k !== hate; });
+var r1 = rngFn();
+var like = likePool[Math.min(likePool.length - 1, Math.floor(r1 * likePool.length))];
+return {
+h: hate,
+up: (function () { var u = {}; u[like] = Math.round(BASE * 1e6) / 1e6; return u; })(),
+sw: {},
+n: 0,
+};
+}
+function makeTaste(like, hate, pct) {
+if (!hate || !isStat(hate)) return null;
+var up = {};
+if (like && isStat(like) && like !== hate) {
+var p = Math.max(0, Math.min(20, +(pct == null ? 20 : pct)));
+if (p > 0) {
+var lv = p >= 20 ? CFG.MAX : Math.round(finv(p / 100) * 1e6) / 1e6;
+if (lv > 0) up[like] = lv;
+}
+}
+return { h: hate, up: up, sw: {}, n: 0 };
+}
+function formatTaste(taste, short) {
+if (!taste || !taste.h) return short ? '未开' : '未开口味 (???)';
+var nat = natureOf(taste);
+var upParts = ups(taste).map(function (k) {
+return '+' + Math.round(eff(taste.up[k]) * 1000) / 10 + '%' + (short ? META[k].short : META[k].name);
 });
-
+var dnPart = '-20%' + (short ? META[taste.h].short : META[taste.h].name);
+var detail = (upParts.length ? upParts.join(' ') + ' / ' : '') + dnPart;
+return (nat && nat.name ? nat.name + ' ' : '') + '(' + detail + ')';
+}
+function hash(text, seeds) {
+var sd = Array.isArray(seeds) && seeds.length === 4 ? seeds : SEEDS;
+var a = 1779033703 ^ (sd[0] << 16 | sd[1]);
+var b = 3144134277 ^ (sd[2] << 16 | sd[3]);
+for (var i = 0; i < text.length; i++) {
+var ch = text.charCodeAt(i);
+a = Math.imul(a ^ ch, 2654435761);
+b = Math.imul(b ^ ch, 1597334677);
+}
+a = Math.imul(a ^ a >>> 16, 2246822507) ^ Math.imul(b ^ b >>> 13, 3266489909);
+b = Math.imul(b ^ b >>> 16, 2246822507) ^ Math.imul(a ^ a >>> 13, 3266489909);
+return (4294967296 * (2097151 & b) + (a >>> 0)) / 9007199254740992;
+}
+function trainerOf(save) {
+if (!save || typeof save !== 'object') return null;
+if (save.trainer && typeof save.trainer === 'object') return save.trainer;
+if ('id' in save || 'since' in save) return save;
+return null;
+}
+function trainerKey(save) {
+var t = trainerOf(save) || {};
+return (t.since == null ? '' : t.since) + ':' + (t.id == null ? '' : t.id);
+}
+function hasTrainer(save) {
+var t = trainerOf(save);
+return !!(t && t.id != null && t.since != null);
+}
+function fixedRoll(save, context, index, sub, seeds) {
+return hash(trainerKey(save) + '|' + context + '|' + index + '|' + (sub || 0), seeds);
+}
+function unwrapSave(input) {
+var s = input;
+if (typeof s === 'string') {
+try { s = JSON.parse(s.trim().replace(/^\uFEFF/, '')); } catch (e) { return null; }
+}
+if (typeof s === 'string') {
+try { s = JSON.parse(s); } catch (e) { return null; }
+}
+if (!s || typeof s !== 'object') return null;
+if (s.data) {
+var d = s.data;
+if (typeof d === 'string') { try { d = JSON.parse(d); } catch (e) { d = null; } }
+if (d && typeof d === 'object') s = d;
+}
+return s;
+}
+function normalizeSave(input) {
+var s = unwrapSave(input);
+if (!s) return null;
+var mons = Array.isArray(s.mons) ? s.mons : (s.mz && Array.isArray(s.mz.m) ? s.mz.m : null);
+var regions = (s.mz && Array.isArray(s.mz.r)) ? s.mz.r : null;
+var out = Object.assign({}, s);
+out.mons = Array.isArray(mons) ? mons.map(function (m) { return normalizeMon(m, regions); }) : [];
+return out;
+}
+function normalizeMon(m, regionNames) {
+if (!m || typeof m !== 'object') return null;
+var src = m;
+if (Array.isArray(m)) {
+var extras = (m[7] && typeof m[7] === 'object' && !Array.isArray(m[7])) ? m[7] : {};
+src = Object.assign({}, extras, {
+uid: m[0] != null ? m[0] : extras.uid,
+id: m[1] != null ? m[1] : extras.id,
+level: m[2] != null ? m[2] : extras.level,
+});
+if (src.reg == null && typeof m[4] === 'string') src.reg = m[4];
+if (src.reg == null && typeof m[4] === 'number' && regionNames && regionNames[m[4]] != null) src.reg = regionNames[m[4]];
+} else {
+src = Object.assign({}, m);
+}
+var mon = Object.assign({}, src, {
+uid: src.uid == null ? undefined : String(src.uid),
+id: src.id == null ? undefined : +src.id,
+level: src.level == null ? undefined : +src.level,
+td: src.td == null ? 0 : floor0(src.td),
+reg: src.reg === 'kanto2' ? 'johto' : src.reg,
+});
+if (mon.taste != null) {
+if (valid(mon.taste)) mon.taste = clone(mon.taste);
+else delete mon.taste; // 与游戏读档时的 migrate 一致：无效口味会被移除
+} else {
+delete mon.taste;
+}
+return mon;
+}
+function monList(saveOrMons) {
+if (Array.isArray(saveOrMons)) return saveOrMons;
+var s = saveOrMons && typeof saveOrMons === 'object' ? saveOrMons : null;
+if (!s) return [];
+var list = Array.isArray(s.mons) ? s.mons : (s.mz && Array.isArray(s.mz.m) ? s.mz.m : []);
+return list;
+}
+function regionsOf(save) {
+if (!save || typeof save !== 'object') return null;
+return (save.mz && Array.isArray(save.mz.r)) ? save.mz.r : null;
+}
+function getMon(save, uid) {
+if (uid == null) return null;
+var key = String(uid);
+var list = monList(save);
+var regions = regionsOf(save);
+for (var i = 0; i < list.length; i++) {
+var raw = list[i];
+var u = Array.isArray(raw) ? (raw[0] != null ? String(raw[0]) : (raw[7] && raw[7].uid != null ? String(raw[7].uid) : null)) : (raw && raw.uid != null ? String(raw.uid) : null);
+if (u === key) return normalizeMon(raw, regions);
+}
+return null;
+}
+function monsOfSpecies(save, speciesId) {
+var id = +speciesId;
+var out = [];
+var list = monList(save);
+var regions = regionsOf(save);
+for (var i = 0; i < list.length; i++) {
+var raw = list[i];
+var rid = Array.isArray(raw) ? (raw[1] != null ? +raw[1] : (raw[7] && raw[7].id != null ? +raw[7].id : NaN)) : (raw && raw.id != null ? +raw.id : NaN);
+if (rid === id) out.push(normalizeMon(raw, regions));
+}
+out.sort(function (a, b) { return ((b.level || 0) - (a.level || 0)) || ((b.rank || 0) - (a.rank || 0)); });
+return out;
+}
+function resolveMon(save, ref, opts) {
+opts = opts || {};
+if (ref && typeof ref === 'object') return normalizeMon(ref);
+if (opts.uid != null) {
+var explicit = getMon(save, opts.uid);
+if (explicit) return explicit;
+}
+if (ref == null && opts.uid != null) ref = opts.uid;
+if (ref == null && opts.id != null) ref = opts.id;
+if (ref != null) {
+var byUid = getMon(save, ref);
+if (byUid) return byUid;
+if (/^\d+$/.test(String(ref))) {
+var list = monsOfSpecies(save, +ref);
+if (list.length) return list[0];
+}
+}
+if (opts.uid != null) return getMon(save, opts.uid);
+return null;
+}
+function inventory(input) {
+var s = unwrapSave(input) || {};
+var items = (s.items && typeof s.items === 'object') ? s.items : {};
+var n = function (k) { return Math.max(0, Math.floor(num(items[k], 0))); };
+var colors = {};
+for (var i = 0; i < ORDER.length; i++) colors[ORDER[i]] = n(META[ORDER[i]].item);
+return {
+rainbow: n(RAINBOW_ITEM),
+colors: colors,
+totalColors: ORDER.reduce(function (acc, k) { return acc + colors[k]; }, 0),
+bp: Math.max(0, Math.floor(num((s.tower && s.tower.bp) != null ? s.tower.bp : s.bp, 0))),
+};
+}
+function shortage(plan, inv, targetStat) {
+var iv = inv && inv.colors ? inv : { rainbow: 0, colors: {}, bp: 0 };
+var rainbow = Math.max(0, Math.floor(num(plan && plan.rainbow, 0)));
+var color = Math.max(0, Math.floor(num(plan && plan.color, 0)));
+var missR = Math.max(0, rainbow - (iv.rainbow || 0));
+var missC = Math.max(0, color - ((iv.colors && iv.colors[targetStat]) || 0));
+var needBp = missR * CFG.BP_RAINBOW + missC * CFG.BP_COLOR;
+return {
+missRainbow: missR,
+missColor: missC,
+needBp: needBp,
+outOfPocketBp: needBp,
+inStock: missR === 0 && missC === 0,
+affordable: (iv.bp || 0) >= needBp,
+shortBp: Math.max(0, needBp - (iv.bp || 0)),
+};
+}
+function canPredict(save, mon) {
+var s = unwrapSave(save) || save;
+var m = mon && typeof mon === 'object' ? mon : resolveMon(s, mon);
+return !!(hasTrainer(s) && m && m.uid != null && m.uid !== '');
+}
+function forecast(save, ref, count, opts) {
+opts = opts || {};
+var s = unwrapSave(save);
+if (!s || !hasTrainer(s)) return [];
+var mon = resolveMon(s, ref, opts);
+if (!mon || mon.uid == null || mon.uid === '') return [];
+var n = Math.max(1, Math.min(500, Math.floor(num(count, 10) || 10)));
+var td0 = floor0(mon.td);
+var cur = mon.taste && valid(mon.taste) ? mon.taste : null;
+var rows = [];
+for (var i = 0; i < n; i++) {
+var td = td0 + i;
+var sub = 0, r0 = 0, r1 = 0;
+var next = draw(cur, function () {
+var r = fixedRoll(s, 'taste', mon.uid + ':' + td, sub, opts.seeds);
+if (sub === 0) r0 = r; else if (sub === 1) r1 = r;
+sub++;
+return r;
+});
+var like = ups(next)[0];
+var nat = natureOf(next);
+rows.push({
+step: i + 1,
+td: td,
+hate: next.h,
+like: like,
+nature: nat ? nat.name : '',
+likePct: Math.round(eff(next.up[like]) * 10000) / 100,
+taste: next,
+r0: r0,
+r1: r1,
+});
+cur = next;
+}
+return rows;
+}
+function matches(row, rule) {
+if (!row || !rule) return false;
+var hates = arr(rule.hates).filter(function (k) { return isStat(k); });
+var like = rule.like && isStat(rule.like) ? rule.like : '';
+if (hates.length && hates.indexOf(row.hate) < 0) return false;
+if (like && row.hate === like) return false;
+if (rule.mode === 'exact' && like && row.like !== like) return false;
+return true;
+}
+function findMatches(save, ref, rule, limit, maxHits, opts) {
+opts = opts || {};
+var cap = Math.max(1, Math.min(500, Math.floor(num(limit, 200))));
+var want = Math.max(1, Math.min(20, Math.floor(num(maxHits, 5))));
+var rows = forecast(save, ref, cap, opts);
+var hits = [];
+for (var i = 0; i < rows.length; i++) {
+if (matches(rows[i], rule)) {
+hits.push(rows[i]);
+if (hits.length >= want) break;
+}
+}
+return { hits: hits, scanned: rows.length, rows: rows };
+}
+function emptyPlan(no, extra) {
+return Object.assign({ ok: false, no: no, steps: 0, bp: 0, curve: [], milestones: {} }, extra || {});
+}
+function planFeed(taste, targetStat, opts) {
+opts = opts || {};
+if (!isStat(targetStat)) return emptyPlan('bad');
+if (!taste || !taste.h || !isStat(taste.h)) return emptyPlan('none');
+if (taste.h === targetStat) return emptyPlan('hate');
+var maxSteps = Math.max(1, Math.min(200, Math.floor(num(opts.maxSteps, 80))));
+var cur = clone(taste);
+var startPct = eff((cur.up && cur.up[targetStat]) || 0) * 100;
+var startMult = mult(cur, targetStat);
+var startMods = {}, finalMods = {}, modGain = {};
+ORDER.forEach(function (k) { startMods[k] = mult(taste, k); });
+var curve = [];
+var milestones = {
+p15: startPct >= 15 - 1e-6 ? 0 : null,
+p18: startPct >= 18 - 1e-6 ? 0 : null,
+p20: startPct >= 20 - 1e-6 ? 0 : null,
+};
+var step = 0;
+var prevPct = startPct;
+while (step < maxSteps) {
+var r = feed(cur, targetStat);
+if (r.no) break;
+step++;
+cur = r.t;
+var pct = eff((cur.up && cur.up[targetStat]) || 0) * 100;
+var others = ups(cur).filter(function (k) { return k !== targetStat; }).map(function (k) {
+return { stat: k, pct: eff(cur.up[k]) * 100 };
+});
+curve.push({
+step: step,
+pct: Math.round(pct * 100) / 100,
+delta: Math.round((pct - prevPct) * 100) / 100,
+mult: mult(cur, targetStat),
+others: others,
+reset: r.reset || null,
+});
+if (milestones.p15 == null && pct >= 15 - 1e-6) milestones.p15 = step;
+if (milestones.p18 == null && pct >= 18 - 1e-6) milestones.p18 = step;
+if (milestones.p20 == null && pct >= 20 - 1e-6) milestones.p20 = step;
+prevPct = pct;
+}
+var endPct = prevPct;
+var finalMult = mult(cur, targetStat);
+ORDER.forEach(function (k) { finalMods[k] = mult(cur, k); modGain[k] = finalMods[k] - startMods[k]; });
+return {
+ok: true,
+no: null,
+startPct: Math.round(startPct * 100) / 100,
+endPct: Math.round(endPct * 100) / 100,
+startMult: startMult,
+endMult: finalMult,
+gainPct: Math.round((endPct - startPct) * 100) / 100,
+gainMult: finalMult - startMult,
+startMods: startMods,
+finalMods: finalMods,
+modGain: modGain,
+steps: step,
+bp: step * CFG.BP_COLOR,
+curve: curve,
+milestones: milestones,
+finalTaste: cur,
+finalTasteText: formatTaste(cur),
+complete: endPct >= 20 - 1e-6,
+};
+}
+function isExact(taste, targetStat) {
+return !!(taste && ups(taste)[0] === targetStat);
+}
+function normalizeCompareOpts(arg, scanLimitMaybe) {
+if (Array.isArray(arg) || typeof arg === 'string') return { acceptHates: arg, scanLimit: scanLimitMaybe };
+return arg || {};
+}
+function planTotal(plan) {
+return (plan.rainbow || 0) * CFG.BP_RAINBOW + (plan.color || 0) * CFG.BP_COLOR;
+}
+function chooseBetter(a, b) {
+if (!a) return b || null;
+if (!b) return a;
+if (b.totalBp < a.totalBp) return b;
+if (b.totalBp === a.totalBp && (b.rainbow || 0) < (a.rainbow || 0)) return b;
+if (b.totalBp === a.totalBp && (b.rainbow || 0) === (a.rainbow || 0) && (b.color || 0) < (a.color || 0)) return b;
+return a;
+}
+function makeDirect(mon, targetStat, inv, feedOpts) {
+var t = mon && mon.taste && valid(mon.taste) ? mon.taste : null;
+if (!t) return null;
+var pf = planFeed(t, targetStat, feedOpts);
+if (!pf.ok) return null;
+var plan = {
+kind: 'direct',
+rainbow: 0,
+color: pf.steps,
+totalBp: pf.bp,
+hate: t.h,
+like: ups(t)[0] || targetStat,
+nature: (natureOf(t) || {}).name || '',
+exact: ups(t)[0] === targetStat,
+milestones: pf.milestones,
+feed: pf,
+taste: clone(t),
+};
+plan.stock = shortage(plan, inv, targetStat);
+return plan;
+}
+function comparePlans(save, ref, targetStat, optsArg, scanLimitMaybe) {
+var opts = normalizeCompareOpts(optsArg, scanLimitMaybe);
+if (!isStat(targetStat)) {
+return { direct: null, candidates: [], bestBp: null, bestExact: null, bestFewRainbow: null, bestInStock: null, bestAffordable: null, target: targetStat || null, acceptHates: [], inventory: null, rows: [], scanned: 0 };
+}
+var s = normalizeSave(save);
+var inv = opts.inventory && opts.inventory.colors ? opts.inventory : inventory(s || save);
+var acceptHates = arr(opts.acceptHates).filter(function (k) { return isStat(k) && k !== targetStat; });
+var hateOk = function (h) { return h !== targetStat && (!acceptHates.length || acceptHates.indexOf(h) >= 0); };
+var mon = resolveMon(s || save, ref, opts);
+var feedOpts = opts.feedOpts || {};
+var maxRainbow = Math.max(1, Math.min(500, Math.floor(num(opts.maxRainbow, 1e9))));
+var scanLimit = Math.max(1, Math.min(500, Math.floor(num(opts.scanLimit, 60))));
+scanLimit = Math.min(scanLimit, maxRainbow);
+var direct = opts.includeDirect === false ? null : makeDirect(mon, targetStat, inv, feedOpts);
+if (direct && !hateOk(direct.hate)) direct = null;
+var rows = s ? forecast(s, mon, scanLimit, opts) : [];
+var candidates = [];
+for (var i = 0; i < rows.length; i++) {
+var r = rows[i];
+if (!hateOk(r.hate)) continue;
+var pf = planFeed(r.taste, targetStat, feedOpts);
+if (!pf.ok) continue;
+var cand = {
+kind: 'rainbow',
+step: r.step,
+td: r.td,
+rainbow: r.step,
+color: pf.steps,
+totalBp: r.step * CFG.BP_RAINBOW + pf.bp,
+hate: r.hate,
+like: r.like,
+nature: r.nature,
+exact: r.like === targetStat,
+milestones: pf.milestones,
+feed: pf,
+taste: r.taste,
+};
+cand.stock = shortage(cand, inv, targetStat);
+candidates.push(cand);
+}
+var all = (direct ? [direct] : []).concat(candidates);
+var bestBp = null;
+for (var j = 0; j < all.length; j++) bestBp = chooseBetter(bestBp, all[j]);
+var bestExact = null;
+for (var k = 0; k < candidates.length; k++) {
+if (candidates[k].exact) { bestExact = candidates[k]; break; }
+}
+var bestFewRainbow = candidates.length ? candidates[0] : null;
+var bestInStock = null;
+for (var m = 0; m < all.length; m++) {
+if (all[m].stock && all[m].stock.inStock) bestInStock = chooseBetter(bestInStock, all[m]);
+}
+var bestAffordable = null;
+for (var q = 0; q < all.length; q++) {
+var p = all[q];
+if (!p.stock) continue;
+if (!bestAffordable) { bestAffordable = p; continue; }
+var bpA = p.stock.outOfPocketBp, bpB = bestAffordable.stock.outOfPocketBp;
+if (bpA < bpB || (bpA === bpB && (p.totalBp < bestAffordable.totalBp || (p.totalBp === bestAffordable.totalBp && (p.rainbow || 0) < (bestAffordable.rainbow || 0))))) bestAffordable = p;
+}
+return {
+direct: direct,
+candidates: candidates,
+bestBp: bestBp,
+bestExact: bestExact,
+bestFewRainbow: bestFewRainbow,
+bestInStock: bestInStock,
+bestAffordable: bestAffordable,
+target: targetStat,
+acceptHates: acceptHates,
+inventory: inv,
+rows: rows,
+scanned: rows.length,
+};
+}
+function tastesOpen(input, opts) {
+opts = opts || {};
+if (opts.tastesOpen != null) return !!opts.tastesOpen;
+var s = unwrapSave(input);
+if (!s) return null;
+var unlocked = (s.adv && s.adv.unlocked != null) ? s.adv.unlocked : s.unlocked;
+if (unlocked == null) return null;
+return +unlocked >= UNOVA_CHAPTER;
+}
+function bagOk(input, mon, opts) {
+opts = opts || {};
+if (opts.bagOk != null) return !!opts.bagOk;
+var s = unwrapSave(input);
+if (!s) return null;
+var link = s.link;
+if (!link) return true;
+if (typeof link === 'string' || !link.to) return null;
+var m = mon && typeof mon === 'object' ? mon : null;
+if (!m || !m.reg) return null;
+var reg = m.reg === 'kanto2' ? 'johto' : m.reg;
+return link.side === 'from' ? reg !== link.to : reg === link.to;
+}
+function readiness(save, ref, opts) {
+opts = opts || {};
+var s = normalizeSave(save);
+var mon = resolveMon(s || save, ref, opts);
+var trainerOk = hasTrainer(s);
+var to = tastesOpen(s, opts);
+var bo = mon ? bagOk(s, mon, opts) : null;
+var warnings = [];
+if (!trainerOk) warnings.push('存档缺少 trainer.id / trainer.since，无法预测彩虹方块序列。');
+if (mon && mon.uid == null) warnings.push('该宝可梦缺少 uid，无法用固定随机键预测。');
+if (to === false) warnings.push('口味功能尚未开放（需推进到合众，adv.unlocked >= 66）。');
+if (bo === false) warnings.push('该宝可梦在当前连接区域无法使用背包里的方块（bagOk=false）。');
+if (bo === null && s && s.link) warnings.push('无法从存档判断该宝可梦在当前连接区域能否使用背包（bagOk 未知）。');
+if (mon && mon.id === 676) warnings.push('Furfrou（676）：口味变化可能触发形态修剪（ya/trim），本模块只计算口味，不模拟换装；以游戏内实际形态为准。');
+return {
+trainerOk: trainerOk,
+hasUid: !!(mon && mon.uid != null && mon.uid !== ''),
+tastesOpen: to,
+bagOk: bo,
+canPredict: !!(trainerOk && mon && mon.uid != null && mon.uid !== ''),
+canFeedNow: (to === false || bo === false) ? false : (to === true && bo === true ? true : null),
+isUnopened: !!(mon && !mon.taste),
+warnings: warnings,
+};
+}
+function defaultTargetFor(mon) {
+var curUp = mon && mon.taste && ups(mon.taste)[0];
+if (curUp) {
+var hate = curUp === 'spa' ? 'atk' : curUp === 'atk' ? 'spa' : 'spa';
+return { like: curUp, hates: [hate === curUp ? 'def' : hate] };
+}
+return { like: 'atk', hates: ['spa'] };
+}
+function suggestTargets(mon, opts) {
+opts = opts || {};
+var m = mon && typeof mon === 'object' ? mon : null;
+var hate = m && m.taste ? m.taste.h : null;
+var upList = m && m.taste ? ups(m.taste).slice() : [];
+var priority = arr(opts.priority).filter(function (k) { return isStat(k) && k !== hate; });
+var bs = opts.baseStats || null;
+if (!priority.length) {
+priority = ['atk', 'def', 'spa', 'spd', 'spe'].filter(function (k) { return k !== hate; });
+if (bs && isStat('atk') && isStat('spa') && !upList.length) {
+var phys = num(bs.atk, 0), spec = num(bs.spa, 0);
+priority = spec > phys ? ['spa', 'spe', 'atk', 'def', 'spd'].filter(function (k) { return k !== hate; }) : ['atk', 'spe', 'spa', 'def', 'spd'].filter(function (k) { return k !== hate; });
+}
+} else {
+ORDER.forEach(function (k) { if (priority.indexOf(k) < 0 && k !== hate) priority.push(k); });
+}
+var out = [];
+upList.forEach(function (k) { if (k !== hate && out.indexOf(k) < 0) out.push(k); });
+priority.forEach(function (k) { if (k !== hate && out.indexOf(k) < 0) out.push(k); });
+return out;
+}
+function analyzeMon(save, ref, opts) {
+opts = opts || {};
+var s = normalizeSave(save);
+var mon = resolveMon(s || save, ref, opts);
+var inv = opts.inventory && opts.inventory.colors ? opts.inventory : inventory(s || save);
+var ready = readiness(s || save, mon, opts);
+var forecastCount = Math.max(0, Math.min(500, Math.floor(num(opts.forecastCount, 20))));
+var rows = (ready.canPredict && forecastCount > 0) ? forecast(s, mon, forecastCount, opts) : [];
+var targetList = Array.isArray(opts.targets) && opts.targets.length
+? opts.targets.filter(function (k) { return isStat(k); })
+: suggestTargets(mon, opts);
+if (mon && mon.taste && !(Array.isArray(opts.targets) && opts.targets.length)) targetList = targetList.filter(function (k) { return k !== mon.taste.h; });
+var targets = {};
+for (var i = 0; i < targetList.length; i++) {
+var t = targetList[i];
+var cmp = comparePlans(s || save, mon, t, {
+acceptHates: opts.acceptHates || [],
+scanLimit: opts.scanLimit != null ? opts.scanLimit : 60,
+maxRainbow: opts.maxRainbow,
+includeDirect: opts.includeDirect,
+feedOpts: opts.feedOpts || { maxSteps: opts.maxSteps },
+inventory: inv,
+seeds: opts.seeds,
+});
+targets[t] = Object.assign({}, cmp, {
+stat: t,
+name: META[t].name,
+short: META[t].short,
+currentPct: Math.round(eff((mon && mon.taste && mon.taste.up && mon.taste.up[t]) || 0) * 10000) / 100,
+currentMult: mult(mon && mon.taste, t),
+});
+}
+var warnings = ready.warnings.slice();
+if (!mon) warnings.push('未找到该宝可梦（请检查 uid / 物种 id / 存档是否包含 Box）。');
+if (mon && !rows.length && ready.canPredict && forecastCount > 0) warnings.push('序列为空（数量为 0 或预测失败）。');
+return {
+mon: mon,
+monText: mon ? formatTaste(mon.taste) : '',
+inventory: inv,
+readiness: ready,
+canPredict: ready.canPredict,
+sequence: rows,
+forecastCount: rows.length,
+targets: targets,
+orderedTargets: targetList,
+defaultTarget: defaultTargetFor(mon),
+warnings: warnings,
+version: VERSION,
+};
+}
+function scanRoster(save, monsOrOpts, optsArg) {
+var s = normalizeSave(save);
+var opts = optsArg || {};
+var mons = monsOrOpts;
+if (!Array.isArray(monsOrOpts)) {
+mons = monList(s || save);
+if (monsOrOpts && typeof monsOrOpts === 'object') opts = monsOrOpts;
+}
+if (!s || !hasTrainer(s)) return [];
+var maxSteps = Math.max(1, Math.min(20, Math.floor(num(opts.maxSteps, 3))));
+var like = opts.like && isStat(opts.like) ? opts.like : '';
+var hates = arr(opts.hates).filter(function (k) { return isStat(k); });
+var mode = opts.mode === 'hate' ? 'hate' : 'exact';
+var onlyUnopened = !!opts.onlyUnopened;
+var out = [];
+var list = arr(mons);
+for (var i = 0; i < list.length; i++) {
+var m = normalizeMon(list[i]);
+if (!m || !m.uid) continue;
+if (onlyUnopened && m.taste && m.taste.h) continue;
+var rows = forecast(s, m, maxSteps, opts);
+var hit = null;
+for (var k = 0; k < rows.length; k++) {
+if (matches(rows[k], { mode: mode, like: like, hates: hates })) { hit = rows[k]; break; }
+}
+if (hit) out.push({ mon: m, hit: hit, td: m.td });
+}
+out.sort(function (a, b) {
+return (a.hit.step - b.hit.step) || ((b.mon.level || 0) - (a.mon.level || 0)) || ((b.mon.rank || 0) - (a.mon.rank || 0));
+});
+return out;
+}
+return {
+VERSION: VERSION,
+ORDER: ORDER,
+CFG: CFG,
+META: META,
+ITEM_TO_STAT: ITEM_TO_STAT,
+NATURE: NATURE,
+RAINBOW_ITEM: RAINBOW_ITEM,
+SEEDS: SEEDS,
+UNOVA_CHAPTER: UNOVA_CHAPTER,
+BASE: BASE,
+eff: eff,
+finv: finv,
+ups: ups,
+topLv: topLv,
+mult: mult,
+natureOf: natureOf,
+valid: valid,
+feed: feed,
+draw: draw,
+makeTaste: makeTaste,
+formatTaste: formatTaste,
+hash: hash,
+trainerKey: trainerKey,
+hasTrainer: hasTrainer,
+fixedRoll: fixedRoll,
+unwrapSave: unwrapSave,
+normalizeSave: normalizeSave,
+normalizeMon: normalizeMon,
+getMon: getMon,
+monsOfSpecies: monsOfSpecies,
+resolveMon: resolveMon,
+inventory: inventory,
+shortage: shortage,
+canPredict: canPredict,
+forecast: forecast,
+matches: matches,
+findMatches: findMatches,
+planFeed: planFeed,
+comparePlans: comparePlans,
+isExact: isExact,
+defaultTargetFor: defaultTargetFor,
+suggestTargets: suggestTargets,
+readiness: readiness,
+tastesOpen: tastesOpen,
+bagOk: bagOk,
+analyzeMon: analyzeMon,
+scanRoster: scanRoster,
+};
+});
 (function (root, factory) {
-  'use strict';
-  var api = factory();
-  if (typeof module === 'object' && module.exports) module.exports = api;
-  else root.PCC_NURSERY = api;
+'use strict';
+var api = factory();
+if (typeof module === 'object' && module.exports) module.exports = api;
+else root.PCC_NURSERY = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
-  'use strict';
-
-  var VERSION = '1.0.0';
-  var SOURCE = 'v0.6.247 / app.f62bce8f30.js';
-  var CHECKED_AT = '2026-12-15';
-  var FAMILY_DATA_SOURCE = '家族/蛋种表：v0.6.01 快照（preEvo/tier/forms.egg）+ 2.14 中文名与 v0.6.1 新增雌性形态；规则按 v0.6.247 重新核对';
-
-  /* ---------------- 游戏常量（v0.6.247 PENSION） ---------------- */
-  var RULES = {
-    source: SOURCE,
-    checkedAt: CHECKED_AT,
-    SLOTS: 4,
-    INCUBATOR: 4,
-    EGG_MIN: 240,
-    HATCH_MIN: 240,
-    EGG_MS: 240 * 60000,
-    HATCH_MS: 240 * 60000,
-    CANDY_MIN: 5,
-    OFFLINE_MS: 8 * 3600 * 1000,
-    EGG_LEVEL: 5,
-    SHINY_RATE: 1 / 512,
-    SHINY_PARENT_RATE: 1 / 16,
-    SHINY_PARENT_RATE_OLD: 0.1,
-    SHINY_BERRY: 'belue-berry',
-    SHINY_BERRY_MULT: 2,
-    SHINY_BERRY_MAX: 4,
-    DITTO: 132,
-    AUDINO: 531,
-    AUDINO_EGGS: 25,
-    NO_EGG: [137, 442, 479, 47901, 47902, 47903, 47904, 47905, 556, 707],
-    QUEST_EGG: [442, 479, 47901, 47902, 47903, 47904, 47905],
-    NO_EGG_FORMS: [17201],
-    ONE_ONLY: [17201],
-    SHINY_LOCK: [490],
-    LAYS: { 490: 489, 489: 489 },
-    SPIKY_PICHU: { egg: 172, form: 17201, parents: [25, 26], rate: 0.01 },
-    BERRIES: {
-      'berry-oran': { minutes: 5 },
-      'berry-pecha': { minutes: 15 },
-      'berry-sitrus': { minutes: 30 }
-    },
-    EGG_ART: { 490: 'manaphy-egg', 636: 'larvesta-egg' },
-    /* Game.xi / HABITATS 的 quest:<key> 映射（任务蛋解锁条件） */
-    QUEST_GIFT: {
-      442: 'spiritomb',
-      479: 'rotom-tv',
-      47901: 'rotom-heat',
-      47902: 'rotom-wash',
-      47903: 'rotom-frost',
-      47904: 'rotom-fan',
-      47905: 'rotom-mow'
-    },
-    KALOS_DONE_AFTER: 100,
-    KALOS_BADGE: 'Maître Kalos'
-  };
-
-  /* 地区 → 图鉴号段（STORY.REGIONS；只用于 famHead 的 reached 判断与显示） */
-  var REGION_RANGES = [
-    ['kanto', 1, 151],
-    ['johto', 152, 251],
-    ['hoenn', 252, 386],
-    ['sinnoh', 387, 493],
-    ['unova', 494, 649],
-    ['kalos', 650, 721]
-  ];
-
-  var SCENARIO_LEGEND = {
-    plain: '以后不再喂靛莓果（bx=0）',
-    stored: '只消耗存档里已有的靛莓果层数：接下来 pension.bx 颗蛋各 bx=1，之后 bx=0',
-    feedable: '把存档已有层数 + 背包里的靛莓果都按“每颗蛋 1 层”喂下去（仅够 min(bx+背包数) 颗，之后 bx=0；不会自动喂）',
-    berryEach: '理论值：仅假设以后每颗蛋都吃到 1 颗靛莓果且库存无限（bx=1；每颗消耗 1 层，最多叠 4 层）'
-  };
-
-  /* ---------------- 生成的数据表（tools/build-family-data.cjs 注入） ---------------- */
-  var RAW = {"names":"1|妙蛙种子;2|妙蛙草;3|妙蛙花;4|小火龙;5|火恐龙;6|喷火龙;7|杰尼龟;8|卡咪龟;9|水箭龟;10|绿毛虫;11|铁甲蛹;12|巴大蝶;13|独角虫;14|铁壳蛹;15|大针蜂;16|波波;17|比比鸟;18|大比鸟;19|小拉达;20|拉达;21|烈雀;22|大嘴雀;23|阿柏蛇;24|阿柏怪;25|皮卡丘;26|雷丘;27|穿山鼠;28|穿山王;29|尼多兰;30|尼多娜;31|尼多后;32|尼多朗;33|尼多力诺;34|尼多王;35|皮皮;36|皮可西;37|六尾;38|九尾;39|胖丁;40|胖可丁;41|超音蝠;42|大嘴蝠;43|走路草;44|臭臭花;45|霸王花;46|派拉斯;47|派拉斯特;48|毛球;49|摩鲁蛾;50|地鼠;51|三地鼠;52|喵喵;53|猫老大;54|可达鸭;55|哥达鸭;56|猴怪;57|火暴猴;58|卡蒂狗;59|风速狗;60|蚊香蝌蚪;61|蚊香君;62|蚊香泳士;63|凯西;64|勇基拉;65|胡地;66|腕力;67|豪力;68|怪力;69|喇叭芽;70|口呆花;71|大食花;72|玛瑙水母;73|毒刺水母;74|小拳石;75|隆隆石;76|隆隆岩;77|小火马;78|烈焰马;79|呆呆兽;80|呆壳兽;81|小磁怪;82|三合一磁怪;83|大葱鸭;84|嘟嘟;85|嘟嘟利;86|小海狮;87|白海狮;88|臭泥;89|臭臭泥;90|大舌贝;91|刺甲贝;92|鬼斯;93|鬼斯通;94|耿鬼;95|大岩蛇;96|催眠貘;97|引梦貘人;98|大钳蟹;99|巨钳蟹;100|霹雳电球;101|顽皮雷弹;102|蛋蛋;103|椰蛋树;104|卡拉卡拉;105|嘎啦嘎啦;106|飞腿郎;107|快拳郎;108|大舌头;109|瓦斯弹;110|双弹瓦斯;111|独角犀牛;112|钻角犀兽;113|吉利蛋;114|蔓藤怪;115|袋兽;116|墨海马;117|海刺龙;118|角金鱼;119|金鱼王;120|海星星;121|宝石海星;122|魔墙人偶;123|飞天螳螂;124|迷唇姐;125|电击兽;126|鸭嘴火兽;127|凯罗斯;128|肯泰罗;129|鲤鱼王;130|暴鲤龙;131|拉普拉斯;132|百变怪;133|伊布;134|水伊布;135|雷伊布;136|火伊布;137|多边兽;138|菊石兽;139|多刺菊石兽;140|化石盔;141|镰刀盔;142|化石翼龙;143|卡比兽;144|急冻鸟;145|闪电鸟;146|火焰鸟;147|迷你龙;148|哈克龙;149|快龙;150|超梦;151|梦幻;152|菊草叶;153|月桂叶;154|大竺葵;155|火球鼠;156|火岩鼠;157|火暴兽;158|小锯鳄;159|蓝鳄;160|大力鳄;161|尾立;162|大尾立;163|咕咕;164|猫头夜鹰;165|芭瓢虫;166|安瓢虫;167|圆丝蛛;168|阿利多斯;169|叉字蝠;170|灯笼鱼;171|电灯怪;172|皮丘;173|皮宝宝;174|宝宝丁;175|波克比;176|波克基古;177|天然雀;178|天然鸟;179|咩利羊;180|茸茸羊;181|电龙;182|美丽花;183|玛力露;184|玛力露丽;185|树才怪;186|蚊香蛙皇;187|毽子草;188|毽子花;189|毽子棉;190|长尾怪手;191|向日种子;192|向日花怪;193|蜻蜻蜓;194|乌波;195|沼王;196|太阳伊布;197|月亮伊布;198|黑暗鸦;199|呆呆王;200|梦妖;201|未知图腾;202|果然翁;203|麒麟奇;204|榛果球;205|佛烈托斯;206|土龙弟弟;207|天蝎;208|大钢蛇;209|布鲁;210|布鲁皇;211|千针鱼;212|巨钳螳螂;213|壶壶;214|赫拉克罗斯;215|狃拉;216|熊宝宝;217|圈圈熊;218|熔岩虫;219|熔岩蜗牛;220|小山猪;221|长毛猪;222|太阳珊瑚;223|铁炮鱼;224|章鱼桶;225|信使鸟;226|巨翅飞鱼;227|盔甲鸟;228|戴鲁比;229|黑鲁加;230|刺龙王;231|小小象;232|顿甲;233|多边兽２型;234|惊角鹿;235|图图犬;236|无畏小子;237|战舞郎;238|迷唇娃;239|电击怪;240|鸭嘴宝宝;241|大奶罐;242|幸福蛋;243|雷公;244|炎帝;245|水君;246|幼基拉斯;247|沙基拉斯;248|班基拉斯;249|洛奇亚;250|凤王;251|时拉比;252|木守宫;253|森林蜥蜴;254|蜥蜴王;255|火稚鸡;256|力壮鸡;257|火焰鸡;258|水跃鱼;259|沼跃鱼;260|巨沼怪;261|土狼犬;262|大狼犬;263|蛇纹熊;264|直冲熊;265|刺尾虫;266|甲壳茧;267|狩猎凤蝶;268|盾甲茧;269|毒粉蛾;270|莲叶童子;271|莲帽小童;272|乐天河童;273|橡实果;274|长鼻叶;275|狡猾天狗;276|傲骨燕;277|大王燕;278|长翅鸥;279|大嘴鸥;280|拉鲁拉丝;281|奇鲁莉安;282|沙奈朵;283|溜溜糖球;284|雨翅蛾;285|蘑蘑菇;286|斗笠菇;287|懒人獭;288|过动猿;289|请假王;290|土居忍士;291|铁面忍者;292|脱壳忍者;293|咕妞妞;294|吼爆弹;295|爆音怪;296|幕下力士;297|铁掌力士;298|露力丽;299|朝北鼻;300|向尾喵;301|优雅猫;302|勾魂眼;303|大嘴娃;304|可可多拉;305|可多拉;306|波士可多拉;307|玛沙那;308|恰雷姆;309|落雷兽;310|雷电兽;311|正电拍拍;312|负电拍拍;313|电萤虫;314|甜甜萤;315|毒蔷薇;316|溶食兽;317|吞食兽;318|利牙鱼;319|巨牙鲨;320|吼吼鲸;321|吼鲸王;322|呆火驼;323|喷火驼;324|煤炭龟;325|跳跳猪;326|噗噗猪;327|晃晃斑;328|大颚蚁;329|超音波幼虫;330|沙漠蜻蜓;331|刺球仙人掌;332|梦歌仙人掌;333|青绵鸟;334|七夕青鸟;335|猫鼬斩;336|饭匙蛇;337|月石;338|太阳岩;339|泥泥鳅;340|鲶鱼王;341|龙虾小兵;342|铁螯龙虾;343|天秤偶;344|念力土偶;345|触手百合;346|摇篮百合;347|太古羽虫;348|太古盔甲;349|丑丑鱼;350|美纳斯;351|飘浮泡泡;352|变隐龙;353|怨影娃娃;354|诅咒娃娃;355|夜巡灵;356|彷徨夜灵;357|热带龙;358|风铃铃;359|阿勃梭鲁;360|小果然;361|雪童子;362|冰鬼护;363|海豹球;364|海魔狮;365|帝牙海狮;366|珍珠贝;367|猎斑鱼;368|樱花鱼;369|古空棘鱼;370|爱心鱼;371|宝贝龙;372|甲壳龙;373|暴飞龙;374|铁哑铃;375|金属怪;376|巨金怪;377|雷吉洛克;378|雷吉艾斯;379|雷吉斯奇鲁;380|拉帝亚斯;381|拉帝欧斯;382|盖欧卡;383|固拉多;384|烈空坐;385|基拉祈;386|代欧奇希斯;387|草苗龟;388|树林龟;389|土台龟;390|小火焰猴;391|猛火猴;392|烈焰猴;393|波加曼;394|波皇子;395|帝王拿波;396|姆克儿;397|姆克鸟;398|姆克鹰;399|大牙狸;400|大尾狸;401|圆法师;402|音箱蟀;403|小猫怪;404|勒克猫;405|伦琴猫;406|含羞苞;407|罗丝雷朵;408|头盖龙;409|战槌龙;410|盾甲龙;411|护城龙;412|结草儿;413|结草贵妇;414|绅士蛾;415|三蜜蜂;416|蜂女王;417|帕奇利兹;418|泳圈鼬;419|浮潜鼬;420|樱花宝;421|樱花儿;422|无壳海兔;423|海兔兽;424|双尾怪手;425|飘飘球;426|随风球;427|卷卷耳;428|长耳兔;429|梦妖魔;430|乌鸦头头;431|魅力喵;432|东施喵;433|铃铛响;434|臭鼬噗;435|坦克臭鼬;436|铜镜怪;437|青铜钟;438|盆才怪;439|魔尼尼;440|小福蛋;441|聒噪鸟;442|花岩怪;443|圆陆鲨;444|尖牙陆鲨;445|烈咬陆鲨;446|小卡比兽;447|利欧路;448|路卡利欧;449|沙河马;450|河马兽;451|钳尾蝎;452|龙王蝎;453|不良蛙;454|毒骷蛙;455|尖牙笼;456|荧光鱼;457|霓虹鱼;458|小球飞鱼;459|雪笠怪;460|暴雪王;461|玛狃拉;462|自爆磁怪;463|大舌舔;464|超甲狂犀;465|巨蔓藤;466|电击魔兽;467|鸭嘴炎兽;468|波克基斯;469|远古巨蜓;470|叶伊布;471|冰伊布;472|天蝎王;473|象牙猪;474|多边兽乙型;475|艾路雷朵;476|大朝北鼻;477|黑夜魔灵;478|雪妖女;479|洛托姆;480|由克希;481|艾姆利多;482|亚克诺姆;483|帝牙卢卡;484|帕路奇亚;485|席多蓝恩;486|雷吉奇卡斯;487|骑拉帝纳;488|克雷色利亚;489|霏欧纳;490|玛纳霏;491|达克莱伊;492|谢米;493|阿尔宙斯（一般）;494|比克提尼;495|藤藤蛇;496|青藤蛇;497|君主蛇;498|暖暖猪;499|炒炒猪;500|炎武王;501|水水獭;502|双刃丸;503|大剑鬼;504|探探鼠;505|步哨鼠;506|小约克;507|哈约克;508|长毛狗;509|扒手猫;510|酷豹;511|花椰猴;512|花椰猿;513|爆香猴;514|爆香猿;515|冷水猴;516|冷水猿;517|食梦梦;518|梦梦蚀;519|豆豆鸽;520|咕咕鸽;521|高傲雉鸡;522|斑斑马;523|雷电斑马;524|石丸子;525|地幔岩;526|庞岩怪;527|滚滚蝙蝠;528|心蝙蝠;529|螺钉地鼠;530|龙头地鼠;531|差不多娃娃;532|搬运小匠;533|铁骨土人;534|修建老匠;535|圆蝌蚪;536|蓝蟾蜍;537|蟾蜍王;538|投摔鬼;539|打击鬼;540|虫宝包;541|宝包茧;542|保姆虫;543|百足蜈蚣;544|车轮球;545|蜈蚣王;546|木棉球;547|风妖精;548|百合根娃娃;549|裙儿小姐;550|野蛮鲈鱼;551|黑眼鳄;552|混混鳄;553|流氓鳄;554|火红不倒翁;555|达摩狒狒;556|沙铃仙人掌;557|石居蟹;558|岩殿居蟹;559|滑滑小子;560|头巾混混;561|象征鸟;562|哭哭面具;563|迭失棺;564|原盖海龟;565|肋骨海龟;566|始祖小鸟;567|始祖大鸟;568|破破袋;569|灰尘山;570|索罗亚;571|索罗亚克;572|泡沫栗鼠;573|奇诺栗鼠;574|哥德宝宝;575|哥德小童;576|哥德小姐;577|单卵细胞球;578|双卵细胞球;579|人造细胞卵;580|鸭宝宝;581|舞天鹅;582|迷你冰;583|多多冰;584|双倍多多冰;585|四季鹿;586|萌芽鹿;587|电飞鼠;588|盖盖虫;589|骑士蜗牛;590|哎呀球菇;591|败露球菇;592|轻飘飘;593|胖嘟嘟;594|保姆曼波;595|电电虫;596|电蜘蛛;597|种子铁球;598|坚果哑铃;599|齿轮儿;600|齿轮组;601|齿轮怪;602|麻麻小鱼;603|麻麻鳗;604|麻麻鳗鱼王;605|小灰怪;606|大宇怪;607|烛光灵;608|灯火幽灵;609|水晶灯火灵;610|牙牙;611|斧牙龙;612|双斧战龙;613|喷嚏熊;614|冻原熊;615|几何雪花;616|小嘴蜗;617|敏捷虫;618|泥巴鱼;619|功夫鼬;620|师父鼬;621|赤面龙;622|泥偶小人;623|泥偶巨人;624|驹刀小兵;625|劈斩司令;626|爆炸头水牛;627|毛头小鹰;628|勇士雄鹰;629|秃鹰丫头;630|秃鹰娜;631|熔蚁兽;632|铁蚁;633|单首龙;634|双首暴龙;635|三首恶龙;636|燃烧虫;637|火神蛾;638|勾帕路翁;639|代拉基翁;640|毕力吉翁;641|龙卷云;642|雷电云;643|莱希拉姆;644|捷克罗姆;645|土地云;646|酋雷姆;647|凯路迪欧;648|美洛耶塔;649|盖诺赛克特;650|哈力栗;651|胖胖哈力;652|布里卡隆;653|火狐狸;654|长尾火狐;655|妖火红狐;656|呱呱泡蛙;657|呱头蛙;658|甲贺忍蛙;659|掘掘兔;660|掘地兔;661|小箭雀;662|火箭雀;663|烈箭鹰;664|粉蝶虫;665|粉蝶蛹;666|彩粉蝶;667|小狮狮;668|火炎狮;669|花蓓蓓;670|花叶蒂;671|花洁夫人;672|坐骑小羊;673|坐骑山羊;674|顽皮熊猫;675|霸道熊猫;676|多丽米亚;677|妙喵;678|超能妙喵;679|独剑鞘;680|双剑鞘;681|坚盾剑怪;682|粉香香;683|芳香精;684|绵绵泡芙;685|胖甜妮;686|好啦鱿;687|乌贼王;688|龟脚脚;689|龟足巨铠;690|垃垃藻;691|毒藻龙;692|铁臂枪虾;693|钢炮臂虾;694|伞电蜥;695|光电伞蜥;696|宝宝暴龙;697|怪颚龙;698|冰雪龙;699|冰雪巨龙;700|仙子伊布;701|摔角鹰人;702|咚咚鼠;703|小碎钻;704|黏黏宝;705|黏美儿;706|黏美龙;707|钥圈儿;708|小木灵;709|朽木妖;710|南瓜精;711|南瓜怪人;712|冰宝;713|冰岩怪;714|嗡蝠;715|音波龙;716|哲尔尼亚斯;717|伊裴尔塔尔;718|基格尔德;719|蒂安希;720|胡帕;721|波尔凯尼恩;17201|刺耳皮丘;20101|未知图腾 B;20102|未知图腾 C;20103|未知图腾 D;20104|未知图腾 E;20105|未知图腾 F;20106|未知图腾 G;20107|未知图腾 H;20108|未知图腾 I;20109|未知图腾 J;20110|未知图腾 K;20111|未知图腾 L;20112|未知图腾 M;20113|未知图腾 N;20114|未知图腾 O;20115|未知图腾 P;20116|未知图腾 Q;20117|未知图腾 R;20118|未知图腾 S;20119|未知图腾 T;20120|未知图腾 U;20121|未知图腾 V;20122|未知图腾 W;20123|未知图腾 X;20124|未知图腾 Y;20125|未知图腾 Z;20126|未知图腾 !;20127|未知图腾 ?;35101|飘浮泡泡 (太阳的样子);35102|飘浮泡泡 (雨水的样子);35103|飘浮泡泡 (雪云的样子);38601|代欧奇希斯 (攻击形态);38602|代欧奇希斯 (防御形态);38603|代欧奇希斯 (速度形态);41201|结草儿 (砂土蓑衣);41202|结草儿 (垃圾蓑衣);41301|结草贵妇 (砂土蓑衣);41302|结草贵妇 (垃圾蓑衣);42101|樱花儿 (晴天形态);42201|无壳海兔 (东海);42301|海兔兽 (东海);47901|洛托姆 (加热形态);47902|洛托姆 (清洗形态);47903|洛托姆 (结冰形态);47904|洛托姆 (旋转形态);47905|洛托姆 (切割形态);48701|骑拉帝纳 (起源形态);49201|谢米 (天空形态);49301|阿尔宙斯 (火);49302|阿尔宙斯 (水);49303|阿尔宙斯 (草);49304|阿尔宙斯 (电);49305|阿尔宙斯 (冰);49306|阿尔宙斯 (格斗);49307|阿尔宙斯 (毒);49308|阿尔宙斯 (地面);49309|阿尔宙斯 (飞行);49310|阿尔宙斯 (超能力);49311|阿尔宙斯 (虫);49312|阿尔宙斯 (岩石);49313|阿尔宙斯 (幽灵);49314|阿尔宙斯 (龙);49315|阿尔宙斯 (恶);49316|阿尔宙斯 (钢);52101|高傲雉鸡（雌性）;55001|野蛮鲈鱼 (蓝条纹的样子);55501|达摩狒狒 (达摩模式);58501|四季鹿 (夏天的样子);58502|四季鹿 (秋天的样子);58503|四季鹿 (冬天的样子);58601|萌芽鹿 (夏天的样子);58602|萌芽鹿 (秋天的样子);58603|萌芽鹿 (冬天的样子);59201|轻飘飘（雌性）;59301|胖嘟嘟（雌性）;64101|龙卷云 (灵兽形态);64201|雷电云 (灵兽形态);64501|土地云 (灵兽形态);64601|暗黑酋雷姆;64602|焰白酋雷姆;64801|美洛耶塔 (舞步形态);64901|盖诺赛克特 (水流卡带);64902|盖诺赛克特 (闪电卡带);64903|盖诺赛克特 (火焰卡带);64904|盖诺赛克特 (冰冻卡带);66601|彩粉蝶 (群岛花纹);66602|彩粉蝶 (大陆花纹);66603|彩粉蝶 (高雅花纹);66604|彩粉蝶 (幻彩花纹);66605|彩粉蝶 (庭园花纹);66606|彩粉蝶 (荒野花纹);66607|彩粉蝶 (冰雪花纹);66608|彩粉蝶 (热带雨林花纹);66609|彩粉蝶 (大海花纹);66610|彩粉蝶 (摩登花纹);66611|彩粉蝶 (骤雨花纹);66612|彩粉蝶 (大洋花纹);66613|彩粉蝶 (球球花纹);66614|彩粉蝶 (雪国花纹);66615|彩粉蝶 (大河花纹);66616|彩粉蝶 (沙尘花纹);66617|彩粉蝶 (热带草原花纹);66618|彩粉蝶 (太阳花纹);66619|彩粉蝶 (雪原花纹);66801|火炎狮（雌性）;66901|花蓓蓓 (黄花);66902|花蓓蓓 (橙花);66903|花蓓蓓 (蓝花);66904|花蓓蓓 (白花);67001|花叶蒂 (黄花);67002|花叶蒂 (橙花);67003|花叶蒂 (蓝花);67004|花叶蒂 (白花);67101|花洁夫人 (黄花);67102|花洁夫人 (橙花);67103|花洁夫人 (蓝花);67104|花洁夫人 (白花);67601|多丽米亚 (心形造型);67602|多丽米亚 (星形造型);67603|多丽米亚 (菱形造型);67604|多丽米亚 (淑女造型);67605|多丽米亚 (贵妇造型);67606|多丽米亚 (绅士造型);67607|多丽米亚 (女王造型);67608|多丽米亚 (歌舞伎造型);67609|多丽米亚 (国王造型);67801|超能妙喵 (雌性的样子);68101|坚盾剑怪 (刀剑形态);70031|超级妙蛙花;70061|超级喷火龙X;70062|超级喷火龙Y;70091|超级水箭龟;70151|超级大针蜂;70181|超级大比鸟;70651|超级胡地;70801|超级呆壳兽;70941|超级耿鬼;71001|南瓜精 (小尺寸);71002|南瓜精 (大尺寸);71003|南瓜精 (特大尺寸);71101|南瓜怪人 (小尺寸);71102|南瓜怪人 (大尺寸);71103|南瓜怪人 (特大尺寸);71151|超级袋兽;71271|超级凯罗斯;71301|超级暴鲤龙;71421|超级化石翼龙;71501|超级超梦X;71502|超级超梦Y;71811|超级电龙;72001|解放胡帕;72081|超级大钢蛇;72121|超级巨钳螳螂;72141|超级赫拉克罗斯;72291|超级黑鲁加;72481|超级班基拉斯;72541|超级蜥蜴王;72571|超级火焰鸡;72601|超级巨沼怪;72821|超级沙奈朵;73021|超级勾魂眼;73031|超级大嘴娃;73061|超级波士可多拉;73081|超级恰雷姆;73101|超级雷电兽;73191|超级巨牙鲨;73231|超级喷火驼;73341|超级七夕青鸟;73541|超级诅咒娃娃;73591|超级阿勃梭鲁;73621|超级冰鬼护;73731|超级暴飞龙;73761|超级巨金怪;73801|超级拉帝亚斯;73811|超级拉帝欧斯;73821|原始盖欧卡;73831|原始固拉多;73841|超级烈空坐;74281|超级长耳兔;74451|超级烈咬陆鲨;74481|超级路卡利欧;74601|超级暴雪王;74751|超级艾路雷朵;75311|超级差不多娃娃;77191|超级蒂安希;90025|皮卡丘;90225|插画家皮卡丘;90125|圣诞皮卡丘","base":"1|2|0;2|2|1;3|2|2;4|2|0;5|2|4;6|2|5;7|2|0;8|2|7;9|2|8;10|0|0;11|1|10;12|1|11;13|0|0;14|1|13;15|1|14;16|0|0;17|1|16;18|1|17;19|0|0;20|1|19;21|0|0;22|1|21;23|0|0;24|1|23;25|0|172;26|1|25;27|0|0;28|1|27;29|0|0;30|1|29;31|1|30;32|0|0;33|1|32;34|1|33;35|0|173;36|1|35;37|0|0;38|1|37;39|0|174;40|1|39;41|0|0;42|1|41;43|0|0;44|1|43;45|1|44;46|0|0;47|1|46;48|0|0;49|1|48;50|0|0;51|1|50;52|0|0;53|1|52;54|0|0;55|1|54;56|0|0;57|1|56;58|0|0;59|1|58;60|0|0;61|1|60;62|1|61;63|0|0;64|1|63;65|1|64;66|0|0;67|1|66;68|1|67;69|0|0;70|1|69;71|1|70;72|0|0;73|1|72;74|0|0;75|1|74;76|1|75;77|0|0;78|1|77;79|0|0;80|1|79;81|0|0;82|1|81;83|0|0;84|0|0;85|1|84;86|0|0;87|1|86;88|0|0;89|1|88;90|1|0;91|2|90;92|0|0;93|1|92;94|1|93;95|0|0;96|0|0;97|1|96;98|0|0;99|1|98;100|0|0;101|1|100;102|0|0;103|1|102;104|0|0;105|1|104;106|2|236;107|2|236;108|1|0;109|0|0;110|1|109;111|1|0;112|1|111;113|2|440;114|0|0;115|1|0;116|0|0;117|1|116;118|0|0;119|1|118;120|0|0;121|1|120;122|1|439;123|2|0;124|1|238;125|0|239;126|2|240;127|2|0;128|1|0;129|0|0;130|1|129;131|2|0;132|2|0;133|1|0;134|2|133;135|2|133;136|2|133;137|2|0;138|2|0;139|2|138;140|2|0;141|2|140;142|2|0;143|2|446;144|3|0;145|3|0;146|3|0;147|2|0;148|2|147;149|2|148;150|3|0;151|3|0;152|2|0;153|2|152;154|2|153;155|2|0;156|2|155;157|2|156;158|2|0;159|2|158;160|2|159;161|0|0;162|1|161;163|0|0;164|1|163;165|0|0;166|1|165;167|0|0;168|1|167;169|1|42;170|0|0;171|1|170;172|0|0;173|0|0;174|0|0;175|0|0;176|2|175;177|0|0;178|1|177;179|0|0;180|1|179;181|1|180;182|1|44;183|0|298;184|1|183;185|1|438;186|1|61;187|0|0;188|1|187;189|1|188;190|0|0;191|0|0;192|1|191;193|0|0;194|0|0;195|1|194;196|2|133;197|2|133;198|0|0;199|1|79;200|0|0;201|0|0;202|1|360;203|0|0;204|0|0;205|1|204;206|2|0;207|0|0;208|1|95;209|0|0;210|1|209;211|1|0;212|2|123;213|2|0;214|2|0;215|0|0;216|0|0;217|1|216;218|0|0;219|1|218;220|0|0;221|1|220;222|1|0;223|0|0;224|1|223;225|0|0;226|1|458;227|1|0;228|0|0;229|1|228;230|1|117;231|0|0;232|1|231;233|2|137;234|0|0;235|0|0;236|1|0;237|2|236;238|2|0;239|2|0;240|2|0;241|0|0;242|2|113;243|3|0;244|3|0;245|3|0;246|2|0;247|2|246;248|2|247;249|3|0;250|3|0;251|3|0;252|2|0;253|2|252;254|2|253;255|2|0;256|2|255;257|2|256;258|2|0;259|2|258;260|2|259;261|0|0;262|1|261;263|0|0;264|1|263;265|0|0;266|1|265;267|1|266;268|1|265;269|1|268;270|0|0;271|1|270;272|1|271;273|0|0;274|1|273;275|1|274;276|0|0;277|1|276;278|0|0;279|1|278;280|1|0;281|1|280;282|2|281;283|1|0;284|1|283;285|0|0;286|1|285;287|2|0;288|2|287;289|2|288;290|0|0;291|1|290;292|1|290;293|0|0;294|1|293;295|1|294;296|0|0;297|1|296;298|0|0;299|0|0;300|0|0;301|1|300;302|0|0;303|0|0;304|0|0;305|1|304;306|1|305;307|0|0;308|1|307;309|0|0;310|1|309;311|1|0;312|1|0;313|1|0;314|1|0;315|0|406;316|0|0;317|1|316;318|0|0;319|1|318;320|0|0;321|1|320;322|0|0;323|1|322;324|0|0;325|0|0;326|1|325;327|0|0;328|0|0;329|1|328;330|1|329;331|0|0;332|1|331;333|0|0;334|1|333;335|0|0;336|0|0;337|1|0;338|1|0;339|0|0;340|1|339;341|0|0;342|1|341;343|0|0;344|1|343;345|2|0;346|2|345;347|2|0;348|2|347;349|2|0;350|2|349;351|2|0;352|1|0;353|0|0;354|1|353;355|0|0;356|1|355;357|1|0;358|1|433;359|1|0;360|0|0;361|0|0;362|1|361;363|0|0;364|1|363;365|1|364;366|0|0;367|1|366;368|1|366;369|1|0;370|0|0;371|2|0;372|2|371;373|2|372;374|2|0;375|2|374;376|2|375;377|3|0;378|3|0;379|3|0;380|3|0;381|3|0;382|3|0;383|3|0;384|3|0;385|3|0;386|3|0;387|2|0;388|2|387;389|2|388;390|2|0;391|2|390;392|2|391;393|2|0;394|2|393;395|2|394;396|0|0;397|1|396;398|1|397;399|0|0;400|1|399;401|0|0;402|1|401;403|0|0;404|1|403;405|1|404;406|0|0;407|1|315;408|2|0;409|2|408;410|2|0;411|2|410;412|0|0;413|1|412;414|1|412;415|0|0;416|1|415;417|0|0;418|0|0;419|1|418;420|1|0;421|1|420;422|0|0;423|1|422;424|1|190;425|0|0;426|1|425;427|0|0;428|1|427;429|1|200;430|1|198;431|0|0;432|1|431;433|1|0;434|0|0;435|1|434;436|0|0;437|1|436;438|0|0;439|0|0;440|0|0;441|1|0;442|2|0;443|2|0;444|2|443;445|2|444;446|1|0;447|1|0;448|2|447;449|0|0;450|1|449;451|0|0;452|1|451;453|0|0;454|1|453;455|1|0;456|0|0;457|1|456;458|2|0;459|0|0;460|1|459;461|1|215;462|1|82;463|2|108;464|1|112;465|1|114;466|1|125;467|2|126;468|2|176;469|1|193;470|2|133;471|2|133;472|1|207;473|1|221;474|2|233;475|2|281;476|1|299;477|1|356;478|1|361;479|2|0;480|3|0;481|3|0;482|3|0;483|3|0;484|3|0;485|3|0;486|3|0;487|3|0;488|3|0;489|3|0;490|3|0;491|3|0;492|3|0;493|3|0;494|3|0;495|2|0;496|2|495;497|2|496;498|2|0;499|2|498;500|2|499;501|2|0;502|2|501;503|2|502;504|0|0;505|1|504;506|0|0;507|1|506;508|1|507;509|0|0;510|1|509;511|1|0;512|2|511;513|1|0;514|2|513;515|1|0;516|2|515;517|0|0;518|1|517;519|0|0;520|1|519;521|1|520;522|0|0;523|1|522;524|0|0;525|1|524;526|1|525;527|0|0;528|1|527;529|2|0;530|2|529;531|2|0;532|0|0;533|1|532;534|1|533;535|1|0;536|1|535;537|1|536;538|1|0;539|1|0;540|1|0;541|1|540;542|1|541;543|0|0;544|1|543;545|1|544;546|0|0;547|1|546;548|0|0;549|1|548;550|0|0;551|0|0;552|1|551;553|1|552;554|0|0;555|1|554;556|2|0;557|0|0;558|1|557;559|0|0;560|1|559;561|0|0;562|0|0;563|1|562;564|2|0;565|2|564;566|2|0;567|2|566;568|0|0;569|1|568;570|2|0;571|2|570;572|0|0;573|1|572;574|0|0;575|1|574;576|1|575;577|0|0;578|1|577;579|1|578;580|2|0;581|2|580;582|0|0;583|1|582;584|1|583;585|0|0;586|1|585;587|2|0;588|0|0;589|1|588;590|0|0;591|1|590;592|0|0;593|1|592;594|2|0;595|0|0;596|1|595;597|0|0;598|1|597;599|0|0;600|1|599;601|1|600;602|1|0;603|1|602;604|2|603;605|0|0;606|1|605;607|0|0;608|1|607;609|1|608;610|2|0;611|2|610;612|2|611;613|0|0;614|1|613;615|2|0;616|0|0;617|1|616;618|0|0;619|1|0;620|2|619;621|1|0;622|0|0;623|1|622;624|0|0;625|1|624;626|2|0;627|1|0;628|2|627;629|1|0;630|2|629;631|1|0;632|0|0;633|2|0;634|2|633;635|2|634;636|2|0;637|2|636;638|3|0;639|3|0;640|3|0;641|3|0;642|3|0;643|3|0;644|3|0;645|3|0;646|3|0;647|3|0;648|3|0;649|3|0;650|2|0;651|2|650;652|2|651;653|2|0;654|2|653;655|2|654;656|2|0;657|2|656;658|2|657;659|0|0;660|1|659;661|0|0;662|1|661;663|1|662;664|0|0;665|1|664;666|1|665;667|1|0;668|2|667;669|1|0;670|1|669;671|2|670;672|1|0;673|2|672;674|0|0;675|1|674;676|1|0;677|0|0;678|1|677;679|1|0;680|1|679;681|2|680;682|2|0;683|2|682;684|2|0;685|2|684;686|1|0;687|2|686;688|1|0;689|2|688;690|0|0;691|1|690;692|1|0;693|2|692;694|0|0;695|1|694;696|2|0;697|2|696;698|2|0;699|2|698;700|2|133;701|2|0;702|2|0;703|2|0;704|2|0;705|2|704;706|2|705;707|2|0;708|0|0;709|1|708;710|1|0;711|2|710;712|1|0;713|2|712;714|1|0;715|2|714;716|3|0;717|3|0;718|3|0;719|3|0;720|3|0;721|3|0","forms":"17201|0|0|172;20101|1|0|201;20102|1|0|201;20103|1|0|201;20104|1|0|201;20105|1|0|201;20106|1|0|201;20107|1|0|201;20108|1|0|201;20109|1|0|201;20110|1|0|201;20111|1|0|201;20112|1|0|201;20113|1|0|201;20114|1|0|201;20115|1|0|201;20116|1|0|201;20117|1|0|201;20118|1|0|201;20119|1|0|201;20120|1|0|201;20121|1|0|201;20122|1|0|201;20123|1|0|201;20124|1|0|201;20125|1|0|201;20126|1|0|201;20127|1|0|201;35101|2|0|351;35102|2|0|351;35103|2|0|351;38601|3|0|386;38602|3|0|386;38603|3|0|386;41201|0|0|412;41202|0|0|412;41301|1|41201|413;41302|1|41202|413;42101|1|0|421;42201|0|0|422;42301|1|42201|423;47901|2|0|479;47902|2|0|479;47903|2|0|479;47904|2|0|479;47905|2|0|479;48701|3|0|487;49201|3|0|492;49301|3|0|493;49302|3|0|493;49303|3|0|493;49304|3|0|493;49305|3|0|493;49306|3|0|493;49307|3|0|493;49308|3|0|493;49309|3|0|493;49310|3|0|493;49311|3|0|493;49312|3|0|493;49313|3|0|493;49314|3|0|493;49315|3|0|493;49316|3|0|493;52101|0|0|521;55001|0|0|550;55501|1|0|555;58501|0|0|585;58502|0|0|585;58503|0|0|585;58601|1|58501|586;58602|1|58502|586;58603|1|58503|586;59201|0|0|592;59301|0|0|593;64101|3|0|641;64201|3|0|642;64501|3|0|645;64601|3|0|646;64602|3|0|646;64801|3|0|648;64901|3|0|649;64902|3|0|649;64903|3|0|649;64904|3|0|649;66601|1|0|666;66602|1|0|666;66603|1|0|666;66604|1|0|666;66605|1|0|666;66606|1|0|666;66607|1|0|666;66608|1|0|666;66609|1|0|666;66610|1|0|666;66611|1|0|666;66612|1|0|666;66613|1|0|666;66614|1|0|666;66615|1|0|666;66616|1|0|666;66617|1|0|666;66618|1|0|666;66619|1|0|666;66801|0|0|668;66901|1|0|669;66902|1|0|669;66903|1|0|669;66904|1|0|669;67001|1|66901|670;67002|1|66902|670;67003|1|66903|670;67004|1|66904|670;67101|2|67001|671;67102|2|67002|671;67103|2|67003|671;67104|2|67004|671;67601|1|0|676;67602|1|0|676;67603|1|0|676;67604|1|0|676;67605|1|0|676;67606|1|0|676;67607|1|0|676;67608|1|0|676;67609|1|0|676;67801|1|677|678;68101|2|680|681;70031|5|0|3;70061|5|0|6;70062|5|0|6;70091|5|0|9;70151|5|0|15;70181|5|0|18;70651|5|0|65;70801|5|0|80;70941|5|0|94;71001|1|0|710;71002|1|0|710;71003|1|0|710;71101|2|71001|711;71102|2|71002|711;71103|2|71003|711;71151|5|0|115;71271|5|0|127;71301|5|0|130;71421|5|0|142;71501|5|0|150;71502|5|0|150;71811|5|0|181;72001|3|0|720;72081|5|0|208;72121|5|0|212;72141|5|0|214;72291|5|0|229;72481|5|0|248;72541|5|0|254;72571|5|0|257;72601|5|0|260;72821|5|0|282;73021|5|0|302;73031|5|0|303;73061|5|0|306;73081|5|0|308;73101|5|0|310;73191|5|0|319;73231|5|0|323;73341|5|0|334;73541|5|0|354;73591|5|0|359;73621|5|0|362;73731|5|0|373;73761|5|0|376;73801|5|0|380;73811|5|0|381;73821|5|0|382;73831|5|0|383;73841|5|0|384;74281|5|0|428;74451|5|0|445;74481|5|0|448;74601|5|0|460;74751|5|0|475;75311|5|0|531;77191|5|0|719;90025|4|0|25;90225|4|0|25;90125|4|0|25","formsEgg":{"41201":41201,"41202":41202,"41301":41201,"41302":41202,"47901":47901,"47902":47902,"47903":47903,"47904":47904,"47905":47905,"58501":58501,"58502":58502,"58503":58503,"58601":58501,"58602":58502,"58603":58503,"66901":66901,"66902":66902,"66903":66903,"66904":66904,"67001":66901,"67002":66902,"67003":66903,"67004":66904,"67101":66901,"67102":66902,"67103":66903,"67104":66904,"71001":71001,"71002":71002,"71003":71003,"71101":71001,"71102":71002,"71103":71003}};
-
-  var DATA = (function () {
-    var byId = Object.create(null);
-    function ensure(id) { return byId[id] || (byId[id] = { id: id, name: null, tier: 0, pre: 0, base: id, egg: null }); }
-    String(RAW.names || '').split(';').forEach(function (part) {
-      if (!part) return;
-      var i = part.indexOf('|');
-      if (i < 0) return;
-      ensure(+part.slice(0, i)).name = part.slice(i + 1);
-    });
-    String(RAW.base || '').split(';').forEach(function (part) {
-      if (!part) return;
-      var p = part.split('|');
-      var o = ensure(+p[0]);
-      o.tier = +p[1] || 0;
-      o.pre = +p[2] || 0;
-      o.base = +p[0];
-    });
-    String(RAW.forms || '').split(';').forEach(function (part) {
-      if (!part) return;
-      var p = part.split('|');
-      var o = ensure(+p[0]);
-      o.tier = +p[1] || 0;
-      o.pre = +p[2] || 0;
-      o.base = +p[3] || +p[0];
-    });
-    Object.keys(RAW.formsEgg || {}).forEach(function (k) {
-      ensure(+k).egg = +RAW.formsEgg[k];
-    });
-    function info(id) { return byId[+id] || null; }
-    function baseOf(id) { var o = info(id); return o ? o.base : +id; }
-    function preOf(id) { var o = info(id); return o ? o.pre : 0; }
-    function candyFamily(id) {
-      var b = baseOf(id), guard = 0;
-      while (guard++ < 16) { var p = preOf(b); if (!p) break; b = p; }
-      return b;
-    }
-    function tierOf(id) { var o = info(candyFamily(id)); return o ? o.tier : 0; }
-    function eggOfForm(id) { var o = info(id); return o && o.egg != null ? o.egg : null; }
-    function regionOfId(id) {
-      var n = baseOf(id);
-      for (var i = 0; i < REGION_RANGES.length; i++) {
-        if (n >= REGION_RANGES[i][1] && n <= REGION_RANGES[i][2]) return REGION_RANGES[i][0];
-      }
-      return null;
-    }
-    return {
-      byId: byId,
-      info: info,
-      baseOf: baseOf,
-      preOf: preOf,
-      candyFamily: candyFamily,
-      tierOf: tierOf,
-      eggOfForm: eggOfForm,
-      regionOfId: regionOfId
-    };
-  })();
-
-  /* ---------------- 小工具 ---------------- */
-  function arr(v) { return Array.isArray(v) ? v : []; }
-  function num(v, d) { var n = +v; return Number.isFinite(n) ? n : d; }
-  function int(v, d) { var n = num(v, d); return Math.floor(n); }
-  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
-  function hasOwn(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
-  function finiteOrNull(v) { if(v==null||v==='')return null; var n = +v; return Number.isFinite(n) ? n : null; }
-
-  /* ---------------- 固定随机数（Game.Oo / Eo） ---------------- */
-  /* 与线上 Oo 逐位一致：4 个种子 [24348, 41597, 15337, 49222]、两个 Math.imul、53 位归一化。 */
-  function hash(str) {
-    var S = 1779033703 ^ ((24348 << 16) | 41597);
-    var C = 3144134277 ^ ((15337 << 16) | 49222);
-    for (var i = 0; i < str.length; i++) {
-      var t = str.charCodeAt(i);
-      S = Math.imul(S ^ t, 2654435761);
-      C = Math.imul(C ^ t, 1597334677);
-    }
-    S = Math.imul(S ^ (S >>> 16), 2246822507) ^ Math.imul(C ^ (C >>> 13), 3266489909);
-    C = Math.imul(C ^ (C >>> 16), 2246822507) ^ Math.imul(S ^ (S >>> 13), 3266489909);
-    return (4294967296 * (2097151 & C) + (S >>> 0)) / 9007199254740992;
-  }
-
-  /* 训练家种子，与 Game.vo() 一致：`${trainer.since ?? ""}:${trainer.id ?? ""}` */
-  function trainerSeed(save) {
-    var t = (save && save.trainer) || null;
-    if (!t) return ':';
-    var since = t.since == null ? '' : t.since;
-    var id = t.id == null ? '' : t.id;
-    return since + ':' + id;
-  }
-
-  /* Game.Eo(context, index, sub=0) = hash(seed | context | index | sub) */
-  function fixedRoll(save, context, index, sub) {
-    return hash(trainerSeed(save) + '|' + context + '|' + index + '|' + (sub == null ? 0 : sub));
-  }
-
-  function eggRoll(save, k, step) {
-    return fixedRoll(save, 'egg', k, step);
-  }
-
-  function rateOf(sp, bx) {
-    var base = RULES.SHINY_RATE;
-    var parent = sp ? (+sp === 2 ? RULES.SHINY_PARENT_RATE : RULES.SHINY_PARENT_RATE_OLD) : 0;
-    var th = parent ? Math.max(parent, base) : base;
-    return bx ? th * RULES.SHINY_BERRY_MULT : th;
-  }
-
-  /* ---------------- 开放地区 / 任务 / Mega 只读判定 ---------------- */
-  function openRegionsOf(save, opts) {
-    if (opts && Array.isArray(opts.openRegions)) return opts.openRegions.slice();
-    var out = ['kanto'];
-    var travel = save && save.travel && Array.isArray(save.travel.to) ? save.travel.to : [];
-    for (var i = 0; i < travel.length; i++) {
-      var k = travel[i];
-      if (out.indexOf(k) < 0 && REGION_RANGES.some(function (r) { return r[0] === k; })) out.push(k);
-    }
-    return out;
-  }
-
-  /* Game.famHead：蛋的种类 = 进化链里“已开放地区”的最初形态；地区未开放时停在当前形态。 */
-  function famHeadWith(id, openRegions) {
-    var b = DATA.baseOf(id), guard = 0;
-    while (guard++ < 16) {
-      var pre = DATA.preOf(b);
-      if (!pre) break;
-      var reg = DATA.regionOfId(pre);
-      if (!reg || openRegions.indexOf(reg) < 0) break;
-      b = pre;
-    }
-    return b;
-  }
-
-  /* Game.xi(id)：任务宝可梦对应 quest gift 是否已完成（adv.gifts[key] 真值） */
-  function questDone(save, id) {
-    var gifts = save && save.adv && save.adv.gifts ? save.adv.gifts : null;
-    if (!gifts) return false;
-    var key = RULES.QUEST_GIFT[id] || RULES.QUEST_GIFT[DATA.candyFamily(id)] || null;
-    return !!(key && gifts[key]);
-  }
-
-  /* Game.ps：花岩怪 / 洛托姆（及形态）要同时完成“本形态”和“家族最初形态”对应任务才能生蛋。 */
-  function questEggBlocked(save, id, openRegions) {
-    var fam = DATA.candyFamily(id);
-    if (RULES.QUEST_EGG.indexOf(fam) < 0) return false;
-    return !(questDone(save, id) && questDone(save, famHeadWith(id, openRegions)));
-  }
-
-  /* Mega 石是否已拥有：save.mega.g（普通）/ save.mega.s（闪光）里 [拥有, 已用] 的合计 > 0（Mega.V 的口径）。 */
-  function hasMegaOwned(save, key, shiny) {
-    var m = (save && save.mega) || {};
-    var bucket = shiny ? m.s : m.g;
-    var e = bucket && bucket[key];
-    if (Array.isArray(e)) return (+e[0] || 0) + (+e[1] || 0) > 0;
-    return (+e || 0) > 0;
-  }
-
-  /* Game.regionDone('kalos')：unlocked > 最后章节(100) 或 已得卡洛斯冠军徽章。 */
-  function kalosDone(save, opts) {
-    if (opts && opts.kalosDone != null) return !!opts.kalosDone;
-    var adv = (save && save.adv) || {};
-    var unlocked = num(adv.unlocked, 0);
-    if (unlocked > RULES.KALOS_DONE_AFTER) return true;
-    return arr(adv.badges).indexOf(RULES.KALOS_BADGE) >= 0;
-  }
-
-  function audinoNurse(save, mon, pensionEntries, ctx) {
-    if (!mon || DATA.baseOf(mon.id) !== RULES.AUDINO) return null;
-    var shiny = !!mon.shiny;
-    var owned = hasMegaOwned(save, 'audinite', shiny);
-    var au = save && save.mega && Array.isArray(save.mega.au) ? save.mega.au : [];
-    var auCount = Math.max(0, Math.floor(num(au[shiny ? 1 : 0], 0)));
-    var other = false;
-    for (var i = 0; i < pensionEntries.length; i++) {
-      var e = pensionEntries[i];
-      if (e && e.mon && e.mon !== mon && +e.mon.id !== RULES.DITTO) { other = true; break; }
-    }
-    var kd = ctx && ctx.kalosDone != null ? !!ctx.kalosDone : kalosDone(save, null);
-    return {
-      applies: kd,
-      waiting: !!(kd && !owned && other),
-      audiniteOwned: owned,
-      auCount: auCount,
-      need: RULES.AUDINO_EGGS,
-      kalosDone: kd,
-      aloneWithDitto: !other
-    };
-  }
-
-  /* ---------------- 可生蛋判定（Game.qs / ms / ps / rs） ---------------- */
-  function layBlockReason(save, mon, c) {
-    if (!mon) return '无效住客';
-    if (c && c.isMaker) return '';
-    if (mon.noEgg) return '这只不能生蛋（noEgg）';
-    var fam = DATA.candyFamily(mon.id);
-    if (RULES.NO_EGG.indexOf(fam) >= 0) {
-      if (RULES.QUEST_EGG.indexOf(fam) < 0) return '这个家族不能生蛋';
-      if (questEggBlocked(save, mon.id, c.openRegions)) return '完成对应任务后才能生蛋';
-    }
-    if (RULES.NO_EGG_FORMS.indexOf(+mon.id) >= 0) return '这个形态不能生蛋（仅一次的特殊形态）';
-    if (c && c.nurseWaiting) return '差不多娃娃在看护出生（拿到 Audinite 前不下蛋）';
-    if (!(DATA.tierOf(mon.id) < 3 || RULES.LAYS[mon.id] != null)) return '传说/幻之宝可梦不能生蛋';
-    return '';
-  }
-
-  function canLayCore(save, mon, c) {
-    if (!mon || (c && c.isMaker)) return false;
-    return layBlockReason(save, mon, c) === '';
-  }
-
-  function canLay(save, mon, options) {
-    options = options || {};
-    var mons = arr(save && save.pension && save.pension.mons);
-    var idx = -1, makerIdx = -1;
-    for (var i = 0; i < mons.length; i++) {
-      var e = mons[i];
-      if (!e || !e.mon) continue;
-      if (e.mon === mon) idx = i;
-      if (makerIdx < 0 && +e.mon.id === RULES.DITTO) makerIdx = i;
-    }
-    var isMaker = options.isMaker != null ? !!options.isMaker : (idx >= 0 && idx === makerIdx);
-    var ctx = {
-      kalosDone: kalosDone(save, options),
-      openRegions: openRegionsOf(save, options)
-    };
-    var nurseWaiting = !!options.nurseWaiting;
-    if (!nurseWaiting && idx >= 0) {
-      /* 只有真在培育屋里的差不多娃娃才按看护判定；PC 里的按“放进去单独和百变怪同屋”理解 */
-      var n = audinoNurse(save, mon, mons, ctx);
-      if (n) nurseWaiting = n.waiting;
-    }
-    return canLayCore(save, mon, { isMaker: isMaker, nurseWaiting: nurseWaiting, openRegions: ctx.openRegions });
-  }
-
-  /* ---------------- 蛋的种类 / 孵化 ---------------- */
-  function eggSpeciesWith(parentId, openRegions) {
-    if (RULES.LAYS[parentId] != null) return +RULES.LAYS[parentId];
-    var e = DATA.eggOfForm(parentId);
-    if (e != null) return +e;
-    return famHeadWith(parentId, openRegions);
-  }
-
-  /* 对外：这个亲代在培育屋会下什么蛋（不含 SPIKY_PICHU 的 1% 特殊判定，那需要 k）。 */
-  function eggSpeciesOf(save, parentId, opts) {
-    return eggSpeciesWith(parentId, openRegionsOf(save || {}, opts));
-  }
-
-  function hatchSpeciesOf(eggId, opts) {
-    var id = +eggId;
-    var note = null;
-    if (opts && typeof opts.hatchFormOf === 'function') {
-      var v = opts.hatchFormOf(id, opts && opts.save);
-      if (v != null && Number.isFinite(+v)) id = +v;
-    } else if (id === 351) {
-      note = '孵化时按天气变成飘浮泡泡的天气形态（35101/35102/35103）';
-    }
-    if (!note) {
-      if (id === 521 || id === 592 || id === 593 || id === 668) note = '孵化时有一半概率是对应雌性形态';
-    }
-    return { id: id, note: note };
-  }
-
-  function verdictOf(save, egg, cloud) {
-    var rate = rateOf(egg && egg.sp, egg && egg.bx);
-    var out = {
-      shiny: null,
-      source: 'none',
-      roll: null,
-      rate: rate,
-      localHashShiny: null,
-      serverPending: false,
-      reliable: true
-    };
-    if (!egg || typeof egg !== 'object') return out;
-    var roll = null, local = null;
-    if (Number.isInteger(egg.k)) {
-      roll = fixedRoll(save, 'egg', egg.k, 0);
-      local = roll < rate;
-    } else if (egg.uid != null || egg.laidAt != null) {
-      roll = hash(String(egg.uid != null ? egg.uid : egg.laidAt));
-      local = roll < rate;
-    }
-    out.roll = roll;
-    out.localHashShiny = local;
-    var shinyLocked = Array.isArray(RULES.SHINY_LOCK) && RULES.SHINY_LOCK.includes(+egg.id);
-    if (Number.isInteger(egg.so) && !shinyLocked) {
-      out.shiny = egg.so === 1;
-      out.source = 'server-so';
-    } else if (hasOwn(egg, 'shiny')) {
-      out.shiny = !!egg.shiny;
-      out.source = 'legacy-shiny';
-    } else if (shinyLocked) {
-      out.shiny = false;
-      out.source = 'shiny-lock';
-    } else if (Number.isInteger(egg.k)) {
-      out.shiny = local;
-      out.source = 'local-hash';
-      if (cloud) { out.serverPending = true; out.reliable = false; }
-    } else if (roll != null) {
-      /* 没有整数 k 的旧蛋，游戏不走服务器 egg_open（ti() 要求整数 k），本地哈希就是最终结果 */
-      out.shiny = local;
-      out.source = 'local-hash-legacy';
-    }
-    return out;
-  }
-
-  /* 对外：与游戏 qo() 同口径的“这颗蛋是不是闪光”（so 优先）。绑定账号且 so 未回写时返回本地哈希值。 */
-  function eggIsShiny(save, egg) {
-    return verdictOf(save, egg, false).shiny === true;
-  }
-
-  function inferCloud(save) {
-    var eggs = arr(save && save.pension && save.pension.eggs);
-    for (var i = 0; i < eggs.length; i++) if (eggs[i] && Number.isInteger(eggs[i].so)) return true;
-    return false;
-  }
-
-  function readEgg(save, egg, index, now, ctx) {
-    egg = egg && typeof egg === 'object' ? egg : {};
-    var id = num(egg.id, 0);
-    var v = verdictOf(save, egg, ctx.cloud);
-    var laidAt = finiteOrNull(egg.laidAt);
-    var hatchAt = finiteOrNull(egg.hatchAt);
-    if(laidAt!=null&&laidAt<=0)laidAt=null; if(hatchAt!=null&&hatchAt<=0)hatchAt=null;
-    if (hatchAt != null && laidAt != null) hatchAt = Math.min(hatchAt, laidAt + RULES.HATCH_MS);
-    var ready = hatchAt != null && now >= hatchAt;
-    var hatchInMs = hatchAt == null ? null : Math.max(0, hatchAt - now);
-    var progress = 0;
-    if (laidAt != null && hatchAt != null && hatchAt > laidAt) {
-      progress = clamp((now - laidAt) / (hatchAt - laidAt), 0, 1);
-    } else if (ready) progress = 1;
-    var pa = egg.pa && typeof egg.pa === 'object' ? egg.pa : null;
-    var parentId = pa ? finiteOrNull(pa.id) : null;
-    var parent = pa ? {
-      id: parentId,
-      name: parentId != null ? ctx.nameOf(parentId) : null,
-      uid: pa.uid == null ? null : String(pa.uid),
-      shiny: pa.shiny != null ? !!pa.shiny : null,
-      level: finiteOrNull(pa.level),
-      where: pa.where == null ? null : String(pa.where),
-      ot: pa.ot == null ? null : String(pa.ot)
-    } : null;
-    var parentShiny = pa ? (pa.shiny != null ? !!pa.shiny : null) : (egg.sp ? true : null);
-    var origin = pa || egg.sp != null || egg.bx != null ? 'pension' : (egg.place ? 'gift' : 'unknown');
-    var hatch = hatchSpeciesOf(id, ctx.opts);
-    var notes = [];
-    if (v.serverPending) notes.push('已绑定账号：整数 k 的蛋由服务器定闪，本地哈希仅为预览');
-    if (v.source === 'server-so') notes.push('so 为服务器已给出的闪光结果');
-    if (v.source === 'shiny-lock') notes.push('玛纳霏普通蛋锁闪（v0.6.34）；孵满 100 颗蛋后神奥水路任务可获必闪蛋');
-    if (v.source === 'legacy-shiny') notes.push('旧存档直接带 shiny 字段');
-    if (hatch.note) notes.push(hatch.note);
-    if (+id === RULES.SPIKY_PICHU.form) notes.push('刺耳皮丘（Troizépi）：每档只有一只，重复孵化会转为家族经验');
-    if (egg.place) notes.push('来自任务/赠送的蛋（place=' + egg.place + '）；同样占用蛋位与 k');
-    return {
-      slot: index + 1,
-      uid: egg.uid == null ? null : String(egg.uid),
-      k: Number.isInteger(egg.k) ? egg.k : null,
-      id: id,
-      name: ctx.nameOf(id),
-      hatchSpeciesId: hatch.id,
-      hatchSpeciesName: ctx.nameOf(hatch.id),
-      shiny: v.shiny,
-      shinySource: v.source,
-      shinyReliable: v.reliable,
-      serverPending: v.serverPending,
-      so: Number.isInteger(egg.so) ? egg.so : null,
-      sp: egg.sp ? +egg.sp : 0,
-      bx: egg.bx ? 1 : 0,
-      rate: v.rate,
-      roll: v.roll,
-      localHashShiny: v.localHashShiny,
-      laidAt: laidAt,
-      hatchAt: hatchAt,
-      hatchInMs: hatchInMs,
-      ready: ready,
-      progress: progress,
-      progressPct: Math.round(progress * 1000) / 10,
-      parent: parent,
-      parentShiny: parentShiny,
-      origin: origin,
-      reg: egg.reg == null ? null : String(egg.reg),
-      place: egg.place == null ? null : String(egg.place),
-      spikyPichu: +id === RULES.SPIKY_PICHU.form,
-      oneOnly: RULES.ONE_ONLY.indexOf(+id) >= 0,
-      notes: notes
-    };
-  }
-
-  /* ---------------- 读取亲代（pension.mons） ---------------- */
-  function buildResidents(save, ctx) {
-    var pen = ctx.pen;
-    var mons = arr(pen.mons);
-    var makerIdx = -1;
-    for (var i = 0; i < mons.length; i++) {
-      if (mons[i] && mons[i].mon && +mons[i].mon.id === RULES.DITTO) { makerIdx = i; break; }
-    }
-    var residents = [];
-    for (var j = 0; j < mons.length; j++) {
-      var entry = mons[j];
-      if (!entry || !entry.mon || typeof entry.mon !== 'object') continue;
-      var mon = entry.mon;
-      var isMaker = j === makerIdx;
-      var nurse = audinoNurse(save, mon, mons, ctx);
-      var c = {
-        isMaker: isMaker,
-        nurseWaiting: nurse ? nurse.waiting : false,
-        openRegions: ctx.openRegions
-      };
-      var can = canLayCore(save, mon, c);
-      var why = isMaker ? '' : layBlockReason(save, mon, c);
-      var id = +mon.id || 0;
-      var eggId = can ? eggSpeciesWith(id, ctx.openRegions) : null;
-      residents.push({
-        slot: j + 1,
-        index: j,
-        uid: mon.uid == null ? null : String(mon.uid),
-        id: id,
-        name: ctx.nameOf(id),
-        shiny: !!mon.shiny,
-        level: finiteOrNull(mon.level != null ? mon.level : mon.lv),
-        reg: mon.reg == null ? null : String(mon.reg),
-        isDitto: id === RULES.DITTO,
-        eggMaker: isMaker,
-        canLay: can,
-        why: why,
-        layerIndex: null,
-        eggId: eggId,
-        eggName: eggId == null ? null : ctx.nameOf(eggId),
-        candy: finiteOrNull(entry.candy),
-        nurse: nurse,
-        noEggFlag: !!mon.noEgg
-      });
-    }
-    var layerNo = 0;
-    for (var k = 0; k < residents.length; k++) {
-      if (residents[k].canLay) {
-        layerNo += 1;
-        residents[k].layerIndex = layerNo;
-      }
-    }
-    return { residents: residents, layers: residents.filter(function (r) { return r.canLay; }), makerIdx: makerIdx };
-  }
-
-  /* ---------------- 产蛋进度（Game.fi / Zs / rn） ---------------- */
-  function layingState(save, ctx, residents, layers) {
-    var pen = ctx.pen;
-    var now = ctx.now;
-    var hasDitto = residents.some(function (r) { return r.isDitto; });
-    var goal = layers.length ? RULES.EGG_MS : 0;
-    var breeding = hasDitto && goal > 0;
-    var storedGoal = num(pen.eggGoal, 0);
-    var storedEgg = num(pen.egg, 0);
-    var baseProgress = storedEgg;
-    var scaledByGoal = false;
-    if (goal > 0 && storedGoal > 0 && storedGoal !== goal) {
-      baseProgress = Math.min(storedEgg * goal / storedGoal, goal);
-      scaledByGoal = true;
-    }
-    var progress0 = goal > 0 ? clamp(baseProgress, 0, goal) : 0;
-    var tick = finiteOrNull(pen.tick); if(tick==null||tick<=0)tick=now;
-    var elapsed = breeding ? Math.max(0, now - tick) : 0;
-    var progress = breeding ? Math.min(goal, progress0 + elapsed) : progress0;
-    var remaining = breeding ? Math.max(0, goal - progress) : null;
-    var full = ctx.eggs.length >= ctx.openEggs;
-    var layAt = breeding && !full ? now + remaining : null;
-    return {
-      goalMs: goal,
-      eggMs: RULES.EGG_MS,
-      hasDitto: hasDitto,
-      layerCount: layers.length,
-      breeding: breeding,
-      full: full,
-      capacity: ctx.openEggs,
-      eggCount: ctx.eggs.length,
-      storedGoalMs: storedGoal || null,
-      storedEggMs: storedEgg,
-      scaledByGoal: scaledByGoal,
-      tick: tick,
-      elapsedMs: elapsed,
-      progressBaseMs: progress0,
-      progressMs: progress,
-      progressRatio: goal > 0 ? clamp(progress / goal, 0, 1) : 0,
-      remainingMs: remaining,
-      readyToLay: !!(breeding && remaining <= 0),
-      pausedByFull: !!(breeding && full),
-      layAt: layAt,
-      nextHatchAt: layAt != null ? layAt + RULES.HATCH_MS : null,
-      etaMs: layAt != null ? layAt - now : null,
-      reason: !hasDitto
-        ? '培育屋里没有百变怪'
-        : !layers.length
-          ? '没有能生蛋的住客'
-          : full
-            ? '孵化器已满：产蛋暂停，进度封顶'
-            : null
-    };
-  }
-
-  /* ---------------- 预测扫描（一次扫描同时服务 forecast 与 bySpecies） ---------------- */
-  function scanFuture(save, ctx, cfg) {
-    var layers = cfg.layers;
-    var nL = layers.length;
-    var nextK = cfg.nextK;
-    var stack = cfg.stack;
-    var feedBudget = cfg.feedBudget;
-    var limit = cfg.scan;
-    var count = cfg.count;
-    var etaFor = cfg.etaFor;
-    var seed = trainerSeed(save);
-    var prefix = seed + '|egg|';
-    var wanted = Object.create(null);
-    for (var w = 0; w < nL; w++) if (layers[w].eggId != null) wanted[layers[w].eggId] = true;
-    var wantedKeys = Object.keys(wanted);
-    var current = Object.create(null);
-    wantedKeys.forEach(function (key) {
-      current[key] = { firstAny: null, firstShinyPlain: null, firstShinyStored: null, firstShinyFeedable: null, firstShinyBerryEach: null };
-    });
-    var globals = { normal: null, normalBerry: null, shiny: null, shinyBerry: null, normalFeed: null, shinyFeed: null };
-    var next = { plain: null, stored: null, feedable: null, berryEach: null };
-    var rows = [];
-    var scanned = 0;
-    var complete = false;
-    var RATE = {
-      normal: rateOf(0, 0),
-      normalBerry: rateOf(0, 1),
-      shiny: rateOf(2, 0),
-      shinyBerry: rateOf(2, 1)
-    };
-
-    function hitBase(core, n) {
-      return {
-        n: n,
-        k: core.k,
-        eggId: core.eggId,
-        eggName: core.eggName,
-        spiky: core.spiky,
-        parent: core.parent,
-        sp: core.sp,
-        parentShiny: core.parentShiny,
-        eta: etaFor(n)
-      };
-    }
-    function hitShiny(core, n, scenario) {
-      var h = hitBase(core, n);
-      h.scenario = scenario;
-      h.bx = core.bx[scenario];
-      h.rate = core.rates[scenario];
-      h.roll = core.shinyRoll;
-      h.shiny = core.shiny[scenario];
-      return h;
-    }
-    function allDone(upto) {
-      if (upto < count) return false;
-      if (nL > 0) {
-        if (!next.plain || !next.stored || !next.feedable || !next.berryEach) return false;
-        for (var z = 0; z < wantedKeys.length; z++) {
-          var c = current[wantedKeys[z]];
-          if (!c.firstAny || !c.firstShinyPlain || !c.firstShinyStored || !c.firstShinyFeedable || !c.firstShinyBerryEach) return false;
-        }
-      }
-      if (!globals.normal || !globals.normalBerry || !globals.shiny || !globals.shinyBerry || !globals.normalFeed || !globals.shinyFeed) return false;
-      return true;
-    }
-
-    for (var i = 0; i < limit; i++) {
-      var k = nextK + i;
-      var shinyRoll = hash(prefix + k + '|0');
-      if (globals.normal == null && shinyRoll < RATE.normal) globals.normal = i + 1;
-      if (globals.normalBerry == null && shinyRoll < RATE.normalBerry) globals.normalBerry = i + 1;
-      if (globals.shiny == null && shinyRoll < RATE.shiny) globals.shiny = i + 1;
-      if (globals.shinyBerry == null && shinyRoll < RATE.shinyBerry) globals.shinyBerry = i + 1;
-      var bxFeed = i < feedBudget ? 1 : 0;
-      if (globals.normalFeed == null && shinyRoll < rateOf(0, bxFeed)) globals.normalFeed = i + 1;
-      if (globals.shinyFeed == null && shinyRoll < rateOf(2, bxFeed)) globals.shinyFeed = i + 1;
-      var core = null;
-      if (nL > 0) {
-        var parentRoll = hash(prefix + k + '|1');
-        var pick = Math.floor(parentRoll * nL);
-        if (pick >= nL) pick = nL - 1;
-        var par = layers[pick];
-        var eggId = par.eggId;
-        var spiky = false;
-        var spikyRoll = null;
-        if (eggId === RULES.SPIKY_PICHU.egg && RULES.SPIKY_PICHU.parents.indexOf(par.id) >= 0) {
-          spikyRoll = hash(prefix + k + '|2');
-          if (spikyRoll < RULES.SPIKY_PICHU.rate) { eggId = RULES.SPIKY_PICHU.form; spiky = true; }
-        }
-        var sp = par.shiny ? 2 : 0;
-        var bxPlain = 0, bxStored = i < stack ? 1 : 0, bxFeedable = bxFeed, bxBerry = 1;
-        var rates = {
-          plain: rateOf(sp, bxPlain),
-          stored: rateOf(sp, bxStored),
-          feedable: rateOf(sp, bxFeedable),
-          berryEach: rateOf(sp, bxBerry)
-        };
-        core = {
-          n: i + 1,
-          k: k,
-          parent: {
-            residentSlot: par.slot,
-            layerIndex: par.layerIndex,
-            id: par.id,
-            name: par.name,
-            shiny: par.shiny,
-            uid: par.uid
-          },
-          parentShiny: par.shiny,
-          parentRoll: parentRoll,
-          parentPick: pick + 1,
-          sp: sp,
-          eggId: eggId,
-          eggName: par.eggId === eggId ? par.eggName : ctx.nameOf(eggId),
-          spiky: spiky,
-          spikyRoll: spikyRoll,
-          shinyRoll: shinyRoll,
-          bx: { plain: bxPlain, stored: bxStored, feedable: bxFeedable, berryEach: bxBerry },
-          rates: rates,
-          shiny: {
-            plain: shinyRoll < rates.plain,
-            stored: shinyRoll < rates.stored,
-            feedable: shinyRoll < rates.feedable,
-            berryEach: shinyRoll < rates.berryEach
-          }
-        };
-        if (i < count) {
-          rows.push({
-            n: core.n,
-            k: core.k,
-            parent: core.parent,
-            parentShiny: core.parentShiny,
-            parentRoll: core.parentRoll,
-            parentPick: core.parentPick,
-            sp: core.sp,
-            eggId: core.eggId,
-            eggName: core.eggName,
-            spiky: core.spiky,
-            spikyRoll: core.spikyRoll,
-            shinyRoll: core.shinyRoll,
-            bx: core.bx,
-            rates: core.rates,
-            shiny: core.shiny,
-            eta: etaFor(core.n)
-          });
-        }
-        if (!next.plain && core.shiny.plain) next.plain = hitShiny(core, core.n, 'plain');
-        if (!next.stored && core.shiny.stored) next.stored = hitShiny(core, core.n, 'stored');
-        if (!next.feedable && core.shiny.feedable) next.feedable = hitShiny(core, core.n, 'feedable');
-        if (!next.berryEach && core.shiny.berryEach) next.berryEach = hitShiny(core, core.n, 'berryEach');
-        var cur = current[eggId];
-        if (cur) {
-          if (!cur.firstAny) cur.firstAny = hitBase(core, core.n);
-          if (!cur.firstShinyPlain && core.shiny.plain) cur.firstShinyPlain = hitShiny(core, core.n, 'plain');
-          if (!cur.firstShinyStored && core.shiny.stored) cur.firstShinyStored = hitShiny(core, core.n, 'stored');
-          if (!cur.firstShinyFeedable && core.shiny.feedable) cur.firstShinyFeedable = hitShiny(core, core.n, 'feedable');
-          if (!cur.firstShinyBerryEach && core.shiny.berryEach) cur.firstShinyBerryEach = hitShiny(core, core.n, 'berryEach');
-        }
-      }
-      scanned = i + 1;
-      if (allDone(scanned)) { complete = true; break; }
-    }
-    if (!complete && allDone(scanned)) complete = true;
-    return {
-      rows: rows,
-      next: next,
-      globals: globals,
-      current: current,
-      wanted: wantedKeys,
-      scanned: scanned,
-      limit: limit,
-      complete: complete
-    };
-  }
-
-  /* ---------------- 刺耳皮丘（17201）预测扫描 ---------------- */
-  function scanSpiky(save, ctx, cfg) {
-    var SPIKY = RULES.SPIKY_PICHU;
-    var seedOk = !!(save && save.trainer && save.trainer.since != null && save.trainer.id != null);
-    var seed = trainerSeed(save);
-    var prefix = seed + '|egg|';
-    var layers = cfg.layers || [];
-    var nL = layers.length;
-    var nextK = cfg.nextK;
-    var stack = cfg.stack || 0;
-    var etaFor = cfg.etaFor;
-    var laying = cfg.laying || {};
-    var johtoOpen = ctx.openRegions.indexOf('johto') >= 0;
-    var limit = clamp(int(cfg.scan, 3000), 100, 20000);
-    var maxRows = clamp(int(cfg.maxRows, 10), 1, 50);
-
-    var owned = ownedMonsOf(save, ctx.opts);
-    var ownedNormal = false, ownedShiny = false;
-    for (var oi = 0; oi < owned.length; oi++) {
-      if (+owned[oi].id === SPIKY.form) {
-        if (owned[oi].shiny) ownedShiny = true;
-        else ownedNormal = true;
-      }
-    }
-    var dex = save && save.dex ? save.dex : {};
-    var dexNormal = !!dex[SPIKY.form];
-    var dexShiny = !!(dex[SPIKY.form] && dex[SPIKY.form].shiny);
-    var inEggs = (ctx.eggs || []).filter(function (e) { return +e.id === SPIKY.form; });
-
-    var hasValidParentInPen = layers.some(function (l) { return SPIKY.parents.indexOf(+l.id) >= 0; });
-    var pichuOnly = !hasValidParentInPen && layers.some(function (l) { return +l.id === SPIKY.egg; });
-
-    var rows = [];
-    var nextAny = null;
-    var nextCurrent = null;
-    var nextShinyAny = null;
-    var RATE_N0 = rateOf(0, 0), RATE_N1 = rateOf(0, 1), RATE_S0 = rateOf(2, 0), RATE_S1 = rateOf(2, 1);
-
-    if (seedOk) {
-      for (var i = 0; i < limit; i++) {
-        var k = nextK + i;
-        var spikyRoll = hash(prefix + k + '|2');
-        if (!(spikyRoll < SPIKY.rate)) continue;
-        var parentRoll = hash(prefix + k + '|1');
-        var shinyRoll = hash(prefix + k + '|0');
-        var pick = nL > 0 ? Math.floor(parentRoll * nL) : 0;
-        if (nL > 0 && pick >= nL) pick = nL - 1;
-        var par = nL > 0 ? layers[pick] : null;
-        var willTrigger = !!(johtoOpen && laying.breeding && par && par.eggId === SPIKY.egg && SPIKY.parents.indexOf(+par.id) >= 0);
-        var shiny = {
-          normal: shinyRoll < RATE_N0,
-          normalBerry: shinyRoll < RATE_N1,
-          shinyParent: shinyRoll < RATE_S0,
-          shinyParentBerry: shinyRoll < RATE_S1,
-          current: !!(par && shinyRoll < rateOf(par.shiny ? 2 : 0, i < stack ? 1 : 0))
-        };
-        var hit = {
-          n: i + 1,
-          k: k,
-          spikyRoll: spikyRoll,
-          parentRoll: parentRoll,
-          pick: nL > 0 ? pick + 1 : 1,
-          layerCount: nL,
-          parent: par ? { slot: par.slot, id: par.id, name: par.name, shiny: !!par.shiny } : null,
-          willTrigger: willTrigger,
-          shiny: shiny,
-          eta: etaFor(i + 1)
-        };
-        if (!nextAny) nextAny = hit;
-        if (!nextCurrent && willTrigger) nextCurrent = hit;
-        if (!nextShinyAny && (shiny.shinyParent || shiny.shinyParentBerry)) nextShinyAny = hit;
-        if (rows.length < maxRows) rows.push(hit);
-        if (rows.length >= maxRows && (!hasValidParentInPen || nextCurrent) && nextShinyAny) break;
-      }
-    }
-
-    return {
-      ready: seedOk,
-      johtoOpen: johtoOpen,
-      hasValidParentInPen: hasValidParentInPen,
-      pichuOnly: pichuOnly,
-      ownedNormal: ownedNormal,
-      ownedShiny: ownedShiny,
-      dexNormal: dexNormal,
-      dexShiny: dexShiny,
-      inEggs: inEggs,
-      nextAny: nextAny,
-      nextCurrent: nextCurrent,
-      nextShinyAny: nextShinyAny,
-      rows: rows,
-      scanLimit: limit
-    };
-  }
-
-  /* ---------------- 拥有宝可梦 / 按物种 ---------------- */
-  function ownedMonsOf(save, opts) {
-    if (opts && Array.isArray(opts.ownedMons)) {
-      return opts.ownedMons.filter(function (m) { return m && typeof m === 'object' && m.id != null; });
-    }
-    if (!save || typeof save !== 'object') return [];
-    var out = [];
-    arr(save.mons).forEach(function (m) { if (m && typeof m === 'object') out.push(m); });
-    arr(save.pension && save.pension.mons).forEach(function (e) { if (e && e.mon) out.push(e.mon); });
-    arr(save.under && save.under.slots).forEach(function (slot) {
-      arr(slot && slot.mons).forEach(function (m) { if (m && typeof m === 'object') out.push(m); });
-    });
-    return out;
-  }
-
-  function buildOwnedGroups(save, ctx) {
-    var owned = ownedMonsOf(save, ctx.opts);
-    var dittoCount = 0;
-    for (var d = 0; d < owned.length; d++) if (+owned[d].id === RULES.DITTO) dittoCount++;
-    var groups = Object.create(null);
-    for (var i = 0; i < owned.length; i++) {
-      var mon = owned[i];
-      var id = +mon.id || 0;
-      var isMaker = id === RULES.DITTO && dittoCount < 2;
-      var c = { isMaker: isMaker, nurseWaiting: false, openRegions: ctx.openRegions };
-      if (!canLayCore(save, mon, c)) continue;
-      var eggId = eggSpeciesWith(id, ctx.openRegions);
-      var g = groups[eggId];
-      if (!g) {
-        g = groups[eggId] = {
-          eggId: eggId, name: ctx.nameOf(eggId),
-          parentIds: [], shinyParentIds: [], normalParentIds: [],
-          ownedCount: 0, hasShinyParent: false, hasNormalParent: false
-        };
-      }
-      g.ownedCount += 1;
-      if (g.parentIds.indexOf(id) < 0) g.parentIds.push(id);
-      if (mon.shiny) {
-        g.hasShinyParent = true;
-        if (g.shinyParentIds.indexOf(id) < 0) g.shinyParentIds.push(id);
-      } else {
-        g.hasNormalParent = true;
-        if (g.normalParentIds.indexOf(id) < 0) g.normalParentIds.push(id);
-      }
-    }
-    return { groups: groups, owned: owned };
-  }
-
-  function familyShinyOwned(owned, eggId) {
-    var fam = DATA.candyFamily(eggId);
-    for (var i = 0; i < owned.length; i++) {
-      if (owned[i].shiny && DATA.candyFamily(owned[i].id) === fam) return true;
-    }
-    return false;
-  }
-
-  /* ---------------- 主分析 ---------------- */
-  function analyze(save, now, options) {
-    var opts = options && typeof options === 'object' ? options : {};
-    if (!save || typeof save !== 'object') {
-      return { ok: false, ready: false, why: '还没读到游戏存档' };
-    }
-    var nowMs = finiteOrNull(now);
-    if (nowMs == null) nowMs = Date.now();
-    var pen = save.pension && typeof save.pension === 'object' ? save.pension : null;
-    var cloud = opts.cloud != null ? !!opts.cloud : (opts.serverEggs != null ? !!opts.serverEggs : inferCloud(save));
-    var openRegions = openRegionsOf(save, opts);
-    var kd = kalosDone(save, opts);
-    var count = clamp(int(opts.count, 10), 1, 200);
-    var scanLimit = clamp(int(opts.scan, 20000), 1, 500000);
-    var ctx = {
-      save: save, now: nowMs, opts: opts, cloud: cloud,
-      pen: pen || {}, openRegions: openRegions, kalosDone: kd,
-      nameOf: function (id) {
-        if (typeof opts.nameOf === 'function') {
-          var n = opts.nameOf(id);
-          if (n != null && n !== '') return String(n);
-        }
-        var info = DATA.info(id);
-        return info && info.name ? info.name : '#' + id;
-      }
-    };
-    if (!pen) {
-      ctx.pen = { mons: [], eggs: [], open: {}, wait: [] };
-    }
-    var rawMons = arr(ctx.pen.mons);
-    var rawEggs = arr(ctx.pen.eggs);
-    var rawWait = arr(ctx.pen.wait);
-    var openObj = ctx.pen.open && typeof ctx.pen.open === 'object' ? ctx.pen.open : {};
-
-    /* 住客 & 可育亲代 */
-    var built = buildResidents(save, ctx);
-    var residents = built.residents;
-    var layers = built.layers;
-
-    /* 蛋 */
-    var eggs = [];
-    for (var ei = 0; ei < rawEggs.length; ei++) {
-      if (!rawEggs[ei] || typeof rawEggs[ei] !== 'object') continue;
-      eggs.push(readEgg(save, rawEggs[ei], eggs.length, nowMs, ctx));
-    }
-    /* 注意：readEgg 的 slot 用 eggs.length 递增；若原始数组有空洞，槽位会跳过，这里补正为原始下标 */
-    for (var slotFix = 0; slotFix < eggs.length; slotFix++) eggs[slotFix].slot = slotFix + 1;
-
-    var openSlots = Math.min(RULES.SLOTS, Math.max(num(openObj.slots, 1), rawMons.length, 1));
-    var openEggs = Math.min(RULES.INCUBATOR, Math.max(num(openObj.eggs, 1), rawEggs.length, 1));
-    ctx.openSlots = openSlots;
-    ctx.openEggs = openEggs;
-    ctx.eggs = eggs;
-
-    var nextK;
-    if (Number.isFinite(ctx.pen.laid)) nextK = Math.max(0, Math.floor(ctx.pen.laid));
-    else nextK = Math.max(0, int(save.stats && save.stats.hatched, 0) + rawEggs.length);
-    ctx.nextK = nextK;
-
-    /* 产蛋进度 */
-    var laying = layingState(save, ctx, residents, layers);
-    // ETA: manual collection as soon as eggs hatch; progress caps while slots full.
-    var etaQueue = eggs.map(function(e){return e.hatchAt!=null&&e.hatchAt>0?Math.max(nowMs,e.hatchAt):Infinity;});
-    var etaRows=[], earliest=laying.breeding&&laying.remainingMs!=null?nowMs+laying.remainingMs:Infinity;
-    var etaFor = function(n){
-      var invalid={layMs:null,hatchMs:null,layAt:null,hatchAt:null};
-      if(!laying.breeding||rawWait.length||!Number.isFinite(earliest)||!Number.isSafeInteger(n)||n<1)return invalid;
-      // scanFuture can request distant indices; don't generate an unbounded schedule.
-      if(n>200)return invalid;
-      while(etaRows.length<n){
-        var at=earliest;
-        etaQueue=etaQueue.filter(function(t){return t>at;});
-        if(etaQueue.length>=openEggs){at=Math.max(at,Math.min.apply(null,etaQueue));}
-        if(!Number.isFinite(at))return invalid;
-        etaQueue=etaQueue.filter(function(t){return t>at;});
-        var hatch=at+RULES.HATCH_MS;
-        etaRows.push({layMs:at-nowMs,hatchMs:hatch-nowMs,layAt:at,hatchAt:hatch,conditional:true});
-        etaQueue.push(hatch);earliest=at+RULES.EGG_MS;
-      }
-      return etaRows[n-1];
-    };
-
-    /* 靛莓果与果子 */
-    var items = save.items && typeof save.items === 'object' ? save.items : {};
-    var stackRaw = num(ctx.pen.bx, 0);
-    var stack = clamp(Math.floor(stackRaw), 0, RULES.SHINY_BERRY_MAX);
-    var bagCount = Math.max(0, Math.floor(num(items[RULES.SHINY_BERRY], 0)));
-    var feedBudget = stack + bagCount;
-    var bx = {
-      stack: stack,
-      stackRaw: stackRaw,
-      max: RULES.SHINY_BERRY_MAX,
-      perEgg: 1,
-      coversNextN: stack,
-      feedBudget: feedBudget,
-      item: RULES.SHINY_BERRY,
-      bagCount: bagCount,
-      note: stack > 0
-        ? '存档里已存 ' + stack + ' 层靛莓果：接下来 ' + stack + ' 颗由培育屋产下的蛋各带 bx:1（每颗消耗 1 层）；之后回到 bx:0。'
-        : '当前没有已存的靛莓果层数（pension.bx=0）。'
-    };
-    var bench = [];
-    Object.keys(RULES.BERRIES).forEach(function (id) {
-      bench.push({
-        id: id,
-        minutes: RULES.BERRIES[id].minutes,
-        ms: RULES.BERRIES[id].minutes * 60000,
-        count: Math.max(0, Math.floor(num(items[id], 0)))
-      });
-    });
-    var berries = {
-      bench: bench,
-      shinyBerry: { id: RULES.SHINY_BERRY, count: bx.bagCount, max: RULES.SHINY_BERRY_MAX }
-    };
-
-    /* 扫描预测 */
-    var useScan = { count: count, scan: scanLimit, layers: layers, nextK: nextK, stack: stack, feedBudget: feedBudget, etaFor: etaFor };
-    var scanned = scanFuture(save, ctx, useScan);
-    var spiky = scanSpiky(save, ctx, { layers: layers, nextK: nextK, stack: stack, etaFor: etaFor, laying: laying });
-    if (!laying.breeding || !layers.length) {
-      scanned.rows = [];
-      scanned.next = { plain: null, stored: null, feedable: null, berryEach: null };
-      var emptyCur = {};
-      for (var cz = 0; cz < scanned.wanted.length; cz++) {
-        emptyCur[scanned.wanted[cz]] = { firstAny: null, firstShiny: null, firstShinyPlain: null, firstShinyStored: null, firstShinyFeedable: null, firstShinyBerryEach: null };
-      }
-      scanned.current = emptyCur;
-    }
-
-    /* 蛋位容量等 */
-    var capacity = {
-      parentSlots: openSlots,
-      eggSlots: openEggs,
-      residents: residents.length,
-      eggs: eggs.length,
-      freeParentSlots: Math.max(0, openSlots - residents.length),
-      freeEggSlots: Math.max(0, openEggs - eggs.length),
-      full: eggs.length >= openEggs,
-      slotsMax: RULES.SLOTS,
-      eggsMax: RULES.INCUBATOR
-    };
-
-    /* 事件/等待队列 */
-    var waiting = {
-      count: rawWait.length,
-      items: rawWait.map(function (w) { return { id: w && w.id != null ? +w.id : null, name: w && w.id != null ? ctx.nameOf(+w.id) : null, place: w && w.place ? String(w.place) : null }; })
-    };
-
-    /* 预测结果 */
-    var taintedByWait = rawWait.length > 0;
-    var forecast = {
-      nextK: nextK,
-      count: count,
-      rows: scanned.rows,
-      nextShiny: scanned.next,
-      nextEgg: scanned.rows.length ? scanned.rows[0] : null,
-      scanLimit: scanLimit,
-      scanned: scanned.scanned,
-      complete: scanned.complete,
-      predictable: !!(laying.breeding && layers.length > 0),
-      sequenceValid: layers.length > 0,
-      parentPickStillLocal: true,
-      localShinyReliable: !cloud,
-      taintedByWait: taintedByWait,
-      assumptions: [
-        '亲代抽签：parentIndex = floor(fixedRoll(save, "egg", k, 1) * 可育亲代数)，按 pension.mons 数组顺序（百变怪配对位已排除）。',
-        '本地闪光：fixedRoll(save, "egg", k, 0) < rateOf(sp, bx)；sp=2 当且仅当抽中的亲代 shiny。',
-        '特殊蛋：基础蛋为 172 且亲代为 Pikachu(25)/Raichu(26) 时，fixedRoll("egg", k, 2) < 0.01 → 17201（刺耳皮丘）。',
-        'bx 场景：plain=不喂；stored=只消耗当前 pension.bx；feedable=当前层数+背包全部按每颗 1 层喂下去；berryEach=库存无限的理论值。',
-        'k 序列假设：之后的蛋都来自培育屋产蛋；任务/赠送蛋（pension.wait / giftEgg）会先占 k，令序列整体后移。',
-        'ETA：假设孵化后立即手动领取、不喂加速果；蛋位满时按最早腾位时刻顺延；等待赠送蛋或缺关键时间时不强行估算。',
-        '本地哈希预测在绑定账号时不可靠：整数 k 的新蛋由服务器在孵化时定闪（so/sg/sig）。'
-      ]
-    };
-
-    /* 按物种的最早闪光蛋 */
-    var bySpecies = [];
-    if (opts.includeOwned !== false) {
-      var builtOwned = buildOwnedGroups(save, ctx);
-      var groups = builtOwned.groups;
-      var owned = builtOwned.owned;
-      Object.keys(groups).forEach(function (key) {
-        var g = groups[key];
-        g.name = ctx.nameOf(g.eggId);
-        g.inPen = layers.some(function (l) { return l.eggId === g.eggId; });
-        g.familyShinyOwned = familyShinyOwned(owned, g.eggId);
-        var cur = scanned.current[g.eggId] || null;
-        g.current = cur ? {
-          firstAny: cur.firstAny,
-          firstShiny: cur.firstShinyStored,
-          firstShinyPlain: cur.firstShinyPlain,
-          firstShinyStored: cur.firstShinyStored,
-          firstShinyFeedable: cur.firstShinyFeedable,
-          firstShinyBerryEach: cur.firstShinyBerryEach
-        } : { firstAny: null, firstShiny: null, firstShinyPlain: null, firstShinyStored: null, firstShinyFeedable: null, firstShinyBerryEach: null };
-        function mkOpt(how, n, rate, bxUsed) {
-          if (n == null) return null;
-          return { how: how, n: n, k: nextK + n - 1, rate: rate, bxUsed: bxUsed || 0, eta: etaFor(n) };
-        }
-        var optionsList = [];
-        var feedList = [];
-        if (g.hasNormalParent) {
-          var a = mkOpt('normal', scanned.globals.normal, rateOf(0, 0), 0);
-          if (a) optionsList.push(a);
-          if (bx.bagCount > 0) {
-            var b = mkOpt('normalBerry', scanned.globals.normalBerry, rateOf(0, 1), 0);
-            if (b) optionsList.push(b);
-          }
-          var e = mkOpt('normalFeed', scanned.globals.normalFeed, rateOf(0, 0), 0);
-          if (e) {
-            var eBx = e.n <= feedBudget ? 1 : 0;
-            e.rate = rateOf(0, eBx);
-            e.bxUsed = eBx;
-            optionsList.push(e);
-            feedList.push(e);
-          }
-        }
-        if (g.hasShinyParent) {
-          var c1 = mkOpt('shiny', scanned.globals.shiny, rateOf(2, 0), 0);
-          if (c1) optionsList.push(c1);
-          if (bx.bagCount > 0) {
-            var d1 = mkOpt('shinyBerry', scanned.globals.shinyBerry, rateOf(2, 1), 0);
-            if (d1) optionsList.push(d1);
-          }
-          var f = mkOpt('shinyFeed', scanned.globals.shinyFeed, rateOf(2, 0), 0);
-          if (f) {
-            var fBx = f.n <= feedBudget ? 1 : 0;
-            f.rate = rateOf(2, fBx);
-            f.bxUsed = fBx;
-            optionsList.push(f);
-            feedList.push(f);
-          }
-        }
-        optionsList.sort(function (x, y) { return x.n - y.n; });
-        feedList.sort(function (x, y) { return x.n - y.n; });
-        var best = feedList.length ? feedList[0] : null;
-        g.dedicated = {
-          best: best,
-          options: {
-            normal: optionsList.filter(function (o) { return o.how === 'normal'; })[0] || null,
-            normalBerry: optionsList.filter(function (o) { return o.how === 'normalBerry'; })[0] || null,
-            normalFeed: optionsList.filter(function (o) { return o.how === 'normalFeed'; })[0] || null,
-            shiny: optionsList.filter(function (o) { return o.how === 'shiny'; })[0] || null,
-            shinyBerry: optionsList.filter(function (o) { return o.how === 'shinyBerry'; })[0] || null,
-            shinyFeed: optionsList.filter(function (o) { return o.how === 'shinyFeed'; })[0] || null
-          }
-        };
-        g.note = 'dedicated.best 只用「当前层数 + 背包」能负担的靛莓果（feed 选项）；normalBerry/shinyBerry 是库存无限的理论值，仅供参考。dedicated 是“只把该物种 + 百变怪放进屋”的假设；current 才是当前住客的真实序列。';
-        bySpecies.push(g);
-      });
-      bySpecies.sort(function (x, y) {
-        if (x.inPen !== y.inPen) return x.inPen ? -1 : 1;
-        var xn = x.dedicated.best ? x.dedicated.best.n : 1e12;
-        var yn = y.dedicated.best ? y.dedicated.best.n : 1e12;
-        return xn - yn || x.eggId - y.eggId;
-      });
-    }
-
-    /* 差不多娃娃看护状态 */
-    var audino = null;
-    var auArr = save.mega && Array.isArray(save.mega.au) ? save.mega.au : [];
-    if (residents.some(function (r) { return r.nurse; })) {
-      audino = {
-        present: true,
-        waiting: residents.some(function (r) { return r.nurse && r.nurse.waiting; }),
-        need: RULES.AUDINO_EGGS,
-        births: [Math.max(0, Math.floor(num(auArr[0], 0))), Math.max(0, Math.floor(num(auArr[1], 0)))],
-        audiniteOwned: { normal: hasMegaOwned(save, 'audinite', false), shiny: hasMegaOwned(save, 'audinite', true) },
-        kalosDone: kd
-      };
-    }
-
-    /* 提示 */
-    var warnings = [];
-    var trainerSeedOk = !!(save.trainer && save.trainer.since != null && save.trainer.id != null);
-    if (!pen) warnings.push('存档里没有 pension 字段，按空培育屋处理。');
-    if (!trainerSeedOk) warnings.push('缺少 trainer.since / trainer.id：固定随机数按空种子计算，亲代抽签与闪光预测仅作参考。');
-    if (cloud) warnings.push('已绑定账号：整数 k 的新蛋在孵化时由服务器 egg_open 定闪（so=1/0）；本地哈希预测仅为预览，亲代抽签仍由本地固定随机数决定。');
-    if (waiting.count) warnings.push('pension.wait 还有 ' + waiting.count + ' 颗等待中的蛋（任务/赠送）：一有空位它们会先占蛋位并消耗 k，预测的 k 序列与蛋位会整体后移。');
-    if (capacity.full) warnings.push('孵化器已满（' + eggs.length + '/' + openEggs + '）：下一颗蛋暂停；进度会继续累计并封顶，腾出蛋位后可能立刻生成。');
-    if (laying.scaledByGoal) warnings.push('存档 eggGoal=' + (laying.storedGoalMs || 0) + ' 与当前档位 ' + RULES.EGG_MS + ' 不一致：按游戏规则换算进度（Zs）。');
-    if (!laying.hasDitto) warnings.push('培育屋里没有百变怪：不会产蛋。');
-    else if (!layers.length) warnings.push('有百变怪，但没有能生蛋的住客：不会产蛋。');
-    if (residents.some(function (r) { return r.nurse && r.nurse.waiting; })) warnings.push('差不多娃娃在看护出生（' + (audino ? audino.births.join('/') : '') + ' 记录；拿到 Audinite 前不下蛋）。');
-    if (eggs.some(function (e) { return e.serverPending; })) warnings.push('有蛋的 k 已确定但 so 尚未回写：本地哈希只是预览，等服务器 egg_open 结果。');
-    if (!scanned.complete) warnings.push('在扫描上限 ' + scanLimit + ' 颗内没有找齐所有“最早闪光”/最早同种蛋，相应字段可能为 null；可调大 options.scan。');
-    if (rawMons.length && !residents.length) warnings.push('pension.mons 格式异常，未能解析出住客。');
-
-    var notes = [
-      '规则来源：' + SOURCE + '（核对日期 ' + CHECKED_AT + '）；蛋的闪光不吃地区图鉴/护符加成。',
-      FAMILY_DATA_SOURCE + '。',
-      '靛莓果可叠 ' + RULES.SHINY_BERRY_MAX + ' 层（SHINY_BERRY_MAX），每产一颗蛋消耗 1 层；预测里以 stored / berryEach 两种假设呈现。',
-      'egg.slot 按存档 eggs 数组顺序 1..N，对应游戏孵化器卡片顺序；不从“可孵化优先”重排。',
-      '“百变怪配对位”= pension.mons 里第一只百变怪（游戏会把它排在最前）：不参与亲代抽签；第二只百变怪才可生蛋。',
-      '拥有宝可梦口径：save.mons + pension.mons + under.slots[].mons（与 Game.ownedMons 一致；不含交易/市场挂单）。',
-      '本模块只读：不点任何按钮、不切页、不喂果、不收蛋、不写存档。'
-    ];
-
-    return {
-      ok: true,
-      ready: true,
-      version: VERSION,
-      source: SOURCE,
-      checkedAt: CHECKED_AT,
-      now: nowMs,
-      cloud: cloud,
-      flags: {
-        cloud: cloud,
-        localShinyReliable: !cloud,
-        kalosDone: kd,
-        openRegions: openRegions,
-        trainerSeedOk: trainerSeedOk,
-        pensionUnlocked: true
-      },
-      capacity: capacity,
-      hasDitto: laying.hasDitto,
-      makerIndex: built.makerIdx,
-      residents: residents,
-      layers: layers,
-      eggs: eggs,
-      waiting: waiting,
-      nextK: nextK,
-      laying: laying,
-      bx: bx,
-      berries: berries,
-      waitingEggs: waiting.count,
-      forecast: forecast,
-      spiky: spiky,
-      bySpecies: bySpecies,
-      audino: audino,
-      scenarioLegend: SCENARIO_LEGEND,
-      warnings: warnings,
-      notes: notes
-    };
-  }
-
-  /* 便捷入口：只取预测 / 只取按物种 */
-  function forecast(save, now, options) {
-    var a = analyze(save, now, options);
-    return a.forecast || null;
-  }
-  function bySpecies(save, now, options) {
-    var a = analyze(save, now, options);
-    return a.bySpecies || null;
-  }
-
-  return {
-    VERSION: VERSION,
-    SOURCE: SOURCE,
-    CHECKED_AT: CHECKED_AT,
-    FAMILY_DATA_SOURCE: FAMILY_DATA_SOURCE,
-    RULES: RULES,
-    SCENARIO_LEGEND: SCENARIO_LEGEND,
-    hash: hash,
-    trainerSeed: trainerSeed,
-    fixedRoll: fixedRoll,
-    eggRoll: eggRoll,
-    rateOf: rateOf,
-    openRegionsOf: openRegionsOf,
-    kalosDone: kalosDone,
-    canLay: canLay,
-    eggIsShiny: eggIsShiny,
-    eggSpeciesOf: eggSpeciesOf,
-    analyze: analyze,
-    forecast: forecast,
-    bySpecies: bySpecies
-  };
+'use strict';
+var VERSION = '1.0.0';
+var SOURCE = 'v0.6.247 / app.f62bce8f30.js';
+var CHECKED_AT = '2026-12-15';
+var FAMILY_DATA_SOURCE = '家族/蛋种表：v0.6.01 快照（preEvo/tier/forms.egg）+ 2.14 中文名与 v0.6.1 新增雌性形态；规则按 v0.6.247 重新核对';
+var RULES = {
+source: SOURCE,
+checkedAt: CHECKED_AT,
+SLOTS: 4,
+INCUBATOR: 4,
+EGG_MIN: 240,
+HATCH_MIN: 240,
+EGG_MS: 240 * 60000,
+HATCH_MS: 240 * 60000,
+CANDY_MIN: 5,
+OFFLINE_MS: 8 * 3600 * 1000,
+EGG_LEVEL: 5,
+SHINY_RATE: 1 / 512,
+SHINY_PARENT_RATE: 1 / 16,
+SHINY_PARENT_RATE_OLD: 0.1,
+SHINY_BERRY: 'belue-berry',
+SHINY_BERRY_MULT: 2,
+SHINY_BERRY_MAX: 4,
+DITTO: 132,
+AUDINO: 531,
+AUDINO_EGGS: 25,
+NO_EGG: [137, 442, 479, 47901, 47902, 47903, 47904, 47905, 556, 707],
+QUEST_EGG: [442, 479, 47901, 47902, 47903, 47904, 47905],
+NO_EGG_FORMS: [17201],
+ONE_ONLY: [17201],
+SHINY_LOCK: [490],
+LAYS: { 490: 489, 489: 489 },
+SPIKY_PICHU: { egg: 172, form: 17201, parents: [25, 26], rate: 0.01 },
+BERRIES: {
+'berry-oran': { minutes: 5 },
+'berry-pecha': { minutes: 15 },
+'berry-sitrus': { minutes: 30 }
+},
+EGG_ART: { 490: 'manaphy-egg', 636: 'larvesta-egg' },
+QUEST_GIFT: {
+442: 'spiritomb',
+479: 'rotom-tv',
+47901: 'rotom-heat',
+47902: 'rotom-wash',
+47903: 'rotom-frost',
+47904: 'rotom-fan',
+47905: 'rotom-mow'
+},
+KALOS_DONE_AFTER: 100,
+KALOS_BADGE: 'Maître Kalos'
+};
+var REGION_RANGES = [
+['kanto', 1, 151],
+['johto', 152, 251],
+['hoenn', 252, 386],
+['sinnoh', 387, 493],
+['unova', 494, 649],
+['kalos', 650, 721]
+];
+var SCENARIO_LEGEND = {
+plain: '以后不再喂靛莓果（bx=0）',
+stored: '只消耗存档里已有的靛莓果层数：接下来 pension.bx 颗蛋各 bx=1，之后 bx=0',
+feedable: '把存档已有层数 + 背包里的靛莓果都按“每颗蛋 1 层”喂下去（仅够 min(bx+背包数) 颗，之后 bx=0；不会自动喂）',
+berryEach: '理论值：仅假设以后每颗蛋都吃到 1 颗靛莓果且库存无限（bx=1；每颗消耗 1 层，最多叠 4 层）'
+};
+var RAW = {"names":"1|妙蛙种子;2|妙蛙草;3|妙蛙花;4|小火龙;5|火恐龙;6|喷火龙;7|杰尼龟;8|卡咪龟;9|水箭龟;10|绿毛虫;11|铁甲蛹;12|巴大蝶;13|独角虫;14|铁壳蛹;15|大针蜂;16|波波;17|比比鸟;18|大比鸟;19|小拉达;20|拉达;21|烈雀;22|大嘴雀;23|阿柏蛇;24|阿柏怪;25|皮卡丘;26|雷丘;27|穿山鼠;28|穿山王;29|尼多兰;30|尼多娜;31|尼多后;32|尼多朗;33|尼多力诺;34|尼多王;35|皮皮;36|皮可西;37|六尾;38|九尾;39|胖丁;40|胖可丁;41|超音蝠;42|大嘴蝠;43|走路草;44|臭臭花;45|霸王花;46|派拉斯;47|派拉斯特;48|毛球;49|摩鲁蛾;50|地鼠;51|三地鼠;52|喵喵;53|猫老大;54|可达鸭;55|哥达鸭;56|猴怪;57|火暴猴;58|卡蒂狗;59|风速狗;60|蚊香蝌蚪;61|蚊香君;62|蚊香泳士;63|凯西;64|勇基拉;65|胡地;66|腕力;67|豪力;68|怪力;69|喇叭芽;70|口呆花;71|大食花;72|玛瑙水母;73|毒刺水母;74|小拳石;75|隆隆石;76|隆隆岩;77|小火马;78|烈焰马;79|呆呆兽;80|呆壳兽;81|小磁怪;82|三合一磁怪;83|大葱鸭;84|嘟嘟;85|嘟嘟利;86|小海狮;87|白海狮;88|臭泥;89|臭臭泥;90|大舌贝;91|刺甲贝;92|鬼斯;93|鬼斯通;94|耿鬼;95|大岩蛇;96|催眠貘;97|引梦貘人;98|大钳蟹;99|巨钳蟹;100|霹雳电球;101|顽皮雷弹;102|蛋蛋;103|椰蛋树;104|卡拉卡拉;105|嘎啦嘎啦;106|飞腿郎;107|快拳郎;108|大舌头;109|瓦斯弹;110|双弹瓦斯;111|独角犀牛;112|钻角犀兽;113|吉利蛋;114|蔓藤怪;115|袋兽;116|墨海马;117|海刺龙;118|角金鱼;119|金鱼王;120|海星星;121|宝石海星;122|魔墙人偶;123|飞天螳螂;124|迷唇姐;125|电击兽;126|鸭嘴火兽;127|凯罗斯;128|肯泰罗;129|鲤鱼王;130|暴鲤龙;131|拉普拉斯;132|百变怪;133|伊布;134|水伊布;135|雷伊布;136|火伊布;137|多边兽;138|菊石兽;139|多刺菊石兽;140|化石盔;141|镰刀盔;142|化石翼龙;143|卡比兽;144|急冻鸟;145|闪电鸟;146|火焰鸟;147|迷你龙;148|哈克龙;149|快龙;150|超梦;151|梦幻;152|菊草叶;153|月桂叶;154|大竺葵;155|火球鼠;156|火岩鼠;157|火暴兽;158|小锯鳄;159|蓝鳄;160|大力鳄;161|尾立;162|大尾立;163|咕咕;164|猫头夜鹰;165|芭瓢虫;166|安瓢虫;167|圆丝蛛;168|阿利多斯;169|叉字蝠;170|灯笼鱼;171|电灯怪;172|皮丘;173|皮宝宝;174|宝宝丁;175|波克比;176|波克基古;177|天然雀;178|天然鸟;179|咩利羊;180|茸茸羊;181|电龙;182|美丽花;183|玛力露;184|玛力露丽;185|树才怪;186|蚊香蛙皇;187|毽子草;188|毽子花;189|毽子棉;190|长尾怪手;191|向日种子;192|向日花怪;193|蜻蜻蜓;194|乌波;195|沼王;196|太阳伊布;197|月亮伊布;198|黑暗鸦;199|呆呆王;200|梦妖;201|未知图腾;202|果然翁;203|麒麟奇;204|榛果球;205|佛烈托斯;206|土龙弟弟;207|天蝎;208|大钢蛇;209|布鲁;210|布鲁皇;211|千针鱼;212|巨钳螳螂;213|壶壶;214|赫拉克罗斯;215|狃拉;216|熊宝宝;217|圈圈熊;218|熔岩虫;219|熔岩蜗牛;220|小山猪;221|长毛猪;222|太阳珊瑚;223|铁炮鱼;224|章鱼桶;225|信使鸟;226|巨翅飞鱼;227|盔甲鸟;228|戴鲁比;229|黑鲁加;230|刺龙王;231|小小象;232|顿甲;233|多边兽２型;234|惊角鹿;235|图图犬;236|无畏小子;237|战舞郎;238|迷唇娃;239|电击怪;240|鸭嘴宝宝;241|大奶罐;242|幸福蛋;243|雷公;244|炎帝;245|水君;246|幼基拉斯;247|沙基拉斯;248|班基拉斯;249|洛奇亚;250|凤王;251|时拉比;252|木守宫;253|森林蜥蜴;254|蜥蜴王;255|火稚鸡;256|力壮鸡;257|火焰鸡;258|水跃鱼;259|沼跃鱼;260|巨沼怪;261|土狼犬;262|大狼犬;263|蛇纹熊;264|直冲熊;265|刺尾虫;266|甲壳茧;267|狩猎凤蝶;268|盾甲茧;269|毒粉蛾;270|莲叶童子;271|莲帽小童;272|乐天河童;273|橡实果;274|长鼻叶;275|狡猾天狗;276|傲骨燕;277|大王燕;278|长翅鸥;279|大嘴鸥;280|拉鲁拉丝;281|奇鲁莉安;282|沙奈朵;283|溜溜糖球;284|雨翅蛾;285|蘑蘑菇;286|斗笠菇;287|懒人獭;288|过动猿;289|请假王;290|土居忍士;291|铁面忍者;292|脱壳忍者;293|咕妞妞;294|吼爆弹;295|爆音怪;296|幕下力士;297|铁掌力士;298|露力丽;299|朝北鼻;300|向尾喵;301|优雅猫;302|勾魂眼;303|大嘴娃;304|可可多拉;305|可多拉;306|波士可多拉;307|玛沙那;308|恰雷姆;309|落雷兽;310|雷电兽;311|正电拍拍;312|负电拍拍;313|电萤虫;314|甜甜萤;315|毒蔷薇;316|溶食兽;317|吞食兽;318|利牙鱼;319|巨牙鲨;320|吼吼鲸;321|吼鲸王;322|呆火驼;323|喷火驼;324|煤炭龟;325|跳跳猪;326|噗噗猪;327|晃晃斑;328|大颚蚁;329|超音波幼虫;330|沙漠蜻蜓;331|刺球仙人掌;332|梦歌仙人掌;333|青绵鸟;334|七夕青鸟;335|猫鼬斩;336|饭匙蛇;337|月石;338|太阳岩;339|泥泥鳅;340|鲶鱼王;341|龙虾小兵;342|铁螯龙虾;343|天秤偶;344|念力土偶;345|触手百合;346|摇篮百合;347|太古羽虫;348|太古盔甲;349|丑丑鱼;350|美纳斯;351|飘浮泡泡;352|变隐龙;353|怨影娃娃;354|诅咒娃娃;355|夜巡灵;356|彷徨夜灵;357|热带龙;358|风铃铃;359|阿勃梭鲁;360|小果然;361|雪童子;362|冰鬼护;363|海豹球;364|海魔狮;365|帝牙海狮;366|珍珠贝;367|猎斑鱼;368|樱花鱼;369|古空棘鱼;370|爱心鱼;371|宝贝龙;372|甲壳龙;373|暴飞龙;374|铁哑铃;375|金属怪;376|巨金怪;377|雷吉洛克;378|雷吉艾斯;379|雷吉斯奇鲁;380|拉帝亚斯;381|拉帝欧斯;382|盖欧卡;383|固拉多;384|烈空坐;385|基拉祈;386|代欧奇希斯;387|草苗龟;388|树林龟;389|土台龟;390|小火焰猴;391|猛火猴;392|烈焰猴;393|波加曼;394|波皇子;395|帝王拿波;396|姆克儿;397|姆克鸟;398|姆克鹰;399|大牙狸;400|大尾狸;401|圆法师;402|音箱蟀;403|小猫怪;404|勒克猫;405|伦琴猫;406|含羞苞;407|罗丝雷朵;408|头盖龙;409|战槌龙;410|盾甲龙;411|护城龙;412|结草儿;413|结草贵妇;414|绅士蛾;415|三蜜蜂;416|蜂女王;417|帕奇利兹;418|泳圈鼬;419|浮潜鼬;420|樱花宝;421|樱花儿;422|无壳海兔;423|海兔兽;424|双尾怪手;425|飘飘球;426|随风球;427|卷卷耳;428|长耳兔;429|梦妖魔;430|乌鸦头头;431|魅力喵;432|东施喵;433|铃铛响;434|臭鼬噗;435|坦克臭鼬;436|铜镜怪;437|青铜钟;438|盆才怪;439|魔尼尼;440|小福蛋;441|聒噪鸟;442|花岩怪;443|圆陆鲨;444|尖牙陆鲨;445|烈咬陆鲨;446|小卡比兽;447|利欧路;448|路卡利欧;449|沙河马;450|河马兽;451|钳尾蝎;452|龙王蝎;453|不良蛙;454|毒骷蛙;455|尖牙笼;456|荧光鱼;457|霓虹鱼;458|小球飞鱼;459|雪笠怪;460|暴雪王;461|玛狃拉;462|自爆磁怪;463|大舌舔;464|超甲狂犀;465|巨蔓藤;466|电击魔兽;467|鸭嘴炎兽;468|波克基斯;469|远古巨蜓;470|叶伊布;471|冰伊布;472|天蝎王;473|象牙猪;474|多边兽乙型;475|艾路雷朵;476|大朝北鼻;477|黑夜魔灵;478|雪妖女;479|洛托姆;480|由克希;481|艾姆利多;482|亚克诺姆;483|帝牙卢卡;484|帕路奇亚;485|席多蓝恩;486|雷吉奇卡斯;487|骑拉帝纳;488|克雷色利亚;489|霏欧纳;490|玛纳霏;491|达克莱伊;492|谢米;493|阿尔宙斯（一般）;494|比克提尼;495|藤藤蛇;496|青藤蛇;497|君主蛇;498|暖暖猪;499|炒炒猪;500|炎武王;501|水水獭;502|双刃丸;503|大剑鬼;504|探探鼠;505|步哨鼠;506|小约克;507|哈约克;508|长毛狗;509|扒手猫;510|酷豹;511|花椰猴;512|花椰猿;513|爆香猴;514|爆香猿;515|冷水猴;516|冷水猿;517|食梦梦;518|梦梦蚀;519|豆豆鸽;520|咕咕鸽;521|高傲雉鸡;522|斑斑马;523|雷电斑马;524|石丸子;525|地幔岩;526|庞岩怪;527|滚滚蝙蝠;528|心蝙蝠;529|螺钉地鼠;530|龙头地鼠;531|差不多娃娃;532|搬运小匠;533|铁骨土人;534|修建老匠;535|圆蝌蚪;536|蓝蟾蜍;537|蟾蜍王;538|投摔鬼;539|打击鬼;540|虫宝包;541|宝包茧;542|保姆虫;543|百足蜈蚣;544|车轮球;545|蜈蚣王;546|木棉球;547|风妖精;548|百合根娃娃;549|裙儿小姐;550|野蛮鲈鱼;551|黑眼鳄;552|混混鳄;553|流氓鳄;554|火红不倒翁;555|达摩狒狒;556|沙铃仙人掌;557|石居蟹;558|岩殿居蟹;559|滑滑小子;560|头巾混混;561|象征鸟;562|哭哭面具;563|迭失棺;564|原盖海龟;565|肋骨海龟;566|始祖小鸟;567|始祖大鸟;568|破破袋;569|灰尘山;570|索罗亚;571|索罗亚克;572|泡沫栗鼠;573|奇诺栗鼠;574|哥德宝宝;575|哥德小童;576|哥德小姐;577|单卵细胞球;578|双卵细胞球;579|人造细胞卵;580|鸭宝宝;581|舞天鹅;582|迷你冰;583|多多冰;584|双倍多多冰;585|四季鹿;586|萌芽鹿;587|电飞鼠;588|盖盖虫;589|骑士蜗牛;590|哎呀球菇;591|败露球菇;592|轻飘飘;593|胖嘟嘟;594|保姆曼波;595|电电虫;596|电蜘蛛;597|种子铁球;598|坚果哑铃;599|齿轮儿;600|齿轮组;601|齿轮怪;602|麻麻小鱼;603|麻麻鳗;604|麻麻鳗鱼王;605|小灰怪;606|大宇怪;607|烛光灵;608|灯火幽灵;609|水晶灯火灵;610|牙牙;611|斧牙龙;612|双斧战龙;613|喷嚏熊;614|冻原熊;615|几何雪花;616|小嘴蜗;617|敏捷虫;618|泥巴鱼;619|功夫鼬;620|师父鼬;621|赤面龙;622|泥偶小人;623|泥偶巨人;624|驹刀小兵;625|劈斩司令;626|爆炸头水牛;627|毛头小鹰;628|勇士雄鹰;629|秃鹰丫头;630|秃鹰娜;631|熔蚁兽;632|铁蚁;633|单首龙;634|双首暴龙;635|三首恶龙;636|燃烧虫;637|火神蛾;638|勾帕路翁;639|代拉基翁;640|毕力吉翁;641|龙卷云;642|雷电云;643|莱希拉姆;644|捷克罗姆;645|土地云;646|酋雷姆;647|凯路迪欧;648|美洛耶塔;649|盖诺赛克特;650|哈力栗;651|胖胖哈力;652|布里卡隆;653|火狐狸;654|长尾火狐;655|妖火红狐;656|呱呱泡蛙;657|呱头蛙;658|甲贺忍蛙;659|掘掘兔;660|掘地兔;661|小箭雀;662|火箭雀;663|烈箭鹰;664|粉蝶虫;665|粉蝶蛹;666|彩粉蝶;667|小狮狮;668|火炎狮;669|花蓓蓓;670|花叶蒂;671|花洁夫人;672|坐骑小羊;673|坐骑山羊;674|顽皮熊猫;675|霸道熊猫;676|多丽米亚;677|妙喵;678|超能妙喵;679|独剑鞘;680|双剑鞘;681|坚盾剑怪;682|粉香香;683|芳香精;684|绵绵泡芙;685|胖甜妮;686|好啦鱿;687|乌贼王;688|龟脚脚;689|龟足巨铠;690|垃垃藻;691|毒藻龙;692|铁臂枪虾;693|钢炮臂虾;694|伞电蜥;695|光电伞蜥;696|宝宝暴龙;697|怪颚龙;698|冰雪龙;699|冰雪巨龙;700|仙子伊布;701|摔角鹰人;702|咚咚鼠;703|小碎钻;704|黏黏宝;705|黏美儿;706|黏美龙;707|钥圈儿;708|小木灵;709|朽木妖;710|南瓜精;711|南瓜怪人;712|冰宝;713|冰岩怪;714|嗡蝠;715|音波龙;716|哲尔尼亚斯;717|伊裴尔塔尔;718|基格尔德;719|蒂安希;720|胡帕;721|波尔凯尼恩;17201|刺耳皮丘;20101|未知图腾 B;20102|未知图腾 C;20103|未知图腾 D;20104|未知图腾 E;20105|未知图腾 F;20106|未知图腾 G;20107|未知图腾 H;20108|未知图腾 I;20109|未知图腾 J;20110|未知图腾 K;20111|未知图腾 L;20112|未知图腾 M;20113|未知图腾 N;20114|未知图腾 O;20115|未知图腾 P;20116|未知图腾 Q;20117|未知图腾 R;20118|未知图腾 S;20119|未知图腾 T;20120|未知图腾 U;20121|未知图腾 V;20122|未知图腾 W;20123|未知图腾 X;20124|未知图腾 Y;20125|未知图腾 Z;20126|未知图腾 !;20127|未知图腾 ?;35101|飘浮泡泡 (太阳的样子);35102|飘浮泡泡 (雨水的样子);35103|飘浮泡泡 (雪云的样子);38601|代欧奇希斯 (攻击形态);38602|代欧奇希斯 (防御形态);38603|代欧奇希斯 (速度形态);41201|结草儿 (砂土蓑衣);41202|结草儿 (垃圾蓑衣);41301|结草贵妇 (砂土蓑衣);41302|结草贵妇 (垃圾蓑衣);42101|樱花儿 (晴天形态);42201|无壳海兔 (东海);42301|海兔兽 (东海);47901|洛托姆 (加热形态);47902|洛托姆 (清洗形态);47903|洛托姆 (结冰形态);47904|洛托姆 (旋转形态);47905|洛托姆 (切割形态);48701|骑拉帝纳 (起源形态);49201|谢米 (天空形态);49301|阿尔宙斯 (火);49302|阿尔宙斯 (水);49303|阿尔宙斯 (草);49304|阿尔宙斯 (电);49305|阿尔宙斯 (冰);49306|阿尔宙斯 (格斗);49307|阿尔宙斯 (毒);49308|阿尔宙斯 (地面);49309|阿尔宙斯 (飞行);49310|阿尔宙斯 (超能力);49311|阿尔宙斯 (虫);49312|阿尔宙斯 (岩石);49313|阿尔宙斯 (幽灵);49314|阿尔宙斯 (龙);49315|阿尔宙斯 (恶);49316|阿尔宙斯 (钢);52101|高傲雉鸡（雌性）;55001|野蛮鲈鱼 (蓝条纹的样子);55501|达摩狒狒 (达摩模式);58501|四季鹿 (夏天的样子);58502|四季鹿 (秋天的样子);58503|四季鹿 (冬天的样子);58601|萌芽鹿 (夏天的样子);58602|萌芽鹿 (秋天的样子);58603|萌芽鹿 (冬天的样子);59201|轻飘飘（雌性）;59301|胖嘟嘟（雌性）;64101|龙卷云 (灵兽形态);64201|雷电云 (灵兽形态);64501|土地云 (灵兽形态);64601|暗黑酋雷姆;64602|焰白酋雷姆;64801|美洛耶塔 (舞步形态);64901|盖诺赛克特 (水流卡带);64902|盖诺赛克特 (闪电卡带);64903|盖诺赛克特 (火焰卡带);64904|盖诺赛克特 (冰冻卡带);66601|彩粉蝶 (群岛花纹);66602|彩粉蝶 (大陆花纹);66603|彩粉蝶 (高雅花纹);66604|彩粉蝶 (幻彩花纹);66605|彩粉蝶 (庭园花纹);66606|彩粉蝶 (荒野花纹);66607|彩粉蝶 (冰雪花纹);66608|彩粉蝶 (热带雨林花纹);66609|彩粉蝶 (大海花纹);66610|彩粉蝶 (摩登花纹);66611|彩粉蝶 (骤雨花纹);66612|彩粉蝶 (大洋花纹);66613|彩粉蝶 (球球花纹);66614|彩粉蝶 (雪国花纹);66615|彩粉蝶 (大河花纹);66616|彩粉蝶 (沙尘花纹);66617|彩粉蝶 (热带草原花纹);66618|彩粉蝶 (太阳花纹);66619|彩粉蝶 (雪原花纹);66801|火炎狮（雌性）;66901|花蓓蓓 (黄花);66902|花蓓蓓 (橙花);66903|花蓓蓓 (蓝花);66904|花蓓蓓 (白花);67001|花叶蒂 (黄花);67002|花叶蒂 (橙花);67003|花叶蒂 (蓝花);67004|花叶蒂 (白花);67101|花洁夫人 (黄花);67102|花洁夫人 (橙花);67103|花洁夫人 (蓝花);67104|花洁夫人 (白花);67601|多丽米亚 (心形造型);67602|多丽米亚 (星形造型);67603|多丽米亚 (菱形造型);67604|多丽米亚 (淑女造型);67605|多丽米亚 (贵妇造型);67606|多丽米亚 (绅士造型);67607|多丽米亚 (女王造型);67608|多丽米亚 (歌舞伎造型);67609|多丽米亚 (国王造型);67801|超能妙喵 (雌性的样子);68101|坚盾剑怪 (刀剑形态);70031|超级妙蛙花;70061|超级喷火龙X;70062|超级喷火龙Y;70091|超级水箭龟;70151|超级大针蜂;70181|超级大比鸟;70651|超级胡地;70801|超级呆壳兽;70941|超级耿鬼;71001|南瓜精 (小尺寸);71002|南瓜精 (大尺寸);71003|南瓜精 (特大尺寸);71101|南瓜怪人 (小尺寸);71102|南瓜怪人 (大尺寸);71103|南瓜怪人 (特大尺寸);71151|超级袋兽;71271|超级凯罗斯;71301|超级暴鲤龙;71421|超级化石翼龙;71501|超级超梦X;71502|超级超梦Y;71811|超级电龙;72001|解放胡帕;72081|超级大钢蛇;72121|超级巨钳螳螂;72141|超级赫拉克罗斯;72291|超级黑鲁加;72481|超级班基拉斯;72541|超级蜥蜴王;72571|超级火焰鸡;72601|超级巨沼怪;72821|超级沙奈朵;73021|超级勾魂眼;73031|超级大嘴娃;73061|超级波士可多拉;73081|超级恰雷姆;73101|超级雷电兽;73191|超级巨牙鲨;73231|超级喷火驼;73341|超级七夕青鸟;73541|超级诅咒娃娃;73591|超级阿勃梭鲁;73621|超级冰鬼护;73731|超级暴飞龙;73761|超级巨金怪;73801|超级拉帝亚斯;73811|超级拉帝欧斯;73821|原始盖欧卡;73831|原始固拉多;73841|超级烈空坐;74281|超级长耳兔;74451|超级烈咬陆鲨;74481|超级路卡利欧;74601|超级暴雪王;74751|超级艾路雷朵;75311|超级差不多娃娃;77191|超级蒂安希;90025|皮卡丘;90225|插画家皮卡丘;90125|圣诞皮卡丘","base":"1|2|0;2|2|1;3|2|2;4|2|0;5|2|4;6|2|5;7|2|0;8|2|7;9|2|8;10|0|0;11|1|10;12|1|11;13|0|0;14|1|13;15|1|14;16|0|0;17|1|16;18|1|17;19|0|0;20|1|19;21|0|0;22|1|21;23|0|0;24|1|23;25|0|172;26|1|25;27|0|0;28|1|27;29|0|0;30|1|29;31|1|30;32|0|0;33|1|32;34|1|33;35|0|173;36|1|35;37|0|0;38|1|37;39|0|174;40|1|39;41|0|0;42|1|41;43|0|0;44|1|43;45|1|44;46|0|0;47|1|46;48|0|0;49|1|48;50|0|0;51|1|50;52|0|0;53|1|52;54|0|0;55|1|54;56|0|0;57|1|56;58|0|0;59|1|58;60|0|0;61|1|60;62|1|61;63|0|0;64|1|63;65|1|64;66|0|0;67|1|66;68|1|67;69|0|0;70|1|69;71|1|70;72|0|0;73|1|72;74|0|0;75|1|74;76|1|75;77|0|0;78|1|77;79|0|0;80|1|79;81|0|0;82|1|81;83|0|0;84|0|0;85|1|84;86|0|0;87|1|86;88|0|0;89|1|88;90|1|0;91|2|90;92|0|0;93|1|92;94|1|93;95|0|0;96|0|0;97|1|96;98|0|0;99|1|98;100|0|0;101|1|100;102|0|0;103|1|102;104|0|0;105|1|104;106|2|236;107|2|236;108|1|0;109|0|0;110|1|109;111|1|0;112|1|111;113|2|440;114|0|0;115|1|0;116|0|0;117|1|116;118|0|0;119|1|118;120|0|0;121|1|120;122|1|439;123|2|0;124|1|238;125|0|239;126|2|240;127|2|0;128|1|0;129|0|0;130|1|129;131|2|0;132|2|0;133|1|0;134|2|133;135|2|133;136|2|133;137|2|0;138|2|0;139|2|138;140|2|0;141|2|140;142|2|0;143|2|446;144|3|0;145|3|0;146|3|0;147|2|0;148|2|147;149|2|148;150|3|0;151|3|0;152|2|0;153|2|152;154|2|153;155|2|0;156|2|155;157|2|156;158|2|0;159|2|158;160|2|159;161|0|0;162|1|161;163|0|0;164|1|163;165|0|0;166|1|165;167|0|0;168|1|167;169|1|42;170|0|0;171|1|170;172|0|0;173|0|0;174|0|0;175|0|0;176|2|175;177|0|0;178|1|177;179|0|0;180|1|179;181|1|180;182|1|44;183|0|298;184|1|183;185|1|438;186|1|61;187|0|0;188|1|187;189|1|188;190|0|0;191|0|0;192|1|191;193|0|0;194|0|0;195|1|194;196|2|133;197|2|133;198|0|0;199|1|79;200|0|0;201|0|0;202|1|360;203|0|0;204|0|0;205|1|204;206|2|0;207|0|0;208|1|95;209|0|0;210|1|209;211|1|0;212|2|123;213|2|0;214|2|0;215|0|0;216|0|0;217|1|216;218|0|0;219|1|218;220|0|0;221|1|220;222|1|0;223|0|0;224|1|223;225|0|0;226|1|458;227|1|0;228|0|0;229|1|228;230|1|117;231|0|0;232|1|231;233|2|137;234|0|0;235|0|0;236|1|0;237|2|236;238|2|0;239|2|0;240|2|0;241|0|0;242|2|113;243|3|0;244|3|0;245|3|0;246|2|0;247|2|246;248|2|247;249|3|0;250|3|0;251|3|0;252|2|0;253|2|252;254|2|253;255|2|0;256|2|255;257|2|256;258|2|0;259|2|258;260|2|259;261|0|0;262|1|261;263|0|0;264|1|263;265|0|0;266|1|265;267|1|266;268|1|265;269|1|268;270|0|0;271|1|270;272|1|271;273|0|0;274|1|273;275|1|274;276|0|0;277|1|276;278|0|0;279|1|278;280|1|0;281|1|280;282|2|281;283|1|0;284|1|283;285|0|0;286|1|285;287|2|0;288|2|287;289|2|288;290|0|0;291|1|290;292|1|290;293|0|0;294|1|293;295|1|294;296|0|0;297|1|296;298|0|0;299|0|0;300|0|0;301|1|300;302|0|0;303|0|0;304|0|0;305|1|304;306|1|305;307|0|0;308|1|307;309|0|0;310|1|309;311|1|0;312|1|0;313|1|0;314|1|0;315|0|406;316|0|0;317|1|316;318|0|0;319|1|318;320|0|0;321|1|320;322|0|0;323|1|322;324|0|0;325|0|0;326|1|325;327|0|0;328|0|0;329|1|328;330|1|329;331|0|0;332|1|331;333|0|0;334|1|333;335|0|0;336|0|0;337|1|0;338|1|0;339|0|0;340|1|339;341|0|0;342|1|341;343|0|0;344|1|343;345|2|0;346|2|345;347|2|0;348|2|347;349|2|0;350|2|349;351|2|0;352|1|0;353|0|0;354|1|353;355|0|0;356|1|355;357|1|0;358|1|433;359|1|0;360|0|0;361|0|0;362|1|361;363|0|0;364|1|363;365|1|364;366|0|0;367|1|366;368|1|366;369|1|0;370|0|0;371|2|0;372|2|371;373|2|372;374|2|0;375|2|374;376|2|375;377|3|0;378|3|0;379|3|0;380|3|0;381|3|0;382|3|0;383|3|0;384|3|0;385|3|0;386|3|0;387|2|0;388|2|387;389|2|388;390|2|0;391|2|390;392|2|391;393|2|0;394|2|393;395|2|394;396|0|0;397|1|396;398|1|397;399|0|0;400|1|399;401|0|0;402|1|401;403|0|0;404|1|403;405|1|404;406|0|0;407|1|315;408|2|0;409|2|408;410|2|0;411|2|410;412|0|0;413|1|412;414|1|412;415|0|0;416|1|415;417|0|0;418|0|0;419|1|418;420|1|0;421|1|420;422|0|0;423|1|422;424|1|190;425|0|0;426|1|425;427|0|0;428|1|427;429|1|200;430|1|198;431|0|0;432|1|431;433|1|0;434|0|0;435|1|434;436|0|0;437|1|436;438|0|0;439|0|0;440|0|0;441|1|0;442|2|0;443|2|0;444|2|443;445|2|444;446|1|0;447|1|0;448|2|447;449|0|0;450|1|449;451|0|0;452|1|451;453|0|0;454|1|453;455|1|0;456|0|0;457|1|456;458|2|0;459|0|0;460|1|459;461|1|215;462|1|82;463|2|108;464|1|112;465|1|114;466|1|125;467|2|126;468|2|176;469|1|193;470|2|133;471|2|133;472|1|207;473|1|221;474|2|233;475|2|281;476|1|299;477|1|356;478|1|361;479|2|0;480|3|0;481|3|0;482|3|0;483|3|0;484|3|0;485|3|0;486|3|0;487|3|0;488|3|0;489|3|0;490|3|0;491|3|0;492|3|0;493|3|0;494|3|0;495|2|0;496|2|495;497|2|496;498|2|0;499|2|498;500|2|499;501|2|0;502|2|501;503|2|502;504|0|0;505|1|504;506|0|0;507|1|506;508|1|507;509|0|0;510|1|509;511|1|0;512|2|511;513|1|0;514|2|513;515|1|0;516|2|515;517|0|0;518|1|517;519|0|0;520|1|519;521|1|520;522|0|0;523|1|522;524|0|0;525|1|524;526|1|525;527|0|0;528|1|527;529|2|0;530|2|529;531|2|0;532|0|0;533|1|532;534|1|533;535|1|0;536|1|535;537|1|536;538|1|0;539|1|0;540|1|0;541|1|540;542|1|541;543|0|0;544|1|543;545|1|544;546|0|0;547|1|546;548|0|0;549|1|548;550|0|0;551|0|0;552|1|551;553|1|552;554|0|0;555|1|554;556|2|0;557|0|0;558|1|557;559|0|0;560|1|559;561|0|0;562|0|0;563|1|562;564|2|0;565|2|564;566|2|0;567|2|566;568|0|0;569|1|568;570|2|0;571|2|570;572|0|0;573|1|572;574|0|0;575|1|574;576|1|575;577|0|0;578|1|577;579|1|578;580|2|0;581|2|580;582|0|0;583|1|582;584|1|583;585|0|0;586|1|585;587|2|0;588|0|0;589|1|588;590|0|0;591|1|590;592|0|0;593|1|592;594|2|0;595|0|0;596|1|595;597|0|0;598|1|597;599|0|0;600|1|599;601|1|600;602|1|0;603|1|602;604|2|603;605|0|0;606|1|605;607|0|0;608|1|607;609|1|608;610|2|0;611|2|610;612|2|611;613|0|0;614|1|613;615|2|0;616|0|0;617|1|616;618|0|0;619|1|0;620|2|619;621|1|0;622|0|0;623|1|622;624|0|0;625|1|624;626|2|0;627|1|0;628|2|627;629|1|0;630|2|629;631|1|0;632|0|0;633|2|0;634|2|633;635|2|634;636|2|0;637|2|636;638|3|0;639|3|0;640|3|0;641|3|0;642|3|0;643|3|0;644|3|0;645|3|0;646|3|0;647|3|0;648|3|0;649|3|0;650|2|0;651|2|650;652|2|651;653|2|0;654|2|653;655|2|654;656|2|0;657|2|656;658|2|657;659|0|0;660|1|659;661|0|0;662|1|661;663|1|662;664|0|0;665|1|664;666|1|665;667|1|0;668|2|667;669|1|0;670|1|669;671|2|670;672|1|0;673|2|672;674|0|0;675|1|674;676|1|0;677|0|0;678|1|677;679|1|0;680|1|679;681|2|680;682|2|0;683|2|682;684|2|0;685|2|684;686|1|0;687|2|686;688|1|0;689|2|688;690|0|0;691|1|690;692|1|0;693|2|692;694|0|0;695|1|694;696|2|0;697|2|696;698|2|0;699|2|698;700|2|133;701|2|0;702|2|0;703|2|0;704|2|0;705|2|704;706|2|705;707|2|0;708|0|0;709|1|708;710|1|0;711|2|710;712|1|0;713|2|712;714|1|0;715|2|714;716|3|0;717|3|0;718|3|0;719|3|0;720|3|0;721|3|0","forms":"17201|0|0|172;20101|1|0|201;20102|1|0|201;20103|1|0|201;20104|1|0|201;20105|1|0|201;20106|1|0|201;20107|1|0|201;20108|1|0|201;20109|1|0|201;20110|1|0|201;20111|1|0|201;20112|1|0|201;20113|1|0|201;20114|1|0|201;20115|1|0|201;20116|1|0|201;20117|1|0|201;20118|1|0|201;20119|1|0|201;20120|1|0|201;20121|1|0|201;20122|1|0|201;20123|1|0|201;20124|1|0|201;20125|1|0|201;20126|1|0|201;20127|1|0|201;35101|2|0|351;35102|2|0|351;35103|2|0|351;38601|3|0|386;38602|3|0|386;38603|3|0|386;41201|0|0|412;41202|0|0|412;41301|1|41201|413;41302|1|41202|413;42101|1|0|421;42201|0|0|422;42301|1|42201|423;47901|2|0|479;47902|2|0|479;47903|2|0|479;47904|2|0|479;47905|2|0|479;48701|3|0|487;49201|3|0|492;49301|3|0|493;49302|3|0|493;49303|3|0|493;49304|3|0|493;49305|3|0|493;49306|3|0|493;49307|3|0|493;49308|3|0|493;49309|3|0|493;49310|3|0|493;49311|3|0|493;49312|3|0|493;49313|3|0|493;49314|3|0|493;49315|3|0|493;49316|3|0|493;52101|0|0|521;55001|0|0|550;55501|1|0|555;58501|0|0|585;58502|0|0|585;58503|0|0|585;58601|1|58501|586;58602|1|58502|586;58603|1|58503|586;59201|0|0|592;59301|0|0|593;64101|3|0|641;64201|3|0|642;64501|3|0|645;64601|3|0|646;64602|3|0|646;64801|3|0|648;64901|3|0|649;64902|3|0|649;64903|3|0|649;64904|3|0|649;66601|1|0|666;66602|1|0|666;66603|1|0|666;66604|1|0|666;66605|1|0|666;66606|1|0|666;66607|1|0|666;66608|1|0|666;66609|1|0|666;66610|1|0|666;66611|1|0|666;66612|1|0|666;66613|1|0|666;66614|1|0|666;66615|1|0|666;66616|1|0|666;66617|1|0|666;66618|1|0|666;66619|1|0|666;66801|0|0|668;66901|1|0|669;66902|1|0|669;66903|1|0|669;66904|1|0|669;67001|1|66901|670;67002|1|66902|670;67003|1|66903|670;67004|1|66904|670;67101|2|67001|671;67102|2|67002|671;67103|2|67003|671;67104|2|67004|671;67601|1|0|676;67602|1|0|676;67603|1|0|676;67604|1|0|676;67605|1|0|676;67606|1|0|676;67607|1|0|676;67608|1|0|676;67609|1|0|676;67801|1|677|678;68101|2|680|681;70031|5|0|3;70061|5|0|6;70062|5|0|6;70091|5|0|9;70151|5|0|15;70181|5|0|18;70651|5|0|65;70801|5|0|80;70941|5|0|94;71001|1|0|710;71002|1|0|710;71003|1|0|710;71101|2|71001|711;71102|2|71002|711;71103|2|71003|711;71151|5|0|115;71271|5|0|127;71301|5|0|130;71421|5|0|142;71501|5|0|150;71502|5|0|150;71811|5|0|181;72001|3|0|720;72081|5|0|208;72121|5|0|212;72141|5|0|214;72291|5|0|229;72481|5|0|248;72541|5|0|254;72571|5|0|257;72601|5|0|260;72821|5|0|282;73021|5|0|302;73031|5|0|303;73061|5|0|306;73081|5|0|308;73101|5|0|310;73191|5|0|319;73231|5|0|323;73341|5|0|334;73541|5|0|354;73591|5|0|359;73621|5|0|362;73731|5|0|373;73761|5|0|376;73801|5|0|380;73811|5|0|381;73821|5|0|382;73831|5|0|383;73841|5|0|384;74281|5|0|428;74451|5|0|445;74481|5|0|448;74601|5|0|460;74751|5|0|475;75311|5|0|531;77191|5|0|719;90025|4|0|25;90225|4|0|25;90125|4|0|25","formsEgg":{"41201":41201,"41202":41202,"41301":41201,"41302":41202,"47901":47901,"47902":47902,"47903":47903,"47904":47904,"47905":47905,"58501":58501,"58502":58502,"58503":58503,"58601":58501,"58602":58502,"58603":58503,"66901":66901,"66902":66902,"66903":66903,"66904":66904,"67001":66901,"67002":66902,"67003":66903,"67004":66904,"67101":66901,"67102":66902,"67103":66903,"67104":66904,"71001":71001,"71002":71002,"71003":71003,"71101":71001,"71102":71002,"71103":71003}};
+var DATA = (function () {
+var byId = Object.create(null);
+function ensure(id) { return byId[id] || (byId[id] = { id: id, name: null, tier: 0, pre: 0, base: id, egg: null }); }
+String(RAW.names || '').split(';').forEach(function (part) {
+if (!part) return;
+var i = part.indexOf('|');
+if (i < 0) return;
+ensure(+part.slice(0, i)).name = part.slice(i + 1);
 });
-
+String(RAW.base || '').split(';').forEach(function (part) {
+if (!part) return;
+var p = part.split('|');
+var o = ensure(+p[0]);
+o.tier = +p[1] || 0;
+o.pre = +p[2] || 0;
+o.base = +p[0];
+});
+String(RAW.forms || '').split(';').forEach(function (part) {
+if (!part) return;
+var p = part.split('|');
+var o = ensure(+p[0]);
+o.tier = +p[1] || 0;
+o.pre = +p[2] || 0;
+o.base = +p[3] || +p[0];
+});
+Object.keys(RAW.formsEgg || {}).forEach(function (k) {
+ensure(+k).egg = +RAW.formsEgg[k];
+});
+function info(id) { return byId[+id] || null; }
+function baseOf(id) { var o = info(id); return o ? o.base : +id; }
+function preOf(id) { var o = info(id); return o ? o.pre : 0; }
+function candyFamily(id) {
+var b = baseOf(id), guard = 0;
+while (guard++ < 16) { var p = preOf(b); if (!p) break; b = p; }
+return b;
+}
+function tierOf(id) { var o = info(candyFamily(id)); return o ? o.tier : 0; }
+function eggOfForm(id) { var o = info(id); return o && o.egg != null ? o.egg : null; }
+function regionOfId(id) {
+var n = baseOf(id);
+for (var i = 0; i < REGION_RANGES.length; i++) {
+if (n >= REGION_RANGES[i][1] && n <= REGION_RANGES[i][2]) return REGION_RANGES[i][0];
+}
+return null;
+}
+return {
+byId: byId,
+info: info,
+baseOf: baseOf,
+preOf: preOf,
+candyFamily: candyFamily,
+tierOf: tierOf,
+eggOfForm: eggOfForm,
+regionOfId: regionOfId
+};
+})();
+function arr(v) { return Array.isArray(v) ? v : []; }
+function num(v, d) { var n = +v; return Number.isFinite(n) ? n : d; }
+function int(v, d) { var n = num(v, d); return Math.floor(n); }
+function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+function hasOwn(o, k) { return Object.prototype.hasOwnProperty.call(o, k); }
+function finiteOrNull(v) { if(v==null||v==='')return null; var n = +v; return Number.isFinite(n) ? n : null; }
+function hash(str) {
+var S = 1779033703 ^ ((24348 << 16) | 41597);
+var C = 3144134277 ^ ((15337 << 16) | 49222);
+for (var i = 0; i < str.length; i++) {
+var t = str.charCodeAt(i);
+S = Math.imul(S ^ t, 2654435761);
+C = Math.imul(C ^ t, 1597334677);
+}
+S = Math.imul(S ^ (S >>> 16), 2246822507) ^ Math.imul(C ^ (C >>> 13), 3266489909);
+C = Math.imul(C ^ (C >>> 16), 2246822507) ^ Math.imul(S ^ (S >>> 13), 3266489909);
+return (4294967296 * (2097151 & C) + (S >>> 0)) / 9007199254740992;
+}
+function trainerSeed(save) {
+var t = (save && save.trainer) || null;
+if (!t) return ':';
+var since = t.since == null ? '' : t.since;
+var id = t.id == null ? '' : t.id;
+return since + ':' + id;
+}
+function fixedRoll(save, context, index, sub) {
+return hash(trainerSeed(save) + '|' + context + '|' + index + '|' + (sub == null ? 0 : sub));
+}
+function eggRoll(save, k, step) {
+return fixedRoll(save, 'egg', k, step);
+}
+function rateOf(sp, bx) {
+var base = RULES.SHINY_RATE;
+var parent = sp ? (+sp === 2 ? RULES.SHINY_PARENT_RATE : RULES.SHINY_PARENT_RATE_OLD) : 0;
+var th = parent ? Math.max(parent, base) : base;
+return bx ? th * RULES.SHINY_BERRY_MULT : th;
+}
+function openRegionsOf(save, opts) {
+if (opts && Array.isArray(opts.openRegions)) return opts.openRegions.slice();
+var out = ['kanto'];
+var travel = save && save.travel && Array.isArray(save.travel.to) ? save.travel.to : [];
+for (var i = 0; i < travel.length; i++) {
+var k = travel[i];
+if (out.indexOf(k) < 0 && REGION_RANGES.some(function (r) { return r[0] === k; })) out.push(k);
+}
+return out;
+}
+function famHeadWith(id, openRegions) {
+var b = DATA.baseOf(id), guard = 0;
+while (guard++ < 16) {
+var pre = DATA.preOf(b);
+if (!pre) break;
+var reg = DATA.regionOfId(pre);
+if (!reg || openRegions.indexOf(reg) < 0) break;
+b = pre;
+}
+return b;
+}
+function questDone(save, id) {
+var gifts = save && save.adv && save.adv.gifts ? save.adv.gifts : null;
+if (!gifts) return false;
+var key = RULES.QUEST_GIFT[id] || RULES.QUEST_GIFT[DATA.candyFamily(id)] || null;
+return !!(key && gifts[key]);
+}
+function questEggBlocked(save, id, openRegions) {
+var fam = DATA.candyFamily(id);
+if (RULES.QUEST_EGG.indexOf(fam) < 0) return false;
+return !(questDone(save, id) && questDone(save, famHeadWith(id, openRegions)));
+}
+function hasMegaOwned(save, key, shiny) {
+var m = (save && save.mega) || {};
+var bucket = shiny ? m.s : m.g;
+var e = bucket && bucket[key];
+if (Array.isArray(e)) return (+e[0] || 0) + (+e[1] || 0) > 0;
+return (+e || 0) > 0;
+}
+function kalosDone(save, opts) {
+if (opts && opts.kalosDone != null) return !!opts.kalosDone;
+var adv = (save && save.adv) || {};
+var unlocked = num(adv.unlocked, 0);
+if (unlocked > RULES.KALOS_DONE_AFTER) return true;
+return arr(adv.badges).indexOf(RULES.KALOS_BADGE) >= 0;
+}
+function audinoNurse(save, mon, pensionEntries, ctx) {
+if (!mon || DATA.baseOf(mon.id) !== RULES.AUDINO) return null;
+var shiny = !!mon.shiny;
+var owned = hasMegaOwned(save, 'audinite', shiny);
+var au = save && save.mega && Array.isArray(save.mega.au) ? save.mega.au : [];
+var auCount = Math.max(0, Math.floor(num(au[shiny ? 1 : 0], 0)));
+var other = false;
+for (var i = 0; i < pensionEntries.length; i++) {
+var e = pensionEntries[i];
+if (e && e.mon && e.mon !== mon && +e.mon.id !== RULES.DITTO) { other = true; break; }
+}
+var kd = ctx && ctx.kalosDone != null ? !!ctx.kalosDone : kalosDone(save, null);
+return {
+applies: kd,
+waiting: !!(kd && !owned && other),
+audiniteOwned: owned,
+auCount: auCount,
+need: RULES.AUDINO_EGGS,
+kalosDone: kd,
+aloneWithDitto: !other
+};
+}
+function layBlockReason(save, mon, c) {
+if (!mon) return '无效住客';
+if (c && c.isMaker) return '';
+if (mon.noEgg) return '这只不能生蛋（noEgg）';
+var fam = DATA.candyFamily(mon.id);
+if (RULES.NO_EGG.indexOf(fam) >= 0) {
+if (RULES.QUEST_EGG.indexOf(fam) < 0) return '这个家族不能生蛋';
+if (questEggBlocked(save, mon.id, c.openRegions)) return '完成对应任务后才能生蛋';
+}
+if (RULES.NO_EGG_FORMS.indexOf(+mon.id) >= 0) return '这个形态不能生蛋（仅一次的特殊形态）';
+if (c && c.nurseWaiting) return '差不多娃娃在看护出生（拿到 Audinite 前不下蛋）';
+if (!(DATA.tierOf(mon.id) < 3 || RULES.LAYS[mon.id] != null)) return '传说/幻之宝可梦不能生蛋';
+return '';
+}
+function canLayCore(save, mon, c) {
+if (!mon || (c && c.isMaker)) return false;
+return layBlockReason(save, mon, c) === '';
+}
+function canLay(save, mon, options) {
+options = options || {};
+var mons = arr(save && save.pension && save.pension.mons);
+var idx = -1, makerIdx = -1;
+for (var i = 0; i < mons.length; i++) {
+var e = mons[i];
+if (!e || !e.mon) continue;
+if (e.mon === mon) idx = i;
+if (makerIdx < 0 && +e.mon.id === RULES.DITTO) makerIdx = i;
+}
+var isMaker = options.isMaker != null ? !!options.isMaker : (idx >= 0 && idx === makerIdx);
+var ctx = {
+kalosDone: kalosDone(save, options),
+openRegions: openRegionsOf(save, options)
+};
+var nurseWaiting = !!options.nurseWaiting;
+if (!nurseWaiting && idx >= 0) {
+var n = audinoNurse(save, mon, mons, ctx);
+if (n) nurseWaiting = n.waiting;
+}
+return canLayCore(save, mon, { isMaker: isMaker, nurseWaiting: nurseWaiting, openRegions: ctx.openRegions });
+}
+function eggSpeciesWith(parentId, openRegions) {
+if (RULES.LAYS[parentId] != null) return +RULES.LAYS[parentId];
+var e = DATA.eggOfForm(parentId);
+if (e != null) return +e;
+return famHeadWith(parentId, openRegions);
+}
+function eggSpeciesOf(save, parentId, opts) {
+return eggSpeciesWith(parentId, openRegionsOf(save || {}, opts));
+}
+function hatchSpeciesOf(eggId, opts) {
+var id = +eggId;
+var note = null;
+if (opts && typeof opts.hatchFormOf === 'function') {
+var v = opts.hatchFormOf(id, opts && opts.save);
+if (v != null && Number.isFinite(+v)) id = +v;
+} else if (id === 351) {
+note = '孵化时按天气变成飘浮泡泡的天气形态（35101/35102/35103）';
+}
+if (!note) {
+if (id === 521 || id === 592 || id === 593 || id === 668) note = '孵化时有一半概率是对应雌性形态';
+}
+return { id: id, note: note };
+}
+function verdictOf(save, egg, cloud) {
+var rate = rateOf(egg && egg.sp, egg && egg.bx);
+var out = {
+shiny: null,
+source: 'none',
+roll: null,
+rate: rate,
+localHashShiny: null,
+serverPending: false,
+reliable: true
+};
+if (!egg || typeof egg !== 'object') return out;
+var roll = null, local = null;
+if (Number.isInteger(egg.k)) {
+roll = fixedRoll(save, 'egg', egg.k, 0);
+local = roll < rate;
+} else if (egg.uid != null || egg.laidAt != null) {
+roll = hash(String(egg.uid != null ? egg.uid : egg.laidAt));
+local = roll < rate;
+}
+out.roll = roll;
+out.localHashShiny = local;
+var shinyLocked = Array.isArray(RULES.SHINY_LOCK) && RULES.SHINY_LOCK.includes(+egg.id);
+if (Number.isInteger(egg.so) && !shinyLocked) {
+out.shiny = egg.so === 1;
+out.source = 'server-so';
+} else if (hasOwn(egg, 'shiny')) {
+out.shiny = !!egg.shiny;
+out.source = 'legacy-shiny';
+} else if (shinyLocked) {
+out.shiny = false;
+out.source = 'shiny-lock';
+} else if (Number.isInteger(egg.k)) {
+out.shiny = local;
+out.source = 'local-hash';
+if (cloud) { out.serverPending = true; out.reliable = false; }
+} else if (roll != null) {
+out.shiny = local;
+out.source = 'local-hash-legacy';
+}
+return out;
+}
+function eggIsShiny(save, egg) {
+return verdictOf(save, egg, false).shiny === true;
+}
+function inferCloud(save) {
+var eggs = arr(save && save.pension && save.pension.eggs);
+for (var i = 0; i < eggs.length; i++) if (eggs[i] && Number.isInteger(eggs[i].so)) return true;
+return false;
+}
+function readEgg(save, egg, index, now, ctx) {
+egg = egg && typeof egg === 'object' ? egg : {};
+var id = num(egg.id, 0);
+var v = verdictOf(save, egg, ctx.cloud);
+var laidAt = finiteOrNull(egg.laidAt);
+var hatchAt = finiteOrNull(egg.hatchAt);
+if(laidAt!=null&&laidAt<=0)laidAt=null; if(hatchAt!=null&&hatchAt<=0)hatchAt=null;
+if (hatchAt != null && laidAt != null) hatchAt = Math.min(hatchAt, laidAt + RULES.HATCH_MS);
+var ready = hatchAt != null && now >= hatchAt;
+var hatchInMs = hatchAt == null ? null : Math.max(0, hatchAt - now);
+var progress = 0;
+if (laidAt != null && hatchAt != null && hatchAt > laidAt) {
+progress = clamp((now - laidAt) / (hatchAt - laidAt), 0, 1);
+} else if (ready) progress = 1;
+var pa = egg.pa && typeof egg.pa === 'object' ? egg.pa : null;
+var parentId = pa ? finiteOrNull(pa.id) : null;
+var parent = pa ? {
+id: parentId,
+name: parentId != null ? ctx.nameOf(parentId) : null,
+uid: pa.uid == null ? null : String(pa.uid),
+shiny: pa.shiny != null ? !!pa.shiny : null,
+level: finiteOrNull(pa.level),
+where: pa.where == null ? null : String(pa.where),
+ot: pa.ot == null ? null : String(pa.ot)
+} : null;
+var parentShiny = pa ? (pa.shiny != null ? !!pa.shiny : null) : (egg.sp ? true : null);
+var origin = pa || egg.sp != null || egg.bx != null ? 'pension' : (egg.place ? 'gift' : 'unknown');
+var hatch = hatchSpeciesOf(id, ctx.opts);
+var notes = [];
+if (v.serverPending) notes.push('已绑定账号：整数 k 的蛋由服务器定闪，本地哈希仅为预览');
+if (v.source === 'server-so') notes.push('so 为服务器已给出的闪光结果');
+if (v.source === 'shiny-lock') notes.push('玛纳霏普通蛋锁闪（v0.6.34）；孵满 100 颗蛋后神奥水路任务可获必闪蛋');
+if (v.source === 'legacy-shiny') notes.push('旧存档直接带 shiny 字段');
+if (hatch.note) notes.push(hatch.note);
+if (+id === RULES.SPIKY_PICHU.form) notes.push('刺耳皮丘（Troizépi）：每档只有一只，重复孵化会转为家族经验');
+if (egg.place) notes.push('来自任务/赠送的蛋（place=' + egg.place + '）；同样占用蛋位与 k');
+return {
+slot: index + 1,
+uid: egg.uid == null ? null : String(egg.uid),
+k: Number.isInteger(egg.k) ? egg.k : null,
+id: id,
+name: ctx.nameOf(id),
+hatchSpeciesId: hatch.id,
+hatchSpeciesName: ctx.nameOf(hatch.id),
+shiny: v.shiny,
+shinySource: v.source,
+shinyReliable: v.reliable,
+serverPending: v.serverPending,
+so: Number.isInteger(egg.so) ? egg.so : null,
+sp: egg.sp ? +egg.sp : 0,
+bx: egg.bx ? 1 : 0,
+rate: v.rate,
+roll: v.roll,
+localHashShiny: v.localHashShiny,
+laidAt: laidAt,
+hatchAt: hatchAt,
+hatchInMs: hatchInMs,
+ready: ready,
+progress: progress,
+progressPct: Math.round(progress * 1000) / 10,
+parent: parent,
+parentShiny: parentShiny,
+origin: origin,
+reg: egg.reg == null ? null : String(egg.reg),
+place: egg.place == null ? null : String(egg.place),
+spikyPichu: +id === RULES.SPIKY_PICHU.form,
+oneOnly: RULES.ONE_ONLY.indexOf(+id) >= 0,
+notes: notes
+};
+}
+function buildResidents(save, ctx) {
+var pen = ctx.pen;
+var mons = arr(pen.mons);
+var makerIdx = -1;
+for (var i = 0; i < mons.length; i++) {
+if (mons[i] && mons[i].mon && +mons[i].mon.id === RULES.DITTO) { makerIdx = i; break; }
+}
+var residents = [];
+for (var j = 0; j < mons.length; j++) {
+var entry = mons[j];
+if (!entry || !entry.mon || typeof entry.mon !== 'object') continue;
+var mon = entry.mon;
+var isMaker = j === makerIdx;
+var nurse = audinoNurse(save, mon, mons, ctx);
+var c = {
+isMaker: isMaker,
+nurseWaiting: nurse ? nurse.waiting : false,
+openRegions: ctx.openRegions
+};
+var can = canLayCore(save, mon, c);
+var why = isMaker ? '' : layBlockReason(save, mon, c);
+var id = +mon.id || 0;
+var eggId = can ? eggSpeciesWith(id, ctx.openRegions) : null;
+residents.push({
+slot: j + 1,
+index: j,
+uid: mon.uid == null ? null : String(mon.uid),
+id: id,
+name: ctx.nameOf(id),
+shiny: !!mon.shiny,
+level: finiteOrNull(mon.level != null ? mon.level : mon.lv),
+reg: mon.reg == null ? null : String(mon.reg),
+isDitto: id === RULES.DITTO,
+eggMaker: isMaker,
+canLay: can,
+why: why,
+layerIndex: null,
+eggId: eggId,
+eggName: eggId == null ? null : ctx.nameOf(eggId),
+candy: finiteOrNull(entry.candy),
+nurse: nurse,
+noEggFlag: !!mon.noEgg
+});
+}
+var layerNo = 0;
+for (var k = 0; k < residents.length; k++) {
+if (residents[k].canLay) {
+layerNo += 1;
+residents[k].layerIndex = layerNo;
+}
+}
+return { residents: residents, layers: residents.filter(function (r) { return r.canLay; }), makerIdx: makerIdx };
+}
+function layingState(save, ctx, residents, layers) {
+var pen = ctx.pen;
+var now = ctx.now;
+var hasDitto = residents.some(function (r) { return r.isDitto; });
+var goal = layers.length ? RULES.EGG_MS : 0;
+var breeding = hasDitto && goal > 0;
+var storedGoal = num(pen.eggGoal, 0);
+var storedEgg = num(pen.egg, 0);
+var baseProgress = storedEgg;
+var scaledByGoal = false;
+if (goal > 0 && storedGoal > 0 && storedGoal !== goal) {
+baseProgress = Math.min(storedEgg * goal / storedGoal, goal);
+scaledByGoal = true;
+}
+var progress0 = goal > 0 ? clamp(baseProgress, 0, goal) : 0;
+var tick = finiteOrNull(pen.tick); if(tick==null||tick<=0)tick=now;
+var elapsed = breeding ? Math.max(0, now - tick) : 0;
+var progress = breeding ? Math.min(goal, progress0 + elapsed) : progress0;
+var remaining = breeding ? Math.max(0, goal - progress) : null;
+var full = ctx.eggs.length >= ctx.openEggs;
+var layAt = breeding && !full ? now + remaining : null;
+return {
+goalMs: goal,
+eggMs: RULES.EGG_MS,
+hasDitto: hasDitto,
+layerCount: layers.length,
+breeding: breeding,
+full: full,
+capacity: ctx.openEggs,
+eggCount: ctx.eggs.length,
+storedGoalMs: storedGoal || null,
+storedEggMs: storedEgg,
+scaledByGoal: scaledByGoal,
+tick: tick,
+elapsedMs: elapsed,
+progressBaseMs: progress0,
+progressMs: progress,
+progressRatio: goal > 0 ? clamp(progress / goal, 0, 1) : 0,
+remainingMs: remaining,
+readyToLay: !!(breeding && remaining <= 0),
+pausedByFull: !!(breeding && full),
+layAt: layAt,
+nextHatchAt: layAt != null ? layAt + RULES.HATCH_MS : null,
+etaMs: layAt != null ? layAt - now : null,
+reason: !hasDitto
+? '培育屋里没有百变怪'
+: !layers.length
+? '没有能生蛋的住客'
+: full
+? '孵化器已满：产蛋暂停，进度封顶'
+: null
+};
+}
+function scanFuture(save, ctx, cfg) {
+var layers = cfg.layers;
+var nL = layers.length;
+var nextK = cfg.nextK;
+var stack = cfg.stack;
+var feedBudget = cfg.feedBudget;
+var limit = cfg.scan;
+var count = cfg.count;
+var etaFor = cfg.etaFor;
+var seed = trainerSeed(save);
+var prefix = seed + '|egg|';
+var wanted = Object.create(null);
+for (var w = 0; w < nL; w++) if (layers[w].eggId != null) wanted[layers[w].eggId] = true;
+var wantedKeys = Object.keys(wanted);
+var current = Object.create(null);
+wantedKeys.forEach(function (key) {
+current[key] = { firstAny: null, firstShinyPlain: null, firstShinyStored: null, firstShinyFeedable: null, firstShinyBerryEach: null };
+});
+var globals = { normal: null, normalBerry: null, shiny: null, shinyBerry: null, normalFeed: null, shinyFeed: null };
+var next = { plain: null, stored: null, feedable: null, berryEach: null };
+var rows = [];
+var scanned = 0;
+var complete = false;
+var RATE = {
+normal: rateOf(0, 0),
+normalBerry: rateOf(0, 1),
+shiny: rateOf(2, 0),
+shinyBerry: rateOf(2, 1)
+};
+function hitBase(core, n) {
+return {
+n: n,
+k: core.k,
+eggId: core.eggId,
+eggName: core.eggName,
+spiky: core.spiky,
+parent: core.parent,
+sp: core.sp,
+parentShiny: core.parentShiny,
+eta: etaFor(n)
+};
+}
+function hitShiny(core, n, scenario) {
+var h = hitBase(core, n);
+h.scenario = scenario;
+h.bx = core.bx[scenario];
+h.rate = core.rates[scenario];
+h.roll = core.shinyRoll;
+h.shiny = core.shiny[scenario];
+return h;
+}
+function allDone(upto) {
+if (upto < count) return false;
+if (nL > 0) {
+if (!next.plain || !next.stored || !next.feedable || !next.berryEach) return false;
+for (var z = 0; z < wantedKeys.length; z++) {
+var c = current[wantedKeys[z]];
+if (!c.firstAny || !c.firstShinyPlain || !c.firstShinyStored || !c.firstShinyFeedable || !c.firstShinyBerryEach) return false;
+}
+}
+if (!globals.normal || !globals.normalBerry || !globals.shiny || !globals.shinyBerry || !globals.normalFeed || !globals.shinyFeed) return false;
+return true;
+}
+for (var i = 0; i < limit; i++) {
+var k = nextK + i;
+var shinyRoll = hash(prefix + k + '|0');
+if (globals.normal == null && shinyRoll < RATE.normal) globals.normal = i + 1;
+if (globals.normalBerry == null && shinyRoll < RATE.normalBerry) globals.normalBerry = i + 1;
+if (globals.shiny == null && shinyRoll < RATE.shiny) globals.shiny = i + 1;
+if (globals.shinyBerry == null && shinyRoll < RATE.shinyBerry) globals.shinyBerry = i + 1;
+var bxFeed = i < feedBudget ? 1 : 0;
+if (globals.normalFeed == null && shinyRoll < rateOf(0, bxFeed)) globals.normalFeed = i + 1;
+if (globals.shinyFeed == null && shinyRoll < rateOf(2, bxFeed)) globals.shinyFeed = i + 1;
+var core = null;
+if (nL > 0) {
+var parentRoll = hash(prefix + k + '|1');
+var pick = Math.floor(parentRoll * nL);
+if (pick >= nL) pick = nL - 1;
+var par = layers[pick];
+var eggId = par.eggId;
+var spiky = false;
+var spikyRoll = null;
+if (eggId === RULES.SPIKY_PICHU.egg && RULES.SPIKY_PICHU.parents.indexOf(par.id) >= 0) {
+spikyRoll = hash(prefix + k + '|2');
+if (spikyRoll < RULES.SPIKY_PICHU.rate) { eggId = RULES.SPIKY_PICHU.form; spiky = true; }
+}
+var sp = par.shiny ? 2 : 0;
+var bxPlain = 0, bxStored = i < stack ? 1 : 0, bxFeedable = bxFeed, bxBerry = 1;
+var rates = {
+plain: rateOf(sp, bxPlain),
+stored: rateOf(sp, bxStored),
+feedable: rateOf(sp, bxFeedable),
+berryEach: rateOf(sp, bxBerry)
+};
+core = {
+n: i + 1,
+k: k,
+parent: {
+residentSlot: par.slot,
+layerIndex: par.layerIndex,
+id: par.id,
+name: par.name,
+shiny: par.shiny,
+uid: par.uid
+},
+parentShiny: par.shiny,
+parentRoll: parentRoll,
+parentPick: pick + 1,
+sp: sp,
+eggId: eggId,
+eggName: par.eggId === eggId ? par.eggName : ctx.nameOf(eggId),
+spiky: spiky,
+spikyRoll: spikyRoll,
+shinyRoll: shinyRoll,
+bx: { plain: bxPlain, stored: bxStored, feedable: bxFeedable, berryEach: bxBerry },
+rates: rates,
+shiny: {
+plain: shinyRoll < rates.plain,
+stored: shinyRoll < rates.stored,
+feedable: shinyRoll < rates.feedable,
+berryEach: shinyRoll < rates.berryEach
+}
+};
+if (i < count) {
+rows.push({
+n: core.n,
+k: core.k,
+parent: core.parent,
+parentShiny: core.parentShiny,
+parentRoll: core.parentRoll,
+parentPick: core.parentPick,
+sp: core.sp,
+eggId: core.eggId,
+eggName: core.eggName,
+spiky: core.spiky,
+spikyRoll: core.spikyRoll,
+shinyRoll: core.shinyRoll,
+bx: core.bx,
+rates: core.rates,
+shiny: core.shiny,
+eta: etaFor(core.n)
+});
+}
+if (!next.plain && core.shiny.plain) next.plain = hitShiny(core, core.n, 'plain');
+if (!next.stored && core.shiny.stored) next.stored = hitShiny(core, core.n, 'stored');
+if (!next.feedable && core.shiny.feedable) next.feedable = hitShiny(core, core.n, 'feedable');
+if (!next.berryEach && core.shiny.berryEach) next.berryEach = hitShiny(core, core.n, 'berryEach');
+var cur = current[eggId];
+if (cur) {
+if (!cur.firstAny) cur.firstAny = hitBase(core, core.n);
+if (!cur.firstShinyPlain && core.shiny.plain) cur.firstShinyPlain = hitShiny(core, core.n, 'plain');
+if (!cur.firstShinyStored && core.shiny.stored) cur.firstShinyStored = hitShiny(core, core.n, 'stored');
+if (!cur.firstShinyFeedable && core.shiny.feedable) cur.firstShinyFeedable = hitShiny(core, core.n, 'feedable');
+if (!cur.firstShinyBerryEach && core.shiny.berryEach) cur.firstShinyBerryEach = hitShiny(core, core.n, 'berryEach');
+}
+}
+scanned = i + 1;
+if (allDone(scanned)) { complete = true; break; }
+}
+if (!complete && allDone(scanned)) complete = true;
+return {
+rows: rows,
+next: next,
+globals: globals,
+current: current,
+wanted: wantedKeys,
+scanned: scanned,
+limit: limit,
+complete: complete
+};
+}
+function scanSpiky(save, ctx, cfg) {
+var SPIKY = RULES.SPIKY_PICHU;
+var seedOk = !!(save && save.trainer && save.trainer.since != null && save.trainer.id != null);
+var seed = trainerSeed(save);
+var prefix = seed + '|egg|';
+var layers = cfg.layers || [];
+var nL = layers.length;
+var nextK = cfg.nextK;
+var stack = cfg.stack || 0;
+var etaFor = cfg.etaFor;
+var laying = cfg.laying || {};
+var johtoOpen = ctx.openRegions.indexOf('johto') >= 0;
+var limit = clamp(int(cfg.scan, 3000), 100, 20000);
+var maxRows = clamp(int(cfg.maxRows, 10), 1, 50);
+var owned = ownedMonsOf(save, ctx.opts);
+var ownedNormal = false, ownedShiny = false;
+for (var oi = 0; oi < owned.length; oi++) {
+if (+owned[oi].id === SPIKY.form) {
+if (owned[oi].shiny) ownedShiny = true;
+else ownedNormal = true;
+}
+}
+var dex = save && save.dex ? save.dex : {};
+var dexNormal = !!dex[SPIKY.form];
+var dexShiny = !!(dex[SPIKY.form] && dex[SPIKY.form].shiny);
+var inEggs = (ctx.eggs || []).filter(function (e) { return +e.id === SPIKY.form; });
+var hasValidParentInPen = layers.some(function (l) { return SPIKY.parents.indexOf(+l.id) >= 0; });
+var pichuOnly = !hasValidParentInPen && layers.some(function (l) { return +l.id === SPIKY.egg; });
+var rows = [];
+var nextAny = null;
+var nextCurrent = null;
+var nextShinyAny = null;
+var RATE_N0 = rateOf(0, 0), RATE_N1 = rateOf(0, 1), RATE_S0 = rateOf(2, 0), RATE_S1 = rateOf(2, 1);
+if (seedOk) {
+for (var i = 0; i < limit; i++) {
+var k = nextK + i;
+var spikyRoll = hash(prefix + k + '|2');
+if (!(spikyRoll < SPIKY.rate)) continue;
+var parentRoll = hash(prefix + k + '|1');
+var shinyRoll = hash(prefix + k + '|0');
+var pick = nL > 0 ? Math.floor(parentRoll * nL) : 0;
+if (nL > 0 && pick >= nL) pick = nL - 1;
+var par = nL > 0 ? layers[pick] : null;
+var willTrigger = !!(johtoOpen && laying.breeding && par && par.eggId === SPIKY.egg && SPIKY.parents.indexOf(+par.id) >= 0);
+var shiny = {
+normal: shinyRoll < RATE_N0,
+normalBerry: shinyRoll < RATE_N1,
+shinyParent: shinyRoll < RATE_S0,
+shinyParentBerry: shinyRoll < RATE_S1,
+current: !!(par && shinyRoll < rateOf(par.shiny ? 2 : 0, i < stack ? 1 : 0))
+};
+var hit = {
+n: i + 1,
+k: k,
+spikyRoll: spikyRoll,
+parentRoll: parentRoll,
+pick: nL > 0 ? pick + 1 : 1,
+layerCount: nL,
+parent: par ? { slot: par.slot, id: par.id, name: par.name, shiny: !!par.shiny } : null,
+willTrigger: willTrigger,
+shiny: shiny,
+eta: etaFor(i + 1)
+};
+if (!nextAny) nextAny = hit;
+if (!nextCurrent && willTrigger) nextCurrent = hit;
+if (!nextShinyAny && (shiny.shinyParent || shiny.shinyParentBerry)) nextShinyAny = hit;
+if (rows.length < maxRows) rows.push(hit);
+if (rows.length >= maxRows && (!hasValidParentInPen || nextCurrent) && nextShinyAny) break;
+}
+}
+return {
+ready: seedOk,
+johtoOpen: johtoOpen,
+hasValidParentInPen: hasValidParentInPen,
+pichuOnly: pichuOnly,
+ownedNormal: ownedNormal,
+ownedShiny: ownedShiny,
+dexNormal: dexNormal,
+dexShiny: dexShiny,
+inEggs: inEggs,
+nextAny: nextAny,
+nextCurrent: nextCurrent,
+nextShinyAny: nextShinyAny,
+rows: rows,
+scanLimit: limit
+};
+}
+function ownedMonsOf(save, opts) {
+if (opts && Array.isArray(opts.ownedMons)) {
+return opts.ownedMons.filter(function (m) { return m && typeof m === 'object' && m.id != null; });
+}
+if (!save || typeof save !== 'object') return [];
+var out = [];
+arr(save.mons).forEach(function (m) { if (m && typeof m === 'object') out.push(m); });
+arr(save.pension && save.pension.mons).forEach(function (e) { if (e && e.mon) out.push(e.mon); });
+arr(save.under && save.under.slots).forEach(function (slot) {
+arr(slot && slot.mons).forEach(function (m) { if (m && typeof m === 'object') out.push(m); });
+});
+return out;
+}
+function buildOwnedGroups(save, ctx) {
+var owned = ownedMonsOf(save, ctx.opts);
+var dittoCount = 0;
+for (var d = 0; d < owned.length; d++) if (+owned[d].id === RULES.DITTO) dittoCount++;
+var groups = Object.create(null);
+for (var i = 0; i < owned.length; i++) {
+var mon = owned[i];
+var id = +mon.id || 0;
+var isMaker = id === RULES.DITTO && dittoCount < 2;
+var c = { isMaker: isMaker, nurseWaiting: false, openRegions: ctx.openRegions };
+if (!canLayCore(save, mon, c)) continue;
+var eggId = eggSpeciesWith(id, ctx.openRegions);
+var g = groups[eggId];
+if (!g) {
+g = groups[eggId] = {
+eggId: eggId, name: ctx.nameOf(eggId),
+parentIds: [], shinyParentIds: [], normalParentIds: [],
+ownedCount: 0, hasShinyParent: false, hasNormalParent: false
+};
+}
+g.ownedCount += 1;
+if (g.parentIds.indexOf(id) < 0) g.parentIds.push(id);
+if (mon.shiny) {
+g.hasShinyParent = true;
+if (g.shinyParentIds.indexOf(id) < 0) g.shinyParentIds.push(id);
+} else {
+g.hasNormalParent = true;
+if (g.normalParentIds.indexOf(id) < 0) g.normalParentIds.push(id);
+}
+}
+return { groups: groups, owned: owned };
+}
+function familyShinyOwned(owned, eggId) {
+var fam = DATA.candyFamily(eggId);
+for (var i = 0; i < owned.length; i++) {
+if (owned[i].shiny && DATA.candyFamily(owned[i].id) === fam) return true;
+}
+return false;
+}
+function analyze(save, now, options) {
+var opts = options && typeof options === 'object' ? options : {};
+if (!save || typeof save !== 'object') {
+return { ok: false, ready: false, why: '还没读到游戏存档' };
+}
+var nowMs = finiteOrNull(now);
+if (nowMs == null) nowMs = Date.now();
+var pen = save.pension && typeof save.pension === 'object' ? save.pension : null;
+var cloud = opts.cloud != null ? !!opts.cloud : (opts.serverEggs != null ? !!opts.serverEggs : inferCloud(save));
+var openRegions = openRegionsOf(save, opts);
+var kd = kalosDone(save, opts);
+var count = clamp(int(opts.count, 10), 1, 200);
+var scanLimit = clamp(int(opts.scan, 20000), 1, 500000);
+var ctx = {
+save: save, now: nowMs, opts: opts, cloud: cloud,
+pen: pen || {}, openRegions: openRegions, kalosDone: kd,
+nameOf: function (id) {
+if (typeof opts.nameOf === 'function') {
+var n = opts.nameOf(id);
+if (n != null && n !== '') return String(n);
+}
+var info = DATA.info(id);
+return info && info.name ? info.name : '#' + id;
+}
+};
+if (!pen) {
+ctx.pen = { mons: [], eggs: [], open: {}, wait: [] };
+}
+var rawMons = arr(ctx.pen.mons);
+var rawEggs = arr(ctx.pen.eggs);
+var rawWait = arr(ctx.pen.wait);
+var openObj = ctx.pen.open && typeof ctx.pen.open === 'object' ? ctx.pen.open : {};
+var built = buildResidents(save, ctx);
+var residents = built.residents;
+var layers = built.layers;
+var eggs = [];
+for (var ei = 0; ei < rawEggs.length; ei++) {
+if (!rawEggs[ei] || typeof rawEggs[ei] !== 'object') continue;
+eggs.push(readEgg(save, rawEggs[ei], eggs.length, nowMs, ctx));
+}
+for (var slotFix = 0; slotFix < eggs.length; slotFix++) eggs[slotFix].slot = slotFix + 1;
+var openSlots = Math.min(RULES.SLOTS, Math.max(num(openObj.slots, 1), rawMons.length, 1));
+var openEggs = Math.min(RULES.INCUBATOR, Math.max(num(openObj.eggs, 1), rawEggs.length, 1));
+ctx.openSlots = openSlots;
+ctx.openEggs = openEggs;
+ctx.eggs = eggs;
+var nextK;
+if (Number.isFinite(ctx.pen.laid)) nextK = Math.max(0, Math.floor(ctx.pen.laid));
+else nextK = Math.max(0, int(save.stats && save.stats.hatched, 0) + rawEggs.length);
+ctx.nextK = nextK;
+var laying = layingState(save, ctx, residents, layers);
+var etaQueue = eggs.map(function(e){return e.hatchAt!=null&&e.hatchAt>0?Math.max(nowMs,e.hatchAt):Infinity;});
+var etaRows=[], earliest=laying.breeding&&laying.remainingMs!=null?nowMs+laying.remainingMs:Infinity;
+var etaFor = function(n){
+var invalid={layMs:null,hatchMs:null,layAt:null,hatchAt:null};
+if(!laying.breeding||rawWait.length||!Number.isFinite(earliest)||!Number.isSafeInteger(n)||n<1)return invalid;
+if(n>200)return invalid;
+while(etaRows.length<n){
+var at=earliest;
+etaQueue=etaQueue.filter(function(t){return t>at;});
+if(etaQueue.length>=openEggs){at=Math.max(at,Math.min.apply(null,etaQueue));}
+if(!Number.isFinite(at))return invalid;
+etaQueue=etaQueue.filter(function(t){return t>at;});
+var hatch=at+RULES.HATCH_MS;
+etaRows.push({layMs:at-nowMs,hatchMs:hatch-nowMs,layAt:at,hatchAt:hatch,conditional:true});
+etaQueue.push(hatch);earliest=at+RULES.EGG_MS;
+}
+return etaRows[n-1];
+};
+var items = save.items && typeof save.items === 'object' ? save.items : {};
+var stackRaw = num(ctx.pen.bx, 0);
+var stack = clamp(Math.floor(stackRaw), 0, RULES.SHINY_BERRY_MAX);
+var bagCount = Math.max(0, Math.floor(num(items[RULES.SHINY_BERRY], 0)));
+var feedBudget = stack + bagCount;
+var bx = {
+stack: stack,
+stackRaw: stackRaw,
+max: RULES.SHINY_BERRY_MAX,
+perEgg: 1,
+coversNextN: stack,
+feedBudget: feedBudget,
+item: RULES.SHINY_BERRY,
+bagCount: bagCount,
+note: stack > 0
+? '存档里已存 ' + stack + ' 层靛莓果：接下来 ' + stack + ' 颗由培育屋产下的蛋各带 bx:1（每颗消耗 1 层）；之后回到 bx:0。'
+: '当前没有已存的靛莓果层数（pension.bx=0）。'
+};
+var bench = [];
+Object.keys(RULES.BERRIES).forEach(function (id) {
+bench.push({
+id: id,
+minutes: RULES.BERRIES[id].minutes,
+ms: RULES.BERRIES[id].minutes * 60000,
+count: Math.max(0, Math.floor(num(items[id], 0)))
+});
+});
+var berries = {
+bench: bench,
+shinyBerry: { id: RULES.SHINY_BERRY, count: bx.bagCount, max: RULES.SHINY_BERRY_MAX }
+};
+var useScan = { count: count, scan: scanLimit, layers: layers, nextK: nextK, stack: stack, feedBudget: feedBudget, etaFor: etaFor };
+var scanned = scanFuture(save, ctx, useScan);
+var spiky = scanSpiky(save, ctx, { layers: layers, nextK: nextK, stack: stack, etaFor: etaFor, laying: laying });
+if (!laying.breeding || !layers.length) {
+scanned.rows = [];
+scanned.next = { plain: null, stored: null, feedable: null, berryEach: null };
+var emptyCur = {};
+for (var cz = 0; cz < scanned.wanted.length; cz++) {
+emptyCur[scanned.wanted[cz]] = { firstAny: null, firstShiny: null, firstShinyPlain: null, firstShinyStored: null, firstShinyFeedable: null, firstShinyBerryEach: null };
+}
+scanned.current = emptyCur;
+}
+var capacity = {
+parentSlots: openSlots,
+eggSlots: openEggs,
+residents: residents.length,
+eggs: eggs.length,
+freeParentSlots: Math.max(0, openSlots - residents.length),
+freeEggSlots: Math.max(0, openEggs - eggs.length),
+full: eggs.length >= openEggs,
+slotsMax: RULES.SLOTS,
+eggsMax: RULES.INCUBATOR
+};
+var waiting = {
+count: rawWait.length,
+items: rawWait.map(function (w) { return { id: w && w.id != null ? +w.id : null, name: w && w.id != null ? ctx.nameOf(+w.id) : null, place: w && w.place ? String(w.place) : null }; })
+};
+var taintedByWait = rawWait.length > 0;
+var forecast = {
+nextK: nextK,
+count: count,
+rows: scanned.rows,
+nextShiny: scanned.next,
+nextEgg: scanned.rows.length ? scanned.rows[0] : null,
+scanLimit: scanLimit,
+scanned: scanned.scanned,
+complete: scanned.complete,
+predictable: !!(laying.breeding && layers.length > 0),
+sequenceValid: layers.length > 0,
+parentPickStillLocal: true,
+localShinyReliable: !cloud,
+taintedByWait: taintedByWait,
+assumptions: [
+'亲代抽签：parentIndex = floor(fixedRoll(save, "egg", k, 1) * 可育亲代数)，按 pension.mons 数组顺序（百变怪配对位已排除）。',
+'本地闪光：fixedRoll(save, "egg", k, 0) < rateOf(sp, bx)；sp=2 当且仅当抽中的亲代 shiny。',
+'特殊蛋：基础蛋为 172 且亲代为 Pikachu(25)/Raichu(26) 时，fixedRoll("egg", k, 2) < 0.01 → 17201（刺耳皮丘）。',
+'bx 场景：plain=不喂；stored=只消耗当前 pension.bx；feedable=当前层数+背包全部按每颗 1 层喂下去；berryEach=库存无限的理论值。',
+'k 序列假设：之后的蛋都来自培育屋产蛋；任务/赠送蛋（pension.wait / giftEgg）会先占 k，令序列整体后移。',
+'ETA：假设孵化后立即手动领取、不喂加速果；蛋位满时按最早腾位时刻顺延；等待赠送蛋或缺关键时间时不强行估算。',
+'本地哈希预测在绑定账号时不可靠：整数 k 的新蛋由服务器在孵化时定闪（so/sg/sig）。'
+]
+};
+var bySpecies = [];
+if (opts.includeOwned !== false) {
+var builtOwned = buildOwnedGroups(save, ctx);
+var groups = builtOwned.groups;
+var owned = builtOwned.owned;
+Object.keys(groups).forEach(function (key) {
+var g = groups[key];
+g.name = ctx.nameOf(g.eggId);
+g.inPen = layers.some(function (l) { return l.eggId === g.eggId; });
+g.familyShinyOwned = familyShinyOwned(owned, g.eggId);
+var cur = scanned.current[g.eggId] || null;
+g.current = cur ? {
+firstAny: cur.firstAny,
+firstShiny: cur.firstShinyStored,
+firstShinyPlain: cur.firstShinyPlain,
+firstShinyStored: cur.firstShinyStored,
+firstShinyFeedable: cur.firstShinyFeedable,
+firstShinyBerryEach: cur.firstShinyBerryEach
+} : { firstAny: null, firstShiny: null, firstShinyPlain: null, firstShinyStored: null, firstShinyFeedable: null, firstShinyBerryEach: null };
+function mkOpt(how, n, rate, bxUsed) {
+if (n == null) return null;
+return { how: how, n: n, k: nextK + n - 1, rate: rate, bxUsed: bxUsed || 0, eta: etaFor(n) };
+}
+var optionsList = [];
+var feedList = [];
+if (g.hasNormalParent) {
+var a = mkOpt('normal', scanned.globals.normal, rateOf(0, 0), 0);
+if (a) optionsList.push(a);
+if (bx.bagCount > 0) {
+var b = mkOpt('normalBerry', scanned.globals.normalBerry, rateOf(0, 1), 0);
+if (b) optionsList.push(b);
+}
+var e = mkOpt('normalFeed', scanned.globals.normalFeed, rateOf(0, 0), 0);
+if (e) {
+var eBx = e.n <= feedBudget ? 1 : 0;
+e.rate = rateOf(0, eBx);
+e.bxUsed = eBx;
+optionsList.push(e);
+feedList.push(e);
+}
+}
+if (g.hasShinyParent) {
+var c1 = mkOpt('shiny', scanned.globals.shiny, rateOf(2, 0), 0);
+if (c1) optionsList.push(c1);
+if (bx.bagCount > 0) {
+var d1 = mkOpt('shinyBerry', scanned.globals.shinyBerry, rateOf(2, 1), 0);
+if (d1) optionsList.push(d1);
+}
+var f = mkOpt('shinyFeed', scanned.globals.shinyFeed, rateOf(2, 0), 0);
+if (f) {
+var fBx = f.n <= feedBudget ? 1 : 0;
+f.rate = rateOf(2, fBx);
+f.bxUsed = fBx;
+optionsList.push(f);
+feedList.push(f);
+}
+}
+optionsList.sort(function (x, y) { return x.n - y.n; });
+feedList.sort(function (x, y) { return x.n - y.n; });
+var best = feedList.length ? feedList[0] : null;
+g.dedicated = {
+best: best,
+options: {
+normal: optionsList.filter(function (o) { return o.how === 'normal'; })[0] || null,
+normalBerry: optionsList.filter(function (o) { return o.how === 'normalBerry'; })[0] || null,
+normalFeed: optionsList.filter(function (o) { return o.how === 'normalFeed'; })[0] || null,
+shiny: optionsList.filter(function (o) { return o.how === 'shiny'; })[0] || null,
+shinyBerry: optionsList.filter(function (o) { return o.how === 'shinyBerry'; })[0] || null,
+shinyFeed: optionsList.filter(function (o) { return o.how === 'shinyFeed'; })[0] || null
+}
+};
+g.note = 'dedicated.best 只用「当前层数 + 背包」能负担的靛莓果（feed 选项）；normalBerry/shinyBerry 是库存无限的理论值，仅供参考。dedicated 是“只把该物种 + 百变怪放进屋”的假设；current 才是当前住客的真实序列。';
+bySpecies.push(g);
+});
+bySpecies.sort(function (x, y) {
+if (x.inPen !== y.inPen) return x.inPen ? -1 : 1;
+var xn = x.dedicated.best ? x.dedicated.best.n : 1e12;
+var yn = y.dedicated.best ? y.dedicated.best.n : 1e12;
+return xn - yn || x.eggId - y.eggId;
+});
+}
+var audino = null;
+var auArr = save.mega && Array.isArray(save.mega.au) ? save.mega.au : [];
+if (residents.some(function (r) { return r.nurse; })) {
+audino = {
+present: true,
+waiting: residents.some(function (r) { return r.nurse && r.nurse.waiting; }),
+need: RULES.AUDINO_EGGS,
+births: [Math.max(0, Math.floor(num(auArr[0], 0))), Math.max(0, Math.floor(num(auArr[1], 0)))],
+audiniteOwned: { normal: hasMegaOwned(save, 'audinite', false), shiny: hasMegaOwned(save, 'audinite', true) },
+kalosDone: kd
+};
+}
+var warnings = [];
+var trainerSeedOk = !!(save.trainer && save.trainer.since != null && save.trainer.id != null);
+if (!pen) warnings.push('存档里没有 pension 字段，按空培育屋处理。');
+if (!trainerSeedOk) warnings.push('缺少 trainer.since / trainer.id：固定随机数按空种子计算，亲代抽签与闪光预测仅作参考。');
+if (cloud) warnings.push('已绑定账号：整数 k 的新蛋在孵化时由服务器 egg_open 定闪（so=1/0）；本地哈希预测仅为预览，亲代抽签仍由本地固定随机数决定。');
+if (waiting.count) warnings.push('pension.wait 还有 ' + waiting.count + ' 颗等待中的蛋（任务/赠送）：一有空位它们会先占蛋位并消耗 k，预测的 k 序列与蛋位会整体后移。');
+if (capacity.full) warnings.push('孵化器已满（' + eggs.length + '/' + openEggs + '）：下一颗蛋暂停；进度会继续累计并封顶，腾出蛋位后可能立刻生成。');
+if (laying.scaledByGoal) warnings.push('存档 eggGoal=' + (laying.storedGoalMs || 0) + ' 与当前档位 ' + RULES.EGG_MS + ' 不一致：按游戏规则换算进度（Zs）。');
+if (!laying.hasDitto) warnings.push('培育屋里没有百变怪：不会产蛋。');
+else if (!layers.length) warnings.push('有百变怪，但没有能生蛋的住客：不会产蛋。');
+if (residents.some(function (r) { return r.nurse && r.nurse.waiting; })) warnings.push('差不多娃娃在看护出生（' + (audino ? audino.births.join('/') : '') + ' 记录；拿到 Audinite 前不下蛋）。');
+if (eggs.some(function (e) { return e.serverPending; })) warnings.push('有蛋的 k 已确定但 so 尚未回写：本地哈希只是预览，等服务器 egg_open 结果。');
+if (!scanned.complete) warnings.push('在扫描上限 ' + scanLimit + ' 颗内没有找齐所有“最早闪光”/最早同种蛋，相应字段可能为 null；可调大 options.scan。');
+if (rawMons.length && !residents.length) warnings.push('pension.mons 格式异常，未能解析出住客。');
+var notes = [
+'规则来源：' + SOURCE + '（核对日期 ' + CHECKED_AT + '）；蛋的闪光不吃地区图鉴/护符加成。',
+FAMILY_DATA_SOURCE + '。',
+'靛莓果可叠 ' + RULES.SHINY_BERRY_MAX + ' 层（SHINY_BERRY_MAX），每产一颗蛋消耗 1 层；预测里以 stored / berryEach 两种假设呈现。',
+'egg.slot 按存档 eggs 数组顺序 1..N，对应游戏孵化器卡片顺序；不从“可孵化优先”重排。',
+'“百变怪配对位”= pension.mons 里第一只百变怪（游戏会把它排在最前）：不参与亲代抽签；第二只百变怪才可生蛋。',
+'拥有宝可梦口径：save.mons + pension.mons + under.slots[].mons（与 Game.ownedMons 一致；不含交易/市场挂单）。',
+'本模块只读：不点任何按钮、不切页、不喂果、不收蛋、不写存档。'
+];
+return {
+ok: true,
+ready: true,
+version: VERSION,
+source: SOURCE,
+checkedAt: CHECKED_AT,
+now: nowMs,
+cloud: cloud,
+flags: {
+cloud: cloud,
+localShinyReliable: !cloud,
+kalosDone: kd,
+openRegions: openRegions,
+trainerSeedOk: trainerSeedOk,
+pensionUnlocked: true
+},
+capacity: capacity,
+hasDitto: laying.hasDitto,
+makerIndex: built.makerIdx,
+residents: residents,
+layers: layers,
+eggs: eggs,
+waiting: waiting,
+nextK: nextK,
+laying: laying,
+bx: bx,
+berries: berries,
+waitingEggs: waiting.count,
+forecast: forecast,
+spiky: spiky,
+bySpecies: bySpecies,
+audino: audino,
+scenarioLegend: SCENARIO_LEGEND,
+warnings: warnings,
+notes: notes
+};
+}
+function forecast(save, now, options) {
+var a = analyze(save, now, options);
+return a.forecast || null;
+}
+function bySpecies(save, now, options) {
+var a = analyze(save, now, options);
+return a.bySpecies || null;
+}
+return {
+VERSION: VERSION,
+SOURCE: SOURCE,
+CHECKED_AT: CHECKED_AT,
+FAMILY_DATA_SOURCE: FAMILY_DATA_SOURCE,
+RULES: RULES,
+SCENARIO_LEGEND: SCENARIO_LEGEND,
+hash: hash,
+trainerSeed: trainerSeed,
+fixedRoll: fixedRoll,
+eggRoll: eggRoll,
+rateOf: rateOf,
+openRegionsOf: openRegionsOf,
+kalosDone: kalosDone,
+canLay: canLay,
+eggIsShiny: eggIsShiny,
+eggSpeciesOf: eggSpeciesOf,
+analyze: analyze,
+forecast: forecast,
+bySpecies: bySpecies
+};
+});
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
   else root.PokeCatchUnderground = factory();
@@ -15942,7 +15737,7 @@ function pcToolRefresh(){
  $('wf-workspace').hidden=!enhanced;$('mf-workspace').hidden=!farm;body.hidden=enhanced||farm;
  if(enhanced||farm){let raw=pcToolSave(),isLive=online&&source==='游戏存档';if(online){try{const current=pcLiveRead().save;if(current){raw=current;isLive=true}}catch{}}if(raw){if(enhanced)mergedWild.accept(raw,isLive);else mergedFarm.accept(raw,isLive);}return;}
  body.replaceChildren();
- if(!pcToolRaw&&!save&&!['casino','trade'].includes(pcToolState.tab)){
+ if(!pcToolRaw&&!save&&!['casino','trade','traderec'].includes(pcToolState.tab)){
   const c=pcToolCard(body,'还没有可用存档','所有预测都只读取本地存档，不上传、不修改游戏数据。');
   c.append(pcToolEl('div','hint','点击顶部刷新图标载入最新游戏存档。'));
   return
@@ -15951,149 +15746,9 @@ function pcToolRefresh(){
  if(!fn){pcToolCard(body,'该工具尚未接入','');return}
  try{fn(body)}catch(err){const c=pcToolCard(body,'预测失败','');c.append(pcToolEl('div','tinfo',err?.message||String(err)))}
 }
-const PC_TOOL_ITEMS={
- "poke-ball": "精灵球",
- "great-ball": "超级球",
- "ultra-ball": "高级球",
- "master-ball": "大师球",
- "rare-candy": "神奇糖果",
- "fire-stone": "火之石",
- "water-stone": "水之石",
- "thunder-stone": "雷之石",
- "leaf-stone": "叶之石",
- "moon-stone": "月之石",
- "link-cable": "连接线",
- "sun-stone": "日之石",
- "soothe-bell": "安抚之铃",
- "kings-rock": "王者之证",
- "metal-coat": "金属膜",
- "dragon-scale": "龙之鳞片",
- "up-grade": "升级数据",
- "prism-scale": "美丽鳞片",
- "deep-sea-tooth": "深海之牙",
- "deep-sea-scale": "深海鳞片",
- "shed-shell": "美丽空壳",
- "shiny-stone": "光之石",
- "dusk-stone": "暗之石",
- "dawn-stone": "觉醒之石",
- "ice-stone": "冰之石",
- "oval-stone": "浑圆之石",
- "protector": "护具",
- "electirizer": "电力增幅器",
- "magmarizer": "熔岩增幅器",
- "reaper-cloth": "灵界之布",
- "razor-claw": "锐利之爪",
- "razor-fang": "锐利之牙",
- "sachet": "香袋",
- "whipped-dream": "泡沫奶油",
- "venusaurite": "妙蛙花进化石",
- "charizardite-x": "喷火龙进化石Ｘ",
- "charizardite-y": "喷火龙进化石Ｙ",
- "blastoisinite": "水箭龟进化石",
- "beedrillite": "大针蜂进化石",
- "pidgeotite": "大比鸟进化石",
- "alakazite": "胡地进化石",
- "slowbronite": "呆壳兽进化石",
- "gengarite": "耿鬼进化石",
- "kangaskhanite": "袋兽进化石",
- "pinsirite": "凯罗斯进化石",
- "gyaradosite": "暴鲤龙进化石",
- "aerodactylite": "化石翼龙进化石",
- "ampharosite": "电龙进化石",
- "steelixite": "大钢蛇进化石",
- "scizorite": "巨钳螳螂进化石",
- "heracronite": "赫拉克罗斯进化石",
- "houndoominite": "黑鲁加进化石",
- "tyranitarite": "班基拉斯进化石",
- "sceptilite": "蜥蜴王进化石",
- "blazikenite": "火焰鸡进化石",
- "swampertite": "巨沼怪进化石",
- "gardevoirite": "沙奈朵进化石",
- "sablenite": "勾魂眼进化石",
- "mawilite": "大嘴娃进化石",
- "aggronite": "波士可多拉进化石",
- "medichamite": "恰雷姆进化石",
- "manectite": "雷电兽进化石",
- "sharpedonite": "巨牙鲨进化石",
- "cameruptite": "喷火驼进化石",
- "altarianite": "七夕青鸟进化石",
- "banettite": "诅咒娃娃进化石",
- "absolite": "阿勃梭鲁进化石",
- "glalitite": "冰鬼护进化石",
- "salamencite": "暴飞龙进化石",
- "metagrossite": "巨金怪进化石",
- "lopunnite": "长耳兔进化石",
- "garchompite": "烈咬陆鲨进化石",
- "lucarionite": "路卡利欧进化石",
- "abomasite": "暴雪王进化石",
- "galladite": "艾路雷朵进化石",
- "audinite": "差不多娃娃进化石",
- "berry-oran": "橙橙果",
- "berry-pecha": "桃桃果",
- "berry-sitrus": "文柚果",
- "razz-berry": "蔓莓果",
- "golden-razz-berry": "金色蔓莓果",
- "cheri-berry": "樱子果",
- "bluk-berry": "墨莓果",
- "nanab-berry": "蕉香果",
- "enigma-berry": "谜芝果",
- "pinap-berry": "凰梨果",
- "lansat-berry": "兰萨果",
- "starf-berry": "星桃果",
- "rowap-berry": "雾莲果",
- "pomeg-berry": "榴石果",
- "belue-berry": "靛莓果",
- "event-shard": "碎片",
- "coin": "代币",
- "dome-fossil": "甲壳化石",
- "helix-fossil": "贝壳化石",
- "old-amber": "秘密琥珀",
- "silph-scope": "西尔佛检视镜",
- "root-fossil": "根状化石",
- "claw-fossil": "爪子化石",
- "skull-fossil": "头盖化石",
- "armor-fossil": "盾甲化石",
- "cover-fossil": "盖子化石",
- "plume-fossil": "羽毛化石",
- "jaw-fossil": "颚之化石",
- "sail-fossil": "鳍之化石",
- "adamant-orb": "金刚宝珠",
- "lustrous-orb": "白玉宝珠",
- "griseous-orb": "白金宝珠",
- "gracidea": "葛拉西蒂亚花",
- "light-stone": "光明石",
- "dark-stone": "黑暗石",
- "dna-splicers": "基因之楔",
- "reveal-glass": "现形镜",
- "douse-drive": "水流卡带",
- "shock-drive": "闪电卡带",
- "burn-drive": "火焰卡带",
- "chill-drive": "冰冻卡带",
- "axew-fang": "断牙",
- "soul": "粉红",
- "zygarde-cell": "基格尔德细胞",
- "prison-bottle": "惩戒之壶",
- "rotom-oven": "微波炉",
- "rotom-washer": "洗衣机",
- "rotom-fridge": "冰箱",
- "rotom-fan": "电风扇",
- "rotom-mower": "割草机",
- "point-card": "对战点数",
- "auroraticket": "极光船票",
- "nature-capsule": "性格胶囊",
- "exp-candy-s": "经验糖果S",
- "exp-candy-m": "经验糖果M",
- "exp-candy-xl": "经验糖果XL",
- "exp-candy-big": "经验糖果特大",
- "taste-spicy": "红色宝可方块",
- "taste-sour": "黄色宝可方块",
- "taste-dry": "蓝色宝可方块",
- "taste-bitter": "绿色宝可方块",
- "taste-sweet": "粉红色宝可方块",
- "mystery-candy": "彩虹宝可方块"
-};
+const PC_TOOL_ITEMS={"poke-ball":"精灵球","great-ball":"超级球","ultra-ball":"高级球","master-ball":"大师球","rare-candy":"神奇糖果","fire-stone":"火之石","water-stone":"水之石","thunder-stone":"雷之石","leaf-stone":"叶之石","moon-stone":"月之石","link-cable":"连接线","sun-stone":"日之石","soothe-bell":"安抚之铃","kings-rock":"王者之证","metal-coat":"金属膜","dragon-scale":"龙之鳞片","up-grade":"升级数据","prism-scale":"美丽鳞片","deep-sea-tooth":"深海之牙","deep-sea-scale":"深海鳞片","shed-shell":"美丽空壳","shiny-stone":"光之石","dusk-stone":"暗之石","dawn-stone":"觉醒之石","ice-stone":"冰之石","oval-stone":"浑圆之石","protector":"护具","electirizer":"电力增幅器","magmarizer":"熔岩增幅器","reaper-cloth":"灵界之布","razor-claw":"锐利之爪","razor-fang":"锐利之牙","sachet":"香袋","whipped-dream":"泡沫奶油","venusaurite":"妙蛙花进化石","charizardite-x":"喷火龙进化石Ｘ","charizardite-y":"喷火龙进化石Ｙ","blastoisinite":"水箭龟进化石","beedrillite":"大针蜂进化石","pidgeotite":"大比鸟进化石","alakazite":"胡地进化石","slowbronite":"呆壳兽进化石","gengarite":"耿鬼进化石","kangaskhanite":"袋兽进化石","pinsirite":"凯罗斯进化石","gyaradosite":"暴鲤龙进化石","aerodactylite":"化石翼龙进化石","ampharosite":"电龙进化石","steelixite":"大钢蛇进化石","scizorite":"巨钳螳螂进化石","heracronite":"赫拉克罗斯进化石","houndoominite":"黑鲁加进化石","tyranitarite":"班基拉斯进化石","sceptilite":"蜥蜴王进化石","blazikenite":"火焰鸡进化石","swampertite":"巨沼怪进化石","gardevoirite":"沙奈朵进化石","sablenite":"勾魂眼进化石","mawilite":"大嘴娃进化石","aggronite":"波士可多拉进化石","medichamite":"恰雷姆进化石","manectite":"雷电兽进化石","sharpedonite":"巨牙鲨进化石","cameruptite":"喷火驼进化石","altarianite":"七夕青鸟进化石","banettite":"诅咒娃娃进化石","absolite":"阿勃梭鲁进化石","glalitite":"冰鬼护进化石","salamencite":"暴飞龙进化石","metagrossite":"巨金怪进化石","lopunnite":"长耳兔进化石","garchompite":"烈咬陆鲨进化石","lucarionite":"路卡利欧进化石","abomasite":"暴雪王进化石","galladite":"艾路雷朵进化石","audinite":"差不多娃娃进化石","berry-oran":"橙橙果","berry-pecha":"桃桃果","berry-sitrus":"文柚果","razz-berry":"蔓莓果","golden-razz-berry":"金色蔓莓果","cheri-berry":"樱子果","bluk-berry":"墨莓果","nanab-berry":"蕉香果","enigma-berry":"谜芝果","pinap-berry":"凰梨果","lansat-berry":"兰萨果","starf-berry":"星桃果","rowap-berry":"雾莲果","pomeg-berry":"榴石果","belue-berry":"靛莓果","event-shard":"碎片","coin":"代币","dome-fossil":"甲壳化石","helix-fossil":"贝壳化石","old-amber":"秘密琥珀","silph-scope":"西尔佛检视镜","root-fossil":"根状化石","claw-fossil":"爪子化石","skull-fossil":"头盖化石","armor-fossil":"盾甲化石","cover-fossil":"盖子化石","plume-fossil":"羽毛化石","jaw-fossil":"颚之化石","sail-fossil":"鳍之化石","adamant-orb":"金刚宝珠","lustrous-orb":"白玉宝珠","griseous-orb":"白金宝珠","gracidea":"葛拉西蒂亚花","light-stone":"光明石","dark-stone":"黑暗石","dna-splicers":"基因之楔","reveal-glass":"现形镜","douse-drive":"水流卡带","shock-drive":"闪电卡带","burn-drive":"火焰卡带","chill-drive":"冰冻卡带","axew-fang":"断牙","soul":"粉红","zygarde-cell":"基格尔德细胞","prison-bottle":"惩戒之壶","rotom-oven":"微波炉","rotom-washer":"洗衣机","rotom-fridge":"冰箱","rotom-fan":"电风扇","rotom-mower":"割草机","point-card":"对战点数","auroraticket":"极光船票","nature-capsule":"性格胶囊","exp-candy-s":"经验糖果S","exp-candy-m":"经验糖果M","exp-candy-xl":"经验糖果XL","exp-candy-big":"经验糖果特大","taste-spicy":"红色宝可方块","taste-sour":"黄色宝可方块","taste-dry":"蓝色宝可方块","taste-bitter":"绿色宝可方块","taste-sweet":"粉红色宝可方块","mystery-candy":"彩虹宝可方块"};
 /* ===== 2.15 预测工具渲染 ===== */
-const pcToolUI={pbView:'batch',pbBudget:'stock',pbRainbowCap:2,pbRainbowExact:true,pbBatchTarget:'auto',pbBatchHate:'auto',pbBatchRank:0,pbBatchShiny:false,pbBatchLv100:false,pbBatchRare:false,pbBatchHideMax:true,pbBatchSort:'rainbow',pbBatchQuery:'',pbBatchLimit:60,pbUid:null,pbHate:null,pbTarget:null,pbCount:20,underHorizon:24,underGeoType:'',underOrder:null,underShowAll:false,underSeqFloor:0,underSeqView:'20',nurseryCount:10,nurseryMode:'eggs',nurseryRecMode:'dex',nurseryRecReg:'',nurseryRecKind:'all',nurseryRecShowAll:false,casinoSlotCount:20,casinoMysteryCount:20,wildRegion:'',wildScan:20000,wildCount:10,wildAdvOpen:false,gpSelected:null,gpTab:'plan',gpGoal:'max',gpFuse:'leftover',gpAlloc:'smart',gpFilter:'shiny',gpQuery:'',gpCandOpen:false,gpCheckTarget:5,gpCheckShiny:true,gpCheckLegend:false,gpCheckFav:false,gpCheckOnly:'all',gpCheckQuery:'',gpSourceTier:3,gpSourceType:'water',tradeScope:null,tradeOnlyCan:true,tradeWishFilter:''};
+const pcToolUI={pbView:'batch',pbBudget:'stock',pbRainbowCap:2,pbRainbowExact:true,pbBatchTarget:'auto',pbBatchHate:'auto',pbBatchRank:0,pbBatchShiny:false,pbBatchLv100:false,pbBatchRare:false,pbBatchHideMax:true,pbBatchSort:'rainbow',pbBatchQuery:'',pbBatchLimit:60,pbUid:null,pbHate:null,pbTarget:null,pbCount:20,underHorizon:24,underGeoType:'',underOrder:null,underShowAll:false,underSeqFloor:0,underSeqView:'20',nurseryCount:10,nurseryMode:'eggs',nurseryRecMode:'dex',nurseryRecReg:'',nurseryRecKind:'all',nurseryRecShowAll:false,casinoSlotCount:20,casinoMysteryCount:20,wildRegion:'',wildScan:20000,wildCount:10,wildAdvOpen:false,gpSelected:null,gpTab:'plan',gpGoal:'max',gpFuse:'leftover',gpAlloc:'smart',gpFilter:'shiny',gpQuery:'',gpCandOpen:false,gpCheckTarget:5,gpCheckShiny:true,gpCheckLegend:false,gpCheckFav:false,gpCheckOnly:'all',gpCheckQuery:'',gpSourceTier:3,gpSourceType:'water',tradeScope:null,tradeOnlyCan:true,tradeWishFilter:'',tradeBoardQuery:'',tradeBoardNormal:false,tradeShinyTier:-1,tradeShinySort:'time',tradeShinyOpen:null};
 function pcToolItemName(id){return (typeof PC_TOOL_ITEMS!=='undefined'&&PC_TOOL_ITEMS&&PC_TOOL_ITEMS[id])||globalThis.PokeCatchCasino?.constants?.ITEM_META?.[id]?.name||id}
 function pcToolTypeName(t){return globalThis.PokeCatchUnderground?.TYPE_ZH?.[t]||t}
 
@@ -17386,7 +17041,6 @@ for(const [id,base] of PC_TRADE_CATALOG.forms){
  pcTradeFormsByBase.get(base).push(id);
 }
 const pcTradeRules=PC_TRADE_CATALOG.rules;
-// Exchange forms use their own species ID for selection, display and value.
 const PC_TRADE_FORM_LABELS={"201":"A","172":"普通","17201":"刺刺耳","351":"普通形态","35101":"太阳形态","35102":"雨水形态","35103":"雪云形态","386":"普通形态","412":"草木蓑衣","41201":"砂土蓑衣","41202":"垃圾蓑衣","413":"草木蓑衣","41301":"砂土蓑衣","41302":"垃圾蓑衣","421":"阴天形态","42101":"晴天形态","422":"西海","42201":"东海","423":"西海","42301":"东海","479":"普通形态","47901":"加热洛托姆","47902":"清洗洛托姆","47903":"结冰洛托姆","47904":"旋转洛托姆","47905":"切割洛托姆","487":"别种形态","492":"陆上形态","493":"一般","49317":"妖精","521":"雄性","52101":"雌性","550":"红条纹","55001":"蓝条纹","555":"普通模式","55501":"达摩模式","585":"春天","58501":"夏天","58502":"秋天","58503":"冬天","586":"春天","58601":"夏天","58602":"秋天","58603":"冬天","592":"雄性","59201":"雌性","593":"雄性","59301":"雌性","641":"化身形态","642":"化身形态","645":"化身形态","646":"普通形态","648":"歌声形态","649":"普通卡带","666":"花园花纹","66601":"群岛花纹","66602":"大陆花纹","66603":"高雅花纹","66604":"幻彩花纹","66605":"庭园花纹","66606":"荒野花纹","66607":"冰雪花纹","66608":"热带雨林花纹","66609":"大海花纹","66610":"现代花纹","66611":"骤雨花纹","66612":"大洋花纹","66613":"精灵球花纹","66614":"雪国花纹","66615":"大河花纹","66616":"沙尘花纹","66617":"热带草原花纹","66618":"太阳花纹","66619":"冻原花纹","668":"雄性","66801":"雌性","669":"红花","66901":"黄花","66902":"橙花","66903":"蓝花","66904":"白花","670":"红花","67001":"黄花","67002":"橙花","67003":"蓝花","67004":"白花","671":"红花","67101":"黄花","67102":"橙花","67103":"蓝花","67104":"白花","676":"原始造型","67601":"心形造型","67602":"星形造型","67603":"菱形造型","67604":"淑女造型","67605":"贵妇造型","67606":"绅士造型","67607":"女王造型","67608":"歌舞伎造型","67609":"法老造型","678":"雄性","67801":"雌性","681":"盾牌形态","68101":"刀剑形态","710":"普通尺寸","71001":"小尺寸","71002":"大尺寸","71003":"特大尺寸","711":"普通尺寸","71101":"小尺寸","71102":"大尺寸","71103":"特大尺寸","720":"惩戒胡帕","20101":"B","20102":"C","20103":"D","20104":"E","20105":"F","20106":"G","20107":"H","20108":"I","20109":"J","20110":"K","20111":"L","20112":"M","20113":"N","20114":"O","20115":"P","20116":"Q","20117":"R","20118":"S","20119":"T","20120":"U","20121":"V","20122":"W","20123":"X","20124":"Y","20125":"Z","20126":"!","20127":"?"};
 const PC_TRADE_VIVILLON_TARGETS=new Set([666,66601,66602,66603,66605,66606,66607,66608,66609,66610,66611,66612,66614,66615,66616,66617,66618,66619]);
 function pcTradeNameBase(id){
@@ -17412,7 +17066,6 @@ function pcTradeDexFlag(s,id,key){
  return Array.isArray(v)?v[key==='shiny'?3:4]:v?.[key];
 }
 function pcTradeShinyGot(s,id){
- // Display the exact form's registration; a sibling form is not this form.
  return !!pcTradeDexFlag(s,id,'shiny');
 }
 function pcTradeRegionSet(s){
@@ -17425,7 +17078,6 @@ function pcTradeEligible(s,row,shiny){
  if(!row[6])return true;
  return (pcTradeDexFlag(s,row[0],'n')===1&&!row[9])||(!!shiny&&!!row[7]&&!!s.adv?.gifts?.[row[7]]);
 }
-// Public hourly market: FNV-1a seed + first Mulberry32 sample, no game calls.
 const pcTradeMoodNames=['冷清','平稳','活跃','火爆'];
 const pcTradeMoodCache=new Map();
 function pcTradeMood(at){
@@ -17456,7 +17108,6 @@ function pcTradeChance(ask,at){
  const mood=pcTradeMood(at);
  return mood?Math.min(.95,ask*mood.accept):null;
 }
-// v0.6.29: repeat the official check sequence locally. Never mutate an offer.
 function pcTradeTickRoll(key){
  let n=2166136261;
  for(const c of String(key))n=Math.imul(n^c.charCodeAt(0),16777619);
@@ -17477,7 +17128,6 @@ function pcTradeTickSteps(o,visit,until=Infinity){
  }
 }
 function pcTradeTickForecast(o){
- // New saved fields identify this algorithm; incomplete records stay unknown.
  const required=['at','tx','tp','t0','expires'];
  if(!o.id||required.some(k=>o[k]==null||!Number.isFinite(+o[k]))||o.at<=0||o.tx<=0||o.t0<0||o.tp<0||o.tp>1||o.expires<=o.at+5*60000)return null;
  if(['tf','tr','tt','ta'].some(k=>o[k]!=null&&(!Number.isFinite(+o[k])||+o[k]<0)))return null;
@@ -17491,8 +17141,6 @@ function pcTradeTickForecast(o){
  });
  return result;
 }
-// Before publication the exact ID and first-delay jitter are unknown. Estimate
-// the distribution over independent check probabilities and uniform first jitter.
 function pcTradeTickPreview(base,demand,now){
  const R=pcTradeRules;
  let success=0,weightedDelay=0,earliest=Infinity,latest=0,firstMin=Infinity,firstMax=0;
@@ -17580,7 +17228,6 @@ function pcTradeMatch(mon,want,now){
  const match=Math.max(0,Math.min(1,(expires-min)/(max-min)));
  return {source,target,base,expires,center,min,max:Math.min(max,expires),match,accept:1,overall:match,demand};
 }
-// Search only local candidates, without changing the chosen Pokémon on typing.
 const PC_TRADE_SEARCH_NAMES={"1":"bulbasaur","2":"ivysaur","3":"venusaur","4":"charmander","5":"charmeleon","6":"charizard","7":"squirtle","8":"wartortle","9":"blastoise","10":"caterpie","11":"metapod","12":"butterfree","13":"weedle","14":"kakuna","15":"beedrill","16":"pidgey","17":"pidgeotto","18":"pidgeot","19":"rattata","20":"raticate","21":"spearow","22":"fearow","23":"ekans","24":"arbok","25":"pikachu","26":"raichu","27":"sandshrew","28":"sandslash","29":"nidoran-f","30":"nidorina","31":"nidoqueen","32":"nidoran-m","33":"nidorino","34":"nidoking","35":"clefairy","36":"clefable","37":"vulpix","38":"ninetales","39":"jigglypuff","40":"wigglytuff","41":"zubat","42":"golbat","43":"oddish","44":"gloom","45":"vileplume","46":"paras","47":"parasect","48":"venonat","49":"venomoth","50":"diglett","51":"dugtrio","52":"meowth","53":"persian","54":"psyduck","55":"golduck","56":"mankey","57":"primeape","58":"growlithe","59":"arcanine","60":"poliwag","61":"poliwhirl","62":"poliwrath","63":"abra","64":"kadabra","65":"alakazam","66":"machop","67":"machoke","68":"machamp","69":"bellsprout","70":"weepinbell","71":"victreebel","72":"tentacool","73":"tentacruel","74":"geodude","75":"graveler","76":"golem","77":"ponyta","78":"rapidash","79":"slowpoke","80":"slowbro","81":"magnemite","82":"magneton","83":"farfetchd","84":"doduo","85":"dodrio","86":"seel","87":"dewgong","88":"grimer","89":"muk","90":"shellder","91":"cloyster","92":"gastly","93":"haunter","94":"gengar","95":"onix","96":"drowzee","97":"hypno","98":"krabby","99":"kingler","100":"voltorb","101":"electrode","102":"exeggcute","103":"exeggutor","104":"cubone","105":"marowak","106":"hitmonlee","107":"hitmonchan","108":"lickitung","109":"koffing","110":"weezing","111":"rhyhorn","112":"rhydon","113":"chansey","114":"tangela","115":"kangaskhan","116":"horsea","117":"seadra","118":"goldeen","119":"seaking","120":"staryu","121":"starmie","122":"mr-mime","123":"scyther","124":"jynx","125":"electabuzz","126":"magmar","127":"pinsir","128":"tauros","129":"magikarp","130":"gyarados","131":"lapras","132":"ditto","133":"eevee","134":"vaporeon","135":"jolteon","136":"flareon","137":"porygon","138":"omanyte","139":"omastar","140":"kabuto","141":"kabutops","142":"aerodactyl","143":"snorlax","144":"articuno","145":"zapdos","146":"moltres","147":"dratini","148":"dragonair","149":"dragonite","150":"mewtwo","151":"mew","152":"chikorita","153":"bayleef","154":"meganium","155":"cyndaquil","156":"quilava","157":"typhlosion","158":"totodile","159":"croconaw","160":"feraligatr","161":"sentret","162":"furret","163":"hoothoot","164":"noctowl","165":"ledyba","166":"ledian","167":"spinarak","168":"ariados","169":"crobat","170":"chinchou","171":"lanturn","172":"pichu","173":"cleffa","174":"igglybuff","175":"togepi","176":"togetic","177":"natu","178":"xatu","179":"mareep","180":"flaaffy","181":"ampharos","182":"bellossom","183":"marill","184":"azumarill","185":"sudowoodo","186":"politoed","187":"hoppip","188":"skiploom","189":"jumpluff","190":"aipom","191":"sunkern","192":"sunflora","193":"yanma","194":"wooper","195":"quagsire","196":"espeon","197":"umbreon","198":"murkrow","199":"slowking","200":"misdreavus","201":"unown","202":"wobbuffet","203":"girafarig","204":"pineco","205":"forretress","206":"dunsparce","207":"gligar","208":"steelix","209":"snubbull","210":"granbull","211":"qwilfish","212":"scizor","213":"shuckle","214":"heracross","215":"sneasel","216":"teddiursa","217":"ursaring","218":"slugma","219":"magcargo","220":"swinub","221":"piloswine","222":"corsola","223":"remoraid","224":"octillery","225":"delibird","226":"mantine","227":"skarmory","228":"houndour","229":"houndoom","230":"kingdra","231":"phanpy","232":"donphan","233":"porygon2","234":"stantler","235":"smeargle","236":"tyrogue","237":"hitmontop","238":"smoochum","239":"elekid","240":"magby","241":"miltank","242":"blissey","243":"raikou","244":"entei","245":"suicune","246":"larvitar","247":"pupitar","248":"tyranitar","249":"lugia","250":"ho-oh","251":"celebi","252":"treecko","253":"grovyle","254":"sceptile","255":"torchic","256":"combusken","257":"blaziken","258":"mudkip","259":"marshtomp","260":"swampert","261":"poochyena","262":"mightyena","263":"zigzagoon","264":"linoone","265":"wurmple","266":"silcoon","267":"beautifly","268":"cascoon","269":"dustox","270":"lotad","271":"lombre","272":"ludicolo","273":"seedot","274":"nuzleaf","275":"shiftry","276":"taillow","277":"swellow","278":"wingull","279":"pelipper","280":"ralts","281":"kirlia","282":"gardevoir","283":"surskit","284":"masquerain","285":"shroomish","286":"breloom","287":"slakoth","288":"vigoroth","289":"slaking","290":"nincada","291":"ninjask","292":"shedinja","293":"whismur","294":"loudred","295":"exploud","296":"makuhita","297":"hariyama","298":"azurill","299":"nosepass","300":"skitty","301":"delcatty","302":"sableye","303":"mawile","304":"aron","305":"lairon","306":"aggron","307":"meditite","308":"medicham","309":"electrike","310":"manectric","311":"plusle","312":"minun","313":"volbeat","314":"illumise","315":"roselia","316":"gulpin","317":"swalot","318":"carvanha","319":"sharpedo","320":"wailmer","321":"wailord","322":"numel","323":"camerupt","324":"torkoal","325":"spoink","326":"grumpig","327":"spinda","328":"trapinch","329":"vibrava","330":"flygon","331":"cacnea","332":"cacturne","333":"swablu","334":"altaria","335":"zangoose","336":"seviper","337":"lunatone","338":"solrock","339":"barboach","340":"whiscash","341":"corphish","342":"crawdaunt","343":"baltoy","344":"claydol","345":"lileep","346":"cradily","347":"anorith","348":"armaldo","349":"feebas","350":"milotic","351":"castform","352":"kecleon","353":"shuppet","354":"banette","355":"duskull","356":"dusclops","357":"tropius","358":"chimecho","359":"absol","360":"wynaut","361":"snorunt","362":"glalie","363":"spheal","364":"sealeo","365":"walrein","366":"clamperl","367":"huntail","368":"gorebyss","369":"relicanth","370":"luvdisc","371":"bagon","372":"shelgon","373":"salamence","374":"beldum","375":"metang","376":"metagross","377":"regirock","378":"regice","379":"registeel","380":"latias","381":"latios","382":"kyogre","383":"groudon","384":"rayquaza","385":"jirachi","386":"deoxys-normal","387":"turtwig","388":"grotle","389":"torterra","390":"chimchar","391":"monferno","392":"infernape","393":"piplup","394":"prinplup","395":"empoleon","396":"starly","397":"staravia","398":"staraptor","399":"bidoof","400":"bibarel","401":"kricketot","402":"kricketune","403":"shinx","404":"luxio","405":"luxray","406":"budew","407":"roserade","408":"cranidos","409":"rampardos","410":"shieldon","411":"bastiodon","412":"burmy","413":"wormadam-plant","414":"mothim","415":"combee","416":"vespiquen","417":"pachirisu","418":"buizel","419":"floatzel","420":"cherubi","421":"cherrim","422":"shellos","423":"gastrodon","424":"ambipom","425":"drifloon","426":"drifblim","427":"buneary","428":"lopunny","429":"mismagius","430":"honchkrow","431":"glameow","432":"purugly","433":"chingling","434":"stunky","435":"skuntank","436":"bronzor","437":"bronzong","438":"bonsly","439":"mime-jr","440":"happiny","441":"chatot","442":"spiritomb","443":"gible","444":"gabite","445":"garchomp","446":"munchlax","447":"riolu","448":"lucario","449":"hippopotas","450":"hippowdon","451":"skorupi","452":"drapion","453":"croagunk","454":"toxicroak","455":"carnivine","456":"finneon","457":"lumineon","458":"mantyke","459":"snover","460":"abomasnow","461":"weavile","462":"magnezone","463":"lickilicky","464":"rhyperior","465":"tangrowth","466":"electivire","467":"magmortar","468":"togekiss","469":"yanmega","470":"leafeon","471":"glaceon","472":"gliscor","473":"mamoswine","474":"porygon-z","475":"gallade","476":"probopass","477":"dusknoir","478":"froslass","479":"rotom","480":"uxie","481":"mesprit","482":"azelf","483":"dialga","484":"palkia","485":"heatran","486":"regigigas","487":"giratina-altered","488":"cresselia","489":"phione","490":"manaphy","491":"darkrai","492":"shaymin-land","493":"arceus","494":"victini","495":"snivy","496":"servine","497":"serperior","498":"tepig","499":"pignite","500":"emboar","501":"oshawott","502":"dewott","503":"samurott","504":"patrat","505":"watchog","506":"lillipup","507":"herdier","508":"stoutland","509":"purrloin","510":"liepard","511":"pansage","512":"simisage","513":"pansear","514":"simisear","515":"panpour","516":"simipour","517":"munna","518":"musharna","519":"pidove","520":"tranquill","521":"unfezant","522":"blitzle","523":"zebstrika","524":"roggenrola","525":"boldore","526":"gigalith","527":"woobat","528":"swoobat","529":"drilbur","530":"excadrill","531":"audino","532":"timburr","533":"gurdurr","534":"conkeldurr","535":"tympole","536":"palpitoad","537":"seismitoad","538":"throh","539":"sawk","540":"sewaddle","541":"swadloon","542":"leavanny","543":"venipede","544":"whirlipede","545":"scolipede","546":"cottonee","547":"whimsicott","548":"petilil","549":"lilligant","550":"basculin-red-striped","551":"sandile","552":"krokorok","553":"krookodile","554":"darumaka","555":"darmanitan-standard","556":"maractus","557":"dwebble","558":"crustle","559":"scraggy","560":"scrafty","561":"sigilyph","562":"yamask","563":"cofagrigus","564":"tirtouga","565":"carracosta","566":"archen","567":"archeops","568":"trubbish","569":"garbodor","570":"zorua","571":"zoroark","572":"minccino","573":"cinccino","574":"gothita","575":"gothorita","576":"gothitelle","577":"solosis","578":"duosion","579":"reuniclus","580":"ducklett","581":"swanna","582":"vanillite","583":"vanillish","584":"vanilluxe","585":"deerling","586":"sawsbuck","587":"emolga","588":"karrablast","589":"escavalier","590":"foongus","591":"amoonguss","592":"frillish-male","593":"jellicent-male","594":"alomomola","595":"joltik","596":"galvantula","597":"ferroseed","598":"ferrothorn","599":"klink","600":"klang","601":"klinklang","602":"tynamo","603":"eelektrik","604":"eelektross","605":"elgyem","606":"beheeyem","607":"litwick","608":"lampent","609":"chandelure","610":"axew","611":"fraxure","612":"haxorus","613":"cubchoo","614":"beartic","615":"cryogonal","616":"shelmet","617":"accelgor","618":"stunfisk","619":"mienfoo","620":"mienshao","621":"druddigon","622":"golett","623":"golurk","624":"pawniard","625":"bisharp","626":"bouffalant","627":"rufflet","628":"braviary","629":"vullaby","630":"mandibuzz","631":"heatmor","632":"durant","633":"deino","634":"zweilous","635":"hydreigon","636":"larvesta","637":"volcarona","638":"cobalion","639":"terrakion","640":"virizion","641":"tornadus-incarnate","642":"thundurus-incarnate","643":"reshiram","644":"zekrom","645":"landorus-incarnate","646":"kyurem","647":"keldeo-ordinary","648":"meloetta-aria","649":"genesect","650":"chespin","651":"quilladin","652":"chesnaught","653":"fennekin","654":"braixen","655":"delphox","656":"froakie","657":"frogadier","658":"greninja","659":"bunnelby","660":"diggersby","661":"fletchling","662":"fletchinder","663":"talonflame","664":"scatterbug","665":"spewpa","666":"vivillon","667":"litleo","668":"pyroar-male","669":"flabebe","670":"floette","671":"florges","672":"skiddo","673":"gogoat","674":"pancham","675":"pangoro","676":"furfrou","677":"espurr","678":"meowstic-male","679":"honedge","680":"doublade","681":"aegislash-shield","682":"spritzee","683":"aromatisse","684":"swirlix","685":"slurpuff","686":"inkay","687":"malamar","688":"binacle","689":"barbaracle","690":"skrelp","691":"dragalge","692":"clauncher","693":"clawitzer","694":"helioptile","695":"heliolisk","696":"tyrunt","697":"tyrantrum","698":"amaura","699":"aurorus","700":"sylveon","701":"hawlucha","702":"dedenne","703":"carbink","704":"goomy","705":"sliggoo","706":"goodra","707":"klefki","708":"phantump","709":"trevenant","710":"pumpkaboo-average","711":"gourgeist-average","712":"bergmite","713":"avalugg","714":"noibat","715":"noivern","716":"xerneas","717":"yveltal","718":"zygarde-50","719":"diancie","720":"hoopa","721":"volcanion"};
 const pcTradeSearchNorm=v=>String(v??'').normalize('NFKC').toLowerCase().replace(/[\s._'’–—-]+/g,'');
 function pcTradeSearchOption(id,value,label){
@@ -18144,8 +17791,6 @@ function pcTradeTier(id){
 function pcTradeWorldLogs(s){
  return Array.isArray(s.tradeLog)?s.tradeLog.filter(x=>x&&typeof x.step==='string'&&x.step.startsWith('world-')).slice(-8):[];
 }
-// v0.6.271: failed shiny offers retain their slot until expiry; ready is not
-// the settlement time when no is set. Publication day is recorded separately.
 function pcTradeTiming(offer){
  const savedReady=Number(offer.ready),expires=Number(offer.expires);
  const hasReady=offer.ready!=null&&Number.isFinite(savedReady)&&savedReady>=0;
@@ -18167,8 +17812,6 @@ function pcTradeTiming(offer){
 
 function pcTradeReport(s,now,dexHas=pcTradeDexHas,tierOf=pcTradeTier){
  const caps=pcTradeCaps(s),today=pcTradeDay(now),resetPending=!s.worldReset1912;
- // WorldTrade.day() sets worldReset1912 and clears today's counters once.
- // Never invoke it: represent the effective counters on a local copy only.
  const used=!resetPending&&s.worldDay?.d===today&&Array.isArray(s.worldDay.ns)?caps.map((_,i)=>Math.max(0,+s.worldDay.ns[i]||0)):[0,0,0];
  const remaining=caps.map((x,i)=>Math.max(0,x-used[i]));
  const reserved=[0,0,0];let unknownReserved=false;
@@ -18176,16 +17819,12 @@ function pcTradeReport(s,now,dexHas=pcTradeDexHas,tierOf=pcTradeTier){
   const target=+offer.want===0?offer.anyId:offer.want;
   const tier=offer.mon?.shiny?tierOf(offer.mon.id):null;
   const postedDay=offer.day||null;
-  // Official p(id) subtracts all still-posted same-day shiny offers,
-  // including no=true and ready=0; old undated offers use the current date.
   if(offer.mon?.shiny&&(!postedDay||postedDay===today)){
    if(tier==null)unknownReserved=true;else reserved[tier]++;
   }
   return {offer,index,target,tier,postedDay,...pcTradeTiming(offer)};
  });
  const available=remaining.map((n,i)=>Math.max(0,n-reserved[i]));
- // At each tick the game checks due offers in stored order; model due-now
- // offers in that order and future offers by their next actual settlement time.
  const ordered=offers.slice().sort((a,b)=>{
   const aa=a.at==null?Infinity:Math.max(a.at,now),bb=b.at==null?Infinity:Math.max(b.at,now);
   return aa===bb?a.index-b.index:aa-bb;
@@ -18201,8 +17840,6 @@ function pcTradeReport(s,now,dexHas=pcTradeDexHas,tierOf=pcTradeTier){
   const settleDay=pcTradeDay(Math.max(row.at,now));
   if(settleDay!==day){day=settleDay;left=caps.slice();uncertain=[false,false,false]}
   const shiny=!!n.mon.shiny,t=row.tier;
-  // W(n): only check / increment today's quota when the saved publication day
-  // is also today's actual settlement day. Legacy missing day falls back to it.
   const countsToday=shiny&&(!row.postedDay||row.postedDay===settleDay);
   row.settleDay=settleDay;row.countsToday=countsToday;row.quotaDay=shiny?(row.postedDay||settleDay):null;
   if(row.expiryOnly){
@@ -18232,13 +17869,72 @@ const PC_WT_CUM=(ids,w)=>{const c=new Float64Array(ids.length);let t=0;ids.forEa
 const PC_WT_DRAW=(rng,cm)=>{const p=rng()*cm.tot,cum=cm.cum;let l=0,r=cm.ids.length-1;while(l<r){const m=l+r>>1;if(cum[m]<p)l=m+1;else r=m}return cm.ids[l]};
 const PC_WT_BASE_MAP=(()=>{const mp=new Map();for(const r of PC_TRADE_CATALOG.rows)if(r[1]!==r[0])mp.set(r[0],r[1]);for(let id=20101;id<=20127;id++)mp.set(id,201);return mp})();
 const PC_WT_FORMS_BY_BASE=(()=>{const mp=new Map();for(const [fid,bid] of PC_TRADE_CATALOG.forms||[]){const r=pcTradeRows.get(+fid);if(!r||r[5]||r[2]>2||r[3]<0)continue;if(!mp.has(+bid))mp.set(+bid,[]);mp.get(+bid).push(+fid)}return mp})();
+const PC_WT_PINS_KEY='pc-wt-pins-v1';
+const pcTradePinKey=w=>(+w.id)+':'+(w.shiny?1:0);
+function pcTradePinsRead(){
+ try{
+  const raw=globalThis.localStorage?.getItem(PC_WT_PINS_KEY);
+  if(!raw)return [];
+  const arr=JSON.parse(raw);if(!Array.isArray(arr))return [];
+  const out=[],seen=new Set();
+  for(const x of arr){
+   const id=+x?.id;if(!Number.isInteger(id)||id<=0)continue;
+   const item={id,shiny:!!x.shiny},k=pcTradePinKey(item);
+   if(seen.has(k))continue;
+   seen.add(k);out.push(item);if(out.length>=20)break;
+  }
+  return out;
+ }catch{return []}
+}
+function pcTradePinsWrite(list){
+ try{
+  const out=[],seen=new Set();
+  for(const x of Array.isArray(list)?list:[]){
+   const id=+x?.id;if(!Number.isInteger(id)||id<=0)continue;
+   const item={id,shiny:!!x.shiny},k=pcTradePinKey(item);
+   if(seen.has(k))continue;
+   seen.add(k);out.push(item);if(out.length>=20)break;
+  }
+  globalThis.localStorage?.setItem(PC_WT_PINS_KEY,JSON.stringify(out));
+ }catch{}
+}
+function pcTradePinToggle(id,shiny){
+ id=+id;if(!Number.isInteger(id)||id<=0)return pcTradePinsRead();
+ const list=pcTradePinsRead(),k=id+':'+(shiny?1:0),idx=list.findIndex(w=>pcTradePinKey(w)===k);
+ if(idx>=0)list.splice(idx,1);else if(list.length<20)list.push({id,shiny:!!shiny});
+ pcTradePinsWrite(list);return list;
+}
+function pcTradeFindSpecies(query){
+ const raw=String(query??'').normalize('NFKC').trim();if(!raw)return [];
+ const norm=pcTradeSearchNorm(raw),num=/^#?(\d+)$/.exec(raw),hits=[];
+ for(const row of PC_TRADE_CATALOG.rows){
+  const id=row[0];if(id!==row[1]||row[5]||row[2]>2||row[3]<0)continue;
+  let r=Infinity;
+  if(num){
+   const n=num[1],nv=+n,nb=nv>=10000?(PC_WT_BASE_MAP.get(nv)??nv):nv;
+   if(id===nb)r=0;else if(String(id).startsWith(n))r=1;
+  }else if(norm){
+   const zh=data.species[id]?.zh||'',sp=pcTradeSpeciesName(id),en=PC_TRADE_SEARCH_NAMES[id]||'';
+   for(const nm of [zh,sp,en]){
+    const k=pcTradeSearchNorm(nm);if(!k)continue;
+    if(k===norm){r=0;break}
+    if(k.startsWith(norm))r=Math.min(r,1);
+    else if(k.includes(norm))r=Math.min(r,2);
+   }
+  }
+  if(Number.isFinite(r))hits.push([r,id]);
+ }
+ hits.sort((a,b)=>a[0]-b[0]||a[1]-b[1]);
+ return hits.slice(0,12).map(x=>x[1]);
+}
 function pcTradeBoardForecast(s,now=Date.now(),opts={}){
  const R=pcTradeRules;
  const hasRange=opts.startMs!=null&&opts.endMs!=null&&Number.isFinite(+opts.startMs)&&Number.isFinite(+opts.endMs);
  const winStart=hasRange?Math.max(now,+opts.startMs):now;
  const winEnd=hasRange?Math.max(winStart+60000,Math.min(winStart+1440*60000,+opts.endMs)):winStart+Math.max(60,Math.min(1440,+opts.horizonMin||360))*60000;
  const horizonMin=Math.round((winEnd-winStart)/60000);
- if(!s||!s.trainer?.id)return {ready:false,startMs:winStart,endMs:winEnd,horizonMin,wishHits:[],shinyHits:[],wishes:[]};
+ if(!s||!s.trainer?.id)return {ready:false,startMs:winStart,endMs:winEnd,horizonMin,wishHits:[],shinyHits:[],watchHits:[],wishes:[]};
+ const rawWK=opts.watchKeys,extraWatchSet=rawWK?(rawWK instanceof Set?rawWK:new Set(rawWK)):null,hasExtraWatch=!!(extraWatchSet&&extraWatchSet.size);
  const tid=String(s.trainer.id),open=pcTradeRegionSet(s),openList=[...open];
  const view=s.link?.side==='to'||s.link?.side==='from'?s.link.side:'all';
  const viewPre=view==='all'?'':'-'+view;
@@ -18253,7 +17949,7 @@ function pcTradeBoardForecast(s,now=Date.now(),opts={}){
   if(!ok(id)||row[2]>2)continue;
   pool.push(id);
  }
- if(!pool.length)return {ready:true,startMs:winStart,endMs:winEnd,horizonMin,wishHits:[],shinyHits:[],wishes:[]};
+ if(!pool.length)return {ready:true,startMs:winStart,endMs:winEnd,horizonMin,wishHits:[],shinyHits:[],watchHits:[],wishes:[]};
  const poolSet=new Set(pool);
  const sortedG=pool.map(rowG).sort((a,b)=>a-b),medG=sortedG[sortedG.length>>1]||1;
  const hot=R.HOT||[0,0,0],top=[...pool].sort((a,b)=>rowG(b)-rowG(a)),hotN=Math.round(pool.length*hot[0]);
@@ -18327,8 +18023,15 @@ function pcTradeBoardForecast(s,now=Date.now(),opts={}){
  const wishes=(Array.isArray(s.tradeWish)?s.tradeWish:[]).filter(w=>w&&(poolSet.has(+w.id)||forms.get(baseOf(+w.id))?.includes(+w.id)));
  const wishKeySet=new Set(wishes.map(w=>(+w.id)+':'+(w.shiny?1:0)));
  const wishNormalBases=new Set(wishes.filter(w=>!w.shiny).map(w=>baseOf(+w.id)));
+ const extraWatchBaseSet=hasExtraWatch?new Set():null;
+ if(hasExtraWatch){
+  for(const k of extraWatchSet){
+   const p=String(k).split(':'),b=baseOf(+p[0]),sh=p[1]==='1'?1:0;
+   if(b>0){extraWatchBaseSet.add(b+':'+sh);if(!sh)wishNormalBases.add(b)}
+  }
+ }
  const startMin=Math.floor(winStart/60000)-R.LIFE_MAX,endMin=Math.floor(winEnd/60000);
- const wishHits=[],shinyHits=[];
+ const wishHits=[],shinyHits=[],watchHits=[];
  const canTradeNormal=id=>mineSet.has(+id);
  const canTradeShiny=(t,wantId,minScore)=>wantId?shinyMineSet[t].has(wantId):(shinyMineT[t].length>0&&shinyMineMax[t]>=minScore);
  let curVe=null,curMoodF=1;
@@ -18436,11 +18139,13 @@ function pcTradeBoardForecast(s,now=Date.now(),opts={}){
   const atWindowStart=from<=winStart&&expires>winStart;
   const onWish=!!wa||(!aa&&wishKeySet.has((+giveId)+':'+(la?1:0)));
   const missingShiny=la&&(aa||!pcTradeShinyGot(s,giveId));
-  if(!wa&&!missingShiny&&!onWish)return;
+  const onPin=hasExtraWatch&&!aa&&(extraWatchSet.has((+giveId)+':'+(la?1:0))||extraWatchBaseSet.has(baseOf(giveId)+':'+(la?1:0)));
+  if(!wa&&!missingShiny&&!onWish&&!onPin)return;
   const canFulfill=la?canTradeShiny(os,wantId,uaMin):canTradeNormal(wantId);
-  const offer={id:oid,from,expires,live,atWindowStart,giveId,giveShiny:la,wantId,anyWant:va,mystery:aa,tier:os,lv:ts,minScore:uaMin,canFulfill,missingShiny,fromWish:!!wa,onWish};
+  const offer={id:oid,from,expires,live,atWindowStart,giveId,giveShiny:la,wantId,anyWant:va,mystery:aa,tier:os,lv:ts,minScore:uaMin,canFulfill,missingShiny,fromWish:!!wa,onWish,onPin};
   if(wa)wishHits.push(offer);
   else{if(missingShiny)shinyHits.push(offer);if(onWish)wishHits.push(offer)}
+  if(onPin)watchHits.push(offer);
  };
  const mVal=perMin*(R.BOARD_SHINY||0)*(R.SHINY_MORE||0),mBase=Math.floor(mVal),mRem=mVal%1;
  const bBase=Math.floor(perMin),bRem=perMin%1;
@@ -18458,15 +18163,24 @@ function pcTradeBoardForecast(s,now=Date.now(),opts={}){
  }
  wishHits.sort((a,b)=>(b.live-a.live)||(b.canFulfill-a.canFulfill)||(a.from-b.from));
  shinyHits.sort((a,b)=>(b.live-a.live)||(b.canFulfill-a.canFulfill)||(a.from-b.from));
- return {ready:true,startMs:winStart,endMs:winEnd,horizonMin,wishes,wishHits,shinyHits};
+ watchHits.sort((a,b)=>(b.live-a.live)||(b.canFulfill-a.canFulfill)||(a.from-b.from));
+ return {ready:true,startMs:winStart,endMs:winEnd,horizonMin,wishes,wishHits,shinyHits,watchHits};
 }
 const PC_WT_CACHE_MAX=8;
 const pcTradeBoardCache=new Map();
-function pcTradeBoardCached(s,now,startMs,endMs){
- const key=pcHistoryHash([s?.trainer?.id,s?.mons?.length,s?.tradeWish,s?.worldTaken,s?.shinyNew?.length,s?.link?.side,Math.floor(now/60000),Math.floor(startMs/60000),Math.floor(endMs/60000)]);
- const hit=pcTradeBoardCache.get(key);
+function pcTradeBoardKey(s,now,startMs,endMs,watchKeys){
+ const wk=watchKeys?[...new Set(watchKeys)].sort().join(','):'';
+ return pcHistoryHash([s?.trainer?.id,s?.mons?.length,s?.tradeWish,s?.worldTaken,s?.shinyNew?.length,s?.link?.side,Math.floor(now/60000),Math.floor(startMs/60000),Math.floor(endMs/60000),wk]);
+}
+function pcTradeBoardPeek(s,now,startMs,endMs,watchKeys){
+ const key=pcTradeBoardKey(s,now,startMs,endMs,watchKeys),hit=pcTradeBoardCache.get(key);
  if(hit){pcTradeBoardCache.delete(key);pcTradeBoardCache.set(key,hit);return hit}
- const res=pcTradeBoardForecast(s,now,{startMs,endMs});
+ return null;
+}
+function pcTradeBoardCached(s,now,startMs,endMs,watchKeys){
+ const hit=pcTradeBoardPeek(s,now,startMs,endMs,watchKeys);
+ if(hit)return hit;
+ const key=pcTradeBoardKey(s,now,startMs,endMs,watchKeys),res=pcTradeBoardForecast(s,now,{startMs,endMs,watchKeys});
  if(pcTradeBoardCache.size>=PC_WT_CACHE_MAX)pcTradeBoardCache.delete(pcTradeBoardCache.keys().next().value);
  pcTradeBoardCache.set(key,res);
  return res;
@@ -18474,7 +18188,6 @@ function pcTradeBoardCached(s,now,startMs,endMs){
 function pcTradeDexHas(id){
  if(!Number.isInteger(+id)||+id<=0)return false;
  if(pcTradeRows.has(+id)||data.species[id]||data.forms?.[id])return true;
- // Some official forms are absent from the embedded battle database. Unknown != invalid.
  return null;
 }
 const pcTradeLogLabels={
@@ -18545,7 +18258,6 @@ pcToolRenderers.trade=function(body){
  if(!s){pcToolCard(body,'当前交换检测','游戏保存后自动刷新，也可点顶部刷新图标。');return}
  if(now==null){pcToolCard(body,'当前交换检测','存档缺少时间，无法可靠判断当日额度和倒计时。');return}
  const r=pcTradeReport(s,now);
- // Core Card #1: active offers + single-line quota pills + live stamp.
  const pending=pcToolCard(body,'当前交换检测（'+r.offers.length+'）','');
  const bar=pcToolEl('div','trow end');bar.style.margin='0 0 8px';
  const quotaRow=pcToolEl('div','trow');quotaRow.style.gap='4px';quotaRow.style.alignItems='center';
@@ -18583,98 +18295,7 @@ pcToolRenderers.trade=function(body){
   if(!row.expiryOnly&&row.ready>0&&row.expires)block.append(pcToolEl('div','hint','最晚到期 '+pcTradeTime(row.expires)));
   pending.append(block);
  }
- const exhausted=r.available.every(x=>x<=0);
- const bjDayFmt=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai'});
- const bjDay=ms=>bjDayFmt.format(new Date(ms));
- const bjHM=ms=>new Date(ms).toLocaleTimeString('zh-CN',{timeZone:'Asia/Shanghai',hour:'2-digit',minute:'2-digit',hour12:false});
- const todayBj=bjDay(now),tomBj=bjDay(now+86400000);
- const fmtBj=ms=>{const d=bjDay(ms),hm=bjHM(ms);return d===todayBj?hm:d===tomBj?'明日 '+hm:d.slice(5,7)+'/'+d.slice(8,10)+' '+hm};
- const bfCard=pcToolCard(body,'世界公告板 · 心愿单与异色预报','');
- const bfHead=bfCard.children[0];
- const renderBoard=()=>{
-  const wtScope=PC_WT_BOARD_SCOPES[pcToolUI.tradeScope]?pcToolUI.tradeScope:(exhausted?'reset12':'now6');
-  const wtOnly=pcToolUI.tradeOnlyCan!==false;
-  const win=pcTradeBoardWindow(now,wtScope),nextResetMs=win.nextResetMs;
-  const resetDayLabel=bjDay(nextResetMs)===todayBj?'今日':'明日';
-  const nodes=[bfHead];
-  const scopesRow=pcToolEl('div','pc-wb-scopes');
-  for(const [k,lbl] of [['now6','现在起 6h'],['today','刷新前'],['reset12',resetDayLabel+'刷新后 12h'],['reset24',resetDayLabel+'刷新后 24h']]){
-   const btn=pcToolEl('button','',lbl);btn.type='button';btn.dataset.wbScope=k;
-   btn.setAttribute('aria-pressed',String(wtScope===k));
-   btn.onclick=()=>{pcToolUI.tradeScope=k;renderBoard()};
-   scopesRow.append(btn);
-  }
-  const subRow=pcToolEl('div','pc-wb-sub');
-  subRow.append(pcToolCheck('仅看手头可换',wtOnly,v=>{pcToolUI.tradeOnlyCan=v;renderBoard()}));
-  const resetEl=pcToolEl('span','pc-wb-reset'+(exhausted?' warn':''),exhausted?'今日闪光额度已用完 · '+resetDayLabel+' '+bjHM(nextResetMs)+' 刷新':'下次刷新：'+resetDayLabel+' '+bjHM(nextResetMs)+'（巴黎 00:00）');
-  subRow.append(resetEl);
-  nodes.push(scopesRow,subRow);
-  const bf=pcTradeBoardCached(s,now,win.startMs,win.endMs);
-  if(!bf.ready)nodes.push(pcToolEl('div','tinfo','缺少训练家 ID，无法推演公告板序列。'));
-  else{
-   const wishKey=w=>(+w.id)+':'+(w.shiny?1:0);
-   const validWishKeys=new Set(bf.wishes.map(wishKey));
-   if(pcToolUI.tradeWishFilter&&!validWishKeys.has(pcToolUI.tradeWishFilter))pcToolUI.tradeWishFilter='';
-   const wfKey=pcToolUI.tradeWishFilter||'';
-   const allWishFiltered=bf.wishHits.filter(o=>!wtOnly||o.canFulfill);
-   const allShinyFiltered=bf.shinyHits.filter(o=>!wtOnly||o.canFulfill);
-   const isQuotaBlocked=o=>!!(o.giveShiny&&o.expires<=nextResetMs&&(r.available[o.tier]??1)<=0);
-   const sortDisplay=list=>list.slice().sort((a,b)=>(isQuotaBlocked(a)-isQuotaBlocked(b))||(b.live-a.live)||(b.canFulfill-a.canFulfill)||(a.from-b.from));
-   if(bf.wishes.length){
-    const wishCounts=new Map();
-    for(const o of allWishFiltered){const k=(+o.giveId)+':'+(o.giveShiny?1:0);wishCounts.set(k,(wishCounts.get(k)||0)+1)}
-    const wStrip=pcToolEl('div','pc-wb-wishes');
-    for(const w of bf.wishes){
-     const k=wishKey(w),cnt=wishCounts.get(k)||0;
-     const chip=pcToolEl('button','pc-wb-wish'+(cnt===0?' zero':''),'★ '+(w.shiny?'闪·':'')+pcTradeSpeciesName(w.id)+' '+cnt);
-     chip.type='button';chip.dataset.wishKey=k;chip.setAttribute('aria-pressed',String(wfKey===k));
-     chip.title=wfKey===k?'点击取消筛选，显示全部心愿单':'点击仅查看该心愿单命中';
-     chip.onclick=()=>{pcToolUI.tradeWishFilter=wfKey===k?'':k;renderBoard()};
-     wStrip.append(chip);
-    }
-    nodes.push(wStrip);
-   }else{
-    nodes.push(pcToolEl('div','hint','当前未设置心愿单；在游戏世界交换界面添加心愿单（最多 5 只）后，此处会自动展示并标星预报。'));
-   }
-   nodes.push(pcToolEl('div','tinfo','心愿单（'+bf.wishes.length+'/5）：命中 '+allWishFiltered.length+' 单 · 未收集异色：命中 '+allShinyFiltered.length+' 单（'+(wtOnly?'当前可换':'含缺筹码')+'）'));
-   const wScoped=wfKey?allWishFiltered.filter(o=>((+o.giveId)+':'+(o.giveShiny?1:0))===wfKey):allWishFiltered;
-   const wSorted=sortDisplay(wScoped),wList=wSorted.slice(0,20);
-   const sSorted=sortDisplay(allShinyFiltered),sList=sSorted.slice(0,30);
-   const makeOffer=o=>{
-    const row=pcToolEl('div','pc-wb-row');
-    const main=pcToolEl('div','pc-wb-main');
-    const title=pcToolEl('div','pc-wb-title');
-    const gName=o.mystery?'神秘异色蛋':(o.giveShiny?'闪 · ':'')+pcTradeSpeciesName(o.giveId);
-    const wName=o.anyWant?'任意同档闪':pcTradeSpeciesName(o.wantId);
-    title.append(pcToolEl('b','',gName+' → '+wName));
-    if(o.onWish)title.append(pcToolPill('★ 心愿单','gold'));
-    if(o.giveShiny&&pcTradeTierNames[o.tier])title.append(pcToolPill(pcTradeTierNames[o.tier],''));
-    main.append(title);
-    const timeTxt=o.live?'进行中 · 截止 '+fmtBj(o.expires):o.atWindowStart?'刷新时在架 · 截止 '+fmtBj(o.expires):'预计 '+fmtBj(o.from)+'～'+fmtBj(o.expires)+'（北京时间）';
-    main.append(pcToolEl('div','hint',timeTxt));
-    const qb=isQuotaBlocked(o);
-    const [stLabel,stTone]=!o.canFulfill?['缺筹码','']:qb?['今日无额','red']:(!o.live&&o.from<nextResetMs&&o.expires>nextResetMs)?['刷新后可换','green']:['可换','green'];
-    const stPill=pcToolPill(stLabel,stTone);stPill.classList.add('pc-wb-status');
-    row.append(main,stPill);
-    return row;
-   };
-   if(wList.length){
-    nodes.push(pcToolEl('div','hint','心愿单到货'+(wSorted.length>wList.length?'（前 '+wList.length+' / 共 '+wSorted.length+' 单）':'')+'：'));
-    for(const o of wList)nodes.push(makeOffer(o));
-   }else nodes.push(pcToolEl('div','hint','所选时段内暂无'+(wfKey?'该心愿单':'心愿单')+'到货'+(wtOnly?'（可取消「仅看手头可换」查看全部）':'')+'。'));
-   const sDet=pcToolEl('details','pc-adv-fold');sDet.open=sList.length>0&&wList.length===0;
-   sDet.append(pcToolEl('summary','','查看未收集异色到货（'+(sSorted.length>sList.length?'前 '+sList.length+' / 共 '+sSorted.length:sSorted.length)+' 单）'));
-   if(sList.length)for(const o of sList)sDet.append(makeOffer(o));
-   else sDet.append(pcToolEl('div','hint','所选时段内暂无匹配单。'));
-   nodes.push(sDet);
-   nodes.push(pcToolEl('div','hint','按原版 WorldTrade 分钟种子预测；捕获或换得新闪光后，后续分钟的匹配会随图鉴变化刷新。'));
-  }
-  bfCard.replaceChildren(...nodes);
- };
- renderBoard();
- // Secondary: preflight simulator + collapsed market hours.
  pcTradeRenderPreflight(body,s,r,now);
- // Secondary: recent settlement logs.
  if(r.logs.length){
   const hist=pcToolCard(body,'最近世界交换结算记录','');
   for(const log of r.logs){
@@ -18750,7 +18371,6 @@ function pcTradeRecCompute(s,opts={}){
    regStats[r.key]={...r,open:openRegs.has(r.key),got,all:ids.length,step:got===ids.length?10:0,bonus:0,need:missCnt};
   }
  }
- // Collect owned bases that can evolve into matching registration.
  const ownedBases=new Set();
  const addOwned=m=>{
   if(!m||!m.id)return;
@@ -18775,7 +18395,6 @@ function pcTradeRecCompute(s,opts={}){
   }
   return dfs(fromBase,targetSet.size);
  }
- // Optimal single evolution path (strictly 1 chain, never sums branches).
  function bestChain(startBase){
   const seen=new Set();
   function cmpScore(a,b){
@@ -18879,7 +18498,6 @@ function pcTradeRecCompute(s,opts={}){
    minNeed,urgentGain,breaksTier,breakReg
   });
  }
- // Strict ancestor dominance pruning: hide evolved form if a same-or-cheaper ancestor covers strictly more missing dex entries.
  const items=rawItems.filter(b=>{
   const bSet=new Set(b.unlocked);
   for(const a of rawItems){
@@ -18897,14 +18515,218 @@ function pcTradeRecCompute(s,opts={}){
  const regList=PC_DEX_REGIONS.map(r=>regStats[r.key]).sort((a,b)=>Number(b.open)-Number(a.open)||(a.need>0?a.need:999)-(b.need>0?b.need:999)||a.min-b.min);
  return {shinyMode,regStats,regList,items,missingCount:missing.size};
 }
+let pcWtDexKey='',pcWtDexMap=null;
+function pcTradeDexGainMap(s,preRec){
+ let sc=0;for(const k in s.dex)if(pcTradeDexFlag(s,k,'shiny'))sc++;
+ const k=pcHistoryHash([s.trainer?.id,s.travel?.to,s.link?.side,sc,s.shinyNew?.length]);
+ if(pcWtDexMap&&pcWtDexKey===k)return pcWtDexMap;
+ const rec=preRec||pcTradeRecCompute(s,{mode:'shiny',reg:'',tier:-1,sort:'combo',hideOwned:false,lowToRare:false});
+ const mp=new Map();for(const it of rec.items)mp.set(it.base,it.gain);
+ pcWtDexKey=k;pcWtDexMap=mp;return mp;
+}
 pcToolRenderers.traderec=function(body){
  const view=pcTradeRead(),s=view.raw,now=pcTradeClock(view);
  const meta=$("toolMeta");if(meta)meta.textContent=view.live?"交换推荐：实时读取本地存档":"交换推荐：本地快照";
  if(!s){pcToolCard(body,"交换推荐","读取存档后查看补图鉴推荐。");return}
- const st=pcTradeRecState;
+ const st=pcTradeRecState,boardNow=now??Date.now();
  const rec=pcTradeRecCompute(s,st);
- const report=st.mode==="shiny"?pcTradeReport(s,now??Date.now()):null;
- // Block 1: Region milestone pills
+ const report=pcTradeReport(s,boardNow);
+ const dexGain=pcTradeDexGainMap(s,st.mode==="shiny"&&!st.reg?rec:null);
+ const baseOf=id=>id<10000?id:(PC_WT_BASE_MAP.get(id)??id);
+ const exhausted=report.available.every(x=>x<=0);
+ const bjDayFmt=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Shanghai'});
+ const bjDay=ms=>bjDayFmt.format(new Date(ms));
+ const bjHM=ms=>new Date(ms).toLocaleTimeString('zh-CN',{timeZone:'Asia/Shanghai',hour:'2-digit',minute:'2-digit',hour12:false});
+ const todayBj=bjDay(boardNow),tomBj=bjDay(boardNow+86400000);
+ const fmtBj=ms=>{const d=bjDay(ms),hm=bjHM(ms);return d===todayBj?hm:d===tomBj?'明日 '+hm:d.slice(5,7)+'/'+d.slice(8,10)+' '+hm};
+ const bfCard=pcToolCard(body,'世界公告板 · 心愿单与异色预报','');
+ const nextResetMs=pcTradeNextResetMs(boardNow),resetDayLabel=bjDay(nextResetMs)===todayBj?'今日':'明日';
+ const scopesRow=pcToolEl('div','pc-wb-scopes'),scopeBtns=[];
+ for(const [k,lbl] of [['now6','现在起 6h'],['today','刷新前'],['reset12',resetDayLabel+'刷新后 12h'],['reset24',resetDayLabel+'刷新后 24h']]){
+  const btn=pcToolEl('button','',lbl);btn.type='button';btn.dataset.wbScope=k;
+  btn.onclick=()=>{pcToolUI.tradeScope=k;renderBoard()};
+  scopesRow.append(btn);scopeBtns.push(btn);
+ }
+ const subRow=pcToolEl('div','pc-wb-sub');
+ const chkWrap=pcToolCheck('仅看手头可换',pcToolUI.tradeOnlyCan!==false,v=>{pcToolUI.tradeOnlyCan=v;renderBoard()});
+ const onlyChk=chkWrap.children[0];
+ const resetEl=pcToolEl('span','pc-wb-reset'+(exhausted?' warn':''),exhausted?'今日闪光额度已用完 · '+resetDayLabel+' '+bjHM(nextResetMs)+' 刷新':'下次刷新：'+resetDayLabel+' '+bjHM(nextResetMs)+'（巴黎 00:00）');
+ subRow.append(chkWrap,resetEl);
+ const searchRow=pcToolEl('div','pc-wb-search');
+ const sInp=pcToolEl('input','pc-wb-inp');sInp.type='search';sInp.dataset.tradeSearch='wb';
+ sInp.placeholder='检索宝可梦名称 / 编号（全公告板，不限 5 个心愿单）';
+ sInp.value=pcToolUI.tradeBoardQuery||'';
+ const normBtn=pcToolEl('button','pc-wb-tbtn','含普通');normBtn.type='button';
+ const clrBtn=pcToolEl('button','pc-wb-x','×');clrBtn.type='button';clrBtn.title='清除检索';
+ const pinBtn=pcToolEl('button','pc-wb-pin','＋关注');pinBtn.type='button';
+ searchRow.append(sInp,normBtn,clrBtn,pinBtn);
+ const bodyBox=pcToolEl('div','pc-wb-body');
+ bfCard.append(scopesRow,subRow,searchRow,bodyBox);
+ let boardReq=0,searchTimer=0;
+ const isSearchFocused=()=>(typeof root!=='undefined'&&root?.activeElement===sInp)||(typeof document!=='undefined'&&document?.activeElement===sInp);
+ const clearSearch=()=>{clearTimeout(searchTimer);sInp.value='';pcToolUI.tradeBoardQuery='';renderBoard()};
+ sInp.oninput=()=>{pcToolUI.tradeBoardQuery=sInp.value;pcToolUI.tradeWishFilter='';clearTimeout(searchTimer);if(typeof requestAnimationFrame==='function')searchTimer=setTimeout(renderBoard,150);else renderBoard()};
+ sInp.onkeydown=e=>{if(e.key==='Enter'&&!e.isComposing){clearTimeout(searchTimer);pcToolUI.tradeBoardQuery=sInp.value;renderBoard()}else if(e.key==='Escape'&&sInp.value)clearSearch()};
+ clrBtn.onclick=clearSearch;
+ normBtn.onclick=()=>{pcToolUI.tradeBoardNormal=!pcToolUI.tradeBoardNormal;renderBoard()};
+ pinBtn.onclick=()=>{const id=+pinBtn.dataset.pinId;if(!id)return;pcTradePinToggle(id,pinBtn.dataset.pinShiny==='1');renderBoard()};
+ const renderBoard=()=>{
+  const wtScope=PC_WT_BOARD_SCOPES[pcToolUI.tradeScope]?pcToolUI.tradeScope:(exhausted?'reset12':'now6');
+  const wtOnly=pcToolUI.tradeOnlyCan!==false,wtNorm=!!pcToolUI.tradeBoardNormal;
+  const q=String(pcToolUI.tradeBoardQuery||'').trim(),matchedIds=q?pcTradeFindSpecies(q):[];
+  const pins=pcTradePinsRead(),pinSet=new Set(pins.map(pcTradePinKey));
+  for(const b of scopeBtns)b.setAttribute('aria-pressed',String(wtScope===b.dataset.wbScope));
+  if(onlyChk)onlyChk.checked=wtOnly;
+  if(!isSearchFocused()&&sInp.value!==(pcToolUI.tradeBoardQuery||''))sInp.value=pcToolUI.tradeBoardQuery||'';
+  normBtn.setAttribute('aria-pressed',String(wtNorm));
+  clrBtn.hidden=!q;
+  if(matchedIds.length){
+   const topId=matchedIds[0],pSh=!wtNorm,pk=topId+':'+(pSh?1:0),pinned=pinSet.has(pk);
+   pinBtn.hidden=false;pinBtn.textContent=pinned?'已关注':'＋关注';pinBtn.setAttribute('aria-pressed',String(pinned));
+   pinBtn.dataset.pinId=String(topId);pinBtn.dataset.pinShiny=pSh?'1':'0';
+   pinBtn.title=(pinned?'取消关注 ':'加入本地关注 ')+(pSh?'闪·':'')+pcTradeSpeciesName(topId);
+  }else pinBtn.hidden=true;
+  const wk=[];
+  for(const p of pins)wk.push(pcTradePinKey(p));
+  for(const id of matchedIds){wk.push(id+':1');if(wtNorm)wk.push(id+':0')}
+  const watchKeys=wk.length?wk:null;
+  const win=pcTradeBoardWindow(boardNow,wtScope);
+  const paintBody=bf=>{
+   const nodes=[];
+   if(!bf.ready){nodes.push(pcToolEl('div','tinfo','缺少训练家 ID，无法推演公告板序列。'));bodyBox.replaceChildren(...nodes);return}
+   const validWish=new Set(bf.wishes.map(pcTradePinKey)),validPin=new Set(pins.map(p=>'pin:'+pcTradePinKey(p)));
+   if(pcToolUI.tradeWishFilter&&!validWish.has(pcToolUI.tradeWishFilter)&&!validPin.has(pcToolUI.tradeWishFilter))pcToolUI.tradeWishFilter='';
+   const wfKey=pcToolUI.tradeWishFilter||'';
+   const allWishFiltered=bf.wishHits.filter(o=>!wtOnly||o.canFulfill);
+   const allShinyFiltered=bf.shinyHits.filter(o=>!wtOnly||o.canFulfill);
+   const allWatch=bf.watchHits||[];
+   const pinMatch=(o,p)=>!o.mystery&&(o.giveId===+p.id||baseOf(o.giveId)===baseOf(+p.id))&&!!o.giveShiny===!!p.shiny;
+   const allPinHits=pins.length?allWatch.filter(o=>(!wtOnly||o.canFulfill)&&pins.some(p=>pinMatch(o,p))):[];
+   const isQuotaBlocked=o=>!!(o.giveShiny&&o.expires<=nextResetMs&&(report.available[o.tier]??1)<=0);
+   const sortDisplay=list=>list.slice().sort((a,b)=>(isQuotaBlocked(a)-isQuotaBlocked(b))||(b.live-a.live)||(b.canFulfill-a.canFulfill)||(a.from-b.from));
+   const makeOffer=o=>{
+    const row=pcToolEl('div','pc-wb-row'),main=pcToolEl('div','pc-wb-main'),title=pcToolEl('div','pc-wb-title');
+    const gName=o.mystery?'神秘异色蛋':(o.giveShiny?'闪 · ':'')+pcTradeSpeciesName(o.giveId);
+    const wName=o.anyWant?'任意同档闪':pcTradeSpeciesName(o.wantId);
+    title.append(pcToolEl('b','',gName+' → '+wName));
+    if(o.onWish)title.append(pcToolPill('★ 心愿单','gold'));
+    else if(pins.some(p=>pinMatch(o,p)))title.append(pcToolPill('☆ 关注','green'));
+    if(o.giveShiny&&pcTradeTierNames[o.tier])title.append(pcToolPill(pcTradeTierNames[o.tier],''));
+    if(o.giveShiny&&!o.mystery){const g=dexGain.get(baseOf(o.giveId))||0;if(g>=2)title.append(pcToolPill('+'+g+' 图鉴','green'))}
+    main.append(title);
+    const timeTxt=o.live?'进行中 · 截止 '+fmtBj(o.expires):o.atWindowStart?'刷新时在架 · 截止 '+fmtBj(o.expires):'预计 '+fmtBj(o.from)+'～'+fmtBj(o.expires)+'（北京时间）';
+    main.append(pcToolEl('div','hint',timeTxt));
+    const qb=isQuotaBlocked(o);
+    const [stLabel,stTone]=!o.canFulfill?['缺筹码','']:qb?['今日无额','red']:(!o.live&&o.from<nextResetMs&&o.expires>nextResetMs)?['刷新后可换','green']:['可换','green'];
+    const stPill=pcToolPill(stLabel,stTone);stPill.classList.add('pc-wb-status');
+    row.append(main,stPill);return row;
+   };
+   if(q){
+    const sBox=pcToolEl('div','pc-wb-sres'),sHead=pcToolEl('div','pc-wb-shead');
+    const clrLink=pcToolEl('button','pc-wb-clr','清除检索');clrLink.type='button';clrLink.onclick=clearSearch;
+    if(!matchedIds.length){
+     sHead.append(pcToolEl('span','','检索「'+q+'」：未找到匹配的宝可梦名称或编号'),clrLink);
+     sBox.append(sHead);
+    }else{
+     const mSet=new Set(matchedIds);
+     const sHits=sortDisplay(allWatch.filter(o=>!o.mystery&&mSet.has(baseOf(o.giveId))&&(wtNorm||o.giveShiny)&&(!wtOnly||o.canFulfill)));
+     sHead.append(pcToolEl('span','','检索「'+q+'」：命中 '+sHits.length+' 单（'+(wtOnly?'当前可换':'含缺筹码')+(wtNorm?' · 含普通':'')+'）'),clrLink);
+     sBox.append(sHead);
+     if(sHits.length)for(const o of sHits.slice(0,30))sBox.append(makeOffer(o));
+     else sBox.append(pcToolEl('div','hint','所选时段内暂无命中单'+(wtOnly?'（可取消「仅看手头可换」或切换扫描范围）':'')+'。'));
+    }
+    nodes.push(sBox);
+   }
+   if(bf.wishes.length||pins.length){
+    const wishCounts=new Map();
+    for(const o of allWishFiltered){const k=(+o.giveId)+':'+(o.giveShiny?1:0);wishCounts.set(k,(wishCounts.get(k)||0)+1)}
+    const wStrip=pcToolEl('div','pc-wb-wishes');
+    for(const w of bf.wishes){
+     const k=pcTradePinKey(w),cnt=wishCounts.get(k)||0;
+     const chip=pcToolEl('button','pc-wb-wish'+(cnt===0?' zero':''),'★ '+(w.shiny?'闪·':'')+pcTradeSpeciesName(w.id)+' '+cnt);
+     chip.type='button';chip.dataset.wishKey=k;chip.setAttribute('aria-pressed',String(wfKey===k));
+     chip.title=wfKey===k?'点击取消筛选，显示全部心愿单':'点击仅查看该心愿单命中';
+     chip.onclick=()=>{pcToolUI.tradeWishFilter=wfKey===k?'':k;renderBoard()};
+     wStrip.append(chip);
+    }
+    for(const p of pins){
+     const k=pcTradePinKey(p),pk='pin:'+k,cnt=allPinHits.filter(o=>pinMatch(o,p)).length;
+     const chip=pcToolEl('button','pc-wb-wish pin'+(cnt===0?' zero':''));
+     chip.type='button';chip.dataset.pinKey=k;chip.setAttribute('aria-pressed',String(wfKey===pk));
+     chip.append(document.createTextNode('☆ '+(p.shiny?'闪·':'')+pcTradeSpeciesName(p.id)+' '+cnt));
+     const rm=pcToolEl('span','pc-wb-rm','×');rm.title='取消关注';
+     rm.onclick=e=>{e?.stopPropagation?.();pcTradePinToggle(p.id,p.shiny);if(pcToolUI.tradeWishFilter===pk)pcToolUI.tradeWishFilter='';renderBoard()};
+     chip.append(rm);
+     chip.onclick=()=>{pcToolUI.tradeWishFilter=wfKey===pk?'':pk;renderBoard()};
+     wStrip.append(chip);
+    }
+    nodes.push(wStrip);
+   }else{
+    nodes.push(pcToolEl('div','hint','当前未设置心愿单；可在游戏内添加心愿单（最多 5 只），或在上方检索后点「＋关注」添加本地关注。'));
+   }
+   nodes.push(pcToolEl('div','tinfo','心愿单（'+bf.wishes.length+'/5）：命中 '+allWishFiltered.length+' 单'+(pins.length?' · 本地关注（'+pins.length+'）：命中 '+allPinHits.length+' 单':'')+' · 未收集异色：命中 '+allShinyFiltered.length+' 单（'+(wtOnly?'当前可换':'含缺筹码')+'）'));
+   let wList=[];
+   if(wfKey.startsWith('pin:')){
+    const p=pins.find(x=>'pin:'+pcTradePinKey(x)===wfKey);
+    const pHits=p?sortDisplay(allPinHits.filter(o=>pinMatch(o,p))):[];
+    wList=pHits.slice(0,20);
+    if(wList.length){
+     nodes.push(pcToolEl('div','hint','本地关注到货'+(pHits.length>wList.length?'（前 '+wList.length+' / 共 '+pHits.length+' 单）':'')+'：'));
+     for(const o of wList)nodes.push(makeOffer(o));
+    }else nodes.push(pcToolEl('div','hint','所选时段内暂无该关注到货'+(wtOnly?'（可取消「仅看手头可换」查看全部）':'')+'。'));
+   }else{
+    const wScoped=wfKey?allWishFiltered.filter(o=>((+o.giveId)+':'+(o.giveShiny?1:0))===wfKey):allWishFiltered;
+    const wSorted=sortDisplay(wScoped);wList=wSorted.slice(0,20);
+    if(wList.length){
+     nodes.push(pcToolEl('div','hint','心愿单到货'+(wSorted.length>wList.length?'（前 '+wList.length+' / 共 '+wSorted.length+' 单）':'')+'：'));
+     for(const o of wList)nodes.push(makeOffer(o));
+    }else nodes.push(pcToolEl('div','hint','所选时段内暂无'+(wfKey?'该心愿单':'心愿单')+'到货'+(wtOnly?'（可取消「仅看手头可换」查看全部）':'')+'。'));
+    if(!wfKey&&allPinHits.length&&!q){
+     const shownIds=new Set(wList.map(o=>o.id));
+     const pExtra=sortDisplay(allPinHits.filter(o=>!shownIds.has(o.id)));
+     if(pExtra.length){
+      nodes.push(pcToolEl('div','hint','本地关注到货'+(pExtra.length>20?'（前 20 / 共 '+pExtra.length+' 单）':'')+'：'));
+      for(const o of pExtra.slice(0,20))nodes.push(makeOffer(o));
+     }
+    }
+   }
+   const sTier=[0,1,2].includes(pcToolUI.tradeShinyTier)?pcToolUI.tradeShinyTier:-1;
+   const sSort=pcToolUI.tradeShinySort==='dex'?'dex':'time';
+   const sFiltered=sTier===-1?allShinyFiltered:allShinyFiltered.filter(o=>o.tier===sTier);
+   const sSorted=sSort==='dex'?sFiltered.slice().sort((a,b)=>(isQuotaBlocked(a)-isQuotaBlocked(b))||((dexGain.get(baseOf(b.giveId))||0)-(dexGain.get(baseOf(a.giveId))||0))||(b.live-a.live)||(b.canFulfill-a.canFulfill)||(a.from-b.from)):sortDisplay(sFiltered);
+   const sList=sSorted.slice(0,30);
+   const sDet=pcToolEl('details','pc-adv-fold');
+   sDet.open=pcToolUI.tradeShinyOpen!=null?!!pcToolUI.tradeShinyOpen:(sList.length>0&&wList.length===0&&!q);
+   sDet.ontoggle=()=>{pcToolUI.tradeShinyOpen=!!sDet.open};
+   sDet.append(pcToolEl('summary','','查看未收集异色到货（'+(sSorted.length>sList.length?'前 '+sList.length+' / 共 '+sSorted.length:sSorted.length)+' 单）'));
+   const sBar=pcToolEl('div','pc-wb-sbar'),tGrp=pcToolEl('div','pc-wb-g'),oGrp=pcToolEl('div','pc-wb-g');
+   for(const [tv,tl] of [[-1,'全部'],[0,'常见'],[1,'少见'],[2,'稀有']]){
+    const b=pcToolEl('button','',tl);b.type='button';b.dataset.wbTier=String(tv);b.setAttribute('aria-pressed',String(sTier===tv));
+    b.onclick=()=>{pcToolUI.tradeShinyTier=tv;pcToolUI.tradeShinyOpen=true;renderBoard()};tGrp.append(b);
+   }
+   for(const [sv,sl] of [['time','按时间'],['dex','多图鉴优先']]){
+    const b=pcToolEl('button','',sl);b.type='button';b.dataset.wbSort=sv;b.setAttribute('aria-pressed',String(sSort===sv));
+    b.onclick=()=>{pcToolUI.tradeShinySort=sv;pcToolUI.tradeShinyOpen=true;renderBoard()};oGrp.append(b);
+   }
+   sBar.append(tGrp,oGrp);sDet.append(sBar);
+   if(sList.length)for(const o of sList)sDet.append(makeOffer(o));
+   else sDet.append(pcToolEl('div','hint','所选时段内暂无匹配单。'));
+   nodes.push(sDet);
+   nodes.push(pcToolEl('div','hint','按原版 WorldTrade 分钟种子预测；捕获或换得新闪光后，后续分钟的匹配会随图鉴变化刷新。'));
+   bodyBox.replaceChildren(...nodes);
+  };
+  const req=++boardReq;
+  const cached=pcTradeBoardPeek(s,boardNow,win.startMs,win.endMs,watchKeys);
+  if(cached){paintBody(cached);return}
+  if(typeof requestAnimationFrame==='function'){
+   bodyBox.replaceChildren(pcToolEl('div','tinfo','正在扫描公告板…'));
+   requestAnimationFrame(()=>setTimeout(()=>{
+    if(req!==boardReq||bfCard.isConnected===false)return;
+    paintBody(pcTradeBoardCached(s,boardNow,win.startMs,win.endMs,watchKeys));
+   },0));
+  }else paintBody(pcTradeBoardCached(s,boardNow,win.startMs,win.endMs,watchKeys));
+ };
+ renderBoard();
  const regWrap=pcToolEl("div","pc-tr-regs");
  for(const r of rec.regList){
   const btn=pcToolEl("button","pc-tr-reg"+(r.need===0?" done":r.need<=4&&r.open?" urgent":""));
@@ -18918,7 +18740,6 @@ pcToolRenderers.traderec=function(body){
   regWrap.append(btn);
  }
  body.append(regWrap);
- // Block 2: Rarity tabs + compact toggles
  const bar=pcToolEl("div","pc-tr-bar");
  const tiers=pcToolEl("div","pc-tr-tiers");
  const mkTier=(val,label)=>{
@@ -18927,8 +18748,8 @@ pcToolRenderers.traderec=function(body){
  };
  mkTier(-1,"全部");
  for(let t=0;t<3;t++){
-  const cnt=report?report.available[t]:rec.items.filter(x=>x.tier===t&&(!st.hideOwned||!x.ownedCanEvo)).length;
-  mkTier(t,pcTradeTierNames[t]+" "+(report?"剩"+cnt:cnt));
+  const cnt=st.mode==="shiny"?report.available[t]:rec.items.filter(x=>x.tier===t&&(!st.hideOwned||!x.ownedCanEvo)).length;
+  mkTier(t,pcTradeTierNames[t]+" "+(st.mode==="shiny"?"剩"+cnt:cnt));
  }
  const ctrl=pcToolEl("div","pc-tr-ctrl");
  const modeBtn=pcToolEl("button","",st.mode==="shiny"?"闪光图鉴":"普通图鉴");
@@ -18941,7 +18762,6 @@ pcToolRenderers.traderec=function(body){
  ctrl.append(modeBtn,sortBtn);
  bar.append(tiers,ctrl);
  body.append(bar);
- // Optional subtle toggles when owned unevolved mons or low-to-rare quota savers exist
  const skippedOwned=rec.items.filter(x=>x.ownedCanEvo&&(st.tier===-1||x.tier===st.tier)).length;
  const lowToRareCnt=st.mode==="shiny"?rec.items.filter(x=>x.lowToRare&&(st.tier===-1||x.tier===st.tier)&&(!st.hideOwned||!x.ownedCanEvo)).length:0;
  if(skippedOwned>0||(st.mode==="shiny"&&(lowToRareCnt>0||st.lowToRare))){
@@ -18960,7 +18780,6 @@ pcToolRenderers.traderec=function(body){
   }
   body.append(chipRow);
  }
- // Block 3: Compact 2-line recommendation list
  const list=rec.items.filter(x=>(st.tier===-1||x.tier===st.tier)&&(!st.hideOwned||!x.ownedCanEvo)&&(st.mode!=="shiny"||!st.lowToRare||x.lowToRare));
  if(!list.length){
   pcToolEl("div");
@@ -18969,11 +18788,15 @@ pcToolRenderers.traderec=function(body){
  }
  const regShortMap=Object.fromEntries(PC_DEX_REGIONS.map(r=>[r.key,r.short]));
  const tierCls=["","gold","red"];
+ const recWishSet=new Set((s.tradeWish||[]).filter(w=>w&&!!w.shiny===(st.mode==="shiny")).map(w=>baseOf(+w.id)));
+ const recPinSet=new Set(pcTradePinsRead().filter(w=>!!w.shiny===(st.mode==="shiny")).map(w=>baseOf(+w.id)));
  for(const item of list.slice(0,st.limit)){
   const row=pcToolEl("div","pc-tr-row");
   const main=pcToolEl("div","pc-tr-main");
   const top=pcToolEl("div","pc-tr-top");
   top.append(pcToolEl("b","",item.name));
+  if(recWishSet.has(item.base))top.append(pcToolPill("★","gold"));
+  else if(recPinSet.has(item.base))top.append(pcToolPill("已关注","green"));
   top.append(pcToolPill(pcTradeTierNames[item.tier],tierCls[item.tier]));
   top.append(pcToolPill("+"+item.gain+" 图鉴",item.gain>=3?"green":""));
   if(item.lowToRare)top.append(pcToolPill("省"+item.rareGain+"稀有","red"));
@@ -19001,6 +18824,18 @@ pcToolRenderers.traderec=function(body){
    chain.append(span);
   });
   main.append(chain);
+  const acts=pcToolEl("div","pc-tr-acts");
+  const mktBtn=pcToolEl("button","pc-tr-mkt","搜市场");
+  mktBtn.type="button";
+  mktBtn.onclick=()=>{
+   pcToolUI.tradeBoardQuery=item.name;
+   pcToolUI.tradeBoardNormal=st.mode!=="shiny";
+   pcToolUI.tradeWishFilter="";
+   sInp.value=item.name;
+   clearTimeout(searchTimer);
+   renderBoard();
+   bfCard.scrollIntoView?.({block:"start",behavior:"smooth"});
+  };
   const tryBtn=pcToolEl("button","pc-tr-try","试算");
   tryBtn.type="button";
   tryBtn.onclick=()=>{
@@ -19013,7 +18848,8 @@ pcToolRenderers.traderec=function(body){
    pcTradeSimScroll=true;
    pcOpenWorkspace("daily","trade");
   };
-  row.append(main,tryBtn);
+  acts.append(mktBtn,tryBtn);
+  row.append(main,acts);
   body.append(row);
  }
  if(list.length>st.limit){

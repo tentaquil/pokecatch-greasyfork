@@ -1,16 +1,17 @@
 {
   "schema": 1,
-  "version": "2.27.20",
-  "tag": "v2.27.20",
-  "releasedAt": "2026-12-28T16:23:51.900Z",
+  "version": "2.27.21",
+  "tag": "v2.27.21",
+  "releasedAt": "2026-12-28T17:03:27.951Z",
   "changelog": [
-    "精简公告板扫描计算，大幅缩短跨时段推演耗时",
-    "支持多时段结果缓存并改为局部刷新，切换扫描范围与筛选更跟手"
+    "世界公告板整合进交换推荐，支持按名称/编号全市场检索与本地关注",
+    "推荐行新增「搜市场」原地定位公告板，未收集异色支持稀有度与多图鉴排序",
+    "首次打开先渲染界面再推演，减少点击卡顿"
   ],
   "extensionZip": {
     "path": "dist/pokecatch-extension.zip",
-    "bytes": 1095582,
-    "sha256": "36072485fc8e8dfc8dfbadfb2ccfa5223e3b5bd248e4b39a23557bc1b89e3562"
+    "bytes": 1092864,
+    "sha256": "2f25c992b6a09fe5ef4ab398bdafaaca932eb821c576a68125ecff85bfe7f938"
   },
   "userscript": {
     "path": "pokecatch.user.js"
