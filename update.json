@@ -1,17 +1,16 @@
 {
   "schema": 1,
-  "version": "2.27.19",
-  "tag": "v2.27.19",
-  "releasedAt": "2026-12-28T16:05:20.153Z",
+  "version": "2.27.20",
+  "tag": "v2.27.20",
+  "releasedAt": "2026-12-28T16:23:51.900Z",
   "changelog": [
-    "顶部展示当前心愿单并给命中项加星标，支持点选单只筛选",
-    "扫描范围新增刷新前与刷新后 12/24 小时，今日额度用完自动切到下次刷新后",
-    "默认仅看手头可换，并修复筛选栏排版错位"
+    "精简公告板扫描计算，大幅缩短跨时段推演耗时",
+    "支持多时段结果缓存并改为局部刷新，切换扫描范围与筛选更跟手"
   ],
   "extensionZip": {
     "path": "dist/pokecatch-extension.zip",
-    "bytes": 1094489,
-    "sha256": "18e7c5343a0cda60780e09b911c2846336f283a57f9958b54d938c4f744526af"
+    "bytes": 1095582,
+    "sha256": "36072485fc8e8dfc8dfbadfb2ccfa5223e3b5bd248e4b39a23557bc1b89e3562"
   },
   "userscript": {
     "path": "pokecatch.user.js"
