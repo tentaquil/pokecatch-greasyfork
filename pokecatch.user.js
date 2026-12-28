@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.27.8
+// @version      2.27.9
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/十二洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -37,7 +37,7 @@ SOFTWARE.
 */
 (function(){
 "use strict";
-const PC_APP_VER='v2.27.8';
+const PC_APP_VER='v2.27.9';
 const online=location.hostname==='pokecatch-online.app';
 /* ---------- v2.26.23 被动观察好友借出精灵（零额外请求，仅限即时战斗） ---------- */
 const pcOffPredEarly=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
@@ -1787,77 +1787,167 @@ async function measureLegend(req){
  const nativeRandom=Math.random;
  const count=Math.max(1,Math.min(300,Math.floor(req.N||30))),tier=req.tier==null?6:+req.tier;let n=0,wins=0,stepsTotal=0,training=[];
  const baseRaw=currentRaw;
+ const clonePlain=v=>v==null?v:typeof structuredClone==='function'?structuredClone(v):JSON.parse(JSON.stringify(v));
  if(!Array.isArray(req.team)||req.team.length!==6||new Set(req.team.map(m=>m.uid)).size!==6)throw Error('需要六个不同的个体');
  try{
-  for(let i=0;i<count;i++){
+  if(typeof Game.sandbox==='function'&&typeof Game.freshState==='function'){
    load(baseRaw);
-   const s=Game.S,zone=L.get(zoneId);s.buffs={};
+   const baseS=Game.S,zone=L.get(zoneId),uids=req.team.map(p=>String(p.uid));
+   const lentCopies={...(baseS.fl?.copies||{})};
+   if(Array.isArray(req.lentMons)&&req.lentMons.length){
+    for(const lm of req.lentMons){
+     if(!lm?.uid)continue;
+     const uid=String(lm.uid);
+     lentCopies[uid]={uid,id:+lm.id,level:Math.min(100,Math.max(1,Math.floor(+lm.level||1))),xp:0,rank:Math.max(0,Math.min(5,+lm.rank||0)),shiny:!!lm.shiny,...(lm.shiny&&lm.sb!=null&&lm.sb>=0?{sb:Math.min(20,Math.floor(+lm.sb))}:{}),...(lm.taste?{taste:lm.taste}:{}),lent:lm.lent,fb:+lm.fb||0};
+    }
+   }
+   const sourceByUid=new Map();
+   for(const m of baseS.mons||[])if(m?.uid!=null)sourceByUid.set(String(m.uid),m);
+   if(req.futureRoster===true){
+    for(const sl of baseS.under?.slots||[])for(const m of sl?.mons||[])if(m?.uid!=null&&!m.lent&&!String(m.uid).startsWith('f:'))sourceByUid.set(String(m.uid),m);
+    for(const pm of baseS.pension?.mons||[])if(pm?.mon?.uid!=null&&!pm.mon.lent&&!String(pm.mon.uid).startsWith('f:'))sourceByUid.set(String(pm.mon.uid),pm.mon);
+   }
+   const teamTemplates=[],teamLentTemplates={};
+   for(const p of req.team){
+    const uid=String(p.uid),m=sourceByUid.get(uid)||lentCopies[uid];if(!m)throw Error('存档缺少指定成员 '+p.uid);
+    const oldRank=+m.rank||0,oldLevel=+m.level||1,rank=m.lent?oldRank:Math.max(oldRank,Math.min(5,+p.rank||0)),level=m.lent?oldLevel:Math.max(oldLevel,Math.min(100,+p.level||100));
+    let xp=0;const byRank=[];
+    if(!m.lent&&Game.xpForNext&&level===100){
+     for(let r=oldRank;r<=rank;r++){
+      const mon={...m,rank:r};let subtotal=0;const first=r===oldRank?oldLevel:5;
+      for(let lv=first;lv<100;lv++)subtotal+=Game.xpForNext(lv,mon);
+      if(r===oldRank&&oldLevel<100)subtotal=Math.max(0,subtotal-(+m.xp||0));
+      xp+=subtotal;byRank.push({rank:r,xp:subtotal});
+     }
+    }
+    training.push({uid:p.uid,rank,level,from:oldRank,levelFrom:oldLevel,xp,byRank});
+    const copy=clonePlain(m);
+    if(!copy.lent){copy.rank=rank;copy.level=level;if(req.unban)delete copy.ban;teamTemplates.push(copy)}
+    else teamLentTemplates[uid]=copy;
+   }
+   const eliteKeys=[...new Set([zoneId,req.id,zone?.slot,zone?.chromaOf].filter(k=>k!=null))];
+   const baseElite={},baseDex={};
+   for(const k of eliteKeys){
+    if(baseS.elite?.[k])baseElite[k]=clonePlain(baseS.elite[k]);
+    if(baseS.dex?.[k])baseDex[k]=clonePlain(baseS.dex[k]);
+   }
    if(zone?.mega){
-    s.elite=s.elite||{};
-    const rec=s.elite[zoneId]=s.elite[zoneId]||{};
+    const rec=baseElite[zoneId]=baseElite[zoneId]||{};
     if(tier>=1&&tier<=6){rec.mc=rec.mc||{};rec.mc.caught=true;}
     else if(tier===0){if(rec.mc)delete rec.mc.caught;if(rec.got?.[1]==='capture')delete rec.got[1];}
    }
+   const baseAdv=clonePlain(baseS.adv),baseMega=clonePlain(baseS.mega),baseLink=clonePlain(baseS.link),baseItems=clonePlain(baseS.items);
+   const baseTrainer=baseS.trainer?{...baseS.trainer}:null;
+   const baseEventTeams={['zone:'+req.id]:uids.slice(),['zone:'+zoneId]:uids.slice()};
+   if(zone?.slot!=null&&zone.slot!==req.id)baseEventTeams['zone:'+zone.slot]=uids.slice();
+   const baseFl=clonePlain({...(baseS.fl||{}),copies:{...(baseS.fl?.copies||{}),...teamLentTemplates}});
    Object.assign(L,{eliteOpen:()=>true,eliteCan:()=>true,chromaStage:()=>2,shut:()=>false,state:z=>z?.id===zoneId?'done':keep.state(z),eliteFoe:z=>z?.id===zoneId?+req.id:keep.eliteFoe(z)});
-   const uids=req.team.map(p=>String(p.uid));
-   if(req.futureRoster===true)restoreTrainingMembers(s,uids);
-   if(Array.isArray(req.lentMons)&&req.lentMons.length){
-    s.fl=s.fl||{};s.fl.copies={...(s.fl.copies||{})};
-    for(const lm of req.lentMons){
-     if(!lm||!lm.uid)continue;
-     const uid=String(lm.uid);
-     s.fl.copies[uid]={uid,id:+lm.id,level:Math.min(100,Math.max(1,Math.floor(+lm.level||1))),xp:0,rank:Math.max(0,Math.min(5,+lm.rank||0)),shiny:!!lm.shiny,...(lm.shiny&&lm.sb!=null&&lm.sb>=0?{sb:Math.min(20,Math.floor(+lm.sb))}:{}),...(lm.taste?{taste:lm.taste}:{}),lent:lm.lent,fb:+lm.fb||0};
-    }
-   }
-   s.eventTeams={...s.eventTeams,['zone:'+req.id]:uids.slice(),['zone:'+zoneId]:uids.slice()};
-   // The expected game team may be keyed by its base zone for formes.
-   if(zone?.slot!=null&&zone.slot!==req.id)s.eventTeams['zone:'+zone.slot]=uids.slice();
-   const checks=[];
-   for(const p of req.team){
-    const uid=String(p.uid);
-    const m=s.mons.find(x=>String(x.uid)===uid)||s.fl?.copies?.[uid];if(!m)throw Error('存档缺少指定成员 '+p.uid);
-    const oldRank=+m.rank||0,oldLevel=+m.level||1,rank=m.lent?oldRank:Math.max(oldRank,Math.min(5,+p.rank||0)),level=m.lent?oldLevel:Math.max(oldLevel,Math.min(100,+p.level||100));
-    if(i===0){
-     let xp=0;const byRank=[];
-     if(!m.lent&&Game.xpForNext&&level===100){
-      for(let r=oldRank;r<=rank;r++){
-       const mon={...m,rank:r};let subtotal=0;const first=r===oldRank?oldLevel:5;
-       for(let lv=first;lv<100;lv++)subtotal+=Game.xpForNext(lv,mon);
-       if(r===oldRank&&oldLevel<100)subtotal=Math.max(0,subtotal-(+m.xp||0));
-       xp+=subtotal;byRank.push({rank:r,xp:subtotal});
-      }
-     }
-     checks.push({uid:p.uid,rank,level,from:oldRank,levelFrom:oldLevel,xp,byRank});
-    }
-    if(!m.lent){m.rank=rank;m.level=level;if(req.unban)delete m.ban;}
-   }
-   if(i===0)training=checks;
    G.DAYTIME?.force?.(req.night?'night':'day');
-   let seed=(Number(req.seed||191717)+Math.imul(i,982451653))|0;
-   Math.random=()=>{seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return (seed>>>0)/4294967296};
-   const started=Date.now();Game.setClock?.(started);
    const startTier=zone?.mega&&tier===0?7:tier;
-   if(!A.startZone(zoneId,startTier))throw Error('原版引擎无法开启该预演挑战');
-   let finished=false,victory=false,seen=false,steps=0;
-   for(;steps<500;steps++){
-    const dt=C.ACTION_MS||1000;virtualBattleTime+=dt;Game.setClock?.(started+(steps+1)*dt);A.addTime?.(dt);
-    const events=A.step()||[];
-    for(const e of events){
-     if(e.type==='battleStart'&&e.kind==='static'){
-      if(+e.enemy?.id!==+req.id)throw Error('原版首领形态与指定目标不一致');
-      if(tier===6&&!e.enemy?.shiny)throw Error('原版引擎未生成闪光首领');
-      if(!Array.isArray(e.allies)||e.allies.length!==6||e.allies.some(uid=>!uids.includes(String(uid))))throw Error('原版引擎实际出战成员与指定六人不符，请检查队伍限制');
-      seen=true;
+   for(let i=0;i<count;i++){
+    const st=Game.freshState();
+    st.mons=teamTemplates.map(clonePlain);st.team=uids.slice();st.autoSwitch=baseS.autoSwitch;st.buffs={};
+    if(baseTrainer)st.trainer={...baseTrainer};
+    st.dex=clonePlain(baseDex);st.adv=clonePlain(baseAdv);st.elite=clonePlain(baseElite);
+    st.mega=clonePlain(baseMega);st.link=clonePlain(baseLink);st.items=clonePlain(baseItems);
+    st.eventTeams=clonePlain(baseEventTeams);st.fl=clonePlain(baseFl);
+    let seed=(Number(req.seed||191717)+Math.imul(i,982451653))|0;
+    Math.random=()=>{seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return (seed>>>0)/4294967296};
+    const started=Date.now();Game.setClock?.(started);
+    let finished=false,victory=false,seen=false,steps=0;
+    Game.sandbox(st,()=>{
+     if(!A.startZone(zoneId,startTier))throw Error('原版引擎无法开启该预演挑战');
+     for(;steps<500;steps++){
+      const dt=C.ACTION_MS||1000;virtualBattleTime+=dt;Game.setClock?.(started+(steps+1)*dt);A.addTime?.(dt);
+      const events=A.step()||[];
+      for(const e of events){
+       if(e.type==='battleStart'&&e.kind==='static'){
+        if(+e.enemy?.id!==+req.id)throw Error('原版首领形态与指定目标不一致');
+        if(tier===6&&!e.enemy?.shiny)throw Error('原版引擎未生成闪光首领');
+        if(!Array.isArray(e.allies)||e.allies.length!==6||e.allies.some(uid=>!uids.includes(String(uid))))throw Error('原版引擎实际出战成员与指定六人不符，请检查队伍限制');
+        seen=true;
+       }
+       if(seen&&(e.type==='enemyKo'||e.type==='eliteWin')){victory=true;finished=true}
+       else if(seen&&['zoneLoop','zoneDone','legendFled','eliteDone'].includes(e.type))finished=true;
+      }
+      if(finished)break;
      }
-     if(seen&&(e.type==='enemyKo'||e.type==='eliteWin')){victory=true;finished=true}
-     else if(seen&&['zoneLoop','zoneDone','legendFled','eliteDone'].includes(e.type))finished=true;
-    }
-    if(finished)break;
+    });
+    if(!seen||!finished)throw Error('原版战斗未完整结算，不能给出胜率');
+    n++;wins+=victory?1:0;stepsTotal+=steps+1;
+    Game.setClock?.(null);
+    if((i+1)%5===0||i+1===count){host.postMessage({type:'progress',token:req.token,done:i+1,total:count});await Promise.resolve()}
    }
-   if(!seen||!finished)throw Error('原版战斗未完整结算，不能给出胜率');
-   n++;wins+=victory?1:0;stepsTotal+=steps+1;
-   Game.setClock?.(null);
-   if((i+1)%5===0||i+1===count){host.postMessage({type:'progress',token:req.token,done:i+1,total:count});await Promise.resolve()}
+  }else{
+   for(let i=0;i<count;i++){
+    load(baseRaw);
+    const s=Game.S,zone=L.get(zoneId);s.buffs={};
+    if(zone?.mega){
+     s.elite=s.elite||{};
+     const rec=s.elite[zoneId]=s.elite[zoneId]||{};
+     if(tier>=1&&tier<=6){rec.mc=rec.mc||{};rec.mc.caught=true;}
+     else if(tier===0){if(rec.mc)delete rec.mc.caught;if(rec.got?.[1]==='capture')delete rec.got[1];}
+    }
+    Object.assign(L,{eliteOpen:()=>true,eliteCan:()=>true,chromaStage:()=>2,shut:()=>false,state:z=>z?.id===zoneId?'done':keep.state(z),eliteFoe:z=>z?.id===zoneId?+req.id:keep.eliteFoe(z)});
+    const uids=req.team.map(p=>String(p.uid));
+    if(req.futureRoster===true)restoreTrainingMembers(s,uids);
+    if(Array.isArray(req.lentMons)&&req.lentMons.length){
+     s.fl=s.fl||{};s.fl.copies={...(s.fl.copies||{})};
+     for(const lm of req.lentMons){
+      if(!lm||!lm.uid)continue;
+      const uid=String(lm.uid);
+      s.fl.copies[uid]={uid,id:+lm.id,level:Math.min(100,Math.max(1,Math.floor(+lm.level||1))),xp:0,rank:Math.max(0,Math.min(5,+lm.rank||0)),shiny:!!lm.shiny,...(lm.shiny&&lm.sb!=null&&lm.sb>=0?{sb:Math.min(20,Math.floor(+lm.sb))}:{}),...(lm.taste?{taste:lm.taste}:{}),lent:lm.lent,fb:+lm.fb||0};
+     }
+    }
+    s.eventTeams={...s.eventTeams,['zone:'+req.id]:uids.slice(),['zone:'+zoneId]:uids.slice()};
+    if(zone?.slot!=null&&zone.slot!==req.id)s.eventTeams['zone:'+zone.slot]=uids.slice();
+    const checks=[];
+    for(const p of req.team){
+     const uid=String(p.uid);
+     const m=s.mons.find(x=>String(x.uid)===uid)||s.fl?.copies?.[uid];if(!m)throw Error('存档缺少指定成员 '+p.uid);
+     const oldRank=+m.rank||0,oldLevel=+m.level||1,rank=m.lent?oldRank:Math.max(oldRank,Math.min(5,+p.rank||0)),level=m.lent?oldLevel:Math.max(oldLevel,Math.min(100,+p.level||100));
+     if(i===0){
+      let xp=0;const byRank=[];
+      if(!m.lent&&Game.xpForNext&&level===100){
+       for(let r=oldRank;r<=rank;r++){
+        const mon={...m,rank:r};let subtotal=0;const first=r===oldRank?oldLevel:5;
+        for(let lv=first;lv<100;lv++)subtotal+=Game.xpForNext(lv,mon);
+        if(r===oldRank&&oldLevel<100)subtotal=Math.max(0,subtotal-(+m.xp||0));
+        xp+=subtotal;byRank.push({rank:r,xp:subtotal});
+       }
+      }
+      checks.push({uid:p.uid,rank,level,from:oldRank,levelFrom:oldLevel,xp,byRank});
+     }
+     if(!m.lent){m.rank=rank;m.level=level;if(req.unban)delete m.ban;}
+    }
+    if(i===0)training=checks;
+    G.DAYTIME?.force?.(req.night?'night':'day');
+    let seed=(Number(req.seed||191717)+Math.imul(i,982451653))|0;
+    Math.random=()=>{seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return (seed>>>0)/4294967296};
+    const started=Date.now();Game.setClock?.(started);
+    const startTier=zone?.mega&&tier===0?7:tier;
+    if(!A.startZone(zoneId,startTier))throw Error('原版引擎无法开启该预演挑战');
+    let finished=false,victory=false,seen=false,steps=0;
+    for(;steps<500;steps++){
+     const dt=C.ACTION_MS||1000;virtualBattleTime+=dt;Game.setClock?.(started+(steps+1)*dt);A.addTime?.(dt);
+     const events=A.step()||[];
+     for(const e of events){
+      if(e.type==='battleStart'&&e.kind==='static'){
+       if(+e.enemy?.id!==+req.id)throw Error('原版首领形态与指定目标不一致');
+       if(tier===6&&!e.enemy?.shiny)throw Error('原版引擎未生成闪光首领');
+       if(!Array.isArray(e.allies)||e.allies.length!==6||e.allies.some(uid=>!uids.includes(String(uid))))throw Error('原版引擎实际出战成员与指定六人不符，请检查队伍限制');
+       seen=true;
+      }
+      if(seen&&(e.type==='enemyKo'||e.type==='eliteWin')){victory=true;finished=true}
+      else if(seen&&['zoneLoop','zoneDone','legendFled','eliteDone'].includes(e.type))finished=true;
+     }
+     if(finished)break;
+    }
+    if(!seen||!finished)throw Error('原版战斗未完整结算，不能给出胜率');
+    n++;wins+=victory?1:0;stepsTotal+=steps+1;
+    Game.setClock?.(null);
+    if((i+1)%5===0||i+1===count){host.postMessage({type:'progress',token:req.token,done:i+1,total:count});await Promise.resolve()}
+   }
   }
  }finally{Object.assign(L,keep);Math.random=nativeRandom;Game.setClock?.(null)}
  return {wins,N:n,rate:wins/n,avgSteps:stepsTotal/n,catchRate:(tier===6||(L.get(zoneId)?.mega&&tier===0))?C.ELITE?.CHROMA?.CATCH:null,training};
@@ -2275,7 +2365,8 @@ async function measureWildSp(req){
 }
 
 
-let pcExactSession=null,pcExactPoolWorkers=[],pcExactPoolBlobUrl='',pcExactPoolBlobJs='',pcExactPoolIdleTimer=0,pcExactRuntimeCap=28,pcExactPending=false,pcExactWorkerCache=null,pcExactWorkerPromise=null,pcExactToken=0;
+let pcExactSession=null,pcExactPoolWorkers=[],pcExactPoolBlobUrl='',pcExactPoolBlobJs='',pcExactPoolIdleTimer=0,pcExactRuntimeCap=28,pcExactPending=false,pcExactWake=null,pcExactWorkerCache=null,pcExactWorkerPromise=null,pcExactToken=0;
+function pcNotifyExactWake(){const fn=pcExactWake;pcExactWake=null;if(fn)fn()}
 const PC_ENGINE_CACHE='pc-helper-engine-v6';
 const pcIsMobile=()=>typeof pcMobile!=='undefined'?pcMobile:/Android|iPhone|iPad|iPod|Mobile/i.test(navigator?.userAgent||'');
 function pcExactMaxWorkers(prefOverride){
@@ -2317,7 +2408,7 @@ function pcExactReleasePool(){
  if(pcExactPoolBlobUrl){try{URL.revokeObjectURL(pcExactPoolBlobUrl)}catch{}pcExactPoolBlobUrl='';pcExactPoolBlobJs=''}
 }
 function pcExactClose(){
- const a=pcExactSession;pcExactSession=null;pcExactPending=false;
+ const a=pcExactSession;pcExactSession=null;pcExactPending=false;pcExactWake=null;
  pcExactCloseSession(a);pcExactReleasePool();
 }
 if(typeof online!=='undefined'&&online&&typeof window!=='undefined'&&window.addEventListener)window.addEventListener('pagehide',pcExactClose);
@@ -3094,6 +3185,27 @@ function pcInlineBattleAudit(rt){
  const ec=G.CONFIG.ELITE;out.eliteRules={adj:G.LegendZones.ELITE_ADJ,chroma:G.LegendZones.ELITE_CHROMA,over:ec.OVER,hurts:ec.HURT,resist:ec.RESIST,limit:ec.LEGENDS,hp:ec.BASE.hp,power:ec.BASE.power};
  return out;
 }
+const pcClonePlain=v=>v==null?v:typeof structuredClone==='function'?structuredClone(v):JSON.parse(JSON.stringify(v));
+let pcYieldCh=null,pcLastPaintYield=0;
+const pcYieldQueue=[];
+function pcFastYield(){
+ const now=typeof performance!=='undefined'&&performance.now?performance.now():Date.now();
+ if(typeof MessageChannel!=='function'||now-pcLastPaintYield>=48){
+  pcLastPaintYield=now;
+  return new Promise(r=>setTimeout(r,0));
+ }
+ if(!pcYieldCh){
+  pcYieldCh=new MessageChannel();
+  pcYieldCh.port1.onmessage=()=>{
+   const fn=pcYieldQueue.shift();
+   if(!pcYieldQueue.length)pcYieldCh.port1.unref?.();
+   if(fn)fn();
+  };
+  pcYieldCh.port1.unref?.();pcYieldCh.port2.unref?.();
+ }
+ pcYieldCh.port1.ref?.();
+ return new Promise(r=>{pcYieldQueue.push(r);pcYieldCh.port2.postMessage(null)});
+}
 async function pcInlineMeasureLegend(session,req,taskId,onStepProgress){
  if(!session||session.dead||session!==pcExactSession||(taskId!=null&&taskId!==task))throw Error('原版战斗引擎已停止');
  const rt=session.rt,G=rt.ns,env=rt.env,A=G.Adventure,L=G.LegendZones,Game=G.Game,C=G.CONFIG;
@@ -3104,76 +3216,168 @@ async function pcInlineMeasureLegend(session,req,taskId,onStepProgress){
  let n=0,wins=0,stepsTotal=0,training=[],lastYield=env.nowPerf();
  if(!Array.isArray(req.team)||req.team.length!==6||new Set(req.team.map(m=>m.uid)).size!==6)throw Error('需要六个不同的个体');
  try{
-  for(let i=0;i<count;i++){
-   if(session.dead||session!==pcExactSession||(taskId!=null&&taskId!==task))throw Error('原版战斗引擎已停止');
-   pcLoadInlineUnderSave(rt,session.rawRef,true);
-   const s=Game.S,zone=L.get(zoneId);s.buffs={};
-   if(zone?.mega){
-    s.elite=s.elite||{};
-    const rec=s.elite[zoneId]=s.elite[zoneId]||{};
-    if(tier>=1&&tier<=6){rec.mc=rec.mc||{};rec.mc.caught=true;}
-    else if(tier===0){if(rec.mc)delete rec.mc.caught;if(rec.got?.[1]==='capture')delete rec.got[1];}
-   }
-   Object.assign(L,{eliteOpen:()=>true,eliteCan:()=>true,chromaStage:()=>2,shut:()=>false,state:z=>z?.id===zoneId?'done':keep.state(z),eliteFoe:z=>z?.id===zoneId?+req.id:keep.eliteFoe(z)});
-   const uids=req.team.map(p=>String(p.uid));
-   if(req.futureRoster===true)pcInlineRestoreTrainingMembers(s,uids);
+  if(typeof Game.sandbox==='function'&&typeof Game.freshState==='function'){
+   pcLoadInlineUnderSave(rt,session.rawRef,false);
+   const baseS=Game.S,zone=L.get(zoneId),uids=req.team.map(p=>String(p.uid));
+   const lentCopies={...(baseS.fl?.copies||{})};
    if(Array.isArray(req.lentMons)&&req.lentMons.length){
-    s.fl=s.fl||{};s.fl.copies={...(s.fl.copies||{})};
     for(const lm of req.lentMons){
      if(!lm?.uid)continue;
      const uid=String(lm.uid);
-     s.fl.copies[uid]={uid,id:+lm.id,level:Math.min(100,Math.max(1,Math.floor(+lm.level||1))),xp:0,rank:Math.max(0,Math.min(5,+lm.rank||0)),shiny:!!lm.shiny,...(lm.shiny&&lm.sb!=null&&lm.sb>=0?{sb:Math.min(20,Math.floor(+lm.sb))}:{}),...(lm.taste?{taste:lm.taste}:{}),lent:lm.lent,fb:+lm.fb||0};
+     lentCopies[uid]={uid,id:+lm.id,level:Math.min(100,Math.max(1,Math.floor(+lm.level||1))),xp:0,rank:Math.max(0,Math.min(5,+lm.rank||0)),shiny:!!lm.shiny,...(lm.shiny&&lm.sb!=null&&lm.sb>=0?{sb:Math.min(20,Math.floor(+lm.sb))}:{}),...(lm.taste?{taste:lm.taste}:{}),lent:lm.lent,fb:+lm.fb||0};
     }
    }
-   s.eventTeams={...s.eventTeams,['zone:'+req.id]:uids.slice(),['zone:'+zoneId]:uids.slice()};
-   if(zone?.slot!=null&&zone.slot!==req.id)s.eventTeams['zone:'+zone.slot]=uids.slice();
-   const checks=[];
+   const sourceByUid=new Map();
+   for(const m of baseS.mons||[])if(m?.uid!=null)sourceByUid.set(String(m.uid),m);
+   if(req.futureRoster===true){
+    for(const sl of baseS.under?.slots||[])for(const m of sl?.mons||[])if(m?.uid!=null&&!m.lent&&!String(m.uid).startsWith('f:'))sourceByUid.set(String(m.uid),m);
+    for(const pm of baseS.pension?.mons||[])if(pm?.mon?.uid!=null&&!pm.mon.lent&&!String(pm.mon.uid).startsWith('f:'))sourceByUid.set(String(pm.mon.uid),pm.mon);
+   }
+   const teamTemplates=[],teamLentTemplates={};
    for(const p of req.team){
-    const uid=String(p.uid);
-    const m=s.mons.find(x=>String(x.uid)===uid)||s.fl?.copies?.[uid];if(!m)throw Error('存档缺少指定成员 '+p.uid);
+    const uid=String(p.uid),m=sourceByUid.get(uid)||lentCopies[uid];if(!m)throw Error('存档缺少指定成员 '+p.uid);
     const oldRank=+m.rank||0,oldLevel=+m.level||1,rank=m.lent?oldRank:Math.max(oldRank,Math.min(5,+p.rank||0)),level=m.lent?oldLevel:Math.max(oldLevel,Math.min(100,+p.level||100));
-    if(i===0){
-     let xp=0;const byRank=[];
-     if(!m.lent&&Game.xpForNext&&level===100){
-      for(let r=oldRank;r<=rank;r++){
-       const mon={...m,rank:r};let subtotal=0;const first=r===oldRank?oldLevel:5;
-       for(let lv=first;lv<100;lv++)subtotal+=Game.xpForNext(lv,mon);
-       if(r===oldRank&&oldLevel<100)subtotal=Math.max(0,subtotal-(+m.xp||0));
-       xp+=subtotal;byRank.push({rank:r,xp:subtotal});
-      }
+    let xp=0;const byRank=[];
+    if(!m.lent&&Game.xpForNext&&level===100){
+     for(let r=oldRank;r<=rank;r++){
+      const mon={...m,rank:r};let subtotal=0;const first=r===oldRank?oldLevel:5;
+      for(let lv=first;lv<100;lv++)subtotal+=Game.xpForNext(lv,mon);
+      if(r===oldRank&&oldLevel<100)subtotal=Math.max(0,subtotal-(+m.xp||0));
+      xp+=subtotal;byRank.push({rank:r,xp:subtotal});
      }
-     checks.push({uid:p.uid,rank,level,from:oldRank,levelFrom:oldLevel,xp,byRank});
     }
-    if(!m.lent){m.rank=rank;m.level=level;if(req.unban)delete m.ban;}
+    training.push({uid:p.uid,rank,level,from:oldRank,levelFrom:oldLevel,xp,byRank});
+    const copy=pcClonePlain(m);
+    if(!copy.lent){copy.rank=rank;copy.level=level;if(req.unban)delete copy.ban;teamTemplates.push(copy)}
+    else teamLentTemplates[uid]=copy;
    }
-   if(i===0)training=checks;
+   const eliteKeys=[...new Set([zoneId,req.id,zone?.slot,zone?.chromaOf].filter(k=>k!=null))];
+   const baseElite={},baseDex={};
+   for(const k of eliteKeys){
+    if(baseS.elite?.[k])baseElite[k]=pcClonePlain(baseS.elite[k]);
+    if(baseS.dex?.[k])baseDex[k]=pcClonePlain(baseS.dex[k]);
+   }
+   if(zone?.mega){
+    const rec=baseElite[zoneId]=baseElite[zoneId]||{};
+    if(tier>=1&&tier<=6){rec.mc=rec.mc||{};rec.mc.caught=true;}
+    else if(tier===0){if(rec.mc)delete rec.mc.caught;if(rec.got?.[1]==='capture')delete rec.got[1];}
+   }
+   const baseAdv=pcClonePlain(baseS.adv),baseMega=pcClonePlain(baseS.mega),baseLink=pcClonePlain(baseS.link),baseItems=pcClonePlain(baseS.items);
+   const baseTrainer=baseS.trainer?{...baseS.trainer}:null;
+   const baseEventTeams={['zone:'+req.id]:uids.slice(),['zone:'+zoneId]:uids.slice()};
+   if(zone?.slot!=null&&zone.slot!==req.id)baseEventTeams['zone:'+zone.slot]=uids.slice();
+   const baseFl=pcClonePlain({...(baseS.fl||{}),copies:{...(baseS.fl?.copies||{}),...teamLentTemplates}});
+   Object.assign(L,{eliteOpen:()=>true,eliteCan:()=>true,chromaStage:()=>2,shut:()=>false,state:z=>z?.id===zoneId?'done':keep.state(z),eliteFoe:z=>z?.id===zoneId?+req.id:keep.eliteFoe(z)});
    G.DAYTIME?.force?.(req.night?'night':'day');
-   let seed=(Number(req.seed||191717)+Math.imul(i,982451653))|0;
-   env.setRandom(()=>{seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return (seed>>>0)/4294967296});
-   const started=Date.now();Game.setClock?.(started);
    const startTier=zone?.mega&&tier===0?7:tier;
-   if(!A.startZone(zoneId,startTier))throw Error('原版引擎无法开启该预演挑战');
-   let finished=false,victory=false,seen=false,steps=0;
-   for(;steps<500;steps++){
-    const dt=C.ACTION_MS||1000;env.addBattleTime(dt);Game.setClock?.(started+(steps+1)*dt);A.addTime?.(dt);
-    const events=A.step()||[];
-    for(const e of events){
-     if(e.type==='battleStart'&&e.kind==='static'){
-      if(+e.enemy?.id!==+req.id)throw Error('原版首领形态与指定目标不一致');
-      if(tier===6&&!e.enemy?.shiny)throw Error('原版引擎未生成闪光首领');
-      if(!Array.isArray(e.allies)||e.allies.length!==6||e.allies.some(uid=>!uids.includes(String(uid))))throw Error('原版引擎实际出战成员与指定六人不符，请检查队伍限制');
-      seen=true;
+   for(let i=0;i<count;i++){
+    if(session.dead||session!==pcExactSession||(taskId!=null&&taskId!==task))throw Error('原版战斗引擎已停止');
+    const st=Game.freshState();
+    st.mons=teamTemplates.map(pcClonePlain);st.team=uids.slice();st.autoSwitch=baseS.autoSwitch;st.buffs={};
+    if(baseTrainer)st.trainer={...baseTrainer};
+    st.dex=pcClonePlain(baseDex);st.adv=pcClonePlain(baseAdv);st.elite=pcClonePlain(baseElite);
+    st.mega=pcClonePlain(baseMega);st.link=pcClonePlain(baseLink);st.items=pcClonePlain(baseItems);
+    st.eventTeams=pcClonePlain(baseEventTeams);st.fl=pcClonePlain(baseFl);
+    let seed=(Number(req.seed||191717)+Math.imul(i,982451653))|0;
+    env.setRandom(()=>{seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return (seed>>>0)/4294967296});
+    const started=Date.now();Game.setClock?.(started);
+    let finished=false,victory=false,seen=false,steps=0;
+    Game.sandbox(st,()=>{
+     if(!A.startZone(zoneId,startTier))throw Error('原版引擎无法开启该预演挑战');
+     for(;steps<500;steps++){
+      const dt=C.ACTION_MS||1000;env.addBattleTime(dt);Game.setClock?.(started+(steps+1)*dt);A.addTime?.(dt);
+      const events=A.step()||[];
+      for(const e of events){
+       if(e.type==='battleStart'&&e.kind==='static'){
+        if(+e.enemy?.id!==+req.id)throw Error('原版首领形态与指定目标不一致');
+        if(tier===6&&!e.enemy?.shiny)throw Error('原版引擎未生成闪光首领');
+        if(!Array.isArray(e.allies)||e.allies.length!==6||e.allies.some(uid=>!uids.includes(String(uid))))throw Error('原版引擎实际出战成员与指定六人不符，请检查队伍限制');
+        seen=true;
+       }
+       if(seen&&(e.type==='enemyKo'||e.type==='eliteWin')){victory=true;finished=true}
+       else if(seen&&['zoneLoop','zoneDone','legendFled','eliteDone'].includes(e.type))finished=true;
+      }
+      if(finished)break;
      }
-     if(seen&&(e.type==='enemyKo'||e.type==='eliteWin')){victory=true;finished=true}
-     else if(seen&&['zoneLoop','zoneDone','legendFled','eliteDone'].includes(e.type))finished=true;
-    }
-    if(finished)break;
+    });
+    if(!seen||!finished)throw Error('原版战斗未完整结算，不能给出胜率');
+    n++;wins+=victory?1:0;stepsTotal+=steps+1;
+    Game.setClock?.(null);
+    if((i+1)%5===0||i+1===count)onStepProgress?.(i+1,count);
+    if(env.nowPerf()-lastYield>=16){await pcFastYield();lastYield=env.nowPerf()}
    }
-   if(!seen||!finished)throw Error('原版战斗未完整结算，不能给出胜率');
-   n++;wins+=victory?1:0;stepsTotal+=steps+1;
-   Game.setClock?.(null);
-   if((i+1)%5===0||i+1===count)onStepProgress?.(i+1,count);
-   if(env.nowPerf()-lastYield>=12){await new Promise(r=>setTimeout(r,0));lastYield=env.nowPerf()}
+  }else{
+   for(let i=0;i<count;i++){
+    if(session.dead||session!==pcExactSession||(taskId!=null&&taskId!==task))throw Error('原版战斗引擎已停止');
+    pcLoadInlineUnderSave(rt,session.rawRef,true);
+    const s=Game.S,zone=L.get(zoneId);s.buffs={};
+    if(zone?.mega){
+     s.elite=s.elite||{};
+     const rec=s.elite[zoneId]=s.elite[zoneId]||{};
+     if(tier>=1&&tier<=6){rec.mc=rec.mc||{};rec.mc.caught=true;}
+     else if(tier===0){if(rec.mc)delete rec.mc.caught;if(rec.got?.[1]==='capture')delete rec.got[1];}
+    }
+    Object.assign(L,{eliteOpen:()=>true,eliteCan:()=>true,chromaStage:()=>2,shut:()=>false,state:z=>z?.id===zoneId?'done':keep.state(z),eliteFoe:z=>z?.id===zoneId?+req.id:keep.eliteFoe(z)});
+    const uids=req.team.map(p=>String(p.uid));
+    if(req.futureRoster===true)pcInlineRestoreTrainingMembers(s,uids);
+    if(Array.isArray(req.lentMons)&&req.lentMons.length){
+     s.fl=s.fl||{};s.fl.copies={...(s.fl.copies||{})};
+     for(const lm of req.lentMons){
+      if(!lm?.uid)continue;
+      const uid=String(lm.uid);
+      s.fl.copies[uid]={uid,id:+lm.id,level:Math.min(100,Math.max(1,Math.floor(+lm.level||1))),xp:0,rank:Math.max(0,Math.min(5,+lm.rank||0)),shiny:!!lm.shiny,...(lm.shiny&&lm.sb!=null&&lm.sb>=0?{sb:Math.min(20,Math.floor(+lm.sb))}:{}),...(lm.taste?{taste:lm.taste}:{}),lent:lm.lent,fb:+lm.fb||0};
+     }
+    }
+    s.eventTeams={...s.eventTeams,['zone:'+req.id]:uids.slice(),['zone:'+zoneId]:uids.slice()};
+    if(zone?.slot!=null&&zone.slot!==req.id)s.eventTeams['zone:'+zone.slot]=uids.slice();
+    const checks=[];
+    for(const p of req.team){
+     const uid=String(p.uid);
+     const m=s.mons.find(x=>String(x.uid)===uid)||s.fl?.copies?.[uid];if(!m)throw Error('存档缺少指定成员 '+p.uid);
+     const oldRank=+m.rank||0,oldLevel=+m.level||1,rank=m.lent?oldRank:Math.max(oldRank,Math.min(5,+p.rank||0)),level=m.lent?oldLevel:Math.max(oldLevel,Math.min(100,+p.level||100));
+     if(i===0){
+      let xp=0;const byRank=[];
+      if(!m.lent&&Game.xpForNext&&level===100){
+       for(let r=oldRank;r<=rank;r++){
+        const mon={...m,rank:r};let subtotal=0;const first=r===oldRank?oldLevel:5;
+        for(let lv=first;lv<100;lv++)subtotal+=Game.xpForNext(lv,mon);
+        if(r===oldRank&&oldLevel<100)subtotal=Math.max(0,subtotal-(+m.xp||0));
+        xp+=subtotal;byRank.push({rank:r,xp:subtotal});
+       }
+      }
+      checks.push({uid:p.uid,rank,level,from:oldRank,levelFrom:oldLevel,xp,byRank});
+     }
+     if(!m.lent){m.rank=rank;m.level=level;if(req.unban)delete m.ban;}
+    }
+    if(i===0)training=checks;
+    G.DAYTIME?.force?.(req.night?'night':'day');
+    let seed=(Number(req.seed||191717)+Math.imul(i,982451653))|0;
+    env.setRandom(()=>{seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return (seed>>>0)/4294967296});
+    const started=Date.now();Game.setClock?.(started);
+    const startTier=zone?.mega&&tier===0?7:tier;
+    if(!A.startZone(zoneId,startTier))throw Error('原版引擎无法开启该预演挑战');
+    let finished=false,victory=false,seen=false,steps=0;
+    for(;steps<500;steps++){
+     const dt=C.ACTION_MS||1000;env.addBattleTime(dt);Game.setClock?.(started+(steps+1)*dt);A.addTime?.(dt);
+     const events=A.step()||[];
+     for(const e of events){
+      if(e.type==='battleStart'&&e.kind==='static'){
+       if(+e.enemy?.id!==+req.id)throw Error('原版首领形态与指定目标不一致');
+       if(tier===6&&!e.enemy?.shiny)throw Error('原版引擎未生成闪光首领');
+       if(!Array.isArray(e.allies)||e.allies.length!==6||e.allies.some(uid=>!uids.includes(String(uid))))throw Error('原版引擎实际出战成员与指定六人不符，请检查队伍限制');
+       seen=true;
+      }
+      if(seen&&(e.type==='enemyKo'||e.type==='eliteWin')){victory=true;finished=true}
+      else if(seen&&['zoneLoop','zoneDone','legendFled','eliteDone'].includes(e.type))finished=true;
+     }
+     if(finished)break;
+    }
+    if(!seen||!finished)throw Error('原版战斗未完整结算，不能给出胜率');
+    n++;wins+=victory?1:0;stepsTotal+=steps+1;
+    Game.setClock?.(null);
+    if((i+1)%5===0||i+1===count)onStepProgress?.(i+1,count);
+    if(env.nowPerf()-lastYield>=16){await pcFastYield();lastYield=env.nowPerf()}
+   }
   }
  }finally{Object.assign(L,keep);env.setRandom(null);Game.setClock?.(null)}
  return {wins,N:n,rate:wins/n,avgSteps:stepsTotal/n,catchRate:(tier===6||(L.get(zoneId)?.mega&&tier===0))?C.ELITE?.CHROMA?.CATCH:null,training};
@@ -3208,6 +3412,8 @@ async function pcInitExact(raw,opt,taskId){
  const init=await pcExactPost(a,{type:'init',raw});a.version=init.version;a.rawRef=raw;opt.engineVersion=init.version;return init;
 }
 async function pcSyncBattleData(){
+ const ver=pcExactSession?.version;
+ if(ver&&data.battleAudit?.version===ver&&data.battleAudit?.source==='Game.DEX.learnAll')return ver;
  const a=await pcExactPost(pcExactSession,{type:'battleAudit'});
  if(!a?.species?.[64602]?.learn?.some(x=>x[1]==='fusion-flare')||Object.keys(a.moves||{}).length<600)throw Error('原版技能表未完整读取，不能复测');
  for(const [id,sp] of Object.entries(a.species))if(data.species[id]&&Array.isArray(sp.learn)&&sp.learn.length){Object.assign(data.species[id],sp)}
@@ -3328,7 +3534,7 @@ async function pcExactRunPool(raw,opt,jobs,taskId,onProgress,poolOpt){
 }
 function* pcExactWait(make,label,percent){
  let done=false,value,error;pcExactPending=true;
- Promise.resolve().then(make).then(v=>{value=v;done=true;pcExactPending=false},e=>{error=e;done=true;pcExactPending=false});
+ Promise.resolve().then(make).then(v=>{value=v;done=true;pcExactPending=false;pcNotifyExactWake()},e=>{error=e;done=true;pcExactPending=false;pcNotifyExactWake()});
  let start=performance.now();
  while(!done){if(performance.now()-start>600000){pcExactClose();throw Error('地下通道原版引擎超时，请减少样本或选择单洞。')}const pct=typeof percent==='function'?percent():percent;yield {label:label+(pcExactSession?.progress||''),percent:pct,wait:true}}
  if(error)throw error;return value
@@ -3552,7 +3758,7 @@ function* pcExactMeasure(team,N,seed,from,opt,key){
  const lentMons=team.filter(m=>m?.lent).map(m=>({uid:String(m.uid),id:m.id,level:m.level,rank:m.rank||0,shiny:!!m.shiny,...(m.shiny&&m.sb!=null&&m.sb>=0?{sb:Math.min(20,Math.floor(+m.sb))}:{}),taste:m.taste,lent:m.lent,fb:m.fb||0}));
  const fb=Math.max(0,...team.map(m=>+m?.fb||0));
  pcExactPost(pcExactSession,{type:'run',uids:team.map(m=>m.uid),levels:team.map(m=>m.level),ranks:team.map(m=>m.rank),lentMons,fb,key,N:opt.fixedSeed?1:N,seed,fixedRunN:!!opt.fixedSeed,from,goal:opt.goal,unban:opt.unban,night:opt.night})
- .then(v=>{result=v;done=true;pcExactPending=false},e=>{error=e;done=true;pcExactPending=false});
+ .then(v=>{result=v;done=true;pcExactPending=false;pcNotifyExactWake()},e=>{error=e;done=true;pcExactPending=false;pcNotifyExactWake()});
  const start=performance.now();
  while(!done){if(performance.now()-start>600000){pcExactClose();throw Error('地下通道原版引擎复测超时，请降低样本数量。')}yield Math.min(N-1,+(pcExactSession?.progress?.match(/(\d+)\//)?.[1]||0))}
  if(error)throw error;return {...result,team}
@@ -8759,7 +8965,11 @@ $('run').onclick=()=>{
     return
    }
    $('stage').textContent=r.value.label;$('pct').textContent=r.value.percent+'%';$('progress').value=r.value.percent;ui.updateBadge();
-   setTimeout(step,r.value.wait||pcExactPending?40:0)
+   if(r.value.wait||pcExactPending){
+    let tid=0;
+    const wake=()=>{if(!tid)return;clearTimeout(tid);tid=0;if(pcExactWake===wake)pcExactWake=null;step()};
+    pcExactWake=wake;tid=setTimeout(wake,40);
+   }else setTimeout(step,0);
   }catch(err){
    try{console.error('[PokeCatch]',err)}catch{}
    stop();ui.restore(true);$('msg').textContent=/^(可用成员|方块首领|对战塔|糖果工厂|地下通道|离线原版引擎|当前浏览器|内置引擎|无法自动读取|未找到当前游戏引擎|原版)/.test(err.message)?err.message:'无法模拟这份存档。请检查游戏版本和已选目标。';ui.updateBadge()
