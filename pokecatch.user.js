@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.26.94
+// @version      2.26.95
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/十二洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -36,7 +36,7 @@ SOFTWARE.
 */
 (function(){
 "use strict";
-const PC_APP_VER='v2.26.94';
+const PC_APP_VER='v2.26.95';
 const online=location.hostname==='pokecatch-online.app';
 /* ---------- v2.26.23 被动观察好友借出精灵（零额外请求，仅限即时战斗） ---------- */
 const pcOffPredEarly=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
@@ -3423,48 +3423,196 @@ function caveExactRemainPlates(raw,s){
  return caveExactPlates.filter(k=>!owned.has(k));
 }
 const caveExactLootMemo=new WeakMap();
+const caveExactCtxMemo=new WeakMap();
+const caveExactGeoCache=new Map();
+function caveExactRollSub(fE,fC,k){
+ let e=fE,c=fC;
+ if(k<10){
+  const ch=48+k;
+  e=Math.imul(e^ch,2654435761);
+  c=Math.imul(c^ch,1597334677);
+ }else if(k<100){
+  const d1=48+((k/10)|0),d2=48+(k%10);
+  e=Math.imul(Math.imul(e^d1,2654435761)^d2,2654435761);
+  c=Math.imul(Math.imul(c^d1,1597334677)^d2,1597334677);
+ }else{
+  const ks=String(k);
+  for(let i=0;i<ks.length;i++){const ch=ks.charCodeAt(i);e=Math.imul(e^ch,2654435761);c=Math.imul(c^ch,1597334677)}
+ }
+ e=Math.imul(e^(e>>>16),2246822507)^Math.imul(c^(c>>>13),3266489909);
+ c=Math.imul(c^(c>>>16),2246822507)^Math.imul(e^(e>>>13),3266489909);
+ return (4294967296*(2097151&c)+(e>>>0))/9007199254740992;
+}
+function caveExactCtx(raw,s){
+ const cached=raw&&typeof raw==='object'?caveExactCtxMemo.get(raw):null;
+ if(cached&&cached.s===s)return cached;
+ const U=globalThis.PokeCatchUnderground;
+ const tKey=U?.trainerKey?U.trainerKey(raw):'';
+ const [baseE,baseC]=U?.hashPrefix?U.hashPrefix(tKey+'|under|'):[0,0];
+ const items=caveExactItemPool(raw,s);
+ const poolSig=items.map(x=>x.id).join(',');
+ const remPlates=caveExactRemainPlates(raw,s);
+ const remCount=remPlates.length;
+ const bandTbl=caveLootWeights.BANDS.map((_,b)=>[false,true].map(guard=>{
+  const list=items.filter(x=>x.w[b]>0&&(!guard||x.guard));
+  const w=new Float64Array(list.length);
+  let sum=0;
+  for(let i=0;i<list.length;i++){w[i]=list[i].w[b];sum+=w[i]}
+  const kind=new Uint8Array(list.length),tier=new Int8Array(list.length),ofList=list.map(x=>x.of);
+  for(let i=0;i<list.length;i++){
+   const it=list[i];
+   if(it.kind==='money')kind[i]=0;
+   else if(it.kind==='shards')kind[i]=1;
+   else if(it.kind==='item')kind[i]=(it.of.length===1&&it.of[0]==='rare-candy')?2:3;
+   else if(it.kind==='geode'){kind[i]=4;tier[i]=it.tier}
+   else if(it.kind==='fossil')kind[i]=5;
+   else if(it.kind==='plate')kind[i]=6;
+  }
+  const geoList=list.filter(x=>x.kind==='geode');
+  const geoW=new Float64Array(geoList.length);
+  let geoSum=0;
+  for(let i=0;i<geoList.length;i++){geoW[i]=geoList[i].w[b];geoSum+=geoW[i]}
+  return {list,len:list.length,w,sum,kind,tier,ofList,geoList,geoW,geoSum};
+ }));
+ const ctx={s,tKey,baseE,baseC,items,poolSig,remPlates,remCount,bandTbl};
+ if(raw&&typeof raw==='object')caveExactCtxMemo.set(raw,ctx);
+ return ctx;
+}
+function caveExactGeodes(raw,s,maxFloor,from,runN,ctx){
+ const U=globalThis.PokeCatchUnderground;
+ const mf=Math.max(0,Math.floor(+maxFloor||0));
+ if(!U?.hashPrefix||mf<from)return {sups:[],leg:0};
+ ctx=ctx||caveExactCtx(raw,s);
+ const effFrom=from<25?25:from;
+ const cacheKey=ctx.tKey+'|'+ctx.poolSig+'|'+ctx.remCount+'|'+runN+'|'+effFrom;
+ let st=caveExactGeoCache.get(cacheKey);
+ const R=caveLootWeights;
+ if(!st){
+  let rE=ctx.baseE,rC=ctx.baseC;
+  const rs=String(runN);
+  for(let i=0;i<rs.length;i++){const ch=rs.charCodeAt(i);rE=Math.imul(rE^ch,2654435761);rC=Math.imul(rC^ch,1597334677)}
+  rE=Math.imul(rE^58,2654435761);
+  rC=Math.imul(rC^58,1597334677);
+  const startF=ctx.remCount===0?Math.max(effFrom,100):effFrom;
+  let band=0;
+  while(band+1<R.BANDS.length&&startF>=R.BANDS[band+1])band++;
+  const rn=1.2*({50:1.05,75:1.1,100:1.15,150:1.3}[effFrom]||1);
+  st={f:startF-1,band,rem:ctx.remCount,rE,rC,rn,rnFrac:rn-1,legFloors:[],supFloors:[]};
+  if(caveExactGeoCache.size>=4000)caveExactGeoCache.clear();
+  caveExactGeoCache.set(cacheKey,st);
+ }
+ const rE=st.rE,rC=st.rC,rnFrac=st.rnFrac,bandTbl=ctx.bandTbl,bands=R.BANDS,wallRolls=R.WALL_ROLLS,guardRolls=R.GUARD_ROLLS;
+ while(st.f<mf){
+  const f=++st.f;
+  while(st.band+1<bands.length&&f>=bands[st.band+1])st.band++;
+  const band=st.band;
+  let fE=rE,fC=rC;
+  if(f<10){
+   const d=48+f;
+   fE=Math.imul(fE^d,2654435761);fC=Math.imul(fC^d,1597334677);
+  }else if(f<100){
+   const d1=48+((f/10)|0),d2=48+(f%10);
+   fE=Math.imul(Math.imul(fE^d1,2654435761)^d2,2654435761);
+   fC=Math.imul(Math.imul(fC^d1,1597334677)^d2,1597334677);
+  }else if(f<1000){
+   const d1=48+((f/100)|0),r=f%100,d2=48+((r/10)|0),d3=48+(r%10);
+   fE=Math.imul(Math.imul(Math.imul(fE^d1,2654435761)^d2,2654435761)^d3,2654435761);
+   fC=Math.imul(Math.imul(Math.imul(fC^d1,1597334677)^d2,1597334677)^d3,1597334677);
+  }else{
+   const fs=String(f);
+   for(let i=0;i<fs.length;i++){const ch=fs.charCodeAt(i);fE=Math.imul(fE^ch,2654435761);fC=Math.imul(fC^ch,1597334677)}
+  }
+  fE=Math.imul(fE^124,2654435761);
+  fC=Math.imul(fC^124,1597334677);
+  let ks=1; // FIGHT roll consumes ks=0
+  const maxG=f%10===0?2:1;
+  for(let gIdx=0;gIdx<maxG;gIdx++){
+   if(gIdx===1)ks++; // GUARD_SHARDS roll
+   const tbl=bandTbl[band][gIdx],len=tbl.len,wArr=tbl.w,sum=tbl.sum,kinds=tbl.kind,tiers=tbl.tier;
+   const rolls=gIdx===1?guardRolls:wallRolls;
+   for(let c=0;c<rolls;c++){
+    for(let w=0;w<(caveExactRollSub(fE,fC,ks++)<rnFrac?2:1);w++){
+     if(!len)continue;
+     let g=caveExactRollSub(fE,fC,ks++)*sum,idx=0;
+     for(;idx<len-1;idx++){if((g-=wArr[idx])<0)break}
+     const k=kinds[idx];
+     if(k===2||k===3||k===5)ks++;
+     else if(k===4){
+      const t=tiers[idx];
+      if(t===3)st.legFloors.push(f);
+      else if(t===4)st.supFloors.push(f);
+     }else if(k===6&&st.rem>0){ks+=2;st.rem--}
+    }
+   }
+  }
+ }
+ const sups=[];
+ for(let i=0;i<st.supFloors.length;i++){const fl=st.supFloors[i];if(fl>mf)break;sups.push(fl)}
+ let leg=0;
+ for(let i=0;i<st.legFloors.length;i++){if(st.legFloors[i]>mf)break;leg++}
+ return {sups,leg};
+}
 function caveExactLoot(raw,s,maxFloor,themeKey,from,runN){
- const fr=globalThis.PokeCatchUnderground?.fixedRoll;
+ const U=globalThis.PokeCatchUnderground;
+ const fr=U?.fixedRoll;
  const mf=Math.max(0,Math.floor(+maxFloor||0));
  if(!fr||mf<from)return {rewards:Array(8).fill(0),extraLoot:{},valuable:[]};
- const basePlates=caveExactRemainPlates(raw,s);
+ const ctx=caveExactCtx(raw,s);
+ const basePlates=ctx.remPlates;
  const cacheKey=runN+'|'+from+'|'+themeKey+'|'+basePlates.join(',');
  let byRaw=caveExactLootMemo.get(raw);if(!byRaw){byRaw=new Map();caveExactLootMemo.set(raw,byRaw)}
  let st=byRaw.get(cacheKey);
+ const R=caveLootWeights;
  if(!st){
-  st={f:0,band:0,items:caveExactItemPool(raw,s),rem:basePlates.slice(),themeTypes:data.caves[themeKey]?.types||[],rn:1.2*({50:1.05,75:1.1,100:1.15,150:1.3}[from]||1),hist:[]};
+  let rE=ctx.baseE,rC=ctx.baseC;
+  const rs=String(runN);
+  for(let i=0;i<rs.length;i++){const ch=rs.charCodeAt(i);rE=Math.imul(rE^ch,2654435761);rC=Math.imul(rC^ch,1597334677)}
+  rE=Math.imul(rE^58,2654435761);
+  rC=Math.imul(rC^58,1597334677);
+  let band=0;
+  while(band+1<R.BANDS.length&&from>=R.BANDS[band+1])band++;
+  st={f:from-1,band,rem:basePlates.slice(),themeTypes:data.caves[themeKey]?.types||[],rn:1.2*({50:1.05,75:1.1,100:1.15,150:1.3}[from]||1),rE,rC,hist:[]};
   byRaw.set(cacheKey,st);
  }
- const R=caveLootWeights,rn=st.rn;
+ const rn=st.rn,rnFrac=rn-1,rE=st.rE,rC=st.rC,bandTbl=ctx.bandTbl,useFast=!!U?.hashPrefix;
  const pickW=(arr,fn,ya)=>{let g=ya()*arr.reduce((a,x)=>a+fn(x),0);for(const x of arr)if((g-=fn(x))<0)return x;return arr[arr.length-1]};
  while(st.f<mf){
   const f=++st.f;
-  if(f<from)continue;
   while(st.band+1<R.BANDS.length&&f>=R.BANDS[st.band+1])st.band++;
   const band=st.band;
-  let ks=0;const ya=()=>fr(raw,'under',runN+':'+f,ks++);
+  let fE=rE,fC=rC,ks=0;
+  if(useFast){
+   if(f<10){const d=48+f;fE=Math.imul(fE^d,2654435761);fC=Math.imul(fC^d,1597334677)}
+   else if(f<100){const d1=48+((f/10)|0),d2=48+(f%10);fE=Math.imul(Math.imul(fE^d1,2654435761)^d2,2654435761);fC=Math.imul(Math.imul(fC^d1,1597334677)^d2,1597334677)}
+   else if(f<1000){const d1=48+((f/100)|0),r=f%100,d2=48+((r/10)|0),d3=48+(r%10);fE=Math.imul(Math.imul(Math.imul(fE^d1,2654435761)^d2,2654435761)^d3,2654435761);fC=Math.imul(Math.imul(Math.imul(fC^d1,1597334677)^d2,1597334677)^d3,1597334677)}
+   else{const fs=String(f);for(let i=0;i<fs.length;i++){const ch=fs.charCodeAt(i);fE=Math.imul(fE^ch,2654435761);fC=Math.imul(fC^ch,1597334677)}}
+   fE=Math.imul(fE^124,2654435761);fC=Math.imul(fC^124,1597334677);
+  }
+  const ya=useFast?()=>caveExactRollSub(fE,fC,ks++):()=>fr(raw,'under',runN+':'+f,ks++);
   const T=v=>{const g=v*rn;return Math.floor(g)+(ya()<g%1?1:0)};
   const rewards=Array(8).fill(0),extra=[],val=[];
   rewards[0]+=T(R.FIGHT[band]);
   const rollGroup=(guard,count)=>{
-   const ts=st.items.filter(x=>x.w[band]>0&&(!guard||x.guard));
+   const tbl=bandTbl[band][guard?1:0],len=tbl.len,wArr=tbl.w,sum=tbl.sum,kinds=tbl.kind,tiers=tbl.tier,ofList=tbl.ofList;
    const mult=guard?R.GUARD_MULT:1;
-   for(let c=0;c<count;c++)for(let w=0;w<(ya()<rn-1?2:1);w++){
-    if(!ts.length)continue;
-    const ps=pickW(ts,x=>x.w[band],ya);
-    if(ps.kind==='money')rewards[0]+=R.MONEY[band]*mult;
-    else if(ps.kind==='shards')rewards[1]+=R.SHARDS[band]*mult;
-    else if(ps.kind==='item'){
-     const id=ps.of[Math.floor(ya()*ps.of.length)];
+   for(let c=0;c<count;c++)for(let w=0;w<(ya()<rnFrac?2:1);w++){
+    if(!len)continue;
+    let g=ya()*sum,idx=0;
+    for(;idx<len-1;idx++){if((g-=wArr[idx])<0)break}
+    const k=kinds[idx];
+    if(k===0)rewards[0]+=R.MONEY[band]*mult;
+    else if(k===1)rewards[1]+=R.SHARDS[band]*mult;
+    else if(k===2||k===3){
+     const of=ofList[idx],id=of[Math.floor(ya()*of.length)];
      if(id==='rare-candy')rewards[2]++;else extra.push(id);
-    }else if(ps.kind==='geode'){
-     rewards[3+ps.tier]++;if(ps.tier>=3)val.push([ps.tier,f]);
-    }else if(ps.kind==='fossil'){
+    }else if(k===4){
+     const t=tiers[idx];rewards[3+t]++;if(t>=3)val.push([t,f]);
+    }else if(k===5){
      ya();extra.push('fossil');
-    }else if(ps.kind==='plate'&&st.rem.length){
+    }else if(k===6&&st.rem.length){
      const pl=pickW(st.rem,p=>st.themeTypes.includes(p)?4:1,ya);
      st.rem.splice(st.rem.indexOf(pl),1);
-     pickW(ts.filter(x=>x.kind==='geode'),x=>x.w[band],ya);
+     if(tbl.geoList.length){let gg=ya()*tbl.geoSum;for(let gi=0;gi<tbl.geoList.length-1;gi++)if((gg-=tbl.geoW[gi])<0)break}
      extra.push('plate:'+pl);
     }
    }
@@ -3492,8 +3640,8 @@ function pcUnderRunSeq(raw,s,opt={}){
  const count=Math.max(8,Math.min(40,+opt.count||20));
  const bought=Math.min(3,Math.max(0,+u.extra||0)),limit=8+Math.min(2,bought),day=blocDay();
  const todayLeft=Math.max(0,limit-(u.day===day?Math.max(0,+u.sent||0):0));
- const remPlates=caveExactRemainPlates(raw,s);
- const themes=remPlates.length?Object.keys(caveNames):['flooded'];
+ const ctx=caveExactCtx(raw,s);
+ const remPlates=ctx.remPlates;
  const rows=[];
  for(let i=0;i<count;i++){
   const runN=baseN+i;
@@ -3501,17 +3649,13 @@ function pcUnderRunSeq(raw,s,opt={}){
   const dayTag=dayOffset===0?'今日':dayOffset===1?'明天':dayOffset===2?'后天':'+'+dayOffset+'天';
   const byStart=[];let maxSup=0,deepNote='';
   for(const from of starts){
-   let supBest=[],supThemeDiff=false,leg0=0,supDeep=[];
-   for(let ti=0;ti<themes.length;ti++){
-    const ex=caveExactLoot(raw,s,maxFloor,themes[ti],from,runN);
-    const sups=ex.valuable.filter(v=>v[0]===4).map(v=>v[1]);
-    if(ti===0){supBest=sups;leg0=ex.rewards[6]||0}
-    else{if(sups.join(',')!==supBest.join(','))supThemeDiff=true;if(sups.length>supBest.length)supBest=sups}
-   }
+   const ex=caveExactGeodes(raw,s,maxFloor,from,runN,ctx);
+   const supBest=ex.sups,leg0=ex.leg,supThemeDiff=false;
+   let supDeep=[];
    if(supBest.length>maxSup)maxSup=supBest.length;
    if(!supBest.length&&maxFloor<400&&from>=75){
-    const exDeep=caveExactLoot(raw,s,Math.min(400,maxFloor+50),themes[0],from,runN);
-    supDeep=exDeep.valuable.filter(v=>v[0]===4&&v[1]>maxFloor).map(v=>v[1]);
+    const exDeep=caveExactGeodes(raw,s,Math.min(400,maxFloor+50),from,runN,ctx);
+    supDeep=exDeep.sups.filter(f=>f>maxFloor);
    }
    byStart.push({from,sups:supBest,leg:leg0,themeDiff:supThemeDiff,supDeep});
   }
@@ -3652,17 +3796,13 @@ function pcMineBays(u,opt,begin){
 function pcMineSeedIntel(raw,s,base,count,starts,allKeys,opt){
  if(!opt.fixedSeed||!raw?.trainer?.id||raw?.trainer?.since==null||!globalThis.PokeCatchUnderground?.fixedRoll)return null;
  const scanCap=Math.min(420,Math.max(360,(+s.under?.best||0)+35));
- const intelThemes=caveExactRemainPlates(raw,s).length?allKeys:[allKeys[0]];
+ const ctx=caveExactCtx(raw,s);
  const out=[];
  for(let i=0;i<count;i++){
   const runN=base+i,byStart=[];
   for(const from of starts){
-   let bestSups=[],leg=0;
-   for(const tk of intelThemes){
-    const ex=caveExactLoot(raw,s,scanCap,tk,from,runN);
-    const sups=ex.valuable.filter(v=>v[0]===4).map(v=>v[1]);
-    if(sups.length>bestSups.length||(sups.length===bestSups.length&&(ex.rewards[6]||0)>leg)){bestSups=sups;leg=ex.rewards[6]||0}
-   }
+   const ex=caveExactGeodes(raw,s,scanCap,from,runN,ctx);
+   const bestSups=ex.sups,leg=ex.leg;
    byStart.push({from,sups:bestSups,sup:bestSups.length,maxF:bestSups.length?Math.max(...bestSups):0,leg});
   }
   const maxSup=Math.max(0,...byStart.map(x=>x.sup)),maxLeg=Math.max(0,...byStart.map(x=>x.leg));
@@ -8395,7 +8535,7 @@ function drawCaveComparison(r,opt,initialChoices={}){
 function pcMineInFlight(r){
  if(!globalThis.PokeCatchUnderground||!pcToolRaw?.under?.slots?.length)return;
  const now=Date.now();
- const data=globalThis.PokeCatchUnderground.build(pcToolRaw,now,{horizon:12});
+ const data=globalThis.PokeCatchUnderground.forecastAll(pcToolRaw,{now});
  const box=pcToolCard($('results'),'在途探险（'+data.slots.length+' 队）','');
  for(const x of data.slots){
   const card=pcToolEl('div','pc-ug-subcard');
@@ -12267,10 +12407,23 @@ function createPanelTools(){
 
   /* ---------------- 账号级确定性随机（live: hash Oo + fixedRoll Eo） ---------------- */
   const HASH_SEEDS = [24348, 41597, 15337, 49222];
+  const HASH_INIT_E = 1779033703 ^ ((HASH_SEEDS[0] << 16) | HASH_SEEDS[1]);
+  const HASH_INIT_C = 3144134277 ^ ((HASH_SEEDS[2] << 16) | HASH_SEEDS[3]);
+  function hashPrefix(text) {
+    text = String(text);
+    let Ee = HASH_INIT_E;
+    let ca = HASH_INIT_C;
+    for (let qa = 0; qa < text.length; qa++) {
+      const at = text.charCodeAt(qa);
+      Ee = Math.imul(Ee ^ at, 2654435761);
+      ca = Math.imul(ca ^ at, 1597334677);
+    }
+    return [Ee, ca];
+  }
   function hash(text) {
     text = String(text);
-    let Ee = 1779033703 ^ ((HASH_SEEDS[0] << 16) | HASH_SEEDS[1]);
-    let ca = 3144134277 ^ ((HASH_SEEDS[2] << 16) | HASH_SEEDS[3]);
+    let Ee = HASH_INIT_E;
+    let ca = HASH_INIT_C;
     for (let qa = 0; qa < text.length; qa++) {
       const at = text.charCodeAt(qa);
       Ee = Math.imul(Ee ^ at, 2654435761);
@@ -12357,9 +12510,11 @@ function createPanelTools(){
     }
     const megaOpen = !!LIVE.meta.megaOpen;
     pools[4] = megaOpen ? LIVE.pool4.slice() : [];
+    const plateSet = new Set();
     for (const m of ownedMons(save)) {
       const type = m && m.id != null ? LIVE.plateForms[m.id] : null;
       if (!type) continue;
+      plateSet.add(type);
       const key = type + ':3';
       if (!pools[3].includes(key)) pools[3].push(key);
     }
@@ -12368,7 +12523,7 @@ function createPanelTools(){
       regionsUsed: regions.slice(),
       usedFallback,
       megaOpen,
-      plateOwned: Array.from(ownedPlateTypes(save)),
+      plateOwned: Array.from(plateSet),
     };
   }
 
@@ -12464,7 +12619,10 @@ function createPanelTools(){
     for (let k = 0; k < raw.fossils.length; k++) {
       const f = raw.fossils[k];
       const seq = ctx.fossilBase + k;
-      const rate = fossilRate(save, f.reg);
+      const regKey = f.reg || '';
+      const rate = ctx.rateCache && own(ctx.rateCache, regKey)
+        ? ctx.rateCache[regKey]
+        : (ctx.rateCache ? (ctx.rateCache[regKey] = fossilRate(save, f.reg)) : fossilRate(save, f.reg));
       const shiny = accountReady ? fixedRoll(save, 'fossil', seq) < rate : null;
       fossils.push({ index: k, seq, floor: f.floor, dropFloor: f.floor, id: f.id, lv: f.lv, reg: f.reg, rate, shiny });
     }
@@ -12505,6 +12663,7 @@ function createPanelTools(){
       miles: clone(isObj(under.miles) ? under.miles : {}),
       plates: clone(isObj(under.plates) ? under.plates : {}),
       ownedPlateTypes: ownedPlateTypes(save),
+      rateCache: {},
     };
   }
 
@@ -12776,6 +12935,7 @@ function createPanelTools(){
 
   /* ---------------- 化石闪光序列（live: fixedRoll("fossil", rn) < shinyRate(reg)） ---------------- */
   const FOSSIL_REGIONS = [['kanto', '关都'], ['hoenn', '丰缘'], ['sinnoh', '神奥'], ['unova', '合众'], ['kalos', '卡洛斯']];
+  const fossilForecastCache = new Map();
   function fossilForecast(save, opts) {
     opts = opts || {};
     if (!hasAccount(save)) {
@@ -12786,33 +12946,86 @@ function createPanelTools(){
     const afterPendingN = currentN + pendingCount;
     const count = Math.max(1, Math.min(30, Math.floor(num(opts.count, 10))));
     const scanLimit = Math.max(1000, Math.min(60000, Math.floor(num(opts.scan, 40000))));
-    const regions = FOSSIL_REGIONS.map(([key, name]) => ({
-      key,
-      name,
-      complete: regionComplete(save, key),
-      rate: fossilRate(save, key),
-    }));
+    let compMask = 0;
+    const regions = FOSSIL_REGIONS.map(([key, name], idx) => {
+      const complete = regionComplete(save, key);
+      if (complete) compMask |= (1 << idx);
+      return {
+        key,
+        name,
+        complete,
+        rate: Math.min(1, SHINY_RATE * (complete ? 2 : 1)),
+      };
+    });
     const completedNames = regions.filter((r) => r.complete).map((r) => r.name);
     const incompleteNames = regions.filter((r) => !r.complete).map((r) => r.name);
-    const points = [];
-    let nextEligible = null;
-    let nextAny = null;
-    for (let i = 0; i < scanLimit; i++) {
-      const seq = currentN + i;
-      const v = fixedRoll(save, 'fossil', seq, 0);
-      if (v < SHINY_RATE * 2) {
-        const anyRegion = v < SHINY_RATE;
-        const offset = i + 1;
-        const afterPending = seq - afterPendingN + 1;
-        const inFlight = seq < afterPendingN;
-        const eligibleNow = anyRegion || completedNames.length > 0;
-        const pt = { seq, offset, afterPending, inFlight, v, anyRegion, eligibleNow };
-        if (points.length < count) points.push(pt);
-        if (!nextEligible && eligibleNow) nextEligible = pt;
-        if (!nextAny && anyRegion) nextAny = pt;
-        if (points.length >= count && nextAny && (!completedNames.length || nextEligible)) break;
+    const tKey = trainerKey(save);
+    const cacheKey = tKey + '|' + currentN + '|' + compMask + '|' + count + '|' + scanLimit;
+    let cached = fossilForecastCache.get(cacheKey);
+    if (!cached) {
+      const [f0E, f0C] = hashPrefix(tKey + '|fossil|');
+      const rawPoints = [];
+      let rawNextEligible = null;
+      let rawNextAny = null;
+      const doubleRate = SHINY_RATE * 2;
+      for (let i = 0; i < scanLimit; i++) {
+        const seq = currentN + i;
+        let e = f0E, c = f0C;
+        if (seq < 10) {
+          const d = 48 + seq;
+          e = Math.imul(e ^ d, 2654435761); c = Math.imul(c ^ d, 1597334677);
+        } else if (seq < 100) {
+          const d1 = 48 + ((seq / 10) | 0), d2 = 48 + (seq % 10);
+          e = Math.imul(Math.imul(e ^ d1, 2654435761) ^ d2, 2654435761);
+          c = Math.imul(Math.imul(c ^ d1, 1597334677) ^ d2, 1597334677);
+        } else if (seq < 1000) {
+          const d1 = 48 + ((seq / 100) | 0), rem = seq % 100, d2 = 48 + ((rem / 10) | 0), d3 = 48 + (rem % 10);
+          e = Math.imul(Math.imul(Math.imul(e ^ d1, 2654435761) ^ d2, 2654435761) ^ d3, 2654435761);
+          c = Math.imul(Math.imul(Math.imul(c ^ d1, 1597334677) ^ d2, 1597334677) ^ d3, 1597334677);
+        } else if (seq < 10000) {
+          const d1 = 48 + ((seq / 1000) | 0), r1 = seq % 1000, d2 = 48 + ((r1 / 100) | 0), r2 = r1 % 100, d3 = 48 + ((r2 / 10) | 0), d4 = 48 + (r2 % 10);
+          e = Math.imul(Math.imul(Math.imul(Math.imul(e ^ d1, 2654435761) ^ d2, 2654435761) ^ d3, 2654435761) ^ d4, 2654435761);
+          c = Math.imul(Math.imul(Math.imul(Math.imul(c ^ d1, 1597334677) ^ d2, 1597334677) ^ d3, 1597334677) ^ d4, 1597334677);
+        } else {
+          const str = String(seq);
+          for (let j = 0; j < str.length; j++) {
+            const ch = str.charCodeAt(j);
+            e = Math.imul(e ^ ch, 2654435761);
+            c = Math.imul(c ^ ch, 1597334677);
+          }
+        }
+        e = Math.imul(Math.imul(e ^ 124, 2654435761) ^ 48, 2654435761);
+        c = Math.imul(Math.imul(c ^ 124, 1597334677) ^ 48, 1597334677);
+        e = Math.imul(e ^ (e >>> 16), 2246822507) ^ Math.imul(c ^ (c >>> 13), 3266489909);
+        c = Math.imul(c ^ (c >>> 16), 2246822507) ^ Math.imul(e ^ (e >>> 13), 3266489909);
+        const v = (4294967296 * (2097151 & c) + (e >>> 0)) / 9007199254740992;
+        if (v < doubleRate) {
+          const anyRegion = v < SHINY_RATE;
+          const offset = i + 1;
+          const eligibleNow = anyRegion || compMask > 0;
+          const pt = { seq, offset, v, anyRegion, eligibleNow };
+          if (rawPoints.length < count) rawPoints.push(pt);
+          if (!rawNextEligible && eligibleNow) rawNextEligible = pt;
+          if (!rawNextAny && anyRegion) rawNextAny = pt;
+          if (rawPoints.length >= count && rawNextAny && (!compMask || rawNextEligible)) break;
+        }
       }
+      cached = { rawPoints, rawNextEligible, rawNextAny };
+      if (fossilForecastCache.size >= 16) fossilForecastCache.delete(fossilForecastCache.keys().next().value);
+      fossilForecastCache.set(cacheKey, cached);
     }
+    const mat = (pt) => pt ? {
+      seq: pt.seq,
+      offset: pt.offset,
+      afterPending: pt.seq - afterPendingN + 1,
+      inFlight: pt.seq < afterPendingN,
+      v: pt.v,
+      anyRegion: pt.anyRegion,
+      eligibleNow: pt.eligibleNow,
+    } : null;
+    const points = cached.rawPoints.map(mat);
+    const nextEligible = mat(cached.rawNextEligible);
+    const nextAny = mat(cached.rawNextAny);
     return {
       ready: true,
       currentN,
@@ -12880,6 +13093,7 @@ function createPanelTools(){
     BUNDLE,
     fixedRoll,
     hash,
+    hashPrefix,
     trainerKey,
     hasAccount,
     dexAny,
@@ -16797,12 +17011,12 @@ pcToolRenderers.under=function(body){
  if(!U||!raw){pcToolEmpty(body,'读取存档后可用地下通道奖励预测。');return}
  const horizon=[12,24,48].includes(+pcToolUI.underHorizon)?+pcToolUI.underHorizon:24;
  const now=Date.now();
- let b0;try{b0=U.build(raw,now,{horizon})}catch(err){pcToolStatusLine(body,'地下通道预测失败：'+(err?.message||err),'tinfo');return}
- const baseSlots=b0.slots||[];
+ const rawSlotIds=Array.isArray(raw.under?.slots)?raw.under.slots.map(sl=>U.slotId(sl)):[];
  let orderArr=Array.isArray(pcToolUI.underOrder)?pcToolUI.underOrder.map(String):null;
- if(orderArr&&(orderArr.length!==baseSlots.length||!orderArr.every(id=>baseSlots.some(s=>s.id===id))))orderArr=null;
+ if(orderArr&&(orderArr.length!==rawSlotIds.length||!orderArr.every(id=>rawSlotIds.includes(id))||new Set(orderArr).size!==rawSlotIds.length))orderArr=null;
  if(!orderArr)pcToolUI.underOrder=null;
- let b;try{b=orderArr?U.build(raw,now,{horizon,order:orderArr}):b0}catch(err){pcToolStatusLine(body,'地下通道预测失败：'+(err?.message||err),'tinfo');return}
+ let b;try{b=U.build(raw,now,orderArr?{horizon,order:orderArr}:{horizon})}catch(err){pcToolStatusLine(body,'地下通道预测失败：'+(err?.message||err),'tinfo');return}
+ const baseSlots=b.slots||[];
  const fmtReturn=(slot,tNow)=>{
   if(slot.recalled)return '已召回 · 可领取';
   if(slot.done)return '已回来'+(Number.isFinite(slot.end)?'（'+pcToolFmtTime(slot.end)+'）':'')+' · 可领取';
@@ -16887,15 +17101,22 @@ pcToolRenderers.under=function(body){
   }
   if(baseSlots.length>1&&baseSlots.length<=4){
    const perms=(arr)=>{if(arr.length<=1)return [arr.slice()];const out=[];for(let i=0;i<arr.length;i++){const rest=arr.slice(0,i).concat(arr.slice(i+1));for(const p of perms(rest))out.push([arr[i],...p])}return out};
-   const ids=baseSlots.map(s=>s.id),bayOf=new Map(baseSlots.map(s=>[s.id,s.bay]));
+   const ids=rawSlotIds,bayOf=new Map(baseSlots.map(s=>[s.id,s.bay])),slotById=new Map(baseSlots.map(s=>[s.id,s]));
    const permList=perms(ids);
    const permShiny=new Map();
    let bestPerm=null,bestCount=b.totals?.shinyFossils||0;
-   if((b.totals?.fossils||0)>=2){
+   if((b.totals?.fossils||0)>=2&&b.accountReady){
+    const baseFossil=b.fossilBaseStart??0;
     for(const p of permList){
      const key=p.join('|');
-     let sc=0;
-     try{sc=U.forecastAll(raw,{now,order:p})?.totals?.shinyFossils||0}catch{}
+     let seq=baseFossil,sc=0;
+     for(const id of p){
+      const sl=slotById.get(id);
+      if(!sl||!sl.ready)continue;
+      for(const f of (sl.fossilsFinal||[])){
+       if(U.fixedRoll(raw,'fossil',seq++)<f.rate)sc++;
+      }
+     }
      permShiny.set(key,sc);
      if(sc>bestCount){bestCount=sc;bestPerm=p}
     }
@@ -16978,7 +17199,7 @@ pcToolRenderers.under=function(body){
    }
    seqCard.append(stbl);
   }
-  if(seq.remPlates.length)seqCard.append(pcToolEl('div','hint','尚有 '+seq.remPlates.length+' 块未齐石板，不同洞窟可能微调部分楼层掉落。'));
+  if(seq.remPlates.length)seqCard.append(pcToolEl('div','hint','尚有 '+seq.remPlates.length+' 块未齐石板；洞窟主题仅影响石板属性权重，不影响晶洞掉落楼层。'));
  }
 
  // Fossil shiny sequence forecast.
