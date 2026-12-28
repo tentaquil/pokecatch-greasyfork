@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.27.10
+// @version      2.27.12
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/十二洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -43,7 +43,7 @@ SOFTWARE.
 */
 (function(){
 "use strict";
-const PC_APP_VER='v2.27.10';
+const PC_APP_VER='v2.27.12';
 const online=location.hostname==='pokecatch-online.app';
 /* ---------- v2.26.23 被动观察好友借出精灵（零额外请求，仅限即时战斗） ---------- */
 const pcOffPredEarly=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
@@ -2987,12 +2987,16 @@ function pcMakeBundledEnv(envNames){
  g.window=g.self=g.top=g.parent=g.frames=g.globalThis=g;
  return {g,store,state,stub,resetLcCache,nowPerf,setRandom:fn=>{rng.fn=fn||null},setDateNow:ms=>{virtualDateNow=ms},addBattleTime:dt=>{virtualBattleTime+=dt},resetBattleTime:()=>{virtualBattleTime=0}};
 }
-function pcCreateBundledRuntime(){
+function pcCreateBundledRuntime(initOpts){
  const eng=pcGetBundledEngine();
  if(!eng||typeof eng.run!=='function'||!Array.isArray(eng.envNames)){
   throw Error('内置原版模拟引擎未加载（@require 资源未就绪），请检查网络后在脚本管理器中重新更新脚本。');
  }
  const env=pcMakeBundledEnv(eng.envNames),slot={ns:null};
+ if(initOpts?.dateNow!=null)env.setDateNow(initOpts.dateNow);
+ if(initOpts?.store&&typeof initOpts.store==='object'){
+  for(const [k,v] of Object.entries(initOpts.store))if(v!=null)env.store.set(String(k),String(v));
+ }
  let bootErr=null;
  try{eng.run(...eng.envNames.map(k=>env.g[k]),slot)}catch(e){bootErr=e}
  const ns=slot.ns;
@@ -3553,21 +3557,20 @@ function pcRunInlineOfflineSim(raw,opts,onProgress,onStage){
   Promise.resolve().then(async()=>{
    if(cancelled)return;
    onStage?.('启动页内隔离原版引擎并加载存档…');
-   const rt=pcCreateBundledRuntime();
-   rtEnv=rt.env;
-   const G=rt.ns,env=rt.env;
    const rawStr=typeof raw==='string'?raw:JSON.stringify(raw);
    const saveObj=JSON.parse(rawStr);
    const anchorTick=Math.round(+saveObj?.lastTick||+saveObj?.updatedAt||Date.now());
    const durationMs=Math.max(60000,Math.min(8*3600*1000,Math.round(+opts?.durationMs||8*3600*1000)));
    const stopMode=opts?.stopMode==='any'||opts?.stopMode==='legend'?opts.stopMode:'full';
    const chunkMs=Math.max(5,Math.min(40,+opts?.chunkMs||15));
-   env.setDateNow(anchorTick+durationMs);
+   let dayfileRaw=null;try{dayfileRaw=localStorage.getItem('pokecatch.dayfile')}catch{}
+   const initStore={'gachamon-save-v1':rawStr};
+   if(typeof dayfileRaw==='string'&&dayfileRaw)initStore['pokecatch.dayfile']=dayfileRaw;
+   const rt=pcCreateBundledRuntime({dateNow:anchorTick+durationMs,store:initStore});
+   rtEnv=rt.env;
+   const G=rt.ns,env=rt.env;
    env.state.cancelled=false;env.state.timers=false;
    try{
-    env.store.clear();
-    env.store.set('gachamon-save-v1',rawStr);
-    try{const df=localStorage.getItem('pokecatch.dayfile');if(typeof df==='string'&&df)env.store.set('pokecatch.dayfile',df)}catch{}
     if(!G?.Game?.load||typeof G?.Adventure?.offline!=='function')throw Error('当前游戏引擎不支持离线模拟');
     G.Game.load();
     const Game=G.Game,S=Game.S;
@@ -10762,7 +10765,6 @@ function createPanelTools(){
  $('resetPos').hidden=!online;
  if(online){
   $('caption').textContent=PC_APP_VER;
-  if(!pcOffPredPage){pcUpdater=pcCreateUpdater();setTimeout(()=>pcUpdater?.init(),3000)}
   grip.title='拖动移动面板，双击标题栏复位';
   grip.ondblclick=ev=>{if(!ev.target.closest('button'))reset()};
   $('resetPos').onclick=reset;
@@ -21873,6 +21875,7 @@ function pcMountStandaloneOfflinePage(){
  document.title='宝可梦离线预测';
  $('open').hidden=true;
  $('panel').hidden=true;
+ pcProbeBlobWorker();
  const params=new URLSearchParams(location.hash.replace(/^#/,''));
  const mode=params.get('pc-offpred')==='tab'?'tab':'solo';
  const rawDur=+params.get('dur');
@@ -22652,6 +22655,7 @@ function pcSyncWorkspaceMode(next){
 }
 (function initWorkspace(){
  if(pcOffPredPage){pcMountStandaloneOfflinePage();return}
+ if(online){pcUpdater=pcCreateUpdater();setTimeout(()=>pcUpdater?.init(),3000)}
  pcProbeBlobWorker().then(()=>{try{if(mode==='under')refreshUnder()}catch{}});
  $('workspaceNav').dataset.ready='1';
  // Keep a single shared save source / history strip, no secondary import buttons.
