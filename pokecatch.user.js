@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.27.22
+// @version      2.27.23
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/十二洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -44,7 +44,7 @@ SOFTWARE.
 */
 (function(){
 "use strict";
-const PC_APP_VER='v2.27.22';
+const PC_APP_VER='v2.27.23';
 const online=location.hostname==='pokecatch-online.app';
 /* ---------- v2.26.23 被动观察好友借出精灵（零额外请求，仅限即时战斗） ---------- */
 const pcOffPredEarly=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
@@ -666,7 +666,8 @@ const PC_NIGHT_ZONE_IDS=new Set([484,644,64801,717,488,491,492]);
   const permitted=foe||opt.unban?all:all.filter(k=>!m.ban?.includes(k));
   const keys=permitted.some(k=>moves[k].p)?permitted:all;
   const base=form?.base||m.id,group=form?.mega?'mega':data.formSingles.bases[base]?'form'+base:rank?'sp:'+m.id:m.id+'-'+!!m.shiny;
-  return {id:m.id,uid:m.uid,n:++serial,group,level,rank:m.rank||0,foe,legend:!!legendSp(sp),shiny:!!m.shiny,name:sp.zh.replace(/^Mega\s*/,'超级'),types:sp.types,stats,hp0,keys,cache:new Map(),
+  let im=0;for(const tp of sp.types)im|=tp==='fire'?1:tp==='steel'||tp==='poison'?2:tp==='ice'?4:tp==='electric'?8:0;
+  return {id:m.id,uid:m.uid,n:++serial,group,level,rank:m.rank||0,foe,legend:!!legendSp(sp),shiny:!!m.shiny,name:sp.zh.replace(/^Mega\s*/,'超级'),types:sp.types,im,stats,hp0,keys,cache:new Map(),
     aura:m.shiny?1:Math.max(1,level/100*1.15**(m.rank||0)),lent:m.lent||null,friendLevel:m.friendLevel??null,fb:m.fb||0,sb:m.shiny&&m.sb!=null&&m.sb>=0?Math.min(shinyMax,Math.floor(+m.sb)):null};
  }
  function legal(list){
@@ -700,92 +701,80 @@ const PC_NIGHT_ZONE_IDS=new Set([484,644,64801,717,488,491,492]);
  if(!zone.sections&&windowCount&&!sumWeight)throw Error('该时段没有配置野怪池。');
  function draw(){const u=rnd()*sumWeight;return wilds.find(p=>p.end>u).choices[Math.floor(rnd()*7)]}
  function profile(x,y,negative='',vulnerable=''){
-  const key=y.n+'|'+negative+'|'+vulnerable;
+  const nk=negative==='burn'?1:negative==='poison'?2:0,vk=vulnerable==='sleep'?1:vulnerable==='freeze'?2:0,key=y.n*9+nk*3+vk;
   let z=x.cache.get(key);if(z)return z;
   const attacks=[],statuses=[];
   for(const k of x.keys){
    const mv=moves[k],effect=statusMoves[k],type=mv.type,eff=y.types.reduce((a,d)=>a*(chart[type]?.[d]??1),1);
    if(eff===0)continue;
-   if(mv.p<=0){
-    if(effect)statuses.unshift({k,status:effect[0],chance:Math.min(mv.acc||effect[1],75)/100});
-    continue
-   }
-   const phy=mv.cat==='phys',atk=x.stats[phy?'atk':'spa']*((phy&&negative==='burn'||!phy&&negative==='poison')?.75:1);
-   const def=y.stats[phy?'def':'spd']*((phy&&vulnerable==='sleep'||!phy&&vulnerable==='freeze')?.75:1);
-   const stab=x.types.includes(type),factor=(stab?1.5:1)*(sky[type]||1)*(nightDmg&&['ghost','dark'].includes(type)?1.1:1)*eff*1.06**(x.level-y.level);
-   const ratio=(.4*x.level+2)*atk/def/50;
-   const value=p=>(p*ratio+2)*factor,damage=value(mv.p),multi=cfg.MULTI_HIT[k];
+   if(mv.p<=0){if(effect)statuses.unshift({k,status:effect[0],chance:Math.min(mv.acc||effect[1],75)/100});continue}
+   const phy=mv.cat==='phys',atk=x.stats[phy?'atk':'spa']*((phy&&nk===1||!phy&&nk===2)?.75:1),def=y.stats[phy?'def':'spd']*((phy&&vk===1||!phy&&vk===2)?.75:1);
+   const stab=x.types.includes(type),factor=(stab?1.5:1)*(sky[type]||1)*(nightDmg&&(type==='ghost'||type==='dark')?1.1:1)*eff*1.06**(x.level-y.level);
+   const ratio=(.4*x.level+2)*atk/def/50,value=p=>(p*ratio+2)*factor,damage=value(mv.p),multi=cfg.MULTI_HIT[k];
    attacks.push({k,p:mv.p,type,stab,damage,hit:mv.hit,score:damage*mv.hit,min:Math.floor(.85*value(multi==='2-5'?2*mv.power:mv.p)),
     multi,each:multi&&(Array.isArray(multi)?multi.map(value):value(mv.power)),status:effect?.[0],chance:effect?Math.min(effect[1],special.has(k)?75:30)/100:0})
   }
-  if(!attacks.length){
-   const damage=((.4*x.level+2)*50*x.stats.atk/y.stats.def/50+2)*1.06**(x.level-y.level);
-   attacks.push({k:'struggle',p:50,damage,hit:.98,score:damage*.98,min:Math.floor(.85*damage),forced:true})
-  }
-  const best=attacks.reduce((a,b)=>b.score>a.score?b:a),sorted=attacks.slice().sort((a,b)=>a.p-b.p),same=[...new Map(sorted.filter(a=>a.stab).map(a=>[a.k,a])).values()];
+  if(!attacks.length){const damage=((.4*x.level+2)*50*x.stats.atk/y.stats.def/50+2)*1.06**(x.level-y.level);attacks.push({k:'struggle',p:50,damage,hit:.98,score:damage*.98,min:Math.floor(.85*damage),forced:true})}
+  let maxMin=0,best=attacks[0];
+  for(let i=0;i<attacks.length;i++){const a=attacks[i];if(a.min>maxMin)maxMin=a.min;if(a.score>best.score)best=a}
+  const sorted=attacks.slice().sort((a,b)=>a.p-b.p),same=[...new Map(sorted.filter(a=>a.stab).map(a=>[a.k,a])).values()];
   const weak=sorted.find(a=>!a.stab&&a.k!==best.k)||sorted.find(a=>a.k!==best.k)||best;
-  z={attacks,best,statuses,finish:attacks.slice().sort((a,b)=>b.hit-a.hit||b.p-a.p),counter:attacks.find(a=>a.k===zone.counter)|| (zone.mega?weak:same[(same.length-1)>>1]||weak),burst:attacks.find(a=>a.k===zone.burst)};
+  z={attacks,best,statuses,maxMin,finish:attacks.slice().sort((a,b)=>b.hit-a.hit||b.p-a.p),counter:attacks.find(a=>a.k===zone.counter)||(zone.mega?weak:same[(same.length-1)>>1]||weak),burst:attacks.find(a=>a.k===zone.burst)};
   x.cache.set(key,z);return z
  }
- function member(v,mult=1,chief=false){
-  const max=Math.floor(v.hp0*mult);
-  return {v,max,hp:max,chief,status:'',turn:0,cap:0,cd:0,miss:false,conf:0,resist:0}
- }
+ function member(v,mult=1,chief=false){const max=Math.floor(v.hp0*mult);return {v,max,hp:max,chief,status:'',turn:0,cap:0,cd:0,miss:false,conf:0,resist:0}}
  function allowed(t,st){
   if(st==='confusion')return !t.conf;
-  if(t.status||(t.cd&&['sleep','freeze'].includes(st)))return false;
-  return !(st==='burn'&&t.v.types.includes('fire')||st==='poison'&&t.v.types.some(k=>['steel','poison'].includes(k))||st==='freeze'&&t.v.types.includes('ice')||st==='paralysis'&&t.v.types.includes('electric'))
+  if(t.status||(t.cd&&(st==='sleep'||st==='freeze')))return false;
+  const im=t.v.im;
+  return !((st==='burn'&&(im&1))||(st==='poison'&&(im&2))||(st==='freeze'&&(im&4))||(st==='paralysis'&&(im&8)))
  }
  function give(t,st,chance){
   if(!st)return;
-  if(st==='tri')st=['burn','paralysis','freeze'][Math.floor(rnd()*3)];
-  const limit=['sleep','freeze','paralysis'].includes(st);
+  if(st==='tri'){const u=Math.floor(rnd()*3);st=u===0?'burn':u===1?'paralysis':'freeze'}
+  const limit=st==='sleep'||st==='freeze'||st==='paralysis';
   if(rnd()>=chance*(rank&&t.v.foe?er.resist[rank]:1)*(limit?Math.max(.25,.6**t.resist):1)||!allowed(t,st))return;
   if(st==='confusion'){t.conf=2+Math.floor(rnd()*4);return}
   if(limit)t.resist++;
   t.status=st;t.turn=0;
   if(st==='sleep')t.cap=1+Math.floor(rnd()*(t.chief?(t.resist===1?2:1):3));
-  if(st==='freeze')t.cap=t.chief?(t.resist===1?2:1):200;
-  if(st==='paralysis')t.cap=t.chief?Math.max(1,4-t.resist):3
+  else if(st==='freeze')t.cap=t.chief?(t.resist===1?2:1):200;
+  else if(st==='paralysis')t.cap=t.chief?Math.max(1,4-t.resist):3
  }
  function release(t){t.status='';if(t.chief)t.cd=3}
  function skip(t){
-  if(t.status==='sleep'||t.status==='freeze'){
-   if(t.turn<t.cap&&(t.status==='sleep'||rnd()>=.2)){t.turn++;return true}
-   release(t)
-  }else if(t.status==='paralysis'){t.turn++;if(rnd()<.25)return true}
+  if(t.status==='sleep'||t.status==='freeze'){if(t.turn<t.cap&&(t.status==='sleep'||rnd()>=.2)){t.turn++;return true}release(t)}
+  else if(t.status==='paralysis'){t.turn++;if(rnd()<.25)return true}
   if(t.conf&&--t.conf&&rnd()<.33){t.hp-=Math.max(1,Math.floor((.4*t.v.level+2)*40*t.v.stats.atk/t.v.stats.def/50+2));return true}
   return false
  }
  function tick(t){
   if(t.status==='paralysis'&&t.turn>=t.cap)t.status='';
-  if(t.status==='burn'||t.status==='poison'){
-   t.hp-=Math.max(1,Math.floor(t.max/(t.chief?(er.hurts[rank]||60):8)));
-   if(++t.turn>=(t.chief?4:5))t.status=''
-  }
+  if(t.status==='burn'||t.status==='poison'){t.hp-=Math.max(1,Math.floor(t.max/(t.chief?(er.hurts[rank]||60):8)));if(++t.turn>=(t.chief?4:5))t.status=''}
  }
+ function rollDmg(a,m){const b=Math.floor(a*(rnd()<1/24?1.5:1)*(.85+.15*rnd())),v=Math.round((b>1?b:1)*m);return v>1?v:1}
  function hit(x,y,q,mult){
   if(!x.miss&&rnd()>q.hit){x.miss=true;return false}
   x.miss=false;
-  const roll=amount=>Math.max(1,Math.round(Math.max(1,Math.floor(amount*(rnd()<1/24?1.5:1)*(.85+.15*rnd())))*mult));
   if(q.multi){
-   if(Array.isArray(q.each))for(const dmg of q.each)y.hp-=roll(dmg);
-   else {let n=q.multi;if(n==='2-5'){let u=rnd();n=u<.35?2:u<.7?3:u<.85?4:5}for(let i=0;i<n;i++)y.hp-=roll(q.each)}
-  }else y.hp-=roll(q.damage);
+   if(Array.isArray(q.each)){for(let i=0;i<q.each.length;i++)y.hp-=rollDmg(q.each[i],mult)}
+   else{let n=q.multi;if(n==='2-5'){const u=rnd();n=u<.35?2:u<.7?3:u<.85?4:5}for(let i=0;i<n;i++)y.hp-=rollDmg(q.each,mult)}
+  }else y.hp-=rollDmg(q.damage,mult);
   return true
  }
  function strike(x,y,mult){
-  const choices=profile(x.v,y.v,x.status,y.status);
-  let q=choices.finish.find(u=>Math.round(u.min*mult)>=y.hp);
+  const c=profile(x.v,y.v,x.status,y.status);let q=null;
+  if(c.maxMin*mult+.5>=y.hp){for(let i=0;i<c.finish.length;i++)if(Math.round(c.finish[i].min*mult)>=y.hp){q=c.finish[i];break}}
   if(!q){
-   const aux=choices.statuses.find(m=>allowed(y,m.status));
-   if(aux&&(rnd()<.3||choices.best.forced)){give(y,aux.status,aux.chance);return false}
-   q=choices.best
+   let aux=null;for(let i=0;i<c.statuses.length;i++)if(allowed(y,c.statuses[i].status)){aux=c.statuses[i];break}
+   if(aux&&(rnd()<.3||c.best.forced)){give(y,aux.status,aux.chance);return false}
+   q=c.best
   }
   if(!hit(x,y,q,mult))return false;
   if(y.hp>0){if(y.status==='freeze'&&q.type==='fire')release(y);give(y,q.status,q.chance)}
   return true
  }
+ function cmpSpeed(a,b){return b.v.stats.spe*(b.status==='paralysis'?.25:1)-a.v.stats.spe*(a.status==='paralysis'?.25:1)||rnd()-.5}
  const versus=new Map();
  const rules=data.battleRules;
  const cachedFoe=new Map(),coverage=new Map(),targets=[];
@@ -863,29 +852,25 @@ const PC_NIGHT_ZONE_IDS=new Set([484,644,64801,717,488,491,492]);
     active=chosen;dirty=false
    }
    turn++;
-   const hpBefore=active.reduce((s,x)=>s+Math.max(0,x.hp),0)+front.reduce((s,x)=>s+Math.max(0,x.hp),0);
-   const speed=x=>x.v.stats.spe*(x.status==='paralysis'?.25:1);
-   const order=[...active,...front].sort((x,y)=>speed(y)-speed(x)||rnd()-.5);
-   for(const x of order){
-    if(x.hp<=0)continue;
-    const own=!x.v.foe,other=own?front:active;
-    const choices=other.length===1?other:other.filter(y=>y.hp>0);
-    if(!choices.length||choices[0].hp<=0)break;
+   let hb=0,ha=0;for(const u of active)if(u.hp>0)hb+=u.hp;for(const u of front)if(u.hp>0)hb+=u.hp;
+   const order=active.concat(front).sort(cmpSpeed);
+   for(let oi=0;oi<order.length;oi++){
+    const x=order[oi];if(x.hp<=0)continue;
+    const own=!x.v.foe,o=own?front:active;let t=null,lc=0;
+    if(o.length===1){if(o[0].hp>0){t=o[0];lc=1}}
+    else if(own){let br=-1;for(let i=0;i<o.length;i++){const y=o[i];if(y.hp<=0)continue;lc++;const r=profile(x.v,y.v).best.score/(y.hp>1?y.hp:1);if(r>br){br=r;t=y}}}
+    else{for(let i=0;i<o.length;i++)if(o[i].hp>0){lc++;t=o[i]}if(lc>1){let pk=Math.floor(rnd()*lc);for(let i=0;i<o.length;i++)if(o[i].hp>0&&pk--===0){t=o[i];break}}}
+    if(!lc)break;
     steps++;
     if(!skip(x)){
-     const ratio=y=>profile(x.v,y.v).best.score/Math.max(1,y.hp);
-     const t=choices.length===1?choices[0]:own?choices.reduce((a,b)=>ratio(a)>ratio(b)?a:b):choices[Math.floor(rnd()*choices.length)];
      strike(x,t,own?1:match.power);
-     if(t.hp<=0){
-      dirty=true;
-      if(!(own?enemies:members).some(y=>y.hp>0))break
-     }
+     if(t.hp<=0){dirty=true;const sd=own?enemies:members;let ok=false;for(let i=0;i<sd.length;i++)if(sd[i].hp>0){ok=true;break}if(!ok)break}
     }
     if(x.hp>0)tick(x);
     if(x.hp<=0)dirty=true
    }
-   const hpAfter=active.reduce((s,x)=>s+Math.max(0,x.hp),0)+front.reduce((s,x)=>s+Math.max(0,x.hp),0);
-   if(hpAfter<hpBefore)calm=0;else if(++calm>8)break
+   for(const u of active)if(u.hp>0)ha+=u.hp;for(const u of front)if(u.hp>0)ha+=u.hp;
+   if(ha<hb)calm=0;else if(++calm>8)break
   }
   const damage=1-enemies.reduce((s,x)=>s+Math.max(0,x.hp),0)/enemies.reduce((s,x)=>s+x.max,0);
   if((calm>8||turn>=200)&&!rank&&damage<1){
@@ -932,42 +917,38 @@ const PC_NIGHT_ZONE_IDS=new Set([484,644,64801,717,488,491,492]);
   }return versus.get(k)
  }
  function fight(units,opponent,finale,aura){
-  const mode=finale?zone.mega?'mega':zone.roam?'roam':'zone':'wild';
-  const enemy=member(opponent,finale?4.5*zone.hp*aura:1,finale);
-  const power=finale?zone.power*aura*aura:1;
-  const allies=units.filter(x=>x.hp>0);
-  if(s.autoSwitch)allies.sort((x,y)=>efficiency(y,enemy)-efficiency(x,enemy));
-  for(const u of allies){u.conf=0;u.resist=0;u.miss=false}
-  const randomTarget=group=>group[Math.floor(rnd()*group.length)];
-  let turns=0,rage=0;
-  while(turns<200&&enemy.hp>0&&allies.some(m=>m.hp>0)){
-   turns++;
-   if(enemy.cd>0)enemy.cd--;
-   const group=finale?allies.filter(x=>x.hp>0):[allies.find(x=>x.hp>0)];
-   const speed=u=>u.v.stats.spe*(u.status==='paralysis'?.25:1);
-   const order=[...group,enemy].sort((a,b)=>speed(b)-speed(a)||rnd()-.5);
-   for(const m of order){
-    if(enemy.hp<=0||!group.some(v=>v.hp>0))break;
-    if(m.hp<=0)continue;
-    const own=m!==enemy,foe=own?enemy:randomTarget(group.filter(v=>v.hp>0));
-    const hurt=!skip(m)&&strike(m,foe,own?1:power*(mode==='zone'?1:.85));
+  const mode=finale?zone.mega?'mega':zone.roam?'roam':'zone':'wild',enemy=member(opponent,finale?4.5*zone.hp*aura:1,finale);
+  const power=finale?zone.power*aura*aura:1,em=power*(mode==='zone'?1:.85),allies=[];
+  for(let i=0;i<units.length;i++)if(units[i].hp>0)allies.push(units[i]);
+  if(s.autoSwitch&&allies.length>1)allies.sort((x,y)=>efficiency(y,enemy)-efficiency(x,enemy));
+  for(let i=0;i<allies.length;i++){const u=allies[i];u.conf=0;u.resist=0;u.miss=false}
+  const g=[],o=[],live=[];let turns=0,rage=0;
+  while(turns<200&&enemy.hp>0){
+   g.length=0;for(let i=0;i<allies.length;i++)if(allies[i].hp>0){g.push(allies[i]);if(!finale)break}
+   if(!g.length)break;
+   turns++;if(enemy.cd>0)enemy.cd--;
+   o.length=0;for(let i=0;i<g.length;i++)o.push(g[i]);o.push(enemy);o.sort(cmpSpeed);
+   for(let oi=0;oi<o.length;oi++){
+    const m=o[oi];if(enemy.hp<=0)break;if(m.hp<=0)continue;
+    let ac=0,foe=enemy;for(let i=0;i<g.length;i++)if(g[i].hp>0){ac++;foe=g[i]}
+    if(!ac)break;
+    const own=m!==enemy;
+    if(own)foe=enemy;else if(ac>1){let pk=Math.floor(rnd()*ac);for(let i=0;i<g.length;i++)if(g[i].hp>0&&pk--===0){foe=g[i];break}}
+    const hurt=!skip(m)&&strike(m,foe,own?1:em);
     if(foe.hp>0&&m.hp>0)tick(m);
-    if(!finale||!own||!hurt||enemy.hp<=0||['freeze','sleep'].includes(enemy.status)||enemy.status==='paralysis'&&rnd()<.2)continue;
-    const live=group.filter(v=>v.hp>0);
+    if(!finale||!own||!hurt||enemy.hp<=0||enemy.status==='freeze'||enemy.status==='sleep'||(enemy.status==='paralysis'&&rnd()<.2))continue;
+    live.length=0;for(let i=0;i<g.length;i++)if(g[i].hp>0)live.push(g[i]);
     if(!live.length)break;
-    const burst=++rage===8;
-    if(burst)rage=0;
+    const burst=++rage===8;if(burst)rage=0;
     let key;
     if(burst&&!zone.burst){
-     const scores=new Map();
-     for(const x of live)for(const q of profile(opponent,x.v,enemy.status,x.status).attacks)scores.set(q.k,(scores.get(q.k)||0)+q.score);
-     key=Array.from(scores).sort((a,b)=>b[1]-a[1])[0][0]
+     const sc=new Map();
+     for(let i=0;i<live.length;i++){const a=profile(opponent,live[i].v,enemy.status,live[i].status).attacks;for(let j=0;j<a.length;j++)sc.set(a[j].k,(sc.get(a[j].k)||0)+a[j].score)}
+     let bs=-Infinity;for(const [k,v] of sc)if(v>bs){bs=v;key=k}
     }
-    for(const target of burst?live:[randomTarget(live)]){
-     const p=profile(opponent,target.v,enemy.status,target.status);
-     const q=burst?(p.burst||p.attacks.find(v=>v.k===key)||p.best):p.counter;
-     hit(enemy,target,q,power*(burst?1:.3))
-    }
+    if(burst){
+     for(let i=0;i<live.length;i++){const tg=live[i],p=profile(opponent,tg.v,enemy.status,tg.status);let q=p.burst;if(!q){for(let j=0;j<p.attacks.length;j++)if(p.attacks[j].k===key){q=p.attacks[j];break}if(!q)q=p.best}hit(enemy,tg,q,power)}
+    }else{const tg=live.length===1?live[0]:live[Math.floor(rnd()*live.length)];hit(enemy,tg,profile(opponent,tg.v,enemy.status,tg.status).counter,power*.3)}
    }
   }
   return {win:enemy.hp<=0,turns,damage:1-Math.max(0,enemy.hp)/enemy.max}
@@ -1004,38 +985,38 @@ const PC_NIGHT_ZONE_IDS=new Set([484,644,64801,717,488,491,492]);
 
 // Worker jobs are indexed by team. Worker completion order never breaks ties.
 const presets={
- fast:[300,30,20,100,8,1000], standard:[1000,32,50,200,15,2000],deep:[5000,40,150,300,30,3000]
+ fast:[120,16,12,80,4,300], standard:[300,20,20,100,5,500], deep:[1200,24,40,150,8,1000]
 };
-let runningPool=null,interim=null,runNote='';
+let runningPool=null,pcSimPoolCache=null,interim=null,runNote='';
 function workersFor(s,opt){
- const workers=[];
- const close=()=>{for(const w of workers)w.terminate();workers.length=0};
- let broken=false,job=null;
- const fail=()=>{broken=true;close()};
- const src='"use strict";const data='+JSON.stringify(data)+';const legendSp='+legendSp.toString()+';const shinyDexCache=new WeakMap();\n'+
+ const av=data.battleAudit?.version||'',sl={mons:s.mons,dex:s.dex,team:s.team,eventTeams:s.eventTeams,link:s.link,gifts:s.gifts,autoSwitch:s.autoSwitch,fl:{copies:s.fl?.copies||{}}};
+ if(pcSimPoolCache&&!pcSimPoolCache.broken&&pcSimPoolCache.count===opt.workers&&pcSimPoolCache.av===av){pcSimPoolCache.cfg(sl,opt);return pcSimPoolCache}
+ if(pcSimPoolCache){pcSimPoolCache.close();pcSimPoolCache=null}
+ const ws=[];let broken=false,job=null,it=0,js=0;
+ const ci=()=>{if(it){clearTimeout(it);it=0}};
+ const close=()=>{ci();job=null;for(const w of ws){w.onmessage=w.onerror=w.onmessageerror=null;w.terminate()}ws.length=0;if(pcSimPoolCache===pool)pcSimPoolCache=null};
+ const fail=()=>{broken=true;pool.broken=true;close()};
+ const park=()=>{job=null;ci();if(!broken&&ws.length)it=setTimeout(close,120000)};
+ const src='"use strict";const data='+JSON.stringify(data)+';const PC_NIGHT_ZONE_IDS=new Set('+JSON.stringify([...PC_NIGHT_ZONE_IDS])+');const legendSp='+legendSp.toString()+';const shinyDexCache=new WeakMap();\n'+
  [shinyDexProgress,shinyBonusOf,gameTasteEff,gameTasteMult,resolveRoute,engine,scoreBatch].map(f=>f.toString()).join('\n')+
- '\nlet env,lookup;onmessage=({data:d})=>{if(d.s){env=engine(d.s,d.opt);lookup=new Map(env.teamPool.map(x=>[x.uid,x]));return}postMessage(d.rows.map(([i,ids])=>{let g=scoreBatch(env,ids.map(id=>lookup.get(id)),d.n,d.sd),r;do r=g.next();while(!r.done);return [i,r.value]}))}';
+ '\nlet env,lookup;onmessage=({data:d})=>{if(d.s){env=engine(d.s,d.opt);lookup=new Map(env.teamPool.map(x=>[x.uid,x]));return}postMessage({j:d.j,rows:d.rows.map(([i,ids])=>{let g=scoreBatch(env,ids.map(id=>lookup.get(id)),d.n,d.sd),r;do r=g.next();while(!r.done);return [i,r.value]})})}';
  const url=URL.createObjectURL(new Blob([src],{type:'text/javascript'}));
  function take(w){
   if(!job||broken||job.at>=job.teams.length)return;
-  const rows=[],size=Math.max(1,Math.floor(350/job.n));
-  while(rows.length<size&&job.at<job.teams.length){let i=job.at++;rows.push([i,job.teams[i].map(x=>x.uid)])}
-  w.postMessage({rows,n:job.n,sd:job.sd})
+  const rows=[],ch=Math.max(1,Math.min(Math.ceil(job.teams.length/(ws.length*3)),Math.floor(250/job.n)||1));
+  while(rows.length<ch&&job.at<job.teams.length){let i=job.at++;rows.push([i,job.teams[i].map(x=>x.uid)])}
+  w.postMessage({j:job.id,rows,n:job.n,sd:job.sd})
  }
+ const pool={count:opt.workers,av,broken:false,close,park,cfg(ns,no){ci();job=null;for(const w of ws)w.postMessage({s:ns,opt:no})},start(teams,n,sd){ci();job={id:++js,teams,n,sd,at:0,rows:[],done:0,last:performance.now()};ws.forEach(take);return job},failed(){if(job&&performance.now()-job.last>30000)fail();return broken}};
  try{
   for(let i=0;i<opt.workers;i++){
-   const w=new Worker(url);workers.push(w);
-   w.onerror=ev=>{ev.preventDefault();fail()};w.onmessageerror=fail;
-   w.onmessage=ev=>{
-    if(!job||broken)return;
-    for(const [k,r] of ev.data){job.rows[k]={...r,team:job.teams[k]};job.done++}
-    job.last=performance.now();take(w)
-   };
-   w.postMessage({s:{mons:s.mons,dex:s.dex,team:s.team,eventTeams:s.eventTeams,link:s.link,gifts:s.gifts,autoSwitch:s.autoSwitch,fl:{copies:s.fl?.copies||{}}},opt})
+   const w=new Worker(url);ws.push(w);w.onerror=ev=>{ev.preventDefault();fail()};w.onmessageerror=fail;
+   w.onmessage=ev=>{if(!job||broken||ev.data?.j!==job.id)return;for(const [k,r] of ev.data.rows){job.rows[k]={...r,team:job.teams[k]};job.done++}job.last=performance.now();take(w)};
+   w.postMessage({s:sl,opt})
   }
- }catch{fail()}finally{URL.revokeObjectURL(url)}
- return {close,start(teams,n,sd){job={teams,n,sd,at:0,rows:[],done:0,last:performance.now()};workers.forEach(take);return job},
- failed(){if(job&&performance.now()-job.last>30000)fail();return broken}}
+  pcSimPoolCache=pool
+ }catch(err){fail();throw err}finally{URL.revokeObjectURL(url)}
+ return pool
 }
 function* scoreBatch(e,team,n,sd){
  const r={N:n,wins:0,passed:0,road:0,boss:0,total:0,carry:0,damage:0};
@@ -1057,7 +1038,16 @@ function* scoreBatch(e,team,n,sd){
 // Store only lineup UIDs in page memory. Rebuild all units in the requested tier.
 const leaguePicks=new Map();
 function* search(e,opt,save=null,collectOnly=false){
- const N=opt.samples||2000,eligible=e.pool.map(e.gauge),map=new Map(),key=t=>{const a=t.map(v=>v.n);return (e.autoSwitch?a.sort((a,b)=>a-b):a).join('.')};
+ const N=opt.samples||500,map=new Map(),key=t=>{const a=t.map(v=>v.n);return (e.autoSwitch?a.sort((a,b)=>a-b):a).join('.')};
+ const origUids=new Set((e.original||[]).map(v=>v.uid));
+ const preKept=new Map(),statKey=v=>v.stats.hp+v.stats.atk+v.stats.def+v.stats.spa+v.stats.spd+v.stats.spe;
+ for(const v of e.pool){
+  if(origUids.has(v.uid)){preKept.set('o:'+v.uid,v);continue}
+  const k=v.id+'|'+v.group+'|'+(v.lent?1:0)+'|'+v.keys.length;
+  const old=preKept.get(k);
+  if(!old||v.rank>old.rank||(v.rank===old.rank&&(v.level>old.level||(v.level===old.level&&statKey(v)>statKey(old)))))preKept.set(k,v);
+ }
+ const eligible=[...preKept.values()].map(e.gauge);
  function add(team){
   if(team.length!==6||team.includes(undefined)||!e.legal(team))return;
   if(!map.has(key(team)))map.set(key(team),team)
@@ -1117,10 +1107,10 @@ function* search(e,opt,save=null,collectOnly=false){
    const t=ids.map(id=>index.get(id));
    if(t.every(Boolean)&&e.legal(t)){map.set(key(t),t);remembered.push(t)}
   }
-  if(leagueSearch)for(let tier=1;tier<=5;tier++){
-   if(tier===+opt.tier)continue;
-   yield {label:'合并联盟各阶候选 · '+tier+' 阶',percent:0};
-   const other={...opt,tier};
+  if(leagueSearch){
+   const altTier=+opt.tier>1?1:5;
+   yield {label:'合并联盟跨阶候选 · '+altTier+' 阶',percent:0};
+   const other={...opt,tier:altTier};
    const list=yield* search(engine(save,other),other,null,true);
    for(const t of list)add(t.map(m=>index.get(m.uid)))
   }
@@ -1207,8 +1197,8 @@ function* search(e,opt,save=null,collectOnly=false){
  rememberBest(refined,'已完成复筛');
  const finalists=refined.slice(0,last).map(r=>r.team);
  for(const t of [...priorWinners,...remembered,e.original])push(finalists,t);
- if(runningPool){runningPool.close();runningPool=null}
- const final=yield* batch(finalists,N,68,32,'终测 · 每队 '+N+' 场',6123957,false);
+ const final=yield* batch(finalists,N,68,32,'终测 · 每队 '+N+' 场',6123957,true);
+ if(runningPool){runningPool.park?runningPool.park():runningPool.close();runningPool=null}
  const winner=final.find(r=>eligibleTeam(r.team));
  if(history&&winner)history.set(+opt.tier,winner.team.map(m=>m.uid));
  const result={oldCount,top:final.filter(r=>eligibleTeam(r.team)).slice(0,3),original:final.find(r=>e.original&&same(r.team,e.original)),count:map.size,totalRuns};
@@ -2372,7 +2362,7 @@ async function measureWildSp(req){
 }
 
 
-let pcExactSession=null,pcExactPoolWorkers=[],pcExactPoolBlobUrl='',pcExactPoolBlobJs='',pcExactPoolIdleTimer=0,pcExactRuntimeCap=28,pcExactPending=false,pcExactWake=null,pcExactWorkerCache=null,pcExactWorkerPromise=null,pcExactToken=0;
+let pcExactSession=null,pcExactPoolWorkers=[],pcExactPoolBlobUrl='',pcExactPoolBlobJs='',pcExactPoolIdleTimer=0,pcExactSessionIdleTimer=0,pcExactRuntimeCap=28,pcExactPending=false,pcExactWake=null,pcExactWorkerCache=null,pcExactWorkerPromise=null,pcExactToken=0;
 function pcNotifyExactWake(){const fn=pcExactWake;pcExactWake=null;if(fn)fn()}
 const PC_ENGINE_CACHE='pc-helper-engine-v6';
 const pcIsMobile=()=>typeof pcMobile!=='undefined'?pcMobile:/Android|iPhone|iPad|iPod|Mobile/i.test(navigator?.userAgent||'');
@@ -2415,10 +2405,16 @@ function pcExactReleasePool(){
  if(pcExactPoolBlobUrl){try{URL.revokeObjectURL(pcExactPoolBlobUrl)}catch{}pcExactPoolBlobUrl='';pcExactPoolBlobJs=''}
 }
 function pcExactClose(){
+ if(pcExactSessionIdleTimer){clearTimeout(pcExactSessionIdleTimer);pcExactSessionIdleTimer=0}
  const a=pcExactSession;pcExactSession=null;pcExactPending=false;pcExactWake=null;
  pcExactCloseSession(a);pcExactReleasePool();
 }
-if(typeof online!=='undefined'&&online&&typeof window!=='undefined'&&window.addEventListener)window.addEventListener('pagehide',pcExactClose);
+function pcExactPark(){
+ pcExactPending=false;pcExactWake=null;
+ if(pcExactSessionIdleTimer)clearTimeout(pcExactSessionIdleTimer);
+ if(pcExactSession&&!pcExactSession.dead)pcExactSessionIdleTimer=setTimeout(()=>{pcExactSessionIdleTimer=0;if(!pcExactPending)pcExactClose()},120000);
+}
+if(typeof online!=='undefined'&&online&&typeof window!=='undefined'&&window.addEventListener)window.addEventListener('pagehide',()=>{pcExactClose();if(pcSimPoolCache){pcSimPoolCache.close();pcSimPoolCache=null}});
 let pcBlobWorkerOk=null,pcBlobWorkerProbe=null;
 function pcProbeBlobWorker(){
  if(pcBlobWorkerOk!==null)return Promise.resolve(pcBlobWorkerOk);
@@ -3079,6 +3075,17 @@ function pcLoadInlineUnderSave(rt,raw,forceReload=false){
  return rawStr;
 }
 async function pcInitInlineUnderExact(raw,opt,taskId){
+ if(typeof pcExactSessionIdleTimer!=='undefined'&&pcExactSessionIdleTimer){clearTimeout(pcExactSessionIdleTimer);pcExactSessionIdleTimer=0}
+ if(pcExactSession&&!pcExactSession.dead&&pcExactSession.inline){
+  const rt=pcExactSession.rt;
+  rt.env.state.cancelled=false;
+  rt.env.state.timers=false;
+  rt.env.state.lastYield=rt.env.nowPerf();
+  if(pcExactSession.rawRef!==raw){pcLoadInlineUnderSave(rt,raw);pcExactSession.rawRef=raw}
+  opt.engineVersion=rt.version;
+  return {version:rt.version,mons:rt.byUid.size};
+ }
+ if(pcExactSession){pcExactCloseSession(pcExactSession);pcExactSession=null}
  await new Promise(r=>setTimeout(r,0));
  if(taskId!==task)throw Error('地下通道计算已停止');
  const rt=pcBootBundledEngine();
@@ -3410,16 +3417,26 @@ function pcExactPost(a,msg){
  return new Promise((resolve,reject)=>{a.jobs.set(token,{resolve,reject});a.progress='';a.worker.postMessage({...msg,token})})
 }
 async function pcInitExact(raw,opt,taskId){
+ if(pcExactSessionIdleTimer){clearTimeout(pcExactSessionIdleTimer);pcExactSessionIdleTimer=0}
+ if(pcExactSession&&!pcExactSession.dead&&!pcExactSession.inline){
+  if(pcExactSession.rawRef!==raw){
+   const init=await pcExactPost(pcExactSession,{type:'init',raw});
+   pcExactSession.version=init.version;pcExactSession.rawRef=raw;
+  }
+  opt.engineVersion=pcExactSession.version;
+  return {version:pcExactSession.version};
+ }
+ if(pcExactSession)pcExactClose();
  const js=await pcReadOfficialWorker();
  if(taskId!==task)throw Error('地下通道计算已停止');
  const url=URL.createObjectURL(new Blob([js],{type:'text/javascript'}));
  let worker;try{worker=new Worker(url)}finally{URL.revokeObjectURL(url)}
- const a={worker,jobs:new Map(),progress:'',version:'',gotMsg:false};pcExactSession=a;
+ const a={worker,jobs:new Map(),progress:'',version:'',gotMsg:false,dead:false};pcExactSession=a;
  worker.onmessage=e=>{a.gotMsg=true;const m=e.data,j=a.jobs.get(m.token);if(!j)return;
   if(m.type==='progress'){a.progress=' · '+m.done+'/'+m.total+' 趟';return}
   a.jobs.delete(m.token);m.type==='result'?j.resolve(m.result):j.reject(Error('地下通道原版引擎：'+String(m.error||'运行失败').split('\n')[0]))
  };
- worker.onerror=e=>{if(!a.gotMsg)pcBlobWorkerOk=false;for(const j of a.jobs.values())j.reject(Error('地下通道原版引擎：'+(e.message||'Worker 启动失败')));a.jobs.clear()};
+ worker.onerror=e=>{a.dead=true;if(!a.gotMsg)pcBlobWorkerOk=false;for(const j of a.jobs.values())j.reject(Error('地下通道原版引擎：'+(e.message||'Worker 启动失败')));a.jobs.clear()};
  const init=await pcExactPost(a,{type:'init',raw});a.version=init.version;a.rawRef=raw;opt.engineVersion=init.version;return init;
 }
 async function pcSyncBattleData(){
@@ -7396,7 +7413,7 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 <label>成员等级<select id="wbLow"><option value="100" selected>仅 100 级</option><option value="1">全部可用成员</option></select></label>
 <label id="wbShieldBoost">护盾伤害倍率<select id="wbBoost"><option value="auto">自动（读缓存）</option><option value="1">1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
 </div><div id="wbCaptureSettings" hidden>
-<div class="grid"><label>搜索强度<select id="wbCapDepth"><option value="fast">快速 · 1,000 场终测</option><option value="standard" selected>标准 · 2,000 场终测</option><option value="deep">深度 · 3,000 场终测</option></select></label>
+<div class="grid"><label>搜索强度<select id="wbCapDepth"><option value="fast">快速 · 300 场终测</option><option value="standard" selected>标准 · 500 场终测</option><option value="deep">深度 · 1,000 场终测</option></select></label>
 </div>
 <label class="pc-chk-pill"><input type="checkbox" id="wbCapUnban">模拟解除禁招</label>
 </div>
@@ -7524,9 +7541,9 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 <label id="friendBox" class="pc-friend-card"><span class="pc-friend-copy"><span class="pc-friend-title">允许借用好友精灵<span class="pc-friend-cap">每队限 1 只</span></span><span id="friendHint" class="pc-friend-sub" hidden></span></span><input type="checkbox" id="useFriend" class="pc-sw"></label>
 <details id="basicAdv" class="pc-adv-fold"><summary id="basicAdvSum">高级设置</summary>
 <div class="grid">
-<label>搜索强度<select id="depth"><option value="fast">快速 · 300 队</option><option value="standard" selected>标准 · 1,000 队</option><option value="deep">深度 · 5,000 队</option></select></label>
-<label>初筛与复筛<select id="threads"><option value="0">主线程</option><option value="1">1 个后台线程</option><option value="2" selected>2 个后台线程</option><option value="4">4 个后台线程</option></select></label>
-<label>每队最终复测<select id="samples"><option value="1000">1,000 场</option><option value="3000">3,000 场</option><option value="500">500 场 · 快速</option><option value="2000" selected>2,000 场 · 常规</option><option value="20000">20,000 场 · 精算</option></select></label>
+<label>搜索强度<select id="depth"><option value="fast">快速 · 120 队</option><option value="standard" selected>标准 · 300 队</option><option value="deep">深度 · 1,200 队</option></select></label>
+<label>后台线程<select id="threads"><option value="0">主线程</option><option value="1">1 个后台线程</option><option value="2" selected>2 个后台线程</option><option value="4">4 个后台线程</option></select></label>
+<label>每队最终复测<select id="samples"><option value="300">300 场 · 快速</option><option value="500" selected>500 场 · 常规</option><option value="1000">1,000 场 · 深度</option><option value="2000">2,000 场</option><option value="3000">3,000 场</option><option value="20000">20,000 场 · 精算</option></select></label>
 <label>战斗范围<select id="road"><option value="yes">全程含野怪</option><option value="no">满血打首领</option></select></label>
 <label>游戏时段<select id="time"><option value="day">白天</option><option value="night">夜间</option></select></label>
 </div>
@@ -7840,13 +7857,13 @@ function* onePush(s,opt){
  const e=engine(s,opt);
  const result=yield* search(e,opt,s);
  const team=result.top[0].team;
- const n=opt.depth==='fast'?2000:10000;
+ const n=opt.depth==='fast'?300:opt.depth==='deep'?1500:600;
  let test=yield* scoreBatch(e,team,n,98756771);
- if(opt.depth==='deep'&&[.35,.40].some(k=>Math.abs(test.rate-k)<.01))test=yield* scoreBatch(e,team,100000,9217393);
+ if(opt.depth==='deep'&&[.35,.40].some(k=>Math.abs(test.rate-k)<.01))test=yield* scoreBatch(e,team,6000,9217393);
  const ladder={[opt.tier]:{wins:test.wins,N:test.N,rate:test.rate,total:test.total}};
  let nextBest=null;
  if(opt.ladder&&Array.isArray(opt.tiers)&&opt.tiers.length>1){
-  const ladderN=opt.depth==='fast'?300:1000;
+  const ladderN=opt.depth==='fast'?200:400;
   for(const t of opt.tiers){
    if(t===opt.tier)continue;
    const et=engine(s,{...opt,tier:t});
@@ -8052,7 +8069,7 @@ function startPush(){
  let url;
  try{
   if(!pcCanUseBlobWorker()){runningPool=null;progress();setTimeout(serial,0);return}
-  const code='"use strict";const data='+JSON.stringify(data)+';const legendSp='+legendSp.toString()+';const shinyDexCache=new WeakMap(),presets='+JSON.stringify(presets)+',leaguePicks=new Map();let snapshot,runningPool=null,interim=null;\n'+
+  const code='"use strict";const data='+JSON.stringify(data)+';const PC_NIGHT_ZONE_IDS=new Set('+JSON.stringify([...PC_NIGHT_ZONE_IDS])+');const legendSp='+legendSp.toString()+';const shinyDexCache=new WeakMap(),presets='+JSON.stringify(presets)+',leaguePicks=new Map();let snapshot,runningPool=null,interim=null;\n'+
    [shinyDexProgress,shinyBonusOf,gameTasteEff,gameTasteMult,resolveRoute,engine,scoreBatch,search,onePush].map(f=>f.toString()).join('\n')+
    '\nonmessage=({data:d})=>{if(d.s){snapshot=d.s;return}leaguePicks.clear();const g=onePush(snapshot,d.opt);let r;do{r=g.next()}while(!r.done);interim=null;postMessage(r.value)}';
   url=URL.createObjectURL(new Blob([code],{type:'text/javascript'}));
@@ -8072,8 +8089,10 @@ function startPush(){
  }catch{fallback()}finally{if(url)URL.revokeObjectURL(url)}
 }
 
-function stop(){
- pcExactClose();cancelStars();runningPool?.close();runningPool=null;interim=null;
+function stop(keepWarm=false){
+ if(keepWarm){pcExactPark();runningPool?.park?runningPool.park():runningPool?.close()}
+ else{pcExactClose();runningPool?.close()}
+ cancelStars();runningPool=null;interim=null;
  task++;busy=false;$('work').hidden=true;if($('workspaceTitle'))$('workspaceTitle').hidden=true;$('run').textContent=mode==='under'?'推荐队伍并模拟层数':mode==='tower'?'模拟对战塔':mode==='bloc'?'计算十人阵容':mode==='world'?(wbStage()==='capture'?'计算捕获战胜率':'计算世界首领配队'):'计算当前阵容'
 }
 function config(){
@@ -8983,11 +9002,11 @@ function* plan(s,e,opt){
   if(+opt.tier===t){value.ladder.push(value.top[0].rate);continue}
   const next=engine(s,{...opt,tier:t}),team=pick.map(v=>next.pool.find(u=>u.uid===v.uid));
   let wins=0;
-  for(let i=0;i<500;i+=20){
+  for(let i=0;i<300;i+=20){
    wins+=next.test(team,20,47827+99877*i).wins;
-   yield {percent:90+2*(t-1)+Math.floor(i/250),label:'同队进阶对照 · '+t+' 阶'}
+   yield {percent:90+2*(t-1)+Math.floor(i/150),label:'同队进阶对照 · '+t+' 阶'}
   }
-  value.ladder.push(wins/500)
+  value.ladder.push(wins/300)
  }
  return value
 }
@@ -9014,12 +9033,14 @@ function* pcVerifyLegendPlan(s,opt,setEngine){
  if(!exactReady){value.exactSkippedCsp=true;return value}
  value.exactRequested=true;value.engineVersion=opt.engineVersion;
  const unique=new Map(),key=a=>a.team.map(m=>m.uid).join('|');
- for(const r of [...value.top,value.original].filter(Boolean))unique.set(key(r),r);
- const N=opt.depth==='deep'?120:60,rows=[...unique.values()];let i=0;
+ for(const r of [value.top[0],value.original,...value.top.slice(1)].filter(Boolean))unique.set(key(r),r);
+ const N=opt.depth==='deep'?80:opt.depth==='fast'?30:40,rows=[...unique.values()];let i=0;
+ yield {label:'初筛完成，原版复测 0/'+rows.length,percent:70,preview:{e,res:{...value,partial:'初筛已完成 · 正在用原版引擎复测（0/'+rows.length+'）'}}};
  for(const r of rows){
   try{
-   const q=yield* pcExactWait(()=>pcExactPost(pcExactSession,{type:'elite',id:opt.id,tier:opt.tier,team:r.team.map(m=>({uid:m.uid,rank:m.rank,level:m.level})),lentMons:r.team.filter(m=>m.lent).map(m=>({uid:String(m.uid),id:m.id,level:m.level,rank:m.rank||0,shiny:!!m.shiny,...(m.shiny&&m.sb!=null&&m.sb>=0?{sb:Math.min(20,Math.floor(+m.sb))}:{}),taste:m.taste,lent:m.lent,fb:m.fb||0})),N,seed:471717,night:opt.night,unban:opt.unban,futureRoster:false}),'原版复测 '+(++i)+'/'+rows.length,68+Math.floor(i/rows.length*30));
+   const q=yield* pcExactWait(()=>pcExactPost(pcExactSession,{type:'elite',id:opt.id,tier:opt.tier,team:r.team.map(m=>({uid:m.uid,rank:m.rank,level:m.level})),lentMons:r.team.filter(m=>m.lent).map(m=>({uid:String(m.uid),id:m.id,level:m.level,rank:m.rank||0,shiny:!!m.shiny,...(m.shiny&&m.sb!=null&&m.sb>=0?{sb:Math.min(20,Math.floor(+m.sb))}:{}),taste:m.taste,lent:m.lent,fb:m.fb||0})),N,seed:471717,night:opt.night,unban:opt.unban,futureRoster:false}),'原版复测 '+(++i)+'/'+rows.length,70+Math.floor(i/rows.length*28));
    r.exact=q;
+   if(i<rows.length)yield {label:'原版复测 '+i+'/'+rows.length,percent:70+Math.floor(i/rows.length*28),preview:{e,res:{...value,partial:'正在用原版引擎复测（'+i+'/'+rows.length+'）'}}};
   }catch(err){r.exactError=String(err.message||err);error=r.exactError}
  }
  value.top=value.top.sort((a,b)=>(b.exact?.rate??-1)-(a.exact?.rate??-1)||b.rate-a.rate);
@@ -9067,7 +9088,7 @@ function drawResults(e,res){
      el(b,'div',(i+1)+' 阶');el(b,'b',pct(p));b.title='切换到此难度';
      b.onclick=()=>{pickTier(i+1);$('run').focus()}
     });
-    el(a,'div','当前阶沿用上方结果，其余阶各另测 500 场。切换难度后可重新配队。','hint')
+    el(a,'div','当前阶沿用上方结果，其余阶各另测 300 场。切换难度后可重新配队。','hint')
    }else if(!res.partial&&(mode==='league'||mode==='catch'&&canTier(+val('target'))))el(a,'div','这套普通队不符合精英限制，切换难度可重新配队。','hint');
    if(r.stages){
     el(a,'h4','逐关表现');
@@ -9124,7 +9145,7 @@ $('run').onclick=()=>{
    const begin=performance.now();let r;
    do{r=g.next()}while(!r.done&&!r.value.wait&&!pcExactPending&&performance.now()-begin<14);
    if(r.done){
-    stop();$('results').replaceChildren();
+    stop(true);$('results').replaceChildren();
     if(opt.mode==='under'&&online&&source==='游戏存档'){
      const current=pcLiveRead().save;
      if(!current||pcUnderSaveSig(current)!==pcUnderSaveSig(pcToolRaw)){
@@ -9135,6 +9156,7 @@ $('run').onclick=()=>{
     ui.commit(opt,r.value);
     return
    }
+   if(r.value.preview){interim=r.value.preview;$('results').replaceChildren();drawResults(r.value.preview.e,r.value.preview.res)}
    $('stage').textContent=r.value.label;$('pct').textContent=r.value.percent+'%';$('progress').value=r.value.percent;ui.updateBadge();
    if(r.value.wait||pcExactPending){
     let tid=0;
