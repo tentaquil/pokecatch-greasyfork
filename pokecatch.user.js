@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.27.12
+// @version      2.27.13
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/十二洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -14,7 +14,7 @@
 // @connect      data.jsdelivr.com
 // @connect      fastly.jsdelivr.net
 // @connect      gcore.jsdelivr.net
-// @require      https://fastly.jsdelivr.net/gh/tentaquil/pokecatch-greasyfork@19fed8c60cbc06956a468643473c81ef293b0f30/engine/pokecatch-engine-0.6.35.js
+// @require      https://fastly.jsdelivr.net/gh/tentaquil/pokecatch-greasyfork@21f9b48fb111011ecdd49bb397d8decd1a67e79f/engine/pokecatch-engine-0.6.351.js
 // @noframes
 // ==/UserScript==
 /*
@@ -43,7 +43,7 @@ SOFTWARE.
 */
 (function(){
 "use strict";
-const PC_APP_VER='v2.27.12';
+const PC_APP_VER='v2.27.13';
 const online=location.hostname==='pokecatch-online.app';
 /* ---------- v2.26.23 被动观察好友借出精灵（零额外请求，仅限即时战斗） ---------- */
 const pcOffPredEarly=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
@@ -2713,7 +2713,7 @@ function pcWildMeasureLocal(req){
    currentRoutes,selectedRoutes,topPicks,targetHits,totalRoutes:allHits.length
   });
  }
- return {version:data.battleAudit?.version||"0.6.35",results,localExact:true};
+ return {version:data.battleAudit?.version||"0.6.351",results,localExact:true};
 }
 let pcWildSession=null;
 async function pcWildCall(msg){
@@ -3047,7 +3047,7 @@ function pcCreateBundledRuntime(initOpts){
    lock:()=>null,hereLock:()=>null,lootBonus:m=>m?.lent?(+m.fb||0):0,use:()=>false,lent:()=>[]
   };
  }
- return {ns,env,rawStr:'',byUid:new Map(),dead:false,version:String(ns.CONFIG?.VERSION||eng.version||'0.6.35')};
+ return {ns,env,rawStr:'',byUid:new Map(),dead:false,version:String(ns.CONFIG?.VERSION||eng.version||'0.6.351')};
 }
 function pcBootBundledEngine(){
  if(pcBundledRuntime&&!pcBundledRuntime.dead)return pcBundledRuntime;
@@ -3773,7 +3773,7 @@ function* pcExactMeasure(team,N,seed,from,opt,key){
  if(error)throw error;return {...result,team}
 }
 function caveVerifiedLabel(opt){
- const v=String(opt.engineVersion||data.battleAudit?.version||'0.6.35').replace(/^v/,'');
+ const v=String(opt.engineVersion||data.battleAudit?.version||'0.6.351').replace(/^v/,'');
  if(opt.theme==='daily')return '原版游戏引擎 v'+v+(opt.fixedSeed?' · SOLO 固定序号':' · 多样本推演');
  if(opt.theme==='bays')return '原版游戏引擎 v'+v+' · 按本地序号模拟';
  return '原版游戏引擎 v'+v+' · 原版独立复测';
@@ -7522,7 +7522,7 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 <details id="stones"><summary>闪光 Mega 石预测 <span id="stoneCount"></span></summary>
 <div class="row"><button data-stone="raid">章节团战</button><button data-stone="wild">野生掉落</button><button data-stone="spot">金色关卡</button><button id="stoneAll">显示全部</button></div>
 <div id="stoneList" tabindex="0" aria-label="Mega 石预测列表"></div>
-<details class="pc-notes-fold"><summary>规则与说明</summary><p id="stoneHelp" class="hint"></p><p class="hint">按已读存档预测 · v0.6.35 · 需通关卡洛斯并开启 Mega。进度变化后请重新读档。</p></details></details>
+<details class="pc-notes-fold"><summary>规则与说明</summary><p id="stoneHelp" class="hint"></p><p class="hint">按已读存档预测 · v0.6.351 · 需通关卡洛斯并开启 Mega。进度变化后请重新读档。</p></details></details>
 </div>
 <div id="toolbox" hidden>
 <div class="ttabs" role="tablist" aria-label="预测工具">
@@ -7558,7 +7558,7 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 <p>糖果工厂从第 1 层开始，用同一支队伍挑战。每 5 层补给并复活，敌人从第 60 层开始升阶。第 10、20、30 层各得 5 颗神奇糖果，此后每 20 层再得 5 颗，无每日上限。按存档中已通关地区推算敌人池。目标层相同的队伍优先比较通过率，再看平均层数。不会消耗挑战次数。</p>
 <p>对战塔按协调世界时周一零点换周。按能力总和排序、同种去重，按楼层等级门槛自动补位，全程保留血量和异常状态。对战塔不使用普通配队的等级筛选。续打从当前层重新模拟，状态时长、百变怪、换人与双打判定有近似。</p>
 <p>方块首领按巴黎日期、成员与站位估算 150 秒内的输出与奖励。方块首领和糖果工厂各每日 1 次，通关卡洛斯联盟后各每日 2 次，搜索次数仅指本地试算。识别不到当日活动请手选。队伍顺序、个体、口味或游戏版本改变都可能影响结果。</p>
-<p>按 v0.6.35 核对过的规则估算。每次从满血出发，含野怪时保留途中损耗和异常状态。野怪分布、出招、反击与状态判定有近似。游走目标只算遇到后的战斗。</p>
+<p>按 v0.6.351 核对过的规则估算。每次从满血出发，含野怪时保留途中损耗和异常状态。野怪分布、出招、反击与状态判定有近似。游走目标只算遇到后的战斗。</p>
 <p>按输出与生存能力生成候选，并尝试可用的攻略阵容。经初筛、复筛、独立复测后，优先展示胜率高的队伍，同胜率选平均回合少的。联盟进阶合并五阶候选。神兽、精英、章节和联盟可选快速、标准或深度。三档初筛分别为 30、32、40 场，复筛保留 20、50、150 队，各测 100、200、300 场，终测保留 8、15、30 队，另保留初筛冠军和同页历史推荐。候选数为目标，受可用队员及规则影响。后台线程不可用时自动回退。没有穷举全部组合。样本全胜仍有翻车可能。</p>
 <p>胜率指打赢战斗的比例，不含遇敌、捕获或解锁概率。未检查挑战资格。排除百变怪和已识别的外派成员。已存队伍若可还原，会单独对照，不受等级筛选限制。</p>
 <p>章节以故事战斗为基准，含回复点，使用近似的野怪池和随机训练家。一次性关底按首次挑战计算，忽略可选特殊遭遇、练级、天气轮换和道具。联盟全程固定同一队，每关开始前回复。若只选一关则单独估算。</p>
@@ -14067,7 +14067,7 @@ function createPanelTools(){
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  const LIVE = {"version":"0.6.35","bundle":"app.443c0fff1a.js","generatedAt":"2026-12-27","constants":{"SHINY_RATE":0.00048828125,"UNDERGROUND":{"TEAM":3,"PER_DAY":8,"PER_BOUGHT":[1,1,0],"SLOTS":1,"SLOT_BUY":[150,500,1000],"LOOT_MULT":1.2,"LV0":30,"STEP":0.7,"OVER":0.007,"CAMP":0.17,"GUARD_EVERY":10,"GUARD_MULT":2,"GUARD_POOL":10,"FOE_RANKS":{"FROM":100,"EVERY":50,"AFTER":0.01},"EXTRA_FIGHTS":{"FROM":250,"TO":400,"MAX":2},"DEEP_FROM":200,"DEEP_OVER":0.002,"DEEP2_FROM":250,"DEEP2_OVER":0.003,"FLOORS":1000,"STEP_MS":2800,"FLOOR_EXTRA":0.83,"WALL_MS":30000,"WALL_SLOW":[1.8,1.8,1.2,1],"WALL_FROM":{"25":28000,"50":25000,"75":22000,"100":18000,"150":10000},"START_FLOORS":[25,50,75,100,150],"START_BONUS":{"50":1.05,"75":1.1,"100":1.15,"150":1.3},"GEODE_UP":[0.1,0.06,0.03],"GEM_PRICE":[100,170,340,1000,5000],"GEM_FUSE":3,"GEM_FUSE_MEGA":5,"GEM_FUSE_TOP":2,"MEGA_STONES":{"KEYS":["aerodactylite","steelixite","sablenite"],"RATE":0.1,"PITY":{"FROM":10,"STEP":0.025}},"MEGA_SHINY_FIRST":0.1,"MILESTONES":[{"floor":100,"geode":3,"look":"roark"},{"floor":150,"frame":"vein"},{"floor":200,"geode":3,"look":"byron"}],"THEMES":[{"key":"flooded","types":["water","grass","electric"]},{"key":"volcanic","types":["fire","rock","ground"]},{"key":"crystal","types":["ice","psychic","steel"]},{"key":"dark","types":["ghost","dark","poison"]},{"key":"ancient","types":["dragon","fighting","fairy"]},{"key":"galleries","types":["normal","bug","flying"]},{"key":"lush","types":["grass","bug","fairy"]},{"key":"industrial","types":["electric","steel","poison"]},{"key":"frozen","types":["ice","water","flying"]},{"key":"ossuary","types":["ghost","ground","rock"]},{"key":"hideout","types":["fighting","dark","normal"]},{"key":"meteor","types":["dragon","fire","psychic"]}],"WALL_DEEP":{"FROM":250,"MS":5000}}},"regions":{"kanto":{"key":"kanto","dex":[1,151],"firstChapter":0,"lastLeagueChapter":13,"championBadge":"Maître","pools":[["bug:0","poison:0","normal:0","flying:0","electric:0","ground:0","fairy:0","fire:0","grass:0","water:0","fighting:0","psychic:0","rock:0","steel:0","ghost:0"],["bug:1","flying:1","poison:1","normal:1","electric:1","ground:1","fairy:1","fire:1","grass:1","water:1","fighting:1","psychic:1","rock:1","steel:1","ice:1","ghost:1"],["grass:2","poison:2","fire:2","flying:2","water:2","psychic:2","ice:2","ghost:2","fighting:2","normal:2","bug:2","electric:2","rock:2","dragon:2"],["ice:3","flying:3","electric:3","fire:3","psychic:3"]]},"johto":{"key":"johto","dex":[152,251],"firstChapter":14,"lastLeagueChapter":29,"championBadge":"Maître Johto","pools":[["normal:0","flying:0","bug:0","poison:0","water:0","electric:0","fairy:0","psychic:0","grass:0","ground:0","dark:0","ghost:0","ice:0","fire:0"],["normal:1","flying:1","bug:1","poison:1","water:1","electric:1","psychic:1","grass:1","fairy:1","rock:1","ground:1","steel:1","fire:1","ice:1","dragon:1","fighting:1"],["grass:2","fire:2","water:2","fairy:2","flying:2","electric:2","psychic:2","dark:2","normal:2","steel:2","ground:2","bug:2","rock:2","fighting:2","ice:2"],["electric:3","fire:3","water:3","psychic:3","flying:3","grass:3"]]},"hoenn":{"key":"hoenn","dex":[252,386],"firstChapter":31,"lastLeagueChapter":47,"championBadge":"Maître Hoenn","pools":[["dark:0","normal:0","bug:0","water:0","grass:0","flying:0","ground:0","fighting:0","fairy:0","rock:0","steel:0","psychic:0","electric:0","poison:0","fire:0","ghost:0","ice:0"],["dark:1","normal:1","bug:1","flying:1","poison:1","water:1","grass:1","psychic:1","fairy:1","fighting:1","ghost:1","steel:1","rock:1","electric:1","fire:1","ground:1","dragon:1","ice:1"],["grass:2","fire:2","fighting:2","water:2","ground:2","psychic:2","fairy:2","normal:2","steel:2","rock:2","bug:2","dragon:2","flying:2"],["rock:3","ice:3","steel:3","dragon:3","psychic:3","water:3","ground:3","flying:3"]]},"sinnoh":{"key":"sinnoh","dex":[387,493],"firstChapter":48,"lastLeagueChapter":64,"championBadge":"Maître Sinnoh","pools":[["normal:0","flying:0","bug:0","electric:0","grass:0","poison:0","water:0","ghost:0","dark:0","steel:0","psychic:0","rock:0","fairy:0","ground:0","fighting:0","ice:0"],["normal:1","flying:1","water:1","bug:1","electric:1","grass:1","poison:1","ground:1","ghost:1","dark:1","psychic:1","steel:1","fighting:1","ice:1","rock:1"],["grass:2","ground:2","fire:2","fighting:2","water:2","steel:2","rock:2","ghost:2","dark:2","dragon:2","flying:2","normal:2","electric:2","fairy:2","ice:2","psychic:2"],["psychic:3","steel:3","dragon:3","water:3","fire:3","normal:3","ghost:3","dark:3","grass:3"]]},"unova":{"key":"unova","dex":[494,649],"firstChapter":66,"lastLeagueChapter":82,"championBadge":"Maître Unys","pools":[["normal:0","dark:0","psychic:0","flying:0","electric:0","rock:0","fighting:0","bug:0","poison:0","grass:0","fairy:0","water:0","ground:0","fire:0","ghost:0","ice:0","steel:0"],["normal:1","dark:1","grass:1","fire:1","water:1","psychic:1","flying:1","electric:1","rock:1","fighting:1","ground:1","bug:1","poison:1","fairy:1","ghost:1","ice:1","steel:1","dragon:1"],["grass:2","fire:2","fighting:2","water:2","ground:2","steel:2","normal:2","rock:2","flying:2","dark:2","electric:2","dragon:2","ice:2","bug:2"],["psychic:3","fire:3","steel:3","fighting:3","rock:3","grass:3","flying:3","electric:3","dragon:3","ground:3","ice:3","water:3","normal:3","bug:3"]]},"kalos":{"key":"kalos","dex":[650,721],"firstChapter":84,"lastLeagueChapter":100,"championBadge":"Maître Kalos","pools":[["normal:0","flying:0","bug:0","fighting:0","psychic:0","poison:0","water:0","electric:0","ghost:0","grass:0"],["normal:1","ground:1","fire:1","flying:1","bug:1","fairy:1","grass:1","fighting:1","dark:1","psychic:1","steel:1","ghost:1","rock:1","water:1","poison:1","dragon:1","electric:1","ice:1"],["grass:2","fighting:2","fire:2","psychic:2","water:2","dark:2","normal:2","fairy:2","steel:2","ghost:2","rock:2","dragon:2","ice:2","flying:2","electric:2"],["fairy:3","dark:3","flying:3","dragon:3","ground:3","rock:3","psychic:3","ghost:3","fire:3","water:3"]]}},"pool4":["psychic:4","fighting:4","dragon:4","water:4","ground:4","fire:4","flying:4","rock:4","fairy:4"],"plateForms":{"49301":"fire","49302":"water","49303":"grass","49304":"electric","49305":"ice","49306":"fighting","49307":"poison","49308":"ground","49309":"flying","49310":"psychic","49311":"bug","49312":"rock","49313":"ghost","49314":"dragon","49315":"dark","49316":"steel","49317":"fairy"},"formGroups":{"172":[17201],"201":[20101,20102,20103,20104,20105,20106,20107,20108,20109,20110,20111,20112,20113,20114,20115,20116,20117,20118,20119,20120,20121,20122,20123,20124,20125,20126,20127],"351":[35101,35102,35103],"386":[38601,38602,38603],"412":[41201,41202],"413":[41301,41302],"421":[42101],"422":[42201],"423":[42301],"479":[47901,47902,47903,47904,47905],"487":[48701],"492":[49201],"493":[49301,49302,49303,49304,49305,49306,49307,49308,49309,49310,49311,49312,49313,49314,49315,49316,49317],"521":[52101],"550":[55001],"555":[55501],"585":[58501,58502,58503],"586":[58601,58602,58603],"592":[59201],"593":[59301],"641":[64101],"642":[64201],"645":[64501],"646":[64601,64602],"648":[64801],"649":[64901,64902,64903,64904],"666":[66601,66602,66603,66604,66605,66606,66607,66608,66609,66610,66611,66612,66613,66614,66615,66616,66617,66618,66619],"668":[66801],"669":[66901,66902,66903,66904],"670":[67001,67002,67003,67004],"671":[67101,67102,67103,67104],"676":[67601,67602,67603,67604,67605,67606,67607,67608,67609],"678":[67801],"681":[68101],"710":[71001,71002,71003],"711":[71101,71102,71103],"720":[72001]},"meta":{"megaOpen":true,"kalosWip":false}};
+  const LIVE = {"version":"0.6.351","bundle":"app.a01ad7ce1a.js","generatedAt":"2026-12-28","constants":{"SHINY_RATE":0.00048828125,"UNDERGROUND":{"TEAM":3,"PER_DAY":8,"PER_BOUGHT":[1,1,0],"SLOTS":1,"SLOT_BUY":[150,500,1000],"LOOT_MULT":1.2,"LV0":30,"STEP":0.7,"OVER":0.007,"CAMP":0.17,"GUARD_EVERY":10,"GUARD_MULT":2,"GUARD_POOL":10,"FOE_RANKS":{"FROM":100,"EVERY":50,"AFTER":0.01},"EXTRA_FIGHTS":{"FROM":250,"TO":400,"MAX":2},"DEEP_FROM":200,"DEEP_OVER":0.002,"DEEP2_FROM":250,"DEEP2_OVER":0.003,"FLOORS":1000,"STEP_MS":2800,"FLOOR_EXTRA":0.83,"WALL_MS":30000,"WALL_SLOW":[1.8,1.8,1.2,1],"WALL_FROM":{"25":28000,"50":25000,"75":22000,"100":18000,"150":10000},"START_FLOORS":[25,50,75,100,150],"START_BONUS":{"50":1.05,"75":1.1,"100":1.15,"150":1.3},"GEODE_UP":[0.1,0.06,0.03],"GEM_PRICE":[100,170,340,1000,5000],"GEM_FUSE":3,"GEM_FUSE_MEGA":5,"GEM_FUSE_TOP":2,"MEGA_STONES":{"KEYS":["aerodactylite","steelixite","sablenite"],"RATE":0.1,"PITY":{"FROM":10,"STEP":0.025}},"MEGA_SHINY_FIRST":0.1,"MILESTONES":[{"floor":100,"geode":3,"look":"roark"},{"floor":150,"frame":"vein"},{"floor":200,"geode":3,"look":"byron"}],"THEMES":[{"key":"flooded","types":["water","grass","electric"]},{"key":"volcanic","types":["fire","rock","ground"]},{"key":"crystal","types":["ice","psychic","steel"]},{"key":"dark","types":["ghost","dark","poison"]},{"key":"ancient","types":["dragon","fighting","fairy"]},{"key":"galleries","types":["normal","bug","flying"]},{"key":"lush","types":["grass","bug","fairy"]},{"key":"industrial","types":["electric","steel","poison"]},{"key":"frozen","types":["ice","water","flying"]},{"key":"ossuary","types":["ghost","ground","rock"]},{"key":"hideout","types":["fighting","dark","normal"]},{"key":"meteor","types":["dragon","fire","psychic"]}],"WALL_DEEP":{"FROM":250,"MS":5000}}},"regions":{"kanto":{"key":"kanto","dex":[1,151],"firstChapter":0,"lastLeagueChapter":13,"championBadge":"Maître","pools":[["bug:0","poison:0","normal:0","flying:0","electric:0","ground:0","fairy:0","fire:0","grass:0","water:0","fighting:0","psychic:0","rock:0","steel:0","ghost:0"],["bug:1","flying:1","poison:1","normal:1","electric:1","ground:1","fairy:1","fire:1","grass:1","water:1","fighting:1","psychic:1","rock:1","steel:1","ice:1","ghost:1"],["grass:2","poison:2","fire:2","flying:2","water:2","psychic:2","ice:2","ghost:2","fighting:2","normal:2","bug:2","electric:2","rock:2","dragon:2"],["ice:3","flying:3","electric:3","fire:3","psychic:3"]]},"johto":{"key":"johto","dex":[152,251],"firstChapter":14,"lastLeagueChapter":29,"championBadge":"Maître Johto","pools":[["normal:0","flying:0","bug:0","poison:0","water:0","electric:0","fairy:0","psychic:0","grass:0","ground:0","dark:0","ghost:0","ice:0","fire:0"],["normal:1","flying:1","bug:1","poison:1","water:1","electric:1","psychic:1","grass:1","fairy:1","rock:1","ground:1","steel:1","fire:1","ice:1","dragon:1","fighting:1"],["grass:2","fire:2","water:2","fairy:2","flying:2","electric:2","psychic:2","dark:2","normal:2","steel:2","ground:2","bug:2","rock:2","fighting:2","ice:2"],["electric:3","fire:3","water:3","psychic:3","flying:3","grass:3"]]},"hoenn":{"key":"hoenn","dex":[252,386],"firstChapter":31,"lastLeagueChapter":47,"championBadge":"Maître Hoenn","pools":[["dark:0","normal:0","bug:0","water:0","grass:0","flying:0","ground:0","fighting:0","fairy:0","rock:0","steel:0","psychic:0","electric:0","poison:0","fire:0","ghost:0","ice:0"],["dark:1","normal:1","bug:1","flying:1","poison:1","water:1","grass:1","psychic:1","fairy:1","fighting:1","ghost:1","steel:1","rock:1","electric:1","fire:1","ground:1","dragon:1","ice:1"],["grass:2","fire:2","fighting:2","water:2","ground:2","psychic:2","fairy:2","normal:2","steel:2","rock:2","bug:2","dragon:2","flying:2"],["rock:3","ice:3","steel:3","dragon:3","psychic:3","water:3","ground:3","flying:3"]]},"sinnoh":{"key":"sinnoh","dex":[387,493],"firstChapter":48,"lastLeagueChapter":64,"championBadge":"Maître Sinnoh","pools":[["normal:0","flying:0","bug:0","electric:0","grass:0","poison:0","water:0","ghost:0","dark:0","steel:0","psychic:0","rock:0","fairy:0","ground:0","fighting:0","ice:0"],["normal:1","flying:1","water:1","bug:1","electric:1","grass:1","poison:1","ground:1","ghost:1","dark:1","psychic:1","steel:1","fighting:1","ice:1","rock:1"],["grass:2","ground:2","fire:2","fighting:2","water:2","steel:2","rock:2","ghost:2","dark:2","dragon:2","flying:2","normal:2","electric:2","fairy:2","ice:2","psychic:2"],["psychic:3","steel:3","dragon:3","water:3","fire:3","normal:3","ghost:3","dark:3","grass:3"]]},"unova":{"key":"unova","dex":[494,649],"firstChapter":66,"lastLeagueChapter":82,"championBadge":"Maître Unys","pools":[["normal:0","dark:0","psychic:0","flying:0","electric:0","rock:0","fighting:0","bug:0","poison:0","grass:0","fairy:0","water:0","ground:0","fire:0","ghost:0","ice:0","steel:0"],["normal:1","dark:1","grass:1","fire:1","water:1","psychic:1","flying:1","electric:1","rock:1","fighting:1","ground:1","bug:1","poison:1","fairy:1","ghost:1","ice:1","steel:1","dragon:1"],["grass:2","fire:2","fighting:2","water:2","ground:2","steel:2","normal:2","rock:2","flying:2","dark:2","electric:2","dragon:2","ice:2","bug:2"],["psychic:3","fire:3","steel:3","fighting:3","rock:3","grass:3","flying:3","electric:3","dragon:3","ground:3","ice:3","water:3","normal:3","bug:3"]]},"kalos":{"key":"kalos","dex":[650,721],"firstChapter":84,"lastLeagueChapter":100,"championBadge":"Maître Kalos","pools":[["normal:0","flying:0","bug:0","fighting:0","psychic:0","poison:0","water:0","electric:0","ghost:0","grass:0"],["normal:1","ground:1","fire:1","flying:1","bug:1","fairy:1","grass:1","fighting:1","dark:1","psychic:1","steel:1","ghost:1","rock:1","water:1","poison:1","dragon:1","electric:1","ice:1"],["grass:2","fighting:2","fire:2","psychic:2","water:2","dark:2","normal:2","fairy:2","steel:2","ghost:2","rock:2","dragon:2","ice:2","flying:2","electric:2"],["fairy:3","dark:3","flying:3","dragon:3","ground:3","rock:3","psychic:3","ghost:3","fire:3","water:3"]]}},"pool4":["psychic:4","fighting:4","dragon:4","water:4","ground:4","fire:4","flying:4","rock:4","fairy:4"],"plateForms":{"49301":"fire","49302":"water","49303":"grass","49304":"electric","49305":"ice","49306":"fighting","49307":"poison","49308":"ground","49309":"flying","49310":"psychic","49311":"bug","49312":"rock","49313":"ghost","49314":"dragon","49315":"dark","49316":"steel","49317":"fairy"},"formGroups":{"172":[17201],"201":[20101,20102,20103,20104,20105,20106,20107,20108,20109,20110,20111,20112,20113,20114,20115,20116,20117,20118,20119,20120,20121,20122,20123,20124,20125,20126,20127],"351":[35101,35102,35103],"386":[38601,38602,38603],"412":[41201,41202],"413":[41301,41302],"421":[42101],"422":[42201],"423":[42301],"479":[47901,47902,47903,47904,47905],"487":[48701],"492":[49201],"493":[49301,49302,49303,49304,49305,49306,49307,49308,49309,49310,49311,49312,49313,49314,49315,49316,49317],"521":[52101],"550":[55001],"555":[55501],"585":[58501,58502,58503],"586":[58601,58602,58603],"592":[59201],"593":[59301],"641":[64101],"642":[64201],"645":[64501],"646":[64601,64602],"648":[64801],"649":[64901,64902,64903,64904],"666":[66601,66602,66603,66604,66605,66606,66607,66608,66609,66610,66611,66612,66613,66614,66615,66616,66617,66618,66619],"668":[66801],"669":[66901,66902,66903,66904],"670":[67001,67002,67003,67004],"671":[67101,67102,67103,67104],"676":[67601,67602,67603,67604,67605,67606,67607,67608,67609],"678":[67801],"681":[68101],"710":[71001,71002,71003],"711":[71101,71102,71103],"720":[72001]},"meta":{"megaOpen":true,"kalosWip":false}};
   const U = LIVE.constants.UNDERGROUND;
   const SHINY_RATE = LIVE.constants.SHINY_RATE;
   const MILESTONES = U.MILESTONES || [];
@@ -16510,7 +16510,7 @@ pcToolRenderers.pokeblock=function(body){
    '「刷口味·只看彩糖」忽略单色方块库存，只按现有彩虹方块筛选 1–2 颗（可调上限）就能刷出目标性格/口味的宝可梦；默认跳过已对属性或已拉满。',
    '「拉满·现有」不花 BP；「拉满·含BP」按商店价（彩虹 150 BP / 彩色 20 BP）计算缺口，并严格限制在当前 BP 余额内。',
    '自动目标按物种物攻/特攻种族值较高者推荐（特攻手 +特攻/-攻击，物攻手 +攻击/-特攻）。',
-   '模块按 v0.6.35 规则计算；仅本地只读分析，不会喂食、不会修改存档。'
+   '模块按 v0.6.351 规则计算；仅本地只读分析，不会喂食、不会修改存档。'
   ],'规则与说明');
   return;
  }
@@ -16617,7 +16617,7 @@ pcToolRenderers.pokeblock=function(body){
  pcToolNotes(body,[
   '本工具按「刷减项（讨厌项）」逻辑推荐：因为正向能力可通过彩色方块喂到 +20%，只需要用彩虹方块刷出理想的减项（如特攻手刷 -攻击、物攻手刷 -特攻）。',
   '口味功能需推进到合众（adv.unlocked ≥ 66）。预测基于存档里的训练家种子与当前方块使用计数；绑定账号或遇到游戏版本变化时以游戏为准。',
-  '模块按 v0.6.35 规则计算；仅本地读取，不会喂食、不会修改存档。'
+  '模块按 v0.6.351 规则计算；仅本地读取，不会喂食、不会修改存档。'
  ],'规则与说明');
 };
 
@@ -17347,7 +17347,7 @@ pcToolRenderers.nursery=function(body){
   ...(a.warnings||[]).filter(w=>!/已绑定账号|so 尚未回写|孵化器已满/.test(w)),
   ...(a.notes||[]),
   a.bx?.note||'',
-  '模块按 v0.6.35 规则计算；仅本地读取，不修改存档。'
+  '模块按 v0.6.351 规则计算；仅本地读取，不修改存档。'
  ],'规则与边界说明');
 };
 
@@ -19182,7 +19182,7 @@ pcToolRenderers.casino=function(body){
  }
  pcToolNotes(body,[
   '各倍率独立计数；游戏保存后自动更新（约 1 秒检查一次）。只读取存档，不自动投币或开局。',
-  '老虎机、弹珠台与推币机天空掉落已按 v0.6.35 核对；理论值为长期数学期望，实际结果由存档随机序列决定。'
+  '老虎机、弹珠台与推币机天空掉落已按 v0.6.351 核对；理论值为长期数学期望，实际结果由存档随机序列决定。'
  ],'规则与说明');
 };
 
@@ -20243,7 +20243,7 @@ pcToolRenderers.gemplan=function(body){
  }
  pcToolNotes(body,[
   '智能协调使用双属性增广路（尊重同档目标顺序），自动减少总缺口与低阶合成耗损；3:1 仅允许 普通→少见、少见→稀有（传说与至尊不可合成）。',
-  '来源诊断已对齐 v0.6.35：精英神兽剔除 6 个道具档（骑拉帝纳/胡帕/盖诺赛克特），地区精英联盟按 leagueTypes 过滤（仅卡洛斯含水系，共 5 档）。只读，不合成、不升星。'
+  '来源诊断已对齐 v0.6.351：精英神兽剔除 6 个道具档（骑拉帝纳/胡帕/盖诺赛克特），地区精英联盟按 leagueTypes 过滤（仅卡洛斯含水系，共 5 档）。只读，不合成、不升星。'
  ],'规则与说明');
 };
 
@@ -21364,7 +21364,7 @@ async function pcTargetPlan(snapshot,raw,pref,guard,progress){
    guard();progress('推荐队 · 精英 '+tier+' 阶本地验证');
    try{const r=await runLocalTeam(chosen.t,tier,Math.min(30,pref.samples),573917,'精英 '+tier+' 阶本地验证');guard();ladder.push({tier,...r})}catch(err){guard();ladder.push({tier,error:err.message})}
   }
-  return {rows,chosen,done,ladder,version:data.battleAudit?.version||'0.6.35',localFallback:true,goal:pref.goal,target:target.name,id:target.id,local,verified:tested.length,errors,pool:snapshot.trainingPool};
+  return {rows,chosen,done,ladder,version:data.battleAudit?.version||'0.6.351',localFallback:true,goal:pref.goal,target:target.name,id:target.id,local,verified:tested.length,errors,pool:snapshot.trainingPool};
  }
  guard();progress('原版战斗引擎已就绪');
  const tested=[];
@@ -22547,9 +22547,17 @@ function pcComputeQuestSummary(s){
     const doneRegs=F0.regions().map(r=>r.key).filter(regDone);
     const useRegs=doneRegs.length?doneRegs:['kanto'];
     const pool=[...new Set(useRegs.flatMap(r=>F0.pool(r)))];
-    const ownedSh=new Set([...(s.mons||[]),...(s.pension?.mons||[]).map(x=>x?.mon),...(s.under?.slots||[]).flatMap(x=>x?.mons||[])].filter(m=>m?.shiny).map(m=>G0.candyFamily(FR0?.baseOf?.(m.id)??m.id)));
-    const remain=pool.filter(id=>!ownedSh.has(id));
-    fg={regs:useRegs,total:pool.length,owned:pool.length-remain.length,remain};
+    const liveMons=[...(s.mons||[]),...(s.pension?.mons||[]).map(x=>x?.mon),...(s.under?.slots||[]).flatMap(x=>x?.mons||[]).filter(m=>!m?.lent)];
+    const tradeMons=[s.tradeOut?.mon,...(s.worldOuts||[]).map(x=>x?.mon),s.tradeIn?.mon,...(s.mktOut||[]).map(x=>x?.mon)].filter(Boolean);
+    const ownedSh=new Set([...liveMons,...tradeMons].filter(m=>m?.shiny).map(m=>G0.candyFamily(FR0?.baseOf?.(m.id)??m.id)));
+    const curRemain=pool.filter(id=>!ownedSh.has(id));
+    const unownIds=new Set(rt.ns.UNOWN?.ids||[]);
+    const famOf=G0.famRoot?(id=>G0.famRoot(unownIds.has(+id)?201:(FR0?.baseOf?.(+id)??+id))):(id=>G0.candyFamily(FR0?.baseOf?.(+id)??+id));
+    const everIds=[...Object.keys(dex).filter(id=>dex[id]?.shiny),...[...liveMons,...tradeMons].filter(m=>m?.shiny).map(m=>m.id)];
+    const everSh=new Set(everIds.map(famOf));
+    const neverRemain=pool.filter(id=>!everSh.has(famOf(id)));
+    const remain=neverRemain.length?neverRemain:curRemain;
+    fg={regs:useRegs,total:pool.length,owned:pool.length-curRemain.length,everOwned:pool.length-neverRemain.length,curRemain,remain};
    }
   }
  }catch{}
@@ -22582,13 +22590,14 @@ pcToolRenderers.quests=function(body){
  }
  uc.append(grid);
  // Card 4: Friend gifts shiny egg pool
- const fc=pcToolCard(body,'好友礼物异色蛋 · 剩余未拥有家族池','每次开礼 1% 出蛋（v0.6.35 优先从箱内/培育屋/地下未拥有闪光家族中抽取）');
+ const fc=pcToolCard(body,'好友礼物异色蛋 · 剩余未拥有家族池','每次开礼 1% 出蛋（v0.6.351 优先从图鉴/箱内/培育屋/地下/交易在途从未拥有过的闪光家族中抽取）');
  if(q.fg){
   pcToolRow(fc,'已通关地区池',q.fg.total+' 家族');
-  pcToolRow(fc,'已拥有闪光家族',q.fg.owned+' / '+q.fg.total);
-  pcToolRow(fc,'剩余必出新家族',q.fg.remain.length?q.fg.remain.length+' 家族':'已满池（后续全池随机）');
+  pcToolRow(fc,'当前持有闪光家族',q.fg.owned+' / '+q.fg.total);
+  pcToolRow(fc,'曾拥有闪光家族',q.fg.everOwned+' / '+q.fg.total);
+  pcToolRow(fc,'剩余优先新家族',q.fg.remain.length?q.fg.remain.length+' 家族'+(q.fg.everOwned>=q.fg.total?'（已全集曾拥有，回退当前未持有）':''):'已满池（后续全池随机）');
   if(q.fg.remain.length){
-   const d=pcToolEl('details','pc-adv-fold');d.append(pcToolEl('summary','','查看剩余未拥有家族（'+q.fg.remain.length+'）'));
+   const d=pcToolEl('details','pc-adv-fold');d.append(pcToolEl('summary','','查看剩余优先新家族（'+q.fg.remain.length+'）'));
    d.append(pcToolEl('div','hint',q.fg.remain.map(id=>pcToolName(id)).join('、')));
    fc.append(d);
   }

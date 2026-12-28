@@ -1,16 +1,18 @@
 {
   "schema": 1,
-  "version": "2.27.12",
-  "tag": "v2.27.12",
-  "releasedAt": "2026-12-28T10:54:35.333Z",
+  "version": "2.27.13",
+  "tag": "v2.27.13",
+  "releasedAt": "2026-12-28T12:03:06.011Z",
   "changelog": [
-    "修复 pcBootUI() 初始化顺序：此前在 createPanelTools()（第 8347 行执行）内引用了尚未初始化的 pcOffPredPage（第 21481 行）与 pcUpdater / pcUpd*（第 8817 行），抛出 ReferenceError 并被 pcSafeBoot 捕获导致浮窗未挂载、点击无反应；现将 pcUpdater = pcCreateUpdater() 移至 initWorkspace() 顶部（pcOffPredPage 判定之后），确保全部模块依赖就绪且不运行在独立预测页",
-    "新增完整启动烟雾单测：在 scripts/test-updater.mjs 中直接运行整份 pokecatch.user.js 校验 pcBootUI() 零异常、悬浮球 #open 可挂载点击打开面板、版本号按钮与 #pcUpdateCard 默认收起"
+    "同步隔离原版引擎：新增 engine/pokecatch-engine-0.6.351.js 并以固定 commit SHA 锁定 fastly.jsdelivr.net @require",
+    "对齐 Game.neverShiny 规则：好友礼物异色蛋剩余家族池现汇总 dex[id].shiny、mons、pension.mons、under.slots（不含借用）及交换在途（tradeOut/worldOuts/tradeIn/mktOut）并按 famRoot（未知图腾归 201 / FORMS.baseOf）归并，全集曾拥有时回退至当前未持有，并在「收集 / 任务」面板拆分展示「当前持有 / 曾拥有 / 剩余优先新家族」",
+    "同步快照与文案：更新 LIVE（version/bundle/generatedAt）与多处规则版本说明至 v0.6.351（静态物种/招式/克制表/地下/交易表无变动，boot.js SPREAD 60→240、CONFIG.DEV_WORD.ALL_BEFORE、MegaChapters.bothFound、Raids.lentWaits/lentNext/lentJoin、Game.dropAway 均无需额外改动）",
+    "测试自适应：更新 test-fixes-and-features.mjs 与 test-underground.mjs 至 0.6.351，Feature 3 动态提取命名空间与 performance 别名，Feature 5 逐项校验 Game.neverShiny"
   ],
   "extensionZip": {
     "path": "dist/pokecatch-extension.zip",
-    "bytes": 1088781,
-    "sha256": "866565b281bf8b111ccea81c19896e00edc9a5bcd18bfffa00de704a52be1cd6"
+    "bytes": 1089708,
+    "sha256": "90328a1e377b45b4f78c01873133045a3a41bdcb351e83a6c9fbb8efa79a3ad4"
   },
   "userscript": {
     "path": "pokecatch.user.js"
