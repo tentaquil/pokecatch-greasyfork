@@ -1,18 +1,19 @@
 {
   "schema": 1,
-  "version": "2.27.14",
-  "tag": "v2.27.14",
-  "releasedAt": "2026-12-28T12:46:22.161Z",
+  "version": "2.27.15",
+  "tag": "v2.27.15",
+  "releasedAt": "2026-12-28T13:13:17.986Z",
   "changelog": [
-    "多源并发择高版本：extension-src/update-mirrors.js 与用户脚本 pcUpdFetch() 改为同时查询 raw.githubusercontent.com @main、data.jsdelivr.com 最新 tag 与 fastly/gcore @main（首个响应后留出 1500ms 宽限窗，避免慢速或被墙节点卡住超时），按最高 semver 版本号选取而非「先到先得」，杜绝旧 tag 比新 @main 先返回导致漏报新版",
-    "未打 tag 版本的 @main SHA-256 兜底下载：downloadExtensionZip() 在 @v<version> 全源 404 或失败时自动回退至 @main 并强制核对 ZIP 文件头与 SHA-256，剔除旧缓存包，油猴脚本在胜出源非确认 tag 时改用 @main/pokecatch.user.js 直链避免 404",
-    "发版脚本提醒：build-release.mjs 同步镜像仓后输出 --tag 与 push --tags 提醒",
-    "新增 3 项防回归单测（旧 tag 抢跑、缺 tag ZIP 回退与油猴 pcUpdFetch）"
+    "自愈过期 checking 状态且永不落盘：extension-src/background.js 不再将 phase: 'checking' 写入 chrome.storage.local（仅在内存中以 inFlightCheck 表达），遇到旧版遗留的持久化 checking 状态时自动自愈，冷却期不再将 checking 当作有效缓存，并加 15s 外层硬超时与 sendResponse 异常兜底",
+    "油猴 pcUpdGmGet 补齐 onabort 与 JS 硬超时：防止管理器中止或忽略 timeout 导致 #pcUpdateCard 永久卡住，同时在 init() 遇到 checking 时主动重新等待并拉取",
+    "更新页防阻塞超时：extension-src/updater.js 在初始化前先执行一次 paint()，并为 bg() 加 15s 超时、为 IndexedDB openDb()/idbGet() 加 onblocked 与 3s 超时",
+    "全链路响应体超时与信号透传：extension-src/update-mirrors.js 的超时覆盖 resp.json() / resp.arrayBuffer() 读取过程，并将外层 AbortSignal 透传进 raceTasks",
+    "新增 3 项卡死防回归单测"
   ],
   "extensionZip": {
     "path": "dist/pokecatch-extension.zip",
-    "bytes": 1090434,
-    "sha256": "a8ebe5b4ba611228c7d59f4b29d4bf29bf8de76ad4d8a0687d5be9cbd8065a25"
+    "bytes": 1091524,
+    "sha256": "bd123afc98b916ece811514164b9e42172a9adb92342b7421beb615e3a20924a"
   },
   "userscript": {
     "path": "pokecatch.user.js"

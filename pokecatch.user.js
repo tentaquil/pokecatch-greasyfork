@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.27.14
+// @version      2.27.15
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/十二洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -43,7 +43,7 @@ SOFTWARE.
 */
 (function(){
 "use strict";
-const PC_APP_VER='v2.27.14';
+const PC_APP_VER='v2.27.15';
 const online=location.hostname==='pokecatch-online.app';
 /* ---------- v2.26.23 被动观察好友借出精灵（零额外请求，仅限即时战斗） ---------- */
 const pcOffPredEarly=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
@@ -8820,9 +8820,9 @@ const pcUpdCmp=(a,b)=>{const pa=String(a||'').replace(/^v/i,'').split('.').map(x
 const pcUpdEsc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const pcUpdHref=u=>/^https:\/\/[^\s"'<>]+$/.test(u)?pcUpdEsc(u):'';
 const pcUpdSafe=p=>typeof p==='string'&&p&&p[0]!=='/'&&!p.includes('\\')&&p.split('/').every(s=>s&&s!=='.'&&s!=='..');
-const pcUpdNorm=(raw,auto)=>{const cur=PC_APP_VER.slice(1),st={phase:'idle',current:cur,latest:'',tag:'',releasedAt:'',changelog:[],source:'',checkedAt:0,autoCheck:auto!==false,error:'',userscriptUrl:'',...(raw||{})};st.current=cur;st.autoCheck=auto!==false;if(st.latest&&pcUpdCmp(st.latest,cur)<=0&&st.phase==='available')st.phase='latest';return st};
+const pcUpdNorm=(raw,auto,allowChecking)=>{const cur=PC_APP_VER.slice(1),st={phase:'idle',current:cur,latest:'',tag:'',releasedAt:'',changelog:[],source:'',checkedAt:0,autoCheck:auto!==false,error:'',userscriptUrl:'',...(raw||{})};st.current=cur;st.autoCheck=auto!==false;if(st.phase==='checking'&&!allowChecking){st.phase=st.latest?(pcUpdCmp(st.latest,cur)>0?'available':'latest'):'idle';st.checkedAt=0}if(st.latest&&pcUpdCmp(st.latest,cur)<=0&&st.phase==='available')st.phase='latest';return st};
 const pcUpdAgo=ts=>{if(!ts)return '尚未检查';const m=Math.max(0,Math.floor((Date.now()-ts)/6e4));return m<1?'刚刚':m<60?m+' 分钟前':m<1440?Math.floor(m/60)+' 小时前':Math.floor(m/1440)+' 天前'};
-const pcUpdGmGet=url=>new Promise((ok,no)=>{if(typeof GM_xmlhttpRequest!=='function')return no(Error('缺少 GM_xmlhttpRequest'));try{GM_xmlhttpRequest({method:'GET',url,timeout:6500,headers:{Accept:'application/json'},onload:r=>{if(r.status<200||r.status>=300)return no(Error('HTTP '+r.status));try{ok(JSON.parse(r.responseText))}catch{no(Error('JSON 解析失败'))}},onerror:()=>no(Error('网络失败')),ontimeout:()=>no(Error('超时'))})}catch(e){no(e)}});
+const pcUpdGmGet=url=>new Promise((ok,no)=>{if(typeof GM_xmlhttpRequest!=='function')return no(Error('缺少 GM_xmlhttpRequest'));let done=false,req=null;const t=setTimeout(()=>{try{req?.abort?.()}catch{}fin(no,Error('超时'))},7500),fin=(fn,v)=>{if(done)return;done=true;clearTimeout(t);fn(v)};try{req=GM_xmlhttpRequest({method:'GET',url,timeout:6500,headers:{Accept:'application/json'},onload:r=>{if(r.status<200||r.status>=300)return fin(no,Error('HTTP '+r.status));try{fin(ok,JSON.parse(r.responseText))}catch{fin(no,Error('JSON 解析失败'))}},onerror:()=>fin(no,Error('网络失败')),ontimeout:()=>fin(no,Error('超时')),onabort:()=>fin(no,Error('请求中止'))})}catch(e){fin(no,e)}});
 const pcUpdParse=(j,ref)=>{if(!j||j.schema!==1||!/^\d+\.\d+\.\d+$/.test(j.version||'')||j.tag!=='v'+j.version||!pcUpdSafe(j.userscript?.path))throw Error('清单无效');const r=ref||j.tag;return {version:j.version,tag:j.tag,releasedAt:String(j.releasedAt||''),changelog:Array.isArray(j.changelog)?j.changelog.filter(x=>typeof x==='string'&&x.trim()).slice(0,5):[],userscriptUrl:'https://fastly.jsdelivr.net/gh/'+pcUpdRepo+'@'+r+'/'+j.userscript.path}};
 const pcUpdRace=tasks=>new Promise((ok,no)=>{let left=tasks.length,done=false,errs=[];if(!left)return no(Error('无更新源'));tasks.forEach(t=>Promise.resolve().then(t).then(v=>{if(!done){done=true;ok(v)}},e=>{errs.push(e?.message||e);if(!--left&&!done)no(Error(errs.join(' | ')))}))});
 const pcUpdBest=(tasks,graceMs=1500)=>new Promise((ok,no)=>{let left=tasks.length,done=false,timer=null,out=[],errs=[];if(!left)return no(Error('无更新源'));const fin=()=>{if(done)return;done=true;if(timer)clearTimeout(timer);out.length?ok(out):no(Error(errs.join(' | ')))};tasks.forEach(t=>Promise.resolve().then(t).then(v=>{if(done)return;out.push(v);if(!timer&&left>1)timer=setTimeout(fin,graceMs)},e=>{errs.push(e?.message||e)}).finally(()=>{if(!--left&&!done)fin()}))});
@@ -8849,7 +8849,7 @@ function pcCreateUpdater(){
  if(isExt)window.addEventListener('message',ev=>{
   if(ev.source!==window||!ev.data)return;
   if(ev.data.channel==='pc-upd-res'){const fn=pending.get(ev.data.id);if(fn){pending.delete(ev.data.id);fn(ev.data)}}
-  else if(ev.data.channel==='pc-upd-push'&&ev.data.state){st=pcUpdNorm(ev.data.state,ev.data.state.autoCheck);render()}
+  else if(ev.data.channel==='pc-upd-push'&&ev.data.state){if(ev.data.state.phase==='checking'&&!busy)return;st=pcUpdNorm(ev.data.state,ev.data.state.autoCheck,ev.data.state.phase==='checking'&&busy);render()}
  });
  const getGmUrl=()=>{try{const sc=typeof GM_info!=='undefined'&&GM_info?.script;return String(sc?.downloadURL||sc?.updateURL||'')}catch{return ''}};
  const setOpen=on=>{card.hidden=!on;verBtn.setAttribute('aria-expanded',String(on));if(on)render()};
@@ -8890,18 +8890,18 @@ function pcCreateUpdater(){
  }
  async function check(force){
   if(busy)return st;
-  if(isExt){busy=true;st={...st,phase:'checking',error:''};render();const r=await bridge('pc-upd-check',{force:!!force});busy=false;st=r?.state?pcUpdNorm(r.state,r.state.autoCheck):{...st,phase:'error',error:r?.error||'扩展无响应'};render();return st}
+  if(isExt){busy=true;st=pcUpdNorm({...st,phase:'checking',error:''},st.autoCheck,true);render();const r=await bridge('pc-upd-check',{force:!!force});busy=false;st=r?.ok&&r?.state?pcUpdNorm(r.state,r.state.autoCheck,false):pcUpdNorm({...st,phase:'error',checkedAt:Date.now(),error:r?.error||'扩展无响应'},st.autoCheck,false);render();return st}
   const auto=readAuto(),prev=readCache();
-  if(!force&&prev?.checkedAt&&Date.now()-prev.checkedAt<pcUpdCool&&prev.phase!=='idle'&&prev.phase!=='error'){st=pcUpdNorm(prev,auto);render();return st}
-  busy=true;st=pcUpdNorm({...st,phase:'checking',error:''},auto);render();
-  try{const res=await pcUpdFetch(),m=res.m,has=pcUpdCmp(m.version,PC_APP_VER.slice(1))>0;st=pcUpdNorm({phase:has?'available':'latest',latest:m.version,tag:m.tag,releasedAt:m.releasedAt,changelog:m.changelog,source:res.source,checkedAt:Date.now(),userscriptUrl:m.userscriptUrl,error:''},auto);writeCache(st)}
+  if(!force&&prev?.checkedAt&&Date.now()-prev.checkedAt<pcUpdCool&&(prev.phase==='latest'||prev.phase==='available')){st=pcUpdNorm(prev,auto);render();return st}
+  busy=true;st=pcUpdNorm({...st,phase:'checking',error:''},auto,true);render();
+  try{let ht;const res=await Promise.race([pcUpdFetch(),new Promise((_,no)=>{ht=setTimeout(()=>no(Error('检查更新超时')),12000)})]).finally(()=>clearTimeout(ht)),m=res.m,has=pcUpdCmp(m.version,PC_APP_VER.slice(1))>0;st=pcUpdNorm({phase:has?'available':'latest',latest:m.version,tag:m.tag,releasedAt:m.releasedAt,changelog:m.changelog,source:res.source,checkedAt:Date.now(),userscriptUrl:m.userscriptUrl,error:''},auto);writeCache(st)}
   catch(e){st=pcUpdNorm({...st,phase:prev?.phase==='available'?'available':'error',checkedAt:Date.now(),error:e?.message||'检查失败'},auto);writeCache(st)}
   finally{busy=false;render()}
   return st;
  }
  async function init(){
   if(inited)return;inited=true;
-  if(isExt){const r=await bridge('pc-upd-get');if(r?.state)st=pcUpdNorm(r.state,r.state.autoCheck);render();if(st.autoCheck&&(st.phase==='idle'||!st.checkedAt||Date.now()-st.checkedAt>=pcUpdCool))void check(false)}
+  if(isExt){const r=await bridge('pc-upd-get');if(r?.state)st=pcUpdNorm(r.state,r.state.autoCheck,false);render();const rawSt=r?.state?.phase;if(st.autoCheck&&(rawSt==='checking'||st.phase==='idle'||!st.checkedAt||Date.now()-st.checkedAt>=pcUpdCool))void check(false)}
   else{const auto=readAuto(),prev=readCache();st=pcUpdNorm(prev,auto);render();if(auto&&(!prev?.checkedAt||Date.now()-prev.checkedAt>=pcUpdCool))void check(false)}
  }
  verBtn.onclick=ev=>{ev.stopPropagation();setOpen(card.hidden)};
