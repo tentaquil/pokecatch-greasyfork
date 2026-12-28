@@ -1,6 +1,6 @@
 # PokeCatch · 工具箱（公开同步镜像）
 
-本仓库用于向 GreasyFork 提供单文件源代码同步地址，并提供免登录、固定链接的完整发布包下载，当前版本：**v2.26.35**。
+本仓库用于向 GreasyFork 提供单文件源代码同步地址，并提供免登录、固定链接的完整发布包下载，当前版本：**v3.0.0**。
 
 - **GreasyFork Raw 同步地址**：`https://raw.githubusercontent.com/tentaquil/pokecatch-greasyfork/main/pokecatch.user.js`
 - **用户脚本**：[pokecatch.user.js](pokecatch.user.js)
