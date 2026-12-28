@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.27.24
+// @version      2.27.25
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/十二洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -44,7 +44,7 @@ SOFTWARE.
 */
 (function(){
 "use strict";
-const PC_APP_VER='v2.27.24';
+const PC_APP_VER='v2.27.25';
 const online=location.hostname==='pokecatch-online.app';
 /* ---------- v2.26.23 被动观察好友借出精灵（零额外请求，仅限即时战斗） ---------- */
 const pcOffPredEarly=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
@@ -4160,7 +4160,6 @@ function caveModel(s,opt,key,box){
    if(t.length!==3||!caveLegal(t))throw Error('地下通道请选择三个不同的可用个体，且最多一只 Mega。');
    custom=yield* progress.wrap(measure(t,finalN,finalSeed,start,true),77,3,'自选队对照',finalN)
   }
-  // Evaluate only a single change at a time. Original Box and inventory remain untouched.
   if(opt.growth){
    const legends=scored.filter(x=>!x.v.lent&&x.v.legend&&!data.forms[x.v.id]?.mega&&x.v.level===100&&x.v.rank<5).map(x=>x.v);
    const picks=[...new Set([...best.team.filter(v=>legends.includes(v)),...legends.slice(0,4)])];
@@ -4208,9 +4207,6 @@ function caveModel(s,opt,key,box){
  }
  return {search,measure,all,assess,releaseCaveCache}
 }
-// Whole-day expedition allocation. Every recommendation uses unique Box UIDs.
-// Unrevealed future themes are evaluated as six equally weighted scenarios,
-// not treated as a known random sequence; no call to under_seed or game services.
 function caveDailySlots(s,opt){
  const u=s.under,limit=opt.today?caveAvailable(s,opt.day):u.limit;
  const entries=[];
@@ -4220,8 +4216,6 @@ function caveDailySlots(s,opt){
  }else for(let i=0;i<u.next.length;i++)if(caveAllowedKey(u.next[i],opt))entries.push({key:u.next[i],bay:u.nextBays[i],waiting:u.occupied>0});
  return Array.from({length:limit},(_,i)=>({...entries[i],key:entries[i]?.key||null,index:i+1}));
 }
-// Expected expedition rewards from the latest public client loot weights.
-// This is an expectation over random rolls and simulated cleared floors, never a seed prediction.
 const caveLootWeights={"BANDS":[1,25,50,75,100,150,200],"MONEY":[150,300,450,600,800,1000,1000],"FIGHT":[100,150,200,250,300,350,350],"SHARDS":[1,1,1,1,2,2,2],"GUARD_SHARDS":[1,1,1,1,2,3,3],"GUARD_MULT":3,"WALL_ROLLS":2,"GUARD_ROLLS":2,"ITEMS":[{"id":"money","kind":"money","tier":null,"guard":false,"w":[800,765,730,709.5,653,617,617]},{"id":"shards","kind":"shards","tier":null,"guard":false,"w":[20,20,20,20,20,20,20]},{"id":"rare-candy","kind":"item","tier":null,"guard":true,"w":[2,2,6,6,12,12,12]},{"id":"exp-candy-s","kind":"item","tier":null,"guard":true,"w":[30,15,5,0,0,0,0]},{"id":"exp-candy-m","kind":"item","tier":null,"guard":true,"w":[0,15,15,10,5,0,0]},{"id":"exp-candy-xl","kind":"item","tier":null,"guard":true,"w":[0,0,10,15,15,15,15]},{"id":"exp-candy-big","kind":"item","tier":null,"guard":true,"w":[0,0,0,0,10,15,15]},{"id":"stone","kind":"item","tier":null,"guard":true,"w":[3,3,1.5,1.5,0.5,0.5,0.5]},{"id":"stone2","kind":"item","tier":null,"guard":true,"w":[0,2,2,2,0.7,0.7,0.7]},{"id":"evo-item","kind":"item","tier":null,"guard":true,"w":[0,0,0.25,0.75,1,1,1]},{"id":"evo-item-sinnoh","kind":"item","tier":null,"guard":true,"w":[0,0.3,1.4,2.6,3,3,3]},{"id":"berry","kind":"item","tier":null,"guard":true,"w":[8,8,8,4,4,2,2]},{"id":"berry2","kind":"item","tier":null,"guard":true,"w":[0,5,10,10,20,20,20]},{"id":"starf-berry","kind":"item","tier":null,"guard":true,"w":[0,0,0,0.75,3,4.5,4.5]},{"id":"geode0","kind":"geode","tier":0,"guard":true,"w":[3.2,2.8,2,2,1,1,1]},{"id":"geode1","kind":"geode","tier":1,"guard":true,"w":[0.6,2,2.8,3.2,2.8,2.8,2.8]},{"id":"geode2","kind":"geode","tier":2,"guard":true,"w":[0,0,1,1.6,2.8,3.4,3.4]},{"id":"geode3","kind":"geode","tier":3,"guard":true,"w":[0,0,0,0,0.9,2.4,2.4]},{"id":"geode4","kind":"geode","tier":4,"guard":true,"w":[0,0,0,0,0,0.1,0.3]},{"id":"fossil","kind":"fossil","tier":null,"guard":true,"w":[0,0,0,2,3,4,4]},{"id":"plate","kind":"plate","tier":null,"guard":true,"w":[0,0.15,0.6,0.6,1.2,1.2,1.2]}]};
 function pcAwayDice(raw,key){
  const fr=globalThis.PokeCatchUnderground?.fixedRoll;
@@ -4526,8 +4520,6 @@ function caveLootPrefix(s,from){
  let m=caveLootMemo.get(s);if(!m){m=new Map();caveLootMemo.set(s,m)}if(m.has(from))return m.get(from);
  const R=caveLootWeights,mult=1.2*({50:1.05,75:1.1,100:1.15,150:1.3}[from]||1),out=new Float64Array(1001*8);
  const available=R.ITEMS.filter(x=>x.kind!=='plate'||s.under.lootPlate);
- // The underground badge requires Sinnoh progress; Kanto fossils and all pre-Sinnoh item groups are eligible.
- // The current client exposes Mega/supreme geodes. Plate-to-geode conversion and milestones are excluded.
  const bandRows=R.BANDS.map((_,band)=>{
   return [false,true].map(guard=>{
    const items=available.filter(x=>x.w[band]>0&&(!guard||x.guard)),den=items.reduce((a,x)=>a+x.w[band],0);
@@ -4558,7 +4550,6 @@ function caveDailyRewards(s,floors,from){
 }
 
 function caveDailyLootDraws(last,from){
- // CONFIG.UNDERGROUND: 2 wall and 2 guardian rolls, LOOT_MULT 1.2 and START_BONUS.
  const mult=1.2*({50:1.05,75:1.1,100:1.15,150:1.3}[from]||1);
  return Math.max(0,(Math.max(0,last-from+1)*2+Math.max(0,Math.floor(last/10)-Math.floor((from-1)/10))*2)*mult);
 }
@@ -4581,8 +4572,6 @@ function caveJointSlots(s,opt){
  }
  return out
 }
-// Ten-run dispatch planning. Local expedition counters are what-if seeds only.
-// Each step advances one launch, never one collection. Existing trips only occupy bays.
 function pcMineWindow(now,today,pace='max'){
  function nextReset(t){
   const d=blocDay(t);let a=t,b=t+27*3600000;
@@ -4639,8 +4628,6 @@ function pcMineBays(u,opt,begin){
  }
  return slots
 }
-// Keep up to 96 different partial schedules. Reserve a complete, non-overlapping
-// partition as a fallback so that a high-scoring mixed prefix cannot strand a team.
 function pcMineSeedIntel(raw,s,base,count,starts,allKeys,opt){
  if(!opt.fixedSeed||!raw?.trainer?.id||raw?.trainer?.since==null||!globalThis.PokeCatchUnderground?.fixedRoll)return null;
  const scanCap=Math.min(420,Math.max(360,(+s.under?.best||0)+35));
@@ -4839,7 +4826,6 @@ function* pcMineSchedule({s,opt,pool,slots,plans,models,keys,requested,choices,s
    rows.get(entry.from).push(merged);
   }
  }
- // Stage 1: Fast local screening for ALL candidate tasks (avoid cache thrashing per task).
  const s1Lo=exact?48:50,s1Span=exact?16:39;
  const s1Lbl=fixedSeed?('固定种子推演 #'+base+' 起 · '):('排班初筛（本地 '+screenN+' 种子）· ');
  const verifyResults=new Map();
@@ -4884,7 +4870,6 @@ function* pcMineSchedule({s,opt,pool,slots,plans,models,keys,requested,choices,s
  if(!bays.length){for(const k of Object.keys(models))models[k].releaseCaveCache?.();const sk=caveSkipLabel(opt);throw Error(sk?'地下通道：当前可用槽位均为已排除洞窟（'+sk+'），请调整「排除洞窟」后再计算。':'地下通道当前没有可用槽位。');}
  const {winner,visited}=yield* pcMineBeam(rounds,bays,clock,opt,pinned,exact?64:90,exact?2:9,closeUsed,all);
  if(!winner.moves.length){for(const k of Object.keys(models))models[k].releaseCaveCache?.();throw Error('地下通道重置前没有可用槽位，请改选重置后预演。');}
- // Stage 1.5: Local 6-permutation screening on winning moves in fixed-seed mode.
  const localPermMap=new Map();
  if(fixedSeed){
   const runLocalFixed=(t,runN,tk,from)=>{
@@ -4919,7 +4904,6 @@ function* pcMineSchedule({s,opt,pool,slots,plans,models,keys,requested,choices,s
   });
  }
  for(const k of Object.keys(models))models[k].releaseCaveCache?.();
- // Stage 2: Official engine exact verification ONLY on the winning beam moves (skips already-exact cache hits).
  let verifyTasks=[];
  if(exact){
   const vMap=new Map();
@@ -5012,7 +4996,6 @@ function* pcMineSchedule({s,opt,pool,slots,plans,models,keys,requested,choices,s
   }
   return {mv,idx,runN,c,key,mvPool,baseT,optMap,themeOptMaps,picked};
  });
- // Supreme backup recovery (mobile/local Stage-1 -> Stage-2 official verification drop).
  if(exact&&fixedSeed&&!useParExact&&seedIntel&&rawRef){
   const allMasks=winner.moves.map(mv=>teamMask(mv.candidate.t));
   for(const pkg of movePackages){
@@ -5040,7 +5023,6 @@ function* pcMineSchedule({s,opt,pool,slots,plans,models,keys,requested,choices,s
    }
   }
  }
- // Follow-up pass (rare): if a known-cave move switched to a different verified start lacking perms 1..5.
  if(exact&&fixedSeed){
   const extraTasks=[];
   for(const pkg of movePackages){
@@ -5063,7 +5045,6 @@ function* pcMineSchedule({s,opt,pool,slots,plans,models,keys,requested,choices,s
    });
   }
  }
- // Select best permutation among all 6 in fixed-seed mode.
  for(const pkg of movePackages){
   const {mv,idx,runN,c,key,mvPool,baseT,optMap}=pkg;
   let finalT=baseT,orderInfo={matters:false,range:null};
@@ -5101,7 +5082,6 @@ function* pcMineSchedule({s,opt,pool,slots,plans,models,keys,requested,choices,s
   pkg.finalT=finalT;pkg.orderInfo=orderInfo;
   mv.o=pkg.picked;
  }
- // Recompute sequential bay timeline using updated exact durations.
  const bayState=bays.map(x=>({...x}));
  let curAt=clock.begin;
  for(const mv of winner.moves){
@@ -5152,9 +5132,6 @@ function* pcMineSchedule({s,opt,pool,slots,plans,models,keys,requested,choices,s
  return {daily:true,joint:true,schedule:true,fixedSeed,twoStageExact:exact,verifyTests:verifyTasks.length,base,clock,bays,lockedBays,visited,results,starts,requested:requested.length,pool:choices.length,screened:pool.length,plans:plans.length,tests:tasks.length,schedN,pace,excludeDeep:caveSkipList(opt).length>0,skipCaves:caveSkipList(opt),levelMode:opt.levelMode,objective:opt.objective};
 }
 
-// Daily planner. A round is a launch number, independent of the bay that gets it.
-// Evaluate complete, immutable actions before optimizing. Never patch times or
-// change member order after solving the calendar.
 function pcDayValue(o,opt){
  const v=o.rewards;
  const sec=(v[5]||0)*100+(v[2]||0)*15+(v[4]||0)*12+(v[3]||0)*3+(o.extraLoot?.fossil||0)*25+(v[1]||0)*0.05+(v[0]||0)*1e-5;
@@ -5170,9 +5147,6 @@ function pcDayBays(u,opt,begin){
    allowed:!!key&&caveAllowedKey(key,opt),scope:key,used:false};
  });
 }
-// The game rolls under.next at launch. It excludes this cave, other displayed
-// caves and their queued themes, in that order. Apply player filters afterwards.
-// Beyond the first refresh only known exclusions can be propagated.
 function pcDayRefresh(bays,b,keys){
  const others=bays.filter(x=>x!==b),shown=others.map(x=>x.shown),queued=others.map(x=>x.key);
  for(const omit of [[b.key,...shown,...queued],[b.key,...shown],[b.key],[]]){
@@ -5204,9 +5178,6 @@ function* pcDaySolve(rounds,bays,clock,opt,keys,closeUsed,budget=50000){
  const minRefLen=bays.length<=5?Math.max(1,keys.length-(1+2*Math.max(0,bays.length-1))):1;
  const initial={moves:[],used:closeUsed(0n),availMask:initAvailMask,at:clock.begin,score:[],bays};
  let winner=initial,visited=0,limited=false;
- // Relax the calendar for a bay-aware suffix bound bound(i, used, availMask).
- // Known initial bay themes can each be consumed at most once; refreshed bays
- // average over at least minRefLen caves in keys.
  const table=rounds.map(round=>{
   const groups=new Map();
   for(const action of round){
@@ -5271,8 +5242,6 @@ function* pcDaySolve(rounds,bays,clock,opt,keys,closeUsed,budget=50000){
   cache.set(key,top);
   return top;
  }
- // If even a fully serial execution fits, earlier bay times cannot unlock
- // additional actions. Otherwise compare times without rounding to minutes.
  const serial=Array(rounds.length).fill(0);
  for(let i=rounds.length-2;i>=0;i--){
   let longest=0;
@@ -5309,8 +5278,6 @@ function* pcDaySolve(rounds,bays,clock,opt,keys,closeUsed,budget=50000){
    if(!b.allowed||!b.scope||at>=clock.deadline)continue;
    const nextScope=pcDayRefresh(state.bays,b,keys);
    const nextAvail=b.key?(state.availMask&~(1<<bIdx)):state.availMask;
-   // Orders of the same three members consume identical resources. Retain
-   // the score / duration Pareto frontier across their starts and orders.
    const choices=new Map();
    for(const action of rounds[i]){
     if((state.used&action.mask)||(action.bay&&action.bay!==b.bay))continue;
@@ -5338,8 +5305,6 @@ function* pcDaySolve(rounds,bays,clock,opt,keys,closeUsed,budget=50000){
  return {winner,visited,limited};
 }
 
-// Allocate high-value sequences first when building the candidate set. Start
-// floors are compared again in the calendar, independently for every team.
 function pcDayTargets(raw,s,opt,keys,starts,n){
  const cap=Math.min(1000,Math.max(360,s.under.best+35));
  const ctx=opt.fixedSeed?caveExactCtx(raw,s):null;
@@ -18012,14 +17977,14 @@ function pcTradeBreedInfo(s,open,baseOf,tierOf,shinyScore,ok){
  for(const x of s.pension?.mons||[])if(x?.mon)scanMon(x.mon);
  for(const sl of s.under?.slots||[])for(const m of sl?.mons||[])scanMon(m);
  for(const x of s.candy?.run?.mons||[])scanMon(x?.mon||x);
- const shinyTierMax=[0,0,0];
- const addMax=id=>{
+ const breedShinyByTier=[[],[],[]];
+ const addBreed=id=>{
   if(!ok(id)||!pcTradeEligible(s,pcTradeRows.get(id),true))return;
-  const t=tierOf(id),sc=shinyScore(id);
-  if(sc>shinyTierMax[t])shinyTierMax[t]=sc;
+  breedShinyByTier[tierOf(id)].push([id,baseOf(id),shinyScore(id)]);
  };
- for(const id of shinyBase)addMax(id);
- for(const id of shinyForm)addMax(id);
+ for(const id of shinyBase)addBreed(id);
+ for(const id of shinyForm)addBreed(id);
+ for(const a of breedShinyByTier)a.sort((x,y)=>y[2]-x[2]);
  const has=(id,shiny)=>{
   const n=+id,bSet=shiny?shinyBase:normBase,fSet=shiny?shinyForm:normForm;
   if(n<10000)return bSet.has(n);
@@ -18028,8 +17993,14 @@ function pcTradeBreedInfo(s,open,baseOf,tierOf,shinyScore,ok){
   if(hasN&&+N.eggSpeciesOf(s,n)>=10000)return false;
   return bSet.has(baseOf(n));
  };
- const any=(t,minScore)=>shinyTierMax[t]>0&&shinyTierMax[t]>=minScore;
- return {has,any};
+ const any=(t,minScore,giveId,giveBase)=>{
+  for(const [id,b,sc] of breedShinyByTier[t]){
+   if(sc<minScore)break;
+   if(id!==giveId&&b!==giveBase)return true;
+  }
+  return false;
+ };
+ return {has,any,shinyByTier:breedShinyByTier};
 }
 function pcTradeBoardForecast(s,now=Date.now(),opts={}){
  const R=pcTradeRules;
@@ -18037,7 +18008,7 @@ function pcTradeBoardForecast(s,now=Date.now(),opts={}){
  const winStart=hasRange?Math.max(now,+opts.startMs):now;
  const winEnd=hasRange?Math.max(winStart+60000,Math.min(winStart+1440*60000,+opts.endMs)):winStart+Math.max(60,Math.min(1440,+opts.horizonMin||360))*60000;
  const horizonMin=Math.round((winEnd-winStart)/60000);
- if(!s||!s.trainer?.id)return {ready:false,startMs:winStart,endMs:winEnd,horizonMin,wishHits:[],shinyHits:[],watchHits:[],wishes:[]};
+ if(!s||!s.trainer?.id)return {ready:false,startMs:winStart,endMs:winEnd,horizonMin,wishHits:[],shinyHits:[],watchHits:[],wishes:[],shinyMineByTier:[[],[],[]],breedShinyByTier:[[],[],[]]};
  const rawWK=opts.watchKeys,extraWatchSet=rawWK?(rawWK instanceof Set?rawWK:new Set(rawWK)):null,hasExtraWatch=!!(extraWatchSet&&extraWatchSet.size);
  const tid=String(s.trainer.id),open=pcTradeRegionSet(s),openList=[...open];
  const view=s.link?.side==='to'||s.link?.side==='from'?s.link.side:'all';
@@ -18053,7 +18024,7 @@ function pcTradeBoardForecast(s,now=Date.now(),opts={}){
   if(!ok(id)||row[2]>2)continue;
   pool.push(id);
  }
- if(!pool.length)return {ready:true,startMs:winStart,endMs:winEnd,horizonMin,wishHits:[],shinyHits:[],watchHits:[],wishes:[]};
+ if(!pool.length)return {ready:true,startMs:winStart,endMs:winEnd,horizonMin,wishHits:[],shinyHits:[],watchHits:[],wishes:[],shinyMineByTier:[[],[],[]],breedShinyByTier:[[],[],[]]};
  const poolSet=new Set(pool);
  const sortedG=pool.map(rowG).sort((a,b)=>a-b),medG=sortedG[sortedG.length>>1]||1;
  const hot=R.HOT||[0,0,0],top=[...pool].sort((a,b)=>rowG(b)-rowG(a)),hotN=Math.round(pool.length*hot[0]);
@@ -18099,7 +18070,7 @@ function pcTradeBoardForecast(s,now=Date.now(),opts={}){
  const shinyMineT=[0,1,2].map(t=>mineShiny.filter(id=>tierSet[t].has(id)&&pcTradeEligible(s,pcTradeRows.get(id),true)));
  const shinyMineSet=shinyMineT.map(a=>new Set(a));
  const shinyMineInfo=shinyMineT.map(a=>a.map(id=>({id,base:baseOf(id),score:shinyScore(id)})));
- const shinyMineMax=shinyMineInfo.map(a=>a.reduce((m,x)=>x.score>m?x.score:m,0));
+ const shinyMineByTier=[0,1,2].map(t=>shinyMineT[t].map(id=>[id,baseOf(id),shinyScore(id)]).sort((a,b)=>b[2]-a[2]));
  const veCache=new Map();
  const veAt=N=>{
   const tMs=N*6e4;
@@ -18137,7 +18108,14 @@ function pcTradeBoardForecast(s,now=Date.now(),opts={}){
  const startMin=Math.floor(winStart/60000)-R.LIFE_MAX,endMin=Math.floor(winEnd/60000);
  const wishHits=[],shinyHits=[],watchHits=[];
  const canTradeNormal=id=>mineSet.has(+id);
- const canTradeShiny=(t,wantId,minScore)=>wantId?shinyMineSet[t].has(wantId):(shinyMineT[t].length>0&&shinyMineMax[t]>=minScore);
+ const canTradeShiny=(t,wantId,minScore,giveId,giveBase)=>{
+  if(wantId)return shinyMineSet[t].has(wantId);
+  for(const [id,b,sc] of shinyMineByTier[t]){
+   if(sc<minScore)break;
+   if(id!==giveId&&b!==giveBase)return true;
+  }
+  return false;
+ };
  const breed=pcTradeBreedInfo(s,open,baseOf,tierOf,shinyScore,ok);
  let curVe=null,curMoodF=1;
  const gen=(N,sa,pa,wa,rs,rng)=>{
@@ -18246,8 +18224,9 @@ function pcTradeBoardForecast(s,now=Date.now(),opts={}){
   const missingShiny=la&&(aa||!pcTradeShinyGot(s,giveId));
   const onPin=hasExtraWatch&&!aa&&(extraWatchSet.has((+giveId)+':'+(la?1:0))||extraWatchBaseSet.has(baseOf(giveId)+':'+(la?1:0)));
   if(!wa&&!missingShiny&&!onWish&&!onPin)return;
-  const canFulfill=la?canTradeShiny(os,wantId,uaMin):canTradeNormal(wantId);
-  const canBreed=!canFulfill&&(la?(va?breed.any(os,uaMin):breed.has(wantId,true)):breed.has(wantId,false));
+  const giveBase=baseOf(giveId);
+  const canFulfill=la?canTradeShiny(os,wantId,uaMin,giveId,giveBase):canTradeNormal(wantId);
+  const canBreed=!canFulfill&&(la?(va?breed.any(os,uaMin,giveId,giveBase):breed.has(wantId,true)):breed.has(wantId,false));
   const offer={id:oid,from,expires,live,atWindowStart,giveId,giveShiny:la,wantId,anyWant:va,mystery:aa,tier:os,lv:ts,minScore:uaMin,canFulfill,canBreed,missingShiny,fromWish:!!wa,onWish,onPin};
   if(wa)wishHits.push(offer);
   else{if(missingShiny)shinyHits.push(offer);if(onWish)wishHits.push(offer)}
@@ -18271,7 +18250,7 @@ function pcTradeBoardForecast(s,now=Date.now(),opts={}){
  wishHits.sort(cmpOffer);
  shinyHits.sort(cmpOffer);
  watchHits.sort(cmpOffer);
- return {ready:true,startMs:winStart,endMs:winEnd,horizonMin,wishes,wishHits,shinyHits,watchHits};
+ return {ready:true,startMs:winStart,endMs:winEnd,horizonMin,wishes,wishHits,shinyHits,watchHits,shinyMineByTier,breedShinyByTier:breed.shinyByTier};
 }
 const PC_WT_CACHE_MAX=8;
 const pcTradeBoardCache=new Map();
@@ -18759,17 +18738,36 @@ pcToolRenderers.traderec=function(body){
     const isQuotaBlocked=o=>!!(o.giveShiny&&o.expires<=nextResetMs&&(report.available[o.tier]??1)<=0);
     const fRank=o=>o.canFulfill?2:o.canBreed?1:0;
     const sortDisplay=arr=>arr.slice().sort((a,b)=>(isQuotaBlocked(a)-isQuotaBlocked(b))||(b.live-a.live)||(fRank(b)-fRank(a))||(a.from-b.from));
+    const pickAnyNames=(byTier,tier,minScore,giveId)=>{
+     const gb=baseOf(giveId),seen=new Set(),names=[];
+     for(const [id,b,sc] of (byTier?.[tier]||[])){
+      if(sc<minScore)break;
+      if(id===giveId||b===gb)continue;
+      const nm=pcTradeSpeciesName(id);
+      if(!seen.has(nm)){seen.add(nm);names.push(nm)}
+     }
+     return {total:names.length,top:names.slice(0,3)};
+    };
     const makeOffer=o=>{
      const row=pcToolEl('div','pc-wb-row'),main=pcToolEl('div','pc-wb-main'),title=pcToolEl('div','pc-wb-title');
      const gName=o.mystery?'神秘异色蛋':(o.giveShiny?'闪 · ':'')+pcTradeSpeciesName(o.giveId);
-     const wName=o.anyWant?'任意同档闪':pcTradeSpeciesName(o.wantId);
+     const wName=o.anyWant?(o.minScore>0?'高分同档闪':'任意同档闪'):pcTradeSpeciesName(o.wantId);
      title.append(pcToolEl('b','',gName+' → '+wName));
      if(o.onWish)title.append(pcToolPill('★ 心愿单','gold'));
      else if(pins.some(p=>pinMatch(o,p)))title.append(pcToolPill('☆ 关注','green'));
      if(o.giveShiny&&pcTradeTierNames[o.tier])title.append(pcToolPill(pcTradeTierNames[o.tier],''));
      if(o.giveShiny&&!o.mystery){const g=dexGain.get(baseOf(o.giveId))||0;if(g>=2)title.append(pcToolPill('+'+g+' 图鉴','green'))}
      main.append(title);
-     const timeTxt=o.live?'进行中 · 截止 '+fmtBj(o.expires):o.atWindowStart?'刷新时在架 · 截止 '+fmtBj(o.expires):'预计 '+fmtBj(o.from)+'～'+fmtBj(o.expires)+'（北京时间）';
+     let timeTxt=o.live?'进行中 · 截止 '+fmtBj(o.expires):o.atWindowStart?'刷新时在架 · 截止 '+fmtBj(o.expires):'预计 '+fmtBj(o.from)+'～'+fmtBj(o.expires)+'（北京时间）';
+     if(o.anyWant){
+      if(o.canFulfill){
+       const c=pickAnyNames(bf.shinyMineByTier,o.tier,o.minScore,o.giveId);
+       if(c.total)timeTxt+=' · 手头可用：'+c.top.join(' / ')+(c.total>3?' 等 '+c.total+' 种':'');
+      }else if(o.canBreed){
+       const c=pickAnyNames(bf.breedShinyByTier,o.tier,o.minScore,o.giveId);
+       if(c.total)timeTxt+=' · 可孵筹码：'+c.top.join(' / ')+(c.total>3?' 等 '+c.total+' 种':'');
+      }else if(o.minScore>0)timeTxt+=' · 需高价值同档闪（手头同档分不足）';
+     }
      main.append(pcToolEl('div','hint',timeTxt));
      const qb=isQuotaBlocked(o);
      const [stLabel,stTone]=o.canFulfill

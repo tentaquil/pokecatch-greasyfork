@@ -1,16 +1,16 @@
 {
   "schema": 1,
-  "version": "2.27.24",
-  "tag": "v2.27.24",
-  "releasedAt": "2026-12-28T17:47:52.882Z",
+  "version": "2.27.25",
+  "tag": "v2.27.25",
+  "releasedAt": "2026-12-28T18:22:34.209Z",
   "changelog": [
-    "缺筹码但已有闪光亲本的挂单标记为「有亲本」，方便提前孵蛋凑筹码",
-    "新增「闪光亲本可孵」开关，与「手头可换」取并集筛选"
+    "带最低价值要求的同档闪改标「高分同档闪」，直接列出手头可用或可孵蛋的具体筹码",
+    "同档闪判定排除与目标同种的宝可梦，与游戏内一致"
   ],
   "extensionZip": {
     "path": "dist/pokecatch-extension.zip",
-    "bytes": 1094925,
-    "sha256": "62b9d58df902155defceab0f2a62461609e6dcf592d6152e0163e08835f84444"
+    "bytes": 1093656,
+    "sha256": "836bc1ac1dacb5177e561ed7423f9766745c710a13452b4b54864bc85db32410"
   },
   "userscript": {
     "path": "pokecatch.user.js"
