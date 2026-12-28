@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.27.0
+// @version      2.27.1
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/十二洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -36,7 +36,7 @@ SOFTWARE.
 */
 (function(){
 "use strict";
-const PC_APP_VER='v2.27.0';
+const PC_APP_VER='v2.27.1';
 const online=location.hostname==='pokecatch-online.app';
 /* ---------- v2.26.23 被动观察好友借出精灵（零额外请求，仅限即时战斗） ---------- */
 const pcOffPredEarly=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
@@ -6571,7 +6571,7 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 <div id="battleMeta">
 <div id="raidInfo" class="hint" hidden><b>每周二 · 传说 Mega 团体战</b><div id="raidDate"></div>
 <details class="pc-ug-fold"><summary>资格与奖励规则</summary><div id="raidDetails"></div>
-<div>先普通捕获，再打精英 Ⅰ～Ⅴ，最后闪光捕获。Ⅰ、Ⅱ、Ⅳ、Ⅴ 奖励至高宝石，Ⅲ 奖励头像框。捕获阶段每胜一球，每球 1%。</div></details></div>
+<div>先普通捕获，再打精英 Ⅰ～Ⅴ，最后闪光捕获。Ⅰ、Ⅱ、Ⅳ、Ⅴ 奖励至尊宝石，Ⅲ 奖励头像框。捕获阶段每胜一球，每球 1%。</div></details></div>
 <div class="hint" id="route"></div>
 <div class="hint" id="tierHint"></div>
 <div id="stoneTip" class="hint" hidden></div>
@@ -7139,7 +7139,7 @@ function starBlock(parent,opt,uids,label='固定六人升阶建议',direct=false
  btn.type='button';out.hidden=true;btn.setAttribute('aria-expanded','false');
  const pct=n=>(n*100).toFixed(1)+'%';
  const delta=n=>(n>0?'+':'')+(100*n).toFixed(1)+' 个百分点';
- const grades=['普通','少见','稀有','传说','至高'];
+ const grades=['普通','少见','稀有','传说','至尊'];
  const gem=k=>caveType(k.split(':')[0])+'系';
  const title=x=>x.name+' ★'+x.rank+' → ★'+x.cost;
  const gain=(x,prev,N)=>{
@@ -7204,7 +7204,7 @@ function boxTrainingButton(parent,opt,uids,customLabel){
  const btn=put(box,'button',label,'starbutton boxtrain'),out=put(box,'div','','starout');
  btn.type='button';out.hidden=true;btn.setAttribute('aria-expanded','false');
  const pct=x=>(x*100).toFixed(1)+'%',monName=m=>(m.shiny?'闪光·':'')+m.name;
- const gems=['普通','少见','稀有','传说','至高'];
+ const gems=['普通','少见','稀有','传说','至尊'];
  function close(){btn.textContent=label;out.hidden=true;btn.setAttribute('aria-expanded','false')}
  function show(r){
   out.hidden=false;btn.textContent='收起全 Box 对比';btn.setAttribute('aria-expanded','true');out.replaceChildren();
@@ -7288,7 +7288,7 @@ function elitePrepButton(parent,opt,customLabel){
  const quality=select('推演精度',[['fast','快速'],['standard','标准'],['deep','深入']],pcMobile?'fast':'standard');
  opts.style.flexWrap='wrap'; opts.style.marginBottom='8px'; for(const child of opts.children){child.style.flex='1 1 125px';child.style.minWidth='0'}
  const controls=[stage,goal,scope,taste,quality].filter(Boolean);
- const pct=x=>(100*x).toFixed(1)+'%',grades=['普通','少见','稀有','传说','至高'];
+ const pct=x=>(100*x).toFixed(1)+'%',grades=['普通','少见','稀有','传说','至尊'];
  const clear=()=>{btn.textContent=label;out.hidden=true;out.replaceChildren();for(const x of controls)x.disabled=false};
  for(const x of controls)x.onchange=()=>{if(starJob?.btn===btn)cancelStars();clear()};
  function show(r){
@@ -8917,7 +8917,7 @@ function drawCaveDaily(r,opt,initialChoices={}){
    cardEls.get(team.index)?.classList.toggle('has-sup',hasSup);
    const chipHost=chipHosts.get(team.index);chipHost.replaceChildren();
    if(o)pcMineCoreChips(chipHost,{geodes:o.rewards.slice(3,8),estimated:!isExactRun,valuable,shinyFossils:o.extraLoot?.shinyFossil||0,compact:true,waiting:!!team.waiting,orderMatters:!!team.orderMatters});
-   const valText=valuable.map(([t,fl])=>(t===4?'至高':'传说')+' F'+fl).join('、');
+   const valText=valuable.map(([t,fl])=>(t===4?'至尊':'传说')+' F'+fl).join('、');
    details.get(team.index).textContent=o?'完整奖励 · '+pcMineLootText(o)+(valText?' ｜ '+valText:'')+(o.cleared<=0?' · 预计未通过起点':''):'请选择出发楼层';
    if(!o||blocked)continue;
    list.push(o);
@@ -13686,7 +13686,6 @@ function createPanelTools(){
     const type = parts[0];
     const tier = Math.floor(num(parts[1], 0));
     const tzh = TYPE_ZH[type] || type;
-    if (tier >= 4) return tzh + '蛋白石';
     return (GEM_TIER_ZH[tier] || '') + '·' + tzh + '宝石';
   }
   function geodeName(tier) {
@@ -13743,7 +13742,7 @@ function createPanelTools(){
   var APP_BUILD = 'app.f62bce8f30.js';
   var MAX_TIER = 4;
   var MAX_LEVEL = 100;
-  var TIERS = Object.freeze(['普通', '少见', '稀有', '传说', '至高']);
+  var TIERS = Object.freeze(['普通', '少见', '稀有', '传说', '至尊']);
 
   /* 与插件 towerZh/towerTypes 相同的 18 属性中文短名，仅用于生成可读说明。 */
   var TYPE_NAMES = Object.freeze({
@@ -17911,7 +17910,7 @@ pcToolRenderers.under=function(body){
   }
   for(const c of shown)geoCard.append(c);
   if(hidden.length){
-   const det=pcToolEl('details','pc-ug-fold');det.append(pcToolEl('summary','','尚无库存的档位（'+hidden.length+' 档）'));
+   const det=pcToolEl('details','pc-ug-fold');det.append(pcToolEl('summary','','暂无库存 / 在途的档位（'+hidden.length+' 档）'));
    for(const c of hidden)det.append(c);
    geoCard.append(det);
   }
@@ -17921,7 +17920,7 @@ pcToolRenderers.under=function(body){
   '在途探险结果可直接从存档读出；未来探险晶洞序列按 SOLO 固定序号与训练家种子确定性推演（仍需队伍打到对应楼层；联机若使用服务器种子则会不同）。',
   '需有 trainer 种子才能预测未来晶洞；化石闪光与化石全局序号有关，领取顺序会影响后续。',
   ...(b.notes||[]),
-  '至尊晶洞 Mega 石已按 v0.6.252 软保底更新；其余地下奖励表沿用 v0.6.247（'+U.VERSION+'）。只读，不派遣、不领取。'
+  '地下奖励表与至尊晶洞 Mega 石软保底已同步至 v'+U.VERSION+'（'+U.BUNDLE+'）。只读，不派遣、不领取。'
  ],'规则与说明');
 };
 
@@ -18037,7 +18036,7 @@ pcToolRenderers.gemplan=function(body){
   res.append(det)
  }
  pcToolNotes(body,[
-  '把选中的几只当成一个整体：低档目标先用本档宝石，用剩的才按 3:1 折给高档；传说与至高不能由低阶合成。',
+  '把选中的几只当成一个整体：低档目标先用本档宝石，用剩的才按 3:1 折给高档；传说与至尊不能由低阶合成。',
   '当前 v0.6.247：GEM_FUSE=3，最多合到稀有（档位 2）；实际只能 普通→少见、少见→稀有。升星前须在盒子且 Lv.100；升星后回到 Lv.5。',
   '模块按 v0.6.247（'+G.GAME_VERSION+'）核对；顺序贪心不是全局最优，调换同档目标优先顺序会改变缺口归属。只读，不合成、不升星。'
  ],'规则与说明');
@@ -19232,7 +19231,7 @@ pcToolRenderers.shinyprep=function(body){
    pcToolStatusLine(summary,(a.met?'样本达到目标':'本次未达到目标')+' · 候选 '+a.pool+' 只 · '+a.pick.exact.wins+'/'+a.pick.exact.N+' 胜'+(a.scope==='shiny'&&a.pick.t.every(m=>m.shiny)?' · 最终仍是全闪光':''));
   }
   const c=r.chosen,match=r.rows.some(x=>x.met&&x.pick?.key===c.key),plan=pcToolCard(out,match?(r.localFallback?'优先培养方案 · 本地引擎达标':'优先培养方案 · 原版复测达标'):'当前最好方案 · 尚未达到目标',c.exact.wins+'/'+c.exact.N+' 胜 · '+pcTargetPct(c.exact.rate)+' · 宝石 '+c.budget.cost+' 颗，库存缺 '+c.budget.missing+' 颗');
-  const grade=['普通','少见','稀有','传说','至高'];let xpTotal=0;
+  const grade=['普通','少见','稀有','传说','至尊'];let xpTotal=0;
   for(const m of c.t){
    const j=c.budget.jobs.find(x=>x.uid===m.uid),x=c.exact.training?.find(x=>x.uid===m.uid);xpTotal+=x?.xp||0;
    const line=pcToolEl('div','unit'),rank=pcToolEl('div');rank.append(pcToolEl('b','',m.from+'→'+m.rank));const detail=pcToolEl('div'),label=(m.shiny?'闪光 · ':'普通 · ')+m.name+(m.where?' · '+m.where+'（返回后）':'');
