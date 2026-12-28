@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.27.4
+// @version      2.27.5
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/十二洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -36,14 +36,10 @@ SOFTWARE.
 */
 (function(){
 "use strict";
-const PC_APP_VER='v2.27.4';
+const PC_APP_VER='v2.27.5';
 const online=location.hostname==='pokecatch-online.app';
 /* ---------- v2.26.23 被动观察好友借出精灵（零额外请求，仅限即时战斗） ---------- */
 const pcOffPredEarly=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
-const pcUnderExactEarly=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-under');
-const PC_UNDER_LAUNCH_KEY='pc-route-planner-under-launch-v1';
-const PC_UNDER_SYNC_KEY='pc-route-planner-under-sync-v1';
-const PC_UNDER_RETURN_KEY='pc-route-planner-under-return-v1';
 const PC_LOANS_STORAGE='pc-friend-loans-v1',PC_CLOUD_FRIENDS_KEY='pokecatch-cloud-friends',PC_CLOUD_KEPT_KEY='pokecatch-cloud-kept';
 const pcLoans={list:null,revision:0,seq:0,owner:null,receivedAt:0,day:null,source:null};
 let pcOnLoansUpdated=null;
@@ -205,10 +201,8 @@ function pcListenLoans(){
  };
  const pageWin=(typeof unsafeWindow!=='undefined'&&unsafeWindow)?unsafeWindow:window;
  const isFirefoxXray=pageWin!==window&&(typeof wrappedJSObject!=='undefined'||typeof XPCNativeWrapper!=='undefined'||/Gecko\/\d|Firefox|FxiOS/i.test(navigator?.userAgent||''));
- if(!pcUnderExactEarly){
-  if(!isFirefoxXray)hookFetch(pageWin);
-  if(typeof window!=='undefined'&&window!==pageWin)hookFetch(window);
- }
+ if(!isFirefoxXray)hookFetch(pageWin);
+ if(typeof window!=='undefined'&&window!==pageWin)hookFetch(window);
  try{
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)pcSyncSessionFriends()});
   window.addEventListener('storage',e=>{
@@ -2297,7 +2291,7 @@ function pcExactMaxWorkers(prefOverride){
 function pcExactCloseSession(a){
  if(!a)return;
  a.dead=true;
- try{a.worker.terminate()}catch{}
+ try{a.worker?.terminate?.()}catch{}
  for(const j of a.jobs.values())j.reject(Error('地下通道计算已停止'));
  a.jobs.clear();
 }
@@ -2770,8 +2764,109 @@ function pcWarmOfflineEngine(){
  if(!online||pcExactWorkerCache||pcExactWorkerPromise)return;
  pcReadOfficialWorker().catch(()=>{});
 }
+function pcLiveGameHost(){
+ if(!online)return null;
+ const pageWin=(typeof unsafeWindow!=='undefined'&&unsafeWindow)?unsafeWindow:window;
+ const ok=w=>!!(w&&typeof w.Underground?.simulate==='function'&&typeof w.Underground?.themeOf==='function'&&typeof w.Underground?.lootSum==='function'&&w.Game?.S?.mons&&w.CONFIG?.UNDERGROUND);
+ if(ok(pageWin))return pageWin;
+ if(typeof window!=='undefined'&&window!==pageWin&&ok(window))return window;
+ return null;
+}
+function pcToPageClone(v,win){
+ const cloned=JSON.parse(JSON.stringify(v));
+ return (typeof cloneInto==='function'&&win&&win!==window)?cloneInto(cloned,win):cloned;
+}
+function pcLiveUnderIndex(win,raw){
+ const map=new Map();
+ const add=m=>{if(m?.uid!=null&&!map.has(String(m.uid)))map.set(String(m.uid),m)};
+ for(const m of win?.Game?.S?.mons||[])add(m);
+ for(const sl of win?.Game?.S?.under?.slots||[])for(const m of sl?.mons||[])add(m);
+ if(Array.isArray(raw?.mons))for(const m of raw.mons)add(m);
+ return map;
+}
+async function pcInitLiveUnderExact(raw,opt,taskId){
+ const win=pcLiveGameHost();
+ if(!win)throw Error('地下通道：游戏原版引擎尚未加载完成，请等待游戏界面载入后重试。');
+ if(taskId!==task)throw Error('地下通道计算已停止');
+ const version=String(win.CONFIG?.VERSION||data.battleAudit?.version||'0.6.35');
+ const byUid=pcLiveUnderIndex(win,raw);
+ const a={live:true,win,worker:null,jobs:new Map(),progress:'',version,dead:false,rawRef:raw,byUid};
+ pcExactSession=a;
+ opt.engineVersion=version;
+ return {version,mons:byUid.size};
+}
+async function pcLiveUnderMeasure(session,req,taskId,onStepProgress){
+ if(!session||session.dead||session!==pcExactSession||(taskId!=null&&taskId!==task))throw Error('地下通道计算已停止');
+ const G=session.win,U=G.Underground,C=G.CONFIG.UNDERGROUND,game=G.Game;
+ const lentMap=new Map();
+ if(Array.isArray(req.lentMons)&&req.lentMons.length){
+  for(const lm of req.lentMons){
+   if(!lm?.uid)continue;
+   lentMap.set(String(lm.uid),{uid:String(lm.uid),id:+lm.id,level:Math.min(100,Math.max(1,Math.floor(+lm.level||1))),xp:0,rank:Math.max(0,Math.min(5,+lm.rank||0)),shiny:!!lm.shiny,...(lm.shiny&&lm.sb!=null&&lm.sb>=0?{sb:Math.min(20,Math.floor(+lm.sb))}:{}),...(lm.taste?{taste:lm.taste}:{}),lent:lm.lent,fb:+lm.fb||0});
+  }
+ }
+ const team=req.uids.map((uid,i)=>{
+  const key=String(uid),p=session.byUid.get(key)||lentMap.get(key);
+  if(!p)throw Error('存档没有指定成员');
+  const v=JSON.parse(JSON.stringify(p));
+  if(!v.lent){
+   if(Number.isFinite(req.levels?.[i]))v.level=req.levels[i];
+   if(Number.isFinite(req.ranks?.[i]))v.rank=req.ranks[i];
+   if(req.unban)delete v.ban;
+  }
+  v.uid='__pc_sim_'+i;
+  return v;
+ });
+ const fb=Math.min(0.5,Math.max(0,+req.fb||0,...team.map(m=>+m.fb||0)));
+ const theme=U.themeOf(req.key);
+ if(!theme||theme.key!==req.key)throw Error('洞窟主题不存在');
+ const extraLoot={},valuable=[];
+ let sum=0,seconds=0,draws=0,toGoal=0,loot=Array(8).fill(0);
+ const floors=[],stops=new Map(),goal=req.goal||150;
+ const runs=req.fixedRunN?1:Math.max(1,Math.min(1000,req.N||20));
+ const from=req.from||1;
+ for(let i=0;i<runs;i++){
+  if(session.dead||session!==pcExactSession||(taskId!=null&&taskId!==task))throw Error('地下通道计算已停止');
+  while(U.busy?.()||game.inSandbox?.()){
+   if(session.dead||session!==pcExactSession||(taskId!=null&&taskId!==task))throw Error('地下通道计算已停止');
+   await new Promise(r=>setTimeout(r,25));
+  }
+  const simSeed=req.fixedRunN?Number(req.seed):(req.seedPrefix?(req.seedPrefix+'.'+i):String((req.seed??61931735)+i));
+  const r=await U.simulate(pcToPageClone(team,G),theme,from,simSeed);
+  if(!Number.isFinite(r?.floors)||!Array.isArray(r.loot))throw Error('原始引擎结算结构变化');
+  const q=U.lootSum({res:r},r.floors,r.loot);
+  const f=r.floors;floors.push(f);sum+=f;
+  if(f>=goal&&goal>=from)toGoal+=(Number(r.at?.[goal-1]??0)+1)*(C.STEP_MS||2800)/1000;
+  if(f<C.FLOORS){const k=(f+1)+' 层'+(r.lost==='guard'?'守卫':'野怪');stops.set(k,(stops.get(k)||0)+1)}
+  const bonus=(C.LOOT_MULT||1)*(C.START_BONUS?.[from]||1),walls=Math.max(0,f-from+1),guards=Math.max(0,Math.floor(f/C.GUARD_EVERY)-Math.floor((from-1)/C.GUARD_EVERY));
+  draws+=(walls*(C.LOOT.WALL_ROLLS||2)+guards*(C.LOOT.GUARD_ROLLS||2))*Math.min(2,bonus);
+  seconds+=(Number(r.end??r.at?.at(-1)??r.steps)+1)*(C.STEP_MS||2800)/1000;
+  loot[0]+=q.money||0;loot[1]+=q.shards||0;loot[2]+=q.items?.['rare-candy']||0;
+  for(let j=0;j<5;j++)loot[3+j]+=q.geodes?.[j]||0;
+  const add=(key,n)=>{if(n>0)extraLoot[key]=(extraLoot[key]||0)+n};
+  add('fossil',q.fossils?.length);
+  for(const [id,n] of Object.entries(q.items||{}))if(id!=='rare-candy')add(id,n);
+  for(const p of q.plates||[]){
+   if(game.S.under?.plates?.[p.type]||game.owns?.(G.FORMS?.plateForm?.(p.type)))loot[3+p.t]++;
+   else add('plate:'+p.type,1)
+  }
+  if(runs===1)r.loot.slice(0,f).forEach((items,index)=>{for(const v of items)if(v.k==='geode'&&v.t>=3)valuable.push([v.t,index+1])});
+  if(!req.batch&&(i%2===1||i===runs-1))onStepProgress?.(i+1,runs);
+ }
+ if(fb>0){
+  loot[0]*=(1+fb);loot[1]*=(1+fb);loot[2]*=(1+fb);
+  for(const k of Object.keys(extraLoot))if(k!=='fossil'&&!k.startsWith('plate:'))extraLoot[k]*=(1+fb);
+ }
+ floors.sort((a,b)=>a-b);const q=p=>floors[Math.floor((runs-1)*p)],wins=floors.filter(f=>f>=goal&&goal>=from).length;
+ return {N:runs,mean:sum/runs,median:q(.5),lo:q(.1),hi:q(.9),min:q(0),max:q(1),rate:wins/runs,wins,from,cleared:sum/runs-from+1,seconds:seconds/runs,rewards:loot.map(n=>n/runs),fb,extraLoot:Object.fromEntries(Object.entries(extraLoot).map(([k,v])=>[k,v/runs])),valuable,sampleFloors:floors,draws:draws/runs,toGoal:wins?toGoal/wins:null,hard:[...stops].sort((a,b)=>b[1]-a[1]).slice(0,3),points:[...new Set([goal,100,125,150,175,200,250,300,350,400,500,750,1000])].sort((a,b)=>a-b).filter(f=>f>=from&&(f<=q(1)+25||f===goal)).map(f=>[f,floors.filter(x=>x>=f).length/runs])};
+}
 function pcExactPost(a,msg){
  if(!a||a!==pcExactSession)return Promise.reject(Error('地下通道原版引擎会话已关闭'));
+ if(a.live){
+  if(msg?.type==='run')return pcLiveUnderMeasure(a,msg,task,(done,total)=>{a.progress=' · '+done+'/'+total+' 趟'});
+  if(msg?.type==='mineBatch')return Promise.all((msg.jobs||[]).map(j=>pcLiveUnderMeasure(a,{...j,batch:true},task)));
+  return Promise.reject(Error('页内原版引擎暂不支持该消息类型：'+String(msg?.type||'')));
+ }
  const token=++pcExactToken;
  return new Promise((resolve,reject)=>{a.jobs.set(token,{resolve,reject});a.progress='';a.worker.postMessage({...msg,token})})
 }
@@ -2806,6 +2901,29 @@ async function pcSyncBattleData(){
 async function pcExactRunPool(raw,opt,jobs,taskId,onProgress,poolOpt){
  if(!jobs.length)return [];
  if(!pcExactSession)throw Error('地下通道原版引擎会话未初始化');
+ if(pcExactSession.live){
+  if(pcExactSession.rawRef!==raw){pcExactSession.byUid=pcLiveUnderIndex(pcExactSession.win,raw);pcExactSession.rawRef=raw}
+  const conc=Math.min(jobs.length,pcIsMobile()?6:10);
+  const out=new Array(jobs.length);
+  let nextIdx=0,doneCount=0,aborted=false,firstErr=null;
+  onProgress?.(0,jobs.length,1);
+  const runLane=async()=>{
+   while(!aborted&&!firstErr&&!pcExactSession?.dead){
+    if(taskId!==task){aborted=true;throw Error('地下通道计算已停止')}
+    const idx=nextIdx++;
+    if(idx>=jobs.length)return;
+    try{
+     out[idx]=await pcLiveUnderMeasure(pcExactSession,{...jobs[idx],batch:true},taskId);
+     doneCount++;
+     onProgress?.(doneCount,jobs.length,1);
+    }catch(err){if(!firstErr)firstErr=err;aborted=true;return}
+   }
+  };
+  await Promise.all(Array.from({length:conc},runLane));
+  if(firstErr)throw firstErr;
+  if(aborted||taskId!==task||pcExactSession?.dead)throw Error('地下通道计算已停止');
+  return out;
+ }
  if(pcExactPoolIdleTimer){clearTimeout(pcExactPoolIdleTimer);pcExactPoolIdleTimer=0}
  const isMob=pcIsMobile(),cap=pcExactMaxWorkers(opt?.cores);
  const target=jobs.length<=2?1:Math.min(cap,jobs.length>=20?cap:Math.max(2,Math.ceil(jobs.length/2)));
@@ -2954,7 +3072,12 @@ function* pcExactMeasure(team,N,seed,from,opt,key){
  while(!done){if(performance.now()-start>600000){pcExactClose();throw Error('地下通道原版引擎复测超时，请降低样本数量。')}yield Math.min(N-1,+(pcExactSession?.progress?.match(/(\d+)\//)?.[1]||0))}
  if(error)throw error;return {...result,team}
 }
-function caveVerifiedLabel(opt){if(opt.theme==='daily'&&opt.cspFallback)return '原版引擎不可用 · 已切换本地近似模拟';if(opt.cspFallback)return '本地内置引擎 · v'+(data.battleAudit?.version||'0.6.35');if(opt.theme==='daily')return opt.simEngine==='exact'?'原版游戏引擎 '+(opt.engineVersion||'')+(opt.fixedSeed?' · SOLO 固定序号':' · 多样本推演'):'本地近似模拟';if(opt.theme==='bays')return opt.simEngine==='exact'?'原版引擎 '+(opt.engineVersion||'')+' · 按本地序号模拟':'近似战斗与掉落期望';return opt.simEngine==='exact'?'原版游戏引擎 '+(opt.engineVersion?'v'+opt.engineVersion:'')+' · 候选复筛及最终楼层/奖励均由原版独立复测':'本地近似模拟 · 未经原版复测'}
+function caveVerifiedLabel(opt){
+ const v=String(opt.engineVersion||data.battleAudit?.version||'0.6.35').replace(/^v/,'');
+ if(opt.theme==='daily')return '原版游戏引擎 v'+v+(opt.fixedSeed?' · SOLO 固定序号':' · 多样本推演');
+ if(opt.theme==='bays')return '原版游戏引擎 v'+v+' · 按本地序号模拟';
+ return '原版游戏引擎 v'+v+' · 原版独立复测';
+}
 
 const caveNames={flooded:'水淹',volcanic:'火山',crystal:'水晶',dark:'幽暗',ancient:'远古',galleries:'坑道',lush:'繁茂',industrial:'工业',frozen:'冰封',ossuary:'骸骨',hideout:'巢穴',meteor:'陨石'};
 const caveSkipOrder=['ancient','dark','meteor','hideout','frozen','industrial','crystal','lush','ossuary','volcanic','flooded','galleries'];
@@ -4665,7 +4788,7 @@ function* pcDayPlan(s,opt,choices){
  // difficulty ranks, plus cave-fit trios for Supreme rounds. Round zero can
  // only use a visible or already queued cave.
  try{
- const isMob=pcIsMobile();
+ const isMob=pcIsMobile(),compactBudget=isMob||!!pcExactSession?.live;
  const unknownKeys=keys.filter(k=>!known.includes(k)).sort((a,b)=>(fitTable.get(a)?.top6||0)-(fitTable.get(b)?.top6||0));
  const pickStratified=(arr,cnt)=>{
   if(arr.length<=cnt)return arr.slice();
@@ -4674,20 +4797,20 @@ function* pcDayPlan(s,opt,choices){
   for(let j=0;j<cnt;j++)out.push(arr[Math.round(j*(arr.length-1)/(cnt-1))]);
   return [...new Set(out)];
  };
- const repUnknown=pickStratified(unknownKeys,isMob?3:Math.min(5,unknownKeys.length));
+ const repUnknown=pickStratified(unknownKeys,compactBudget?3:Math.min(5,unknownKeys.length));
  const searchKeys=[...new Set([...known,...repUnknown])];
  const supCount=priority.filter(x=>x.priority>=10000).length;
  for(const [rank,target] of priority.entries()){
   const {i,starts:probe,supStarts}=target,scope=i?searchKeys:known;
   const isSup=target.priority>=10000;
   const fitStarts=supStarts?.length?supStarts:probe;
-  const baseCands=isMob&&!isSup
+  const baseCands=compactBudget&&!isSup
    ?[rosters[0][rank],rosters[1][rank]]
    :[rosters[0][rank],rosters[1][rank],rosters[0][rank-1],rosters[0][rank+1]];
   for(const t of baseCands)add(i,t,probe,scope);
   if(isSup){
-   for(const t of rosters[0].slice(0,Math.min(isMob?3:5,supCount)))add(i,t,fitStarts,scope);
-   const maxPerCave=isMob?1:2;
+   for(const t of rosters[0].slice(0,Math.min(compactBudget?3:5,supCount)))add(i,t,fitStarts,scope);
+   const maxPerCave=compactBudget?1:2;
    for(const k of known){
     const baseIds=new Set(rounds[i].map(a=>a.mask.toString(36)));
     let added=0;
@@ -4720,7 +4843,7 @@ function* pcDayPlan(s,opt,choices){
     completed=done;
     lastProgress=performance.now();
    };
-   const pending=pcExactWait(()=>pcExactRunPool(raw,opt,jobs,activeTask,progress,{keepPool:true}),'十趟排班 · 原版推演',()=>pct(completed));
+   const pending=pcExactWait(()=>pcExactRunPool(raw,opt,jobs,activeTask,progress,{keepPool:true}),'十趟排班 · 原版引擎',()=>pct(completed));
    for(;;){
     const step=pending.next();
     if(step.done){results=step.value;break}
@@ -4728,9 +4851,9 @@ function* pcDayPlan(s,opt,choices){
     if(performance.now()-lastProgress>90000){
      pending.return();
      pcExactClose();
-     throw Error('地下通道原版引擎长时间无响应，已停止计算（不会自动降级为近似结果）。请保持前台重试，或在高级参数将「并行核心」改为「省电」后重试。');
+     throw Error('地下通道原版引擎长时间无响应，已停止计算。请保持前台重试。');
     }
-    yield {...step.value,label:'十趟排班 · 原版推演 '+completed+' / '+jobs.length};
+    yield {...step.value,label:'十趟排班 · 原版引擎 '+completed+' / '+jobs.length};
    }
   }
   for(const [j,{hash,t,key,from,outputs}] of entries.entries()){
@@ -4770,7 +4893,7 @@ function* pcDayPlan(s,opt,choices){
  // Include every order for known fixed-seed trips (and PC Supreme refreshed trips).
  for(const [i,{action,b,o}] of first.winner.moves.entries()){
   const scope=b.scope.split(',');
-  const expandStarts=b.key?starts:[...new Set([...targets[i].starts,o.from,...starts.filter(f=>f>=(isMob?100:75))])];
+  const expandStarts=b.key?starts:[...new Set([...targets[i].starts,o.from,...starts.filter(f=>f>=(compactBudget?100:75))])];
   add(i,action.t,expandStarts,scope);
   // Let weak dispatches substitute an unused high-level member without
   // disturbing the rest of the day. Cap the additional simulations.
@@ -4778,7 +4901,7 @@ function* pcDayPlan(s,opt,choices){
    const spare=pool.findIndex((m,j)=>m.level===100&&!(first.winner.used&(1n<<BigInt(j)))&&caveLegal([pool[action.t[0]],pool[action.t[1]],m]));
    if(spare>=0)add(i,[action.t[0],action.t[1],spare],targets[i].starts,scope);
   }
-  if(fixed&&(b.key||(!isMob&&targets[i].priority>=10000))){
+  if(fixed&&(b.key||(!compactBudget&&targets[i].priority>=10000))){
    for(const p of cavePerms6)add(i,cavePermArr(action.t,p),[o.from],scope);
   }
  }
@@ -4797,12 +4920,12 @@ function* pcDayPlan(s,opt,choices){
   swapPairs.push([x.i,y.i]);
  };
  for(let p=0;p+1<priorityPairs.length;p+=2){
-  if(isMob&&priorityPairs[p].priority<10000&&priorityPairs[p+1].priority<10000)continue;
+  if(compactBudget&&priorityPairs[p].priority<10000&&priorityPairs[p+1].priority<10000)continue;
   pushPair(priorityPairs[p],priorityPairs[p+1]);
  }
  for(let p=0;p<Math.min(2,priorityPairs.length);p++){
   if(priorityPairs[p].priority<10000)continue;
-  for(let q=2;q<Math.min(isMob?4:5,priorityPairs.length);q++)pushPair(priorityPairs[p],priorityPairs[q]);
+  for(let q=2;q<Math.min(compactBudget?4:5,priorityPairs.length);q++)pushPair(priorityPairs[p],priorityPairs[q]);
  }
  const deferredPartners=[];
  for(const pair of swapPairs){
@@ -4851,7 +4974,7 @@ function* pcDayPlan(s,opt,choices){
   for(const [i,{action,b,o}] of moves.entries()){
    const curBay=simBays.find(x=>x.bay===b.bay);
    const fullScope=curBay.scope.split(',');
-   const finalStarts=b.key?starts:[...new Set([...targets[i].starts,o.from,...starts.filter(f=>f>=(isMob?100:75))])];
+   const finalStarts=b.key?starts:[...new Set([...targets[i].starts,o.from,...starts.filter(f=>f>=(compactBudget?100:75))])];
    add(i,action.t,finalStarts,fullScope);
    const nextSc=pcDayRefresh(simBays,curBay,keys);
    simBays=simBays.map(x=>x===curBay?{...x,key:null,shown:curBay.key,scope:nextSc,used:true}:x);
@@ -5196,22 +5319,18 @@ function* caveDailySearch(s,opt,choices){
 
 function* caveSearch(s,opt){
  if(opt.direct&&(['daily','bays','all'].includes(opt.theme)||opt.custom?.length!==3))throw Error('地下通道：只测自选队请先选择单个洞窟并选满三只成员。');
- if(opt.simEngine==='exact'){
+ opt.simEngine='exact';
+ {
   const activeTask=task;
-  const strictExact=opt.theme==='daily'||!!opt.fixedSeed;
   if(pcBlobWorkerOk===null){
    yield* pcExactWait(()=>pcProbeBlobWorker(),'检测浏览器原版引擎支持',0);
   }
-  if(!pcCanUseBlobWorker()){
-   if(strictExact)throw Error('地下通道：当前页面安全策略禁用后台 Worker，请点击上方「打开原版精算页」在独立页运行原版多核精算，或手动点击「本页近似估算」。');
-   opt.simEngine='fast';opt.cspFallback=true;
+  if(pcCanUseBlobWorker()){
+   yield* pcExactWait(()=>pcInitExact(pcToolRaw,opt,activeTask),'读取游戏原版模拟引擎',0);
+  }else if(pcLiveGameHost()){
+   yield* pcExactWait(()=>pcInitLiveUnderExact(pcToolRaw,opt,activeTask),'连接游戏原版引擎',0);
   }else{
-   try{yield* pcExactWait(()=>pcInitExact(pcToolRaw,opt,activeTask),'读取游戏原版模拟引擎',0)}
-   catch(err){
-    pcExactClose();
-    if(strictExact)throw Error('地下通道原版引擎初始化失败：'+String(err?.message||err)+'（不会自动降级为近似结果，请刷新页面或重试）。');
-    opt.simEngine='fast';opt.cspFallback=true;opt.cspFallbackMsg=String(err?.message||err);
-   }
+   throw Error('地下通道：当前页面未就绪原版游戏引擎，请等待游戏加载完成后重试。');
   }
  }
  const mode=opt.levelMode||'actual',choices=cavePool(s,{...opt,low:mode==='full'||mode==='compare'?1:opt.low});
@@ -6543,19 +6662,6 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 .pc-ug-wash{display:inline-flex;align-items:center;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:700;background:#fff4d6;color:#8a5600;border:1px solid #ecc678;margin-left:6px}
 .pc-ug-unver{display:inline-flex;align-items:center;padding:1px 7px;border-radius:999px;font-size:11px;font-weight:700;background:#fde9ec;color:#a93444;border:1px solid #f0b4be;margin-left:6px}
 .pc-ug-warn-banner{margin:6px 0;padding:8px 10px;border-radius:10px;background:#fff1f2;border:1px solid #f3b5be;color:#9f1239;font-size:12.5px;font-weight:700;line-height:1.45}
-.pc-ug-csp-bar{margin:7px 0 2px;padding:8px 10px;border:1px solid #b9dcd4;border-radius:10px;background:#eef8f5;font-size:12px;line-height:1.45;color:#174744}
-.pc-ug-csp-bar.is-fast{background:#fff5f6;border-color:#f0c2ca;color:#881337}
-.pc-ug-csp-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
-.pc-ug-csp-acts button{flex:1 1 130px;padding:6px 8px;font-size:12px;font-weight:700;border-radius:8px;border:1px solid #9dc9c0;background:#fff;color:#0b5f56;cursor:pointer}
-.pc-ug-csp-acts button.is-primary{background:#006c62;border-color:#006c62;color:#fff}
-.pc-ug-csp-acts button.is-warn{border-color:#eab5be;color:#9f1239;background:#fff7f8}
-.pc-ug-sync-banner{margin:6px 0;padding:8px 10px;border-radius:10px;background:#e6f7ef;border:1px solid #8fd1b5;color:#0b5d3b;font-size:12.5px;font-weight:700;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
-.pc-ug-sync-banner button{flex:none;background:#006c62;color:#fff;border:none;border-radius:8px;padding:6px 12px;font-size:12.5px;font-weight:700;cursor:pointer}
-.pc-under-wrap{position:fixed;inset:0;z-index:2147483647;background:#0e1d1f;overflow-y:auto;-webkit-overflow-scrolling:touch;pointer-events:auto;padding:6px 8px 24px}
-#panel.pc-under-solo{position:static!important;width:100%!important;max-width:640px!important;height:auto!important;max-height:none!important;margin:0 auto 20px!important;border-radius:14px!important;box-shadow:0 16px 42px rgba(0,0,0,.42)!important;transform:none!important}
-#panel.pc-under-solo header{cursor:default!important}
-#panel.pc-under-solo .mark{display:none}
-.pc-under-back-btn{background:#f6c876!important;color:#123e41!important;border:none!important;border-radius:8px!important;padding:5px 11px!important;font-weight:700!important;font-size:12.5px!important}
 .uDailyList button{width:100%;margin:5px 0}
 </style>
 <div class="grid" hidden>
@@ -6567,7 +6673,6 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 </div>
 <details id="uAdv" class="pc-adv-fold"><summary id="uAdvSum">高级参数与自选队</summary>
 <div class="grid">
-<label>计算引擎<select id="uEngine"><option value="exact" selected>原版引擎 · 精确复筛（推荐）</option><option value="fast">本地快速模拟 · 近似</option></select></label>
 <label>出发楼层<select id="uStart"><option value="auto">比较已解锁起点</option></select></label>
 <label>想通过的楼层<input type="number" id="uGoal" min="1" max="1000" placeholder="自动选下一里程碑"></label>
 <label>游戏时段<select id="uTime"><option value="day">白天</option><option value="night">夜间</option></select></label>
@@ -6669,7 +6774,6 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 <div class="row"><label class="pc-chk-pill"><input type="checkbox" id="unban">模拟解除全部禁招</label><label id="shinyBox" class="pc-chk-pill" hidden><input type="checkbox" id="shiny">闪光首领</label></div>
 </details>
 </div><button class="primary" id="run">计算当前阵容</button>
-<div id="uUnderCspBar" class="pc-ug-csp-bar" hidden></div>
 <div id="directStars"></div>
 <div id="work" hidden><div class="split"><span id="stage"></span><b id="pct"></b></div><progress id="progress" max="100"></progress></div>
 <div id="msg" role="alert"></div><div id="cached" class="hint" hidden></div><div id="results" aria-live="polite"></div>
@@ -7211,8 +7315,7 @@ function startPush(){
 
 function stop(){
  pcExactClose();cancelStars();runningPool?.close();runningPool=null;interim=null;
- task++;busy=false;$('work').hidden=true;if($('workspaceTitle'))$('workspaceTitle').hidden=true;$('run').textContent=mode==='under'?'推荐队伍并模拟层数':mode==='tower'?'模拟对战塔':mode==='bloc'?'计算十人阵容':mode==='world'?(wbStage()==='capture'?'计算捕获战胜率':'计算世界首领配队'):'计算当前阵容';
- try{pcSyncUnderRunUi()}catch{}
+ task++;busy=false;$('work').hidden=true;if($('workspaceTitle'))$('workspaceTitle').hidden=true;$('run').textContent=mode==='under'?'推荐队伍并模拟层数':mode==='tower'?'模拟对战塔':mode==='bloc'?'计算十人阵容':mode==='world'?(wbStage()==='capture'?'计算捕获战胜率':'计算世界首领配队'):'计算当前阵容'
 }
 function config(){
  if(mode==='world')return wbConfig();
@@ -8139,10 +8242,6 @@ $('run').onclick=()=>{
  }
  if(online&&(!save||source==='游戏存档')&&!game())return;
  if(!save){$('msg').textContent='尚未读到游戏存档，请点顶部刷新图标重试。';return}
- if(pcUnderNeedsStandalone()){
-  pcOpenUnderStandalone(pcMobile?'solo':'tab');
-  return;
- }
  update();
  const opt=config();
  if(mode==='world'&&opt.stage==='shield'){drawWorld(opt);ui.commit(opt);return}
@@ -8173,21 +8272,6 @@ $('run').onclick=()=>{
     }
     if(e){r.value.elapsed=(performance.now()-started)/1000;if(e.zone.worldBoss)drawWorldCapture(e,r.value,opt);else drawResults(e,r.value)}else drawExtra(r.value,opt);
     ui.commit(opt,r.value);
-    if(opt.mode==='under'&&opt.simEngine==='exact'&&online&&pcToolRaw){
-     pcSaveUnderSyncedResult(pcToolRaw,opt,r.value);
-     if(pcUnderExactEarly){
-      const doneBar=document.createElement('div');
-      doneBar.className='pc-ug-sync-banner';
-      const txt=document.createElement('span');
-      txt.textContent='✓ 原版精确排班完成（原版引擎 v'+(opt.engineVersion||'?')+' · 已自动同步回游戏页）';
-      const back=document.createElement('button');
-      back.type='button';
-      back.textContent='返回游戏查看并派车';
-      back.onclick=()=>pcReturnFromUnderStandalone(pcUnderLaunchMode);
-      doneBar.append(txt,back);
-      $('results').prepend(doneBar);
-     }
-    }
     return
    }
    $('stage').textContent=r.value.label;$('pct').textContent=r.value.percent+'%';$('progress').value=r.value.percent;ui.updateBadge();
@@ -8706,212 +8790,16 @@ function pcSyncUnderSkipUI(){
   }
  }
 }
-let pcUnderLaunchMode='solo',pcLastAppliedUnderSyncAt=0,pcApplyingUnderSync=false;
-const pcUnderSelectIds=['uTheme','uDay','uObjective','uPace','uLow','uStart','uGoal','uTime','uSamples','uSchedSamples','uCores','uOne','uTwo','uThree'];
-const pcUnderCheckIds=['uGrowth','uFree','uFriend','uCompare','uDirect'];
 function pcUnderSaveSig(raw){
  if(!raw||typeof raw!=='object')return '';
  return String(pcHistoryHash([raw.trainer?.id,raw.under?.n,raw.under?.day,raw.under?.sent,raw.under?.next,raw.under?.slots?.map(a=>a.id)]));
-}
-function pcUnderNeedsStandalone(){
- return mode==='under'&&online&&!pcUnderExactEarly&&!pcCanUseBlobWorker()&&val('uEngine')==='exact';
-}
-function pcUnderCaptureFields(){
- const fields={skipCaves:pcUnderSkipCaves.slice()};
- for(const id of pcUnderSelectIds)if($(id))fields[id]=$(id).value;
- for(const id of pcUnderCheckIds)if($(id))fields[id]=!!$(id).checked;
- return fields;
-}
-function pcUnderApplyFields(fields){
- if(!fields||typeof fields!=='object')return;
- if(Array.isArray(fields.skipCaves)){
-  const clean=caveSkipOrder.filter(k=>fields.skipCaves.includes(k)&&k in caveNames);
-  if(clean.length<Object.keys(caveNames).length){
-   pcUnderSkipCaves=clean;
-   pcSaveUnderSkip();
-   pcSyncUnderSkipUI();
-  }
- }
- for(const id of pcUnderSelectIds){
-  const el=$(id),v=fields[id];
-  if(!el||v===undefined||v===null)continue;
-  if(el.tagName!=='SELECT'||[...el.options].some(o=>o.value===String(v)&&!o.disabled))el.value=String(v);
- }
- for(const id of pcUnderCheckIds){
-  const el=$(id);
-  if(el&&typeof fields[id]==='boolean')el.checked=fields[id];
- }
-}
-function pcUnderStandaloneUrl(launchMode){
- const m=launchMode==='tab'?'tab':'solo';
- let appParam='';
- try{
-  const first=pcCurrentAppUrls()[0];
-  if(first)appParam='&app='+encodeURIComponent(new URL(first,location.href).pathname);
- }catch{}
- return location.origin+'/privacy#pc-under='+m+appParam;
-}
-function pcOpenUnderStandalone(launchMode){
- if(!online){alert('独立原版精算页仅在游戏网页在线版可用。');return}
- try{pcSyncSessionFriends();pcSaveLoansCache();}catch{}
- try{
-  localStorage.setItem(PC_UNDER_LAUNCH_KEY,JSON.stringify({at:Date.now(),autoRun:true,fields:pcUnderCaptureFields(),sig:pcUnderSaveSig(pcToolRaw)}));
- }catch{}
- const url=pcUnderStandaloneUrl(launchMode);
- if(launchMode==='tab'){
-  const w=window.open(url,'_blank');
-  if(!w)location.assign(pcUnderStandaloneUrl('solo'));
-  return;
- }
- location.assign(url);
-}
-function pcSaveUnderSyncedResult(raw,opt,result){
- if(!online||!raw||!opt||!result)return;
- try{
-  localStorage.setItem(PC_UNDER_SYNC_KEY,JSON.stringify({sig:pcUnderSaveSig(raw),ver:PC_APP_VER,at:Date.now(),opt,result,fields:pcUnderCaptureFields()}));
- }catch{}
-}
-function pcRunUnderFastHere(){
- $('uEngine').value='fast';
- update();
- $('run').click();
-}
-function pcSyncUnderRunUi(){
- const bar=$('uUnderCspBar');
- if(!bar)return;
- const showBar=mode==='under'&&online&&!pcUnderExactEarly&&!pcCanUseBlobWorker();
- bar.hidden=!showBar;
- if(!showBar){bar.replaceChildren();return}
- const isFast=val('uEngine')==='fast';
- bar.classList.toggle('is-fast',isFast);
- bar.replaceChildren();
- const note=document.createElement('div');
- note.textContent=isFast
-  ?'当前为本地近似模拟，楼层与晶洞落点未经原版核验（可能偏差数十层）。'
-  :'游戏主页安全策略禁用后台线程，原版引擎需在同源独立页多核运行，算完自动同步回本页。';
- const acts=document.createElement('div');acts.className='pc-ug-csp-acts';
- if(isFast){
-  if(!busy)$('run').textContent='本页近似估算（不准 · 未核验）';
-  const exactBtn=document.createElement('button');exactBtn.type='button';exactBtn.className='is-primary';
-  exactBtn.textContent='改用独立页原版多核精算（推荐 · 精准）';
-  exactBtn.onclick=()=>{$('uEngine').value='exact';pcSyncUnderRunUi();pcOpenUnderStandalone(pcMobile?'solo':'tab')};
-  acts.append(exactBtn);
- }else{
-  if(!busy)$('run').textContent=pcMobile?'打开原版精算页（多核精确 · 推荐）':'打开原版精算页（新标签多核 · 推荐）';
-  const altBtn=document.createElement('button');altBtn.type='button';
-  altBtn.textContent=pcMobile?'新标签页精算':'本页跳转精算';
-  altBtn.onclick=()=>pcOpenUnderStandalone(pcMobile?'tab':'solo');
-  const fastBtn=document.createElement('button');fastBtn.type='button';fastBtn.className='is-warn';
-  fastBtn.textContent='本页近似估算（不准·未核验）';
-  fastBtn.onclick=pcRunUnderFastHere;
-  acts.append(altBtn,fastBtn);
- }
- bar.append(note,acts);
-}
-function pcTryApplyUnderSynced(fromEvent=false){
- if(!online||pcUnderExactEarly||busy||pcApplyingUnderSync)return;
- let entry=null;
- try{entry=JSON.parse(localStorage.getItem(PC_UNDER_SYNC_KEY)||'null')}catch{return}
- if(!entry?.sig||!entry.result||!entry.opt||!entry.at)return;
- if(entry.at===pcLastAppliedUnderSyncAt)return;
- if(fromEvent&&source==='游戏存档'){
-  const live=pcLiveRead();
-  if(!save||(live?.save&&pcUnderSaveSig(live.save)!==pcUnderSaveSig(pcToolRaw)))game();
- }
- if(!pcToolRaw||pcUnderSaveSig(pcToolRaw)!==entry.sig)return;
- if(mode!=='under'){
-  if(fromEvent)try{pcCopyNotice('独立原版精算已完成，切到地下通道即可查看')}catch{}
-  return;
- }
- pcApplyingUnderSync=true;
- try{
-  pcLastAppliedUnderSyncAt=entry.at;
-  if(entry.fields)pcUnderApplyFields(entry.fields);
-  $('uEngine').value='exact';
-  refreshUnder();
-  $('results').replaceChildren();
-  drawUnder(entry.result,entry.opt);
-  ui.commit(entry.opt,entry.result);
-  const banner=document.createElement('div');
-  banner.className='pc-ug-sync-banner';
-  const hm=new Date(entry.at).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false});
-  banner.textContent='✓ 已同步独立原版精算结果（'+hm+' · 原版引擎 v'+(entry.opt.engineVersion||'?')+' · 与当前存档一致）';
-  $('results').prepend(banner);
-  pcSyncUnderRunUi();
- }finally{
-  pcApplyingUnderSync=false;
- }
-}
-function pcReturnFromUnderStandalone(launchMode=pcUnderLaunchMode){
- stop();
- try{localStorage.setItem(PC_UNDER_RETURN_KEY,String(Date.now()))}catch{}
- if(launchMode==='tab'&&window.opener&&!window.opener.closed){
-  try{window.close()}catch{}
-  setTimeout(()=>{try{pcCopyNotice('精算结果已同步，请切回原游戏标签页查看')}catch{}},150);
-  return;
- }
- location.replace('/');
-}
-function pcMountStandaloneUnderPage(){
- const params=new URLSearchParams(location.hash.replace(/^#/,''));
- pcUnderLaunchMode=params.get('pc-under')==='tab'?'tab':'solo';
- document.title='地下通道 · 原版精算';
- for(const id of ['open','workspaceNav','workspaceSub','mini','resizeView','resetPos','close','clearHistory','copySave']){
-  const el=$(id);if(el)el.hidden=true;
- }
- const gripTitle=$('grip')?.querySelector('b');
- if(gripTitle)gripTitle.textContent='地下通道 · 原版精算';
- const toolsEl=$('grip')?.querySelector('.tools');
- if(toolsEl){
-  const backBtn=document.createElement('button');
-  backBtn.type='button';
-  backBtn.className='pc-under-back-btn';
-  backBtn.textContent='返回游戏';
-  backBtn.onclick=()=>pcReturnFromUnderStandalone(pcUnderLaunchMode);
-  toolsEl.append(backBtn);
- }
- const wrap=document.createElement('div');wrap.className='pc-under-wrap';
- const panel=$('panel');
- panel.classList.remove('float','wide','slim');
- panel.classList.add('pc-under-solo');
- panel.hidden=false;
- wrap.append(panel);
- root.append(wrap);
- try{pcLoadLoansCache();pcSyncSessionFriends()}catch{}
- game();
- pcOpenWorkspace('under','under',false);
- let req=null,shouldAutoRun=false;
- try{
-  req=JSON.parse(localStorage.getItem(PC_UNDER_LAUNCH_KEY)||'null');
-  if(req?.fields)pcUnderApplyFields(req.fields);
-  if(req?.autoRun&&Date.now()-(+req.at||0)<600000){
-   shouldAutoRun=true;
-   req.autoRun=false;
-   localStorage.setItem(PC_UNDER_LAUNCH_KEY,JSON.stringify(req));
-  }
- }catch{}
- $('uEngine').value='exact';
- update();
- if(req?.fields){
-  pcUnderApplyFields(req.fields);
-  refreshUnder();
- }
- pcProbeBlobWorker().then(ok=>{
-  refreshUnder();
-  pcSyncUnderRunUi();
-  if(ok&&shouldAutoRun&&save&&!busy){
-   $('run').click();
-  }else if(!ok){
-   $('msg').textContent='当前独立页仍无法启动后台 Worker，请确认浏览器未禁用 Web Worker 后重试。';
-  }
- });
 }
 function underOptions(){
  const s=save,u=s?.under,day=blocDay();
  const best=u?.best||0,autoStart=val('uStart')==='auto'&&['daily','bays'].includes(val('uTheme')),goal=val('uGoal')===''?underOptionsForDefault(best):+val('uGoal'),start=autoStart?caveStarts.filter(f=>f<=Math.max(1,best)).at(-1):val('uStart')==='auto'?1:+val('uStart');
  const theme=val('uTheme'),today=val('uDay')==='today'||val('uDay')==='auto'&&!!u&&u.unlocked&&caveAvailable(s,day)>0&&(theme==='daily'||u.occupied<u.bays);
  const rawSched=val('uSchedSamples'),fixedSeed=rawSched==='fixed';
- return {mode:'under',theme,day,today,simEngine:val('uEngine'),direct:!['daily','bays','all'].includes(theme)&&$('uDirect').checked,levelMode:val('uLow')==='compare'?'compare':val('uLow')==='full'?'full':'actual',objective:val('uObjective'),pace:val('uPace')||'max',cores:val('uCores')||'auto',low:val('uLow')==='100'?100:1,start,autoStart,goal,night:val('uTime')==='night',unban:$('uFree').checked,allowFriend:!!$('uFriend')?.checked,skipCaves:pcUnderSkipCaves.slice(),excludeDeep:pcUnderSkipCaves.length>0,fixedSeed,schedSamples:fixedSeed?1:(+rawSched||3),growth:!['daily','bays'].includes(theme)&&$('uGrowth').checked,samples:+val('uSamples'),
+ return {mode:'under',theme,day,today,simEngine:'exact',direct:!['daily','bays','all'].includes(theme)&&$('uDirect').checked,levelMode:val('uLow')==='compare'?'compare':val('uLow')==='full'?'full':'actual',objective:val('uObjective'),pace:val('uPace')||'max',cores:val('uCores')||'auto',low:val('uLow')==='100'?100:1,start,autoStart,goal,night:val('uTime')==='night',unban:$('uFree').checked,allowFriend:!!$('uFriend')?.checked,skipCaves:pcUnderSkipCaves.slice(),excludeDeep:pcUnderSkipCaves.length>0,fixedSeed,schedSamples:fixedSeed?1:(+rawSched||3),growth:!['daily','bays'].includes(theme)&&$('uGrowth').checked,samples:+val('uSamples'),
  custom:!['bays','daily'].includes(theme)&&($('uCompare').checked||$('uDirect').checked)?caveSelectors.map(val):[]}
 }
 // Small collapsible daily roster, rendered from the same read-only save as the planner.
@@ -9027,8 +8915,7 @@ function pcSyncUnderPills(opt){
 function refreshUnder(){
  pcRenderUnderDaily();
  const u=save?.under;
- const embVer=document.getElementById('pcExactEmbedded')?.dataset?.version;
- $('uEngine').options[0].textContent=online?(pcCanUseBlobWorker()?'原版引擎 · 自动读取当前游戏':'原版引擎 · 独立页多核精算（推荐）'):(embVer?('原版引擎 · 内置 v'+embVer):'原版引擎 · 未内置（请切近似模拟）');
+ if($('uCores')?.parentElement)$('uCores').parentElement.hidden=online&&!pcCanUseBlobWorker();
  $('uDirect').disabled=['daily','bays','all'].includes(val('uTheme'));
  $('uManual').hidden=['bays','daily'].includes(val('uTheme'));$('uGrowth').disabled=['bays','daily'].includes(val('uTheme'));
  if(!u){pcSyncUnderPills(null);$('uInfo').textContent='请先读取游戏存档';return}
@@ -9078,8 +8965,6 @@ function refreshUnder(){
    o.disabled=!!m&&o.value!==val(id)&&!caveLegal([...others,m]);
   }
  }
- pcSyncUnderRunUi();
- if(mode==='under'&&online&&!pcUnderExactEarly&&!busy&&!$('panel').hidden&&!pcApplyingUnderSync)pcTryApplyUnderSynced(false);
 }
 function underOptionsForDefault(best){
  return [25,50,75,100,150,200,250,300,350,400,500,600,700,800,900,1000].find(g=>g>best)||1000
@@ -9196,7 +9081,7 @@ function drawCaveDaily(r,opt,initialChoices={}){
  const stLayers=makeStat('总通过层数'),stSup=makeStat('至尊晶洞'),stLeg=makeStat('传说晶洞'),stChosen=makeStat('已选趟次');
  const sumChips=el(header,'div');
  if(r.rolling&&!r.twoStageExact){
-  el(header,'div','⚠ 当前为「本地近似模拟」，楼层与晶洞落点未经原版引擎核验，实际派车可能提前阵亡导致拿不到目标晶洞！固定种子排班请切回「原版引擎」。','pc-ug-warn-banner');
+  el(header,'div','⚠ 该历史记录为旧版近似模拟，未经原版引擎核验，请点「推荐队伍并模拟层数」使用原版引擎重算。','pc-ug-warn-banner');
  }
  const breakdown=r.schedule?el(header,'div','','tinfo'):null;
  if(r.rolling&&reserve.length){
@@ -10016,7 +9901,6 @@ function createPanelTools(){
   $('cached').hidden=false;
   $('cached').textContent=(same?(live?'当前参数已计算 · ':'本机历史快照 · '):'历史结果（存档或设置已变化，非当前结果） · ')+item.at+(live?' · 可直接查看':item.payload?.type==='daily'?' · 可继续选择各队起点':' · 仅回看，交互功能需重新计算');
   if(same)$('run').textContent='重新计算';
-  try{pcSyncUnderRunUi()}catch{}
   if(live&&mode==='candy')refreshTimes();
   setMini()
  }
@@ -10041,7 +9925,6 @@ function createPanelTools(){
   viewed.set(mode,entry.id);previous='live:'+entry.id;persist();
   $('cached').textContent='计算于 '+at+' · '+(persistent&&persistedIds.has(entry.id)?'本机历史已保存':'本页历史已保存（本机存储受限）')+' · 本类独立 '+group.size+'/'+pcHistoryLimit+' 条';
   $('cached').hidden=false;$('run').textContent='重新计算';
-  try{pcSyncUnderRunUi()}catch{}
   list();setMini();adjust();scrollToResults()
  }
  function saveDailyChoices(choices){
@@ -21579,7 +21462,7 @@ function pcSyncWorkspaceMode(next){
 }
 (function initWorkspace(){
  if(pcOffPredPage){pcMountStandaloneOfflinePage();return}
- pcProbeBlobWorker().then(()=>{try{if(mode==='under'){refreshUnder();pcSyncUnderRunUi()}}catch{}});
+ pcProbeBlobWorker().then(()=>{try{if(mode==='under')refreshUnder()}catch{}});
  $('workspaceNav').dataset.ready='1';
  // Keep a single shared save source / history strip, no secondary import buttons.
  const history=$('history');$('battleWorkspace').insertBefore(history,$('battleWorkspace').firstChild);
@@ -21605,19 +21488,7 @@ function pcSyncWorkspaceMode(next){
    }
   }catch{}
  };
- if(pcUnderExactEarly){pcMountStandaloneUnderPage();return}
  pcOpenWorkspace(online?'offline':'battle',online?'offline':'catch',true);
- if(online){
-  window.addEventListener('storage',e=>{if(e.key===PC_UNDER_SYNC_KEY)pcTryApplyUnderSynced(true)});
-  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&mode==='under'&&!$('panel').hidden)pcTryApplyUnderSynced(false)});
-  try{
-   const retAt=+localStorage.getItem(PC_UNDER_RETURN_KEY)||0;
-   if(retAt&&Date.now()-retAt<120000){
-    localStorage.removeItem(PC_UNDER_RETURN_KEY);
-    setTimeout(()=>{try{showPlanner();pcOpenWorkspace('under','under');pcTryApplyUnderSynced(false)}catch{}},60);
-   }
-  }catch{}
- }
 })();
 }
 const pcSafeBoot=()=>{try{pcBootUI()}catch(e){try{console.error('[PokeCatch 工具箱]',e)}catch{}}};
