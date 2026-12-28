@@ -1,17 +1,15 @@
 {
   "schema": 1,
-  "version": "2.27.26",
-  "tag": "v2.27.26",
-  "releasedAt": "2026-12-28T18:52:51.791Z",
+  "version": "2.27.27",
+  "tag": "v2.27.27",
+  "releasedAt": "2026-12-28T23:46:41.872Z",
   "changelog": [
-    "洞窟特化队拿到更高至尊时自动重排剩余整编，不再因冲突被迫弃用",
-    "限制同种好友借用精灵数量，防止挤占高配自有主力组合",
-    "放开低层高传说起点探测并修复高顺位全超级进化时的编队中断问题"
+    "放宽手机端单洞特化候选与突破整编补全上限，避免第 3 顺位自有高配特化队被截断"
   ],
   "extensionZip": {
     "path": "dist/pokecatch-extension.zip",
-    "bytes": 1093810,
-    "sha256": "a8b87356730f938c31d2b601109df649bc0ee4f6bc1f9286048cc31063bc0daf"
+    "bytes": 1093794,
+    "sha256": "8e8b63c42486a2aa6a56c14d979593706f9e4041750843f3245e5f4afba87e46"
   },
   "userscript": {
     "path": "pokecatch.user.js"

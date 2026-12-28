@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.27.26
+// @version      2.27.27
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/十二洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -44,7 +44,7 @@ SOFTWARE.
 */
 (function(){
 "use strict";
-const PC_APP_VER='v2.27.26';
+const PC_APP_VER='v2.27.27';
 const online=location.hostname==='pokecatch-online.app';
 /* ---------- v2.26.23 被动观察好友借出精灵（零额外请求，仅限即时战斗） ---------- */
 const pcOffPredEarly=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
@@ -5492,7 +5492,7 @@ function* pcDayPlan(s,opt,choices){
   for(const t of baseCands)add(i,t,probe,scope);
   if(isSup){
    for(const t of rosters[0].slice(0,Math.min(compactBudget?3:5,supCount)))add(i,t,fitStarts,scope);
-   const maxPerCave=compactBudget?2:4;
+   const maxPerCave=4;
    for(const k of known){
     const baseIds=new Set(rounds[i].map(a=>a.mask.toString(36)));
     let added=0;
@@ -5571,7 +5571,7 @@ function* pcDayPlan(s,opt,choices){
    }
   }
   bts.sort((a,b)=>b.g-a.g||pcMineOrder(a.o.score,b.o.score));
-  const seenC=new Set(),seenK=new Set(),maxC=compactBudget?1:2;
+  const seenC=new Set(),seenK=new Set(),maxC=2;
   let addedC=false;
   for(const bt of bts){
    const ck=bt.act.mask.toString(36);
