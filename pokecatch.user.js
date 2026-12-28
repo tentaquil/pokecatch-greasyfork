@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.27.17
+// @version      2.27.18
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/十二洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -44,7 +44,7 @@ SOFTWARE.
 */
 (function(){
 "use strict";
-const PC_APP_VER='v2.27.17';
+const PC_APP_VER='v2.27.18';
 const online=location.hostname==='pokecatch-online.app';
 /* ---------- v2.26.23 被动观察好友借出精灵（零额外请求，仅限即时战斗） ---------- */
 const pcOffPredEarly=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
@@ -2324,9 +2324,9 @@ async function measureWildSp(req){
     }
     let targetHits=[];
     if(targetId!=null){
-     const cOrd={plain:0,gold:1,no:2};
+     const cOrd={plain:0,gold:1,no:2},tc=h=>h.id0===targetId||h.base0===targetId?h.catch0:h.catch1;
      targetHits=allHits.filter(h=>h.id0===targetId||h.base0===targetId||h.id1===targetId||h.base1===targetId)
-      .sort((a,b)=>(cOrd[a.catch0]-cOrd[b.catch0])||a.ch-b.ch||a.minOff-b.minOff)
+      .sort((a,b)=>(cOrd[tc(a)]-cOrd[tc(b)])||a.ch-b.ch||a.minOff-b.minOff)
       .slice(0,12);
     }
     results.push({
@@ -2705,9 +2705,9 @@ function pcWildMeasureLocal(req){
   for(const h of poolForTop){if(seenTop.has(h.id0))continue;seenTop.add(h.id0);topPicks.push(h);if(topPicks.length>=6)break}
   let targetHits=[];
   if(targetId!=null){
-   const cOrd={plain:0,gold:1,no:2};
+   const cOrd={plain:0,gold:1,no:2},tc=h=>h.id0===targetId||h.base0===targetId?h.catch0:h.catch1;
    targetHits=allHits.filter(h=>h.id0===targetId||h.base0===targetId||h.id1===targetId||h.base1===targetId)
-    .sort((a,b)=>(cOrd[a.catch0]-cOrd[b.catch0])||a.ch-b.ch||a.minOff-b.minOff).slice(0,12);
+    .sort((a,b)=>(cOrd[tc(a)]-cOrd[tc(b)])||a.ch-b.ch||a.minOff-b.minOff).slice(0,12);
   }
   results.push({
    n:targetN,atMs,phaseKey,weatherOverride:weatherOverride||"auto",weatherSlotEnd,safariType:null,rareOverride:rareOverride||"save",dexOverride:dexOverride||"save",hasDex,
@@ -20814,28 +20814,65 @@ function renderExactBox(box,res,s,n,c,actualChapter,cardStatus,add,chooseCh){
   renderRoutesFold(c,res.selectedRoutes,`所选预览图（${pcChapterLabel(c)} · ${res.selectedRoutes.length} 关各必出什么）`);
  }
 }
+const wfTargetCatch=(h,targetId)=>h.id0===targetId||h.base0===targetId?h.catch0:h.catch1;
 function renderTargetBanner(banner,exactResults,s,n,targetId,add){
  banner.replaceChildren();
  const rw=rewindOnRestart(s);
- const hits=[];
+ const catchable=[],fleeOnly=[];
  for(const res of exactResults){
-  for(const h of (res.targetHits||[]))hits.push({res,h});
+  for(const h of (res.targetHits||[])){
+   if(wfTargetCatch(h,targetId)!=='no')catchable.push({res,h});
+   else fleeOnly.push({res,h});
+  }
  }
- if(!hits.length){
-  banner.className='wf-target-banner empty';
-  add(banner,'div',`已精准扫描前 ${exactResults.length} 个闪点，暂无必出 ${fmtSpecies(targetId)} 的路线；可切换「蕉香果 / 谜芝果预演」或增加扫描数量。`);
-  return;
- }
- banner.className='wf-target-banner';
- add(banner,'b',`精准锁定 · ${fmtSpecies(targetId)}（共 ${hits.length} 处必出）`);
- for(const {res,h} of hits.slice(0,8)){
+ const renderHitRow=(parent,res,h)=>{
+  const tc=wfTargetCatch(h,targetId);
   const chObj=allCh.find(x=>x.i===h.ch);
   const left=res.n-n+1;
-  const row=add(banner,'div','','wf-target-hit');
+  const row=add(parent,'div','','wf-target-hit');
   const chLabel=chObj?(chObj.regionName+' · 第'+pcChapterNum(chObj)+'章 · '+pcChapterLabel(chObj)):pcChapterTag(h.ch);
   const rn=wfExactRouteName(h.ch,h.routeStepIdx,res.phaseKey,h.nodeName);
-  const txt=`剩 ${left} 次 · ${chLabel} ${rn}（还差 ${wfRangeText(h.minOff,h.maxOff,rw)} 次）· ${wfCatchZh[h.catch0]||h.catch0}${h.id1!==h.id0?'（基础/高阶）':''}`;
+  const txt=`剩 ${left} 次 · ${chLabel} ${rn}（还差 ${wfRangeText(h.minOff,h.maxOff,rw)} 次）· ${wfCatchZh[tc]||tc}${h.needStarf?' · 需星桃果':''}${h.id1!==h.id0?'（基础/高阶）':''}`;
   add(row,'span',txt);
+ };
+ const renderFleeFold=parent=>{
+  if(!fleeOnly.length)return;
+  const fold=add(parent,'details','','pc-ug-fold');
+  add(fold,'summary',`展开 ${fleeOnly.length} 处必出但必跑路线${fleeOnly.length>8?'（仅显示前 8 条）':''}`);
+  for(const {res,h} of fleeOnly.slice(0,8))renderHitRow(fold,res,h);
+ };
+ if(catchable.length){
+  banner.className='wf-target-banner';
+  add(banner,'b',`精准锁定 · ${fmtSpecies(targetId)}（共 ${catchable.length} 处可抓${fleeOnly.length?` · 另有 ${fleeOnly.length} 处必跑已折叠`:''}）`);
+  for(const {res,h} of catchable.slice(0,8))renderHitRow(banner,res,h);
+  renderFleeFold(banner);
+  return;
+ }
+ banner.className='wf-target-banner empty';
+ if(fleeOnly.length){
+  add(banner,'b',`精准锁定 · ${fmtSpecies(targetId)}：前 ${exactResults.length} 闪均不可抓（虽有 ${fleeOnly.length} 处必出但均必跑）`);
+  add(banner,'div','可切换「蕉香果 / 谜芝果预演」、换时段/天气或增加扫描数量。');
+  renderFleeFold(banner);
+  return;
+ }
+ add(banner,'div',`前 ${exactResults.length} 个闪点均未摇出 ${fmtSpecies(targetId)}（不可抓）；可切换「蕉香果 / 谜芝果预演」、换时段/天气或增加扫描数量。`);
+}
+function updateTargetLine(targetLine,res,targetId){
+ if(!targetLine||targetId==null||!res)return;
+ const hits=res.targetHits||[];
+ const cOrd={plain:0,gold:1,no:2};
+ const okHits=hits.filter(h=>wfTargetCatch(h,targetId)!=='no')
+  .sort((a,b)=>(cOrd[wfTargetCatch(a,targetId)]-cOrd[wfTargetCatch(b,targetId)])||(Number(!!a.needStarf)-Number(!!b.needStarf)));
+ if(okHits.length){
+  const best=okHits[0],bc=wfTargetCatch(best,targetId);
+  targetLine.textContent=`${fmtSpecies(targetId)}：本闪必出 · ${wfCatchZh[bc]||bc}${best.needStarf?' · 需星桃果':''}（${okHits.length} 条路线）`;
+  targetLine.style.color=bc==='plain'&&!best.needStarf?'#08705c':'#925c14';
+ }else if(hits.length){
+  targetLine.textContent=`${fmtSpecies(targetId)}：不可抓（本闪必出但均必跑）`;
+  targetLine.style.color='#c84b58';
+ }else{
+  targetLine.textContent=`${fmtSpecies(targetId)}：不可抓（本闪未摇出目标）`;
+  targetLine.style.color='#c84b58';
  }
 }
 function refresh(force=false,sample=null){
@@ -20862,9 +20899,9 @@ function refresh(force=false,sample=null){
  const add=(parent,tag,txt,cls)=>{const x=document.createElement(tag);x.textContent=txt;if(cls)x.className=cls;parent.append(x);return x};
  const targetId=target.valid?target.id:null;
  const chooseCh=chObj=>{manualMap=true;el('region').value=chObj.reg;syncCh(s,chObj.i);el('step').value='all';refresh(true)};
- if(!target.valid)add(dest,'div','目标未找到或不唯一，请输入完整中文名或图鉴号。','wf-targetnote');
- if(target.valid&&targetId!=null)add(dest,'div',`目标：${fmtSpecies(targetId)}（遇到目标时的预测判定）`,'wf-targetnote');
  const canExactWild=online||typeof PC_WILD_EXACT_DATA!=='undefined';
+ if(!target.valid)add(dest,'div','目标未找到或不唯一，请输入完整中文名或图鉴号。','wf-targetnote');
+ if(target.valid&&targetId!=null)add(dest,'div',`目标：${fmtSpecies(targetId)}（${canExactWild?'按原版固定种子精准判定':'遇到目标时的预测判定'}）`,'wf-targetnote');
  const targetBanner=targetId!=null&&canExactWild?add(dest,'div','正在跨闪点精准检索 '+fmtSpecies(targetId)+'…','wf-target-banner empty'):null;
  const evalLimit=targetId!=null?Math.min(points.length,20):Math.min(points.length,3);
  const evalPoints=points.slice(0,evalLimit).map(p=>{const left=p.n-n+1,eta=pace>0?now+left*pace*1000:null;return {n:p.n,v:p.v,q:p.q,atMs:eta??now}});
@@ -20888,19 +20925,24 @@ function refresh(force=false,sample=null){
  const top=add(entry,'div','','wf-top'), leftbox=add(top,'div','');add(leftbox,'div',index===0?'下一闪':'第 '+(index+1)+' 闪','wf-index');add(leftbox,'div',`还差 ${left.toLocaleString()} 次`,'wf-distance');add(leftbox,'div',eta?'预计 '+time(eta)+'（北京时间）':'','wf-eta');add(top,'span',status==='不出闪'?'需换地区':status,'wf-chip '+(status==='自然闪'?'':status==='需星桃果'?'warn':'bad'));
  let action=p.q>=.9?'普通野怪金果上限90%仍不足；保留闪点，不保证捕获。':status==='不出闪'?'所选地区即使吃星桃果也不出闪，请提前换地区。':status==='需星桃果'?(eta&&shiny>eta?'星桃果预计有效。':'接闪前确认星桃果生效。'):'所选地区无需星桃果。';
  if(cov.gold>cov.plain&&p.q<.9&&status!=='不出闪')action+=' '+(eta&&gold>eta?'金果预计有效。':'接闪前确认金果生效。');if(activeRare)action+=' 已按预计仍有效的稀有果调整权重。';if(!eta&&el('phase').value==='auto')action+=' 未知到达时间，暂用当前时段。';if(!conditionRoutes(c))action+=' 本图条件池未核实，不可据此排除目标。';if(p.q<.9&&cov.gold===0)action+=' 当前地图模型无可抓候选，建议换图。';if(left<=10)action='即将消耗闪点！ '+action;const fullAction=action;let shortAction=p.q>=.9?'金果也不足':status==='不出闪'?'需换地区':status==='需星桃果'?'需星桃果':'无需星桃果';if(cov.gold>cov.plain&&p.q<.9&&status!=='不出闪')shortAction+=' · 部分候选需金果';if(left<=10)shortAction='临近闪点 · '+shortAction;if(p.q<.9&&cov.gold===0)shortAction+=' · 所选图暂无可抓候选';add(entry,'div',shortAction,'wf-brief'+(status==='不出闪'||p.q>=.9?' bad':''));
+ let targetLine=null;
  if(target.valid&&targetId!=null){
   const ti=wildTargetCaptureInfo(targetId),here=status!=='不出闪'&&pointRows.some(r=>r.id===targetId),best=ranked[0];
   let label=!ti?'未知':p.q>=ti.gold?'不可抓':!here&&!best?'暂无已知可接地图':p.q<ti.plain?'可抓':'需金果';
   const needsMap=ti&&p.q<ti.gold&&!here&&!!best;
   const requiresStar=here?status==='需星桃果':!!best&&tag(p,rates[best.ch.reg])==='需星桃果';
   if(label==='可抓'||label==='需金果'){if(requiresStar)label+=' · 需星桃果';if(needsMap)label+=' · 换图'}
-  const targetLine=add(entry,'div',`${fmtSpecies(targetId)}：${label}`,'wf-brief wf-target-result');
+  targetLine=add(entry,'div',`${fmtSpecies(targetId)}：${label}`,'wf-brief wf-target-result');
   targetLine.style.fontWeight='650';if(label==='不可抓')targetLine.style.color='#c84b58';else if(label.startsWith('需金果')||label.startsWith('暂无')||label.includes('需星桃果'))targetLine.style.color='#925c14';
+  if(canExactWild&&p.q<.9&&index<evalLimit){
+   if(exactByN.has(p.n))updateTargetLine(targetLine,exactByN.get(p.n),targetId);
+   else if(label!=='不可抓'){targetLine.textContent=`${fmtSpecies(targetId)}：精准核对中…`;targetLine.style.color='#577275';}
+  }
  }
  if(canExactWild&&p.q<.9){
   const exBox=add(entry,'div','','wf-exact');exBox.dataset.exactN=String(p.n);
   if(index<evalLimit){
-   exactBoxes.set(p.n,exBox);cardEntries.set(p.n,{entry,status});
+   exactBoxes.set(p.n,exBox);cardEntries.set(p.n,{entry,status,targetLine});
    if(exactByN.has(p.n))renderExactBox(exBox,exactByN.get(p.n),s,n,c,actualChapter,status,add);
    else add(exBox,'div','正在调用游戏引擎精准推演必出宝可梦…','wf-exact-meta');
   }else{
@@ -20913,7 +20955,7 @@ function refresh(force=false,sample=null){
      onlyNew,targetId,selectedCh:c.i,actualCh:actualChapter?.i??null
     }).then(res=>{
      const r=res?.results?.[0];
-     if(r)renderExactBox(exBox,r,s,n,c,actualChapter,status,add);
+     if(r){renderExactBox(exBox,r,s,n,c,actualChapter,status,add);if(targetLine)updateTargetLine(targetLine,r,targetId)}
      else{exBox.textContent='未返回结果';exBox.className='wf-exact wf-exact-meta'}
     }).catch(err=>{
      exBox.textContent='推演失败：'+String(err?.message||err);exBox.className='wf-exact wf-exact-meta';
@@ -20961,7 +21003,7 @@ function refresh(force=false,sample=null){
    if(targetBanner)renderTargetBanner(targetBanner,rList,s,n,targetId,add);
    for(const r of rList){
     const exBox=exactBoxes.get(r.n),ce=cardEntries.get(r.n);
-    if(exBox&&ce){renderExactBox(exBox,r,s,n,c,actualChapter,ce.status,add)}
+    if(exBox&&ce){renderExactBox(exBox,r,s,n,c,actualChapter,ce.status,add);if(ce.targetLine)updateTargetLine(ce.targetLine,r,targetId)}
    }
   }).catch(err=>{
    if(reqId!==exactWildReqId)return;
@@ -20973,6 +21015,9 @@ function refresh(force=false,sample=null){
    }
    const msg='精准推演失败：'+String(err?.message||err);
    if(targetBanner){targetBanner.className='wf-target-banner empty';targetBanner.textContent=msg}
+   for(const ce of cardEntries.values()){
+    if(ce?.targetLine&&ce.targetLine.textContent.endsWith('精准核对中…')){ce.targetLine.textContent=`${fmtSpecies(targetId)}：精准核对失败`;ce.targetLine.style.color='#c84b58'}
+   }
    for(const exBox of exactBoxes.values()){exBox.textContent=msg;exBox.className='wf-exact wf-exact-meta'}
   });
  }

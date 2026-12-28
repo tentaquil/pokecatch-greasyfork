@@ -1,16 +1,16 @@
 {
   "schema": 1,
-  "version": "2.27.17",
-  "tag": "v2.27.17",
-  "releasedAt": "2026-12-28T14:12:12.839Z",
+  "version": "2.27.18",
+  "tag": "v2.27.18",
+  "releasedAt": "2026-12-28T15:19:20.118Z",
   "changelog": [
-    "紧凑新版胶囊：顶栏 #caption / #mobileVer 由 v2.27.15 → v2.27.16 改为与当前版本号等宽的 ↑v2.27.17（完整变更方向保留在 title 与展开卡片内）",
-    "顶栏防溢出与窄屏适配：为 #grip > div:first-of-type 补充 min-width: 0; flex: 1 1 auto; overflow: hidden，为 #grip .tools、#close 和 #pcUpdateCard .pc-upd-x 补充 flex: none 与 26px × 26px 最小点击热区，并在 <= 425px 窄屏下收紧按钮间距与内边距，保证右上角 × 始终完整可点"
+    "精准锁定优先展示可抓路线：renderTargetBanner 按目标物种自身捕获档位拆分可抓与必跑，主列表不再被前置 必跑 占满，必跑路线统一折叠到 <details class=\"pc-ug-fold\">，无任何可抓路线时明确提示「均不可抓」",
+    "卡片目标行不再误报假设「可抓 / 需金果」：原版固定种子推演时将单闪卡片目标行接入 updateTargetLine（推演中显示「精准核对中…」），完成后准确展示「本闪必出 · 必抓 / 金果必抓 / 需星桃果」或明确写出「不可抓（本闪必出但均必跑 / 本闪未摇出目标）」，并同步按目标自身捕获档位排序 targetHits"
   ],
   "extensionZip": {
     "path": "dist/pokecatch-extension.zip",
-    "bytes": 1091892,
-    "sha256": "8a4206be1ce8b95b2af504ffc1c8a842ad5c8e7dcd5a19adfd23fded60b7f74d"
+    "bytes": 1092621,
+    "sha256": "35c3199c773ba63f6fc1629cf6617ab3bd638c99979b24c8c14f028e77f45a8b"
   },
   "userscript": {
     "path": "pokecatch.user.js"
