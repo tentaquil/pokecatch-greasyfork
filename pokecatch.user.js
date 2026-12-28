@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.27.7
+// @version      2.27.8
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/十二洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -37,7 +37,7 @@ SOFTWARE.
 */
 (function(){
 "use strict";
-const PC_APP_VER='v2.27.7';
+const PC_APP_VER='v2.27.8';
 const online=location.hostname==='pokecatch-online.app';
 /* ---------- v2.26.23 被动观察好友借出精灵（零额外请求，仅限即时战斗） ---------- */
 const pcOffPredEarly=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
@@ -634,12 +634,14 @@ function decode(text){
  if(!mons.length)throw Error('没有找到可用的成员。');
  return {historyAccount:s.trainer?.id!=null&&s.trainer?.since!=null?pcHistoryHash([s.trainer.since,s.trainer.id]):null,trainerKey:pcTrainerKey(s),raidMeta:{trainerId:s.trainer?.id??null,dayDraw:s.dayDraw||null,raids:{done:s.raids?.done||{},pity:s.raids?.pity||{},reroll:s.raids?.reroll||null,tried:s.raids?.tried||{}}},fl:{day:s.fl?.day||null,fp:s.fl?.fp||{},used:s.fl?.used||{},under:s.fl?.under||{},steps:s.fl?.steps||{},copies:s.fl?.copies||{}},mons,worldBoss:s.wb||{},worldBossTries:Number(s.legTries?.[493]||0),under:caveSave(s),owned,dex,tower,bloc,candy,gemFound,challengeMeta:{badges:s.adv?.badges||[],doors:s.zoneDoors||{},items:s.items||{},byReg:s.stats?.byReg||{},aurora:s.aurora||{},dexIds:Object.keys(s.dex||{}).map(Number),roam:s.roam||{},zoneWinIds:Object.entries(s.zoneWins||{}).filter(([,v])=>!!v).map(([k])=>Number(k)),legTryIds:Object.entries(s.legTries||{}).filter(([,v])=>Number(v)>0).map(([k])=>Number(k)),questFrom:s.adv?.questFrom||{},hatched:s.stats?.hatched},stones:stoneForecast(s),megaTime:megaSnapshot(s),eventTeams:s.eventTeams||{},autoSwitch:s.autoSwitch!==false,team:s.team,link:s.link?.to,gifts:s.adv?.gifts,chapter:s.adv?.chapter,unlocked:s.adv?.unlocked,elite:s.elite||{},league:s.eliteLeague||{},updatedAt:Number(s.updatedAt||0)};
 }
-function engine(s,opt){
+const PC_NIGHT_ZONE_IDS=new Set([484,644,64801,717,488,491,492]);
+ function engine(s,opt){
  const tower=opt.mode==='tower';
  const zone=tower?{road:[],id:1,tower:true}:resolveRoute(s,opt);if(!zone)throw Error('无法识别目标');
  const rank=zone.elite||0,er=data.eliteRules;
  const {species,moves,cfg,statusMoves,chart,forms}=data;
  const sky=zone.weatherDamage||data.damage[zone.weather]||{},night=!!opt.night;
+ const nightDmg=!!(zone.night||zone.when==='night'||zone.moon||PC_NIGHT_ZONE_IDS.has(+zone.id))||(!tower&&!opt.underSandbox&&['map','league'].includes(opt.mode)&&night);
  const blocks=new Set(cfg.MOVE_BLACKLIST), special=new Set(['spore','sacred-fire','nuzzle','zap-cannon','inferno','dynamic-punch']);
  const windowCount=zone.sections?zone.sections.reduce((n,g)=>n+g.lead,0):opt.road!==false&&zone.road.length?4:0;
  let serial=0,seed=3;
@@ -703,7 +705,7 @@ function engine(s,opt){
    }
    const phy=mv.cat==='phys',atk=x.stats[phy?'atk':'spa']*((phy&&negative==='burn'||!phy&&negative==='poison')?.75:1);
    const def=y.stats[phy?'def':'spd']*((phy&&vulnerable==='sleep'||!phy&&vulnerable==='freeze')?.75:1);
-   const stab=x.types.includes(type),factor=(stab?1.5:1)*(sky[type]||1)*(night&&['ghost','dark'].includes(type)?1.1:1)*eff*1.06**(x.level-y.level);
+   const stab=x.types.includes(type),factor=(stab?1.5:1)*(sky[type]||1)*(nightDmg&&['ghost','dark'].includes(type)?1.1:1)*eff*1.06**(x.level-y.level);
    const ratio=(.4*x.level+2)*atk/def/50;
    const value=p=>(p*ratio+2)*factor,damage=value(mv.p),multi=cfg.MULTI_HIT[k];
    attacks.push({k,p:mv.p,type,stab,damage,hit:mv.hit,score:damage*mv.hit,min:Math.floor(.85*value(multi==='2-5'?2*mv.power:mv.p)),
@@ -2810,10 +2812,16 @@ function pcMakeBundledEnv(envNames){
  });
  const real=globalThis;
  const realMath=real.Math;
+ const RealDate=real.Date;
  const realPerf=real.performance;
  const realSetTimeout=real.setTimeout.bind(real);
  const store=new Map();
  const state={timers:false,cancelled:false,lastYield:0};
+ let virtualDateNow=null,virtualBattleTime=0;
+ class MockDate extends RealDate{
+  constructor(...a){if(!a.length&&virtualDateNow!=null)super(virtualDateNow);else super(...a)}
+  static now(){return virtualDateNow!=null?virtualDateNow:RealDate.now()}
+ }
  const noop=()=>0;
  const ctor=function(){return stub};
  const localStorage={
@@ -2826,6 +2834,7 @@ function pcMakeBundledEnv(envNames){
  };
  const g={};
  for(const k of envNames)if(real[k]!==undefined)g[k]=real[k];
+ g.Date=MockDate;
  const rng={fn:null};
  // Freeze only this sandbox Math derivative; host window.Math stays untouched.
  g.Math=Object.create(realMath,{random:{value:()=>(rng.fn?rng.fn():realMath.random())}});
@@ -2836,7 +2845,7 @@ function pcMakeBundledEnv(envNames){
   if(lcCache&&lcCache.ch===ch&&lcCache.b===b&&lcCache.e===e)return lcCache.v;
   const v=ST.levelCap(adv);lcCache={ch,b,e,v};return v;
  };
- const nowPerf=()=>realPerf?.now?realPerf.now():Date.now();
+ const nowPerf=()=>realPerf?.now?realPerf.now():RealDate.now();
  Object.assign(g,{
   console:{log:noop,info:noop,debug:noop,warn:noop,error:noop,table:noop,group:noop,groupEnd:noop,trace:noop},
   document:stub,localStorage,sessionStorage:localStorage,
@@ -2861,7 +2870,7 @@ function pcMakeBundledEnv(envNames){
   clearTimeout:noop,setInterval:noop,clearInterval:noop,requestAnimationFrame:noop,cancelAnimationFrame:noop,
   requestIdleCallback:noop,cancelIdleCallback:noop,
   queueMicrotask:fn=>Promise.resolve().then(fn),
-  performance:{now:nowPerf,mark:noop,measure:noop,getEntriesByType:()=>[]},
+  performance:{now:()=>nowPerf()+virtualBattleTime,mark:noop,measure:noop,getEntriesByType:()=>[]},
   matchMedia:()=>({matches:false,media:'',addEventListener:noop,removeEventListener:noop,addListener:noop,removeListener:noop}),
   addEventListener:noop,removeEventListener:noop,dispatchEvent:noop,postMessage:noop,
   fetch:()=>new Promise(()=>{}),XMLHttpRequest:ctor,WebSocket:ctor,EventSource:ctor,BroadcastChannel:ctor,
@@ -2879,10 +2888,9 @@ function pcMakeBundledEnv(envNames){
   Theme:{PREFS:['dark','light','auto'],pref:'dark',resolved:()=>'dark',set:noop}
  });
  g.window=g.self=g.top=g.parent=g.frames=g.globalThis=g;
- return {g,store,state,stub,resetLcCache,nowPerf,setRandom:fn=>{rng.fn=fn||null}};
+ return {g,store,state,stub,resetLcCache,nowPerf,setRandom:fn=>{rng.fn=fn||null},setDateNow:ms=>{virtualDateNow=ms},addBattleTime:dt=>{virtualBattleTime+=dt},resetBattleTime:()=>{virtualBattleTime=0}};
 }
-function pcBootBundledEngine(){
- if(pcBundledRuntime&&!pcBundledRuntime.dead)return pcBundledRuntime;
+function pcCreateBundledRuntime(){
  const eng=pcGetBundledEngine();
  if(!eng||typeof eng.run!=='function'||!Array.isArray(eng.envNames)){
   throw Error('内置原版模拟引擎未加载（@require 资源未就绪），请检查网络后在脚本管理器中重新更新脚本。');
@@ -2938,7 +2946,11 @@ function pcBootBundledEngine(){
    lock:()=>null,hereLock:()=>null,lootBonus:m=>m?.lent?(+m.fb||0):0,use:()=>false,lent:()=>[]
   };
  }
- pcBundledRuntime={ns,env,rawStr:'',byUid:new Map(),dead:false,version:String(ns.CONFIG?.VERSION||eng.version||'0.6.35')};
+ return {ns,env,rawStr:'',byUid:new Map(),dead:false,version:String(ns.CONFIG?.VERSION||eng.version||'0.6.35')};
+}
+function pcBootBundledEngine(){
+ if(pcBundledRuntime&&!pcBundledRuntime.dead)return pcBundledRuntime;
+ pcBundledRuntime=pcCreateBundledRuntime();
  return pcBundledRuntime;
 }
 function pcInlineUnderIndex(G,raw){
@@ -2952,9 +2964,9 @@ function pcInlineUnderIndex(G,raw){
  if(Array.isArray(raw?.pension?.mons))for(const pm of raw.pension.mons)add(pm?.mon||pm);
  return map;
 }
-function pcLoadInlineUnderSave(rt,raw){
+function pcLoadInlineUnderSave(rt,raw,forceReload=false){
  const rawStr=typeof raw==='string'?raw:JSON.stringify(raw);
- if(rt.rawStr===rawStr)return rawStr;
+ if(!forceReload&&rt.rawStr===rawStr)return rawStr;
  rt.env.resetLcCache();
  rt.env.store.clear();
  rt.env.store.set('gachamon-save-v1',rawStr);
@@ -3051,6 +3063,121 @@ async function pcInlineUnderMeasure(session,req,taskId,onStepProgress){
  floors.sort((a,b)=>a-b);const q=p=>floors[Math.floor((runs-1)*p)],wins=floors.filter(f=>f>=goal&&goal>=from).length;
  return {N:runs,mean:sum/runs,median:q(.5),lo:q(.1),hi:q(.9),min:q(0),max:q(1),rate:wins/runs,wins,from,cleared:sum/runs-from+1,seconds:seconds/runs,rewards:loot.map(n=>n/runs),fb,extraLoot:Object.fromEntries(Object.entries(extraLoot).map(([k,v])=>[k,v/runs])),valuable,sampleFloors:floors,draws:draws/runs,toGoal:wins?toGoal/wins:null,hard:[...stops].sort((a,b)=>b[1]-a[1]).slice(0,3),points:[...new Set([goal,100,125,150,175,200,250,300,350,400,500,750,1000])].sort((a,b)=>a-b).filter(f=>f>=from&&(f<=q(1)+25||f===goal)).map(f=>[f,floors.filter(x=>x>=f).length/runs])};
 }
+function pcInlineRestoreTrainingMembers(s,uids){
+ const want=new Set(uids.map(String)),returned=new Map();
+ const put=m=>{if(m&&m.uid!=null&&!m.lent&&!String(m.uid).startsWith('f:'))returned.set(String(m.uid),m)};
+ if(Array.isArray(s.under?.slots)){
+  s.under.slots=s.under.slots.filter(slot=>{
+   const ms=slot?.mons||[];
+   if(!ms.some(m=>m?.uid!=null&&want.has(String(m.uid))))return true;
+   for(const m of ms)put(m);
+   return false;
+  });
+ }
+ if(Array.isArray(s.pension?.mons)){
+  s.pension.mons=s.pension.mons.filter(x=>{
+   if(x?.mon?.uid==null||!want.has(String(x.mon.uid)))return true;
+   put(x.mon);return false;
+  });
+ }
+ if(returned.size){
+  s.mons=s.mons.filter(m=>!returned.has(String(m.uid)));
+  s.mons.push(...returned.values());
+ }
+ return [...returned.keys()];
+}
+function pcInlineBattleAudit(rt){
+ const G=rt.ns,out={species:{},moves:{},status:G.STATUS?.MOVES||{},zones:[],version:rt.version};
+ for(const [id,s] of Object.entries(G.Game.DEX))out.species[id]={learn:(s.learnAll||[]).map(([lv,k])=>[lv,k]),stats:s.stats,types:s.types};
+ for(const [k,m] of Object.entries(G.MOVES))out.moves[k]={type:m.type,cat:m.cat,power:m.power,acc:m.acc,p:G.Game.movePower(k),hit:G.Game.moveAcc(k)/100};
+ out.zones=[...(G.LegendZones?.ZONES||[]),...(G.LegendZones?.MEGA_ZONES||[])].map(z=>({id:z.id,burst:z.burst,counter:z.counter,weather:z.weather,weatherDamage:z.weatherDamage}));
+ const ec=G.CONFIG.ELITE;out.eliteRules={adj:G.LegendZones.ELITE_ADJ,chroma:G.LegendZones.ELITE_CHROMA,over:ec.OVER,hurts:ec.HURT,resist:ec.RESIST,limit:ec.LEGENDS,hp:ec.BASE.hp,power:ec.BASE.power};
+ return out;
+}
+async function pcInlineMeasureLegend(session,req,taskId,onStepProgress){
+ if(!session||session.dead||session!==pcExactSession||(taskId!=null&&taskId!==task))throw Error('原版战斗引擎已停止');
+ const rt=session.rt,G=rt.ns,env=rt.env,A=G.Adventure,L=G.LegendZones,Game=G.Game,C=G.CONFIG;
+ const zoneId=req.zoneId??L?.zoneOf?.(req.id)?.id??req.id;
+ if(!A?.startZone||!A?.step||!L?.get||!L.get(zoneId))throw Error('当前引擎不支持这个神兽挑战');
+ const keep={eliteOpen:L.eliteOpen,eliteCan:L.eliteCan,chromaStage:L.chromaStage,shut:L.shut,state:L.state,eliteFoe:L.eliteFoe};
+ const count=Math.max(1,Math.min(300,Math.floor(req.N||30))),tier=req.tier==null?6:+req.tier;
+ let n=0,wins=0,stepsTotal=0,training=[],lastYield=env.nowPerf();
+ if(!Array.isArray(req.team)||req.team.length!==6||new Set(req.team.map(m=>m.uid)).size!==6)throw Error('需要六个不同的个体');
+ try{
+  for(let i=0;i<count;i++){
+   if(session.dead||session!==pcExactSession||(taskId!=null&&taskId!==task))throw Error('原版战斗引擎已停止');
+   pcLoadInlineUnderSave(rt,session.rawRef,true);
+   const s=Game.S,zone=L.get(zoneId);s.buffs={};
+   if(zone?.mega){
+    s.elite=s.elite||{};
+    const rec=s.elite[zoneId]=s.elite[zoneId]||{};
+    if(tier>=1&&tier<=6){rec.mc=rec.mc||{};rec.mc.caught=true;}
+    else if(tier===0){if(rec.mc)delete rec.mc.caught;if(rec.got?.[1]==='capture')delete rec.got[1];}
+   }
+   Object.assign(L,{eliteOpen:()=>true,eliteCan:()=>true,chromaStage:()=>2,shut:()=>false,state:z=>z?.id===zoneId?'done':keep.state(z),eliteFoe:z=>z?.id===zoneId?+req.id:keep.eliteFoe(z)});
+   const uids=req.team.map(p=>String(p.uid));
+   if(req.futureRoster===true)pcInlineRestoreTrainingMembers(s,uids);
+   if(Array.isArray(req.lentMons)&&req.lentMons.length){
+    s.fl=s.fl||{};s.fl.copies={...(s.fl.copies||{})};
+    for(const lm of req.lentMons){
+     if(!lm?.uid)continue;
+     const uid=String(lm.uid);
+     s.fl.copies[uid]={uid,id:+lm.id,level:Math.min(100,Math.max(1,Math.floor(+lm.level||1))),xp:0,rank:Math.max(0,Math.min(5,+lm.rank||0)),shiny:!!lm.shiny,...(lm.shiny&&lm.sb!=null&&lm.sb>=0?{sb:Math.min(20,Math.floor(+lm.sb))}:{}),...(lm.taste?{taste:lm.taste}:{}),lent:lm.lent,fb:+lm.fb||0};
+    }
+   }
+   s.eventTeams={...s.eventTeams,['zone:'+req.id]:uids.slice(),['zone:'+zoneId]:uids.slice()};
+   if(zone?.slot!=null&&zone.slot!==req.id)s.eventTeams['zone:'+zone.slot]=uids.slice();
+   const checks=[];
+   for(const p of req.team){
+    const uid=String(p.uid);
+    const m=s.mons.find(x=>String(x.uid)===uid)||s.fl?.copies?.[uid];if(!m)throw Error('存档缺少指定成员 '+p.uid);
+    const oldRank=+m.rank||0,oldLevel=+m.level||1,rank=m.lent?oldRank:Math.max(oldRank,Math.min(5,+p.rank||0)),level=m.lent?oldLevel:Math.max(oldLevel,Math.min(100,+p.level||100));
+    if(i===0){
+     let xp=0;const byRank=[];
+     if(!m.lent&&Game.xpForNext&&level===100){
+      for(let r=oldRank;r<=rank;r++){
+       const mon={...m,rank:r};let subtotal=0;const first=r===oldRank?oldLevel:5;
+       for(let lv=first;lv<100;lv++)subtotal+=Game.xpForNext(lv,mon);
+       if(r===oldRank&&oldLevel<100)subtotal=Math.max(0,subtotal-(+m.xp||0));
+       xp+=subtotal;byRank.push({rank:r,xp:subtotal});
+      }
+     }
+     checks.push({uid:p.uid,rank,level,from:oldRank,levelFrom:oldLevel,xp,byRank});
+    }
+    if(!m.lent){m.rank=rank;m.level=level;if(req.unban)delete m.ban;}
+   }
+   if(i===0)training=checks;
+   G.DAYTIME?.force?.(req.night?'night':'day');
+   let seed=(Number(req.seed||191717)+Math.imul(i,982451653))|0;
+   env.setRandom(()=>{seed^=seed<<13;seed^=seed>>>17;seed^=seed<<5;return (seed>>>0)/4294967296});
+   const started=Date.now();Game.setClock?.(started);
+   const startTier=zone?.mega&&tier===0?7:tier;
+   if(!A.startZone(zoneId,startTier))throw Error('原版引擎无法开启该预演挑战');
+   let finished=false,victory=false,seen=false,steps=0;
+   for(;steps<500;steps++){
+    const dt=C.ACTION_MS||1000;env.addBattleTime(dt);Game.setClock?.(started+(steps+1)*dt);A.addTime?.(dt);
+    const events=A.step()||[];
+    for(const e of events){
+     if(e.type==='battleStart'&&e.kind==='static'){
+      if(+e.enemy?.id!==+req.id)throw Error('原版首领形态与指定目标不一致');
+      if(tier===6&&!e.enemy?.shiny)throw Error('原版引擎未生成闪光首领');
+      if(!Array.isArray(e.allies)||e.allies.length!==6||e.allies.some(uid=>!uids.includes(String(uid))))throw Error('原版引擎实际出战成员与指定六人不符，请检查队伍限制');
+      seen=true;
+     }
+     if(seen&&(e.type==='enemyKo'||e.type==='eliteWin')){victory=true;finished=true}
+     else if(seen&&['zoneLoop','zoneDone','legendFled','eliteDone'].includes(e.type))finished=true;
+    }
+    if(finished)break;
+   }
+   if(!seen||!finished)throw Error('原版战斗未完整结算，不能给出胜率');
+   n++;wins+=victory?1:0;stepsTotal+=steps+1;
+   Game.setClock?.(null);
+   if((i+1)%5===0||i+1===count)onStepProgress?.(i+1,count);
+   if(env.nowPerf()-lastYield>=12){await new Promise(r=>setTimeout(r,0));lastYield=env.nowPerf()}
+  }
+ }finally{Object.assign(L,keep);env.setRandom(null);Game.setClock?.(null)}
+ return {wins,N:n,rate:wins/n,avgSteps:stepsTotal/n,catchRate:(tier===6||(L.get(zoneId)?.mega&&tier===0))?C.ELITE?.CHROMA?.CATCH:null,training};
+}
 function pcExactPost(a,msg){
  if(!a||a!==pcExactSession)return Promise.reject(Error('地下通道原版引擎会话已关闭'));
  if(a.inline){
@@ -3060,6 +3187,8 @@ function pcExactPost(a,msg){
    for(const j of msg.jobs||[])out.push(await pcInlineUnderMeasure(a,{...j,batch:true},task));
    return out;
   })();
+  if(msg?.type==='battleAudit')return Promise.resolve(pcInlineBattleAudit(a.rt));
+  if(msg?.type==='elite')return pcInlineMeasureLegend(a,msg,task,(done,total)=>{a.progress=' · '+done+'/'+total+' 场'});
   return Promise.reject(Error('页内原版引擎暂不支持该消息类型：'+String(msg?.type||'')));
  }
  const token=++pcExactToken;
@@ -3204,8 +3333,180 @@ function* pcExactWait(make,label,percent){
  while(!done){if(performance.now()-start>600000){pcExactClose();throw Error('地下通道原版引擎超时，请减少样本或选择单洞。')}const pct=typeof percent==='function'?percent():percent;yield {label:label+(pcExactSession?.progress||''),percent:pct,wait:true}}
  if(error)throw error;return value
 }
+// Isolated inline realm for offline prediction under strict CSP (no Worker, no host Date/Math mutation).
+function pcRunInlineOfflineSim(raw,opts,onProgress,onStage){
+ let cancelled=false,settled=false,rejectRef=null,rtEnv=null;
+ const promise=new Promise((resolve,reject)=>{
+  rejectRef=reject;
+  Promise.resolve().then(async()=>{
+   if(cancelled)return;
+   onStage?.('启动页内隔离原版引擎并加载存档…');
+   const rt=pcCreateBundledRuntime();
+   rtEnv=rt.env;
+   const G=rt.ns,env=rt.env;
+   const rawStr=typeof raw==='string'?raw:JSON.stringify(raw);
+   const saveObj=JSON.parse(rawStr);
+   const anchorTick=Math.round(+saveObj?.lastTick||+saveObj?.updatedAt||Date.now());
+   const durationMs=Math.max(60000,Math.min(8*3600*1000,Math.round(+opts?.durationMs||8*3600*1000)));
+   const stopMode=opts?.stopMode==='any'||opts?.stopMode==='legend'?opts.stopMode:'full';
+   const chunkMs=Math.max(5,Math.min(40,+opts?.chunkMs||15));
+   env.setDateNow(anchorTick+durationMs);
+   env.state.cancelled=false;env.state.timers=false;
+   try{
+    env.store.clear();
+    env.store.set('gachamon-save-v1',rawStr);
+    try{const df=localStorage.getItem('pokecatch.dayfile');if(typeof df==='string'&&df)env.store.set('pokecatch.dayfile',df)}catch{}
+    if(!G?.Game?.load||typeof G?.Adventure?.offline!=='function')throw Error('当前游戏引擎不支持离线模拟');
+    G.Game.load();
+    const Game=G.Game,S=Game.S;
+    if(!S)throw Error('原始引擎未正确加载存档');
+    const loans=(typeof pcLoans!=='undefined'&&Array.isArray(pcLoans.list))?pcLoans.list:null;
+    if(Array.isArray(loans)&&loans.length){
+     if(G.Cloud?.friends)G.Cloud.friends.list=loans;
+     const offerMap=new Map();
+     for(const f of loans){
+      if(!f?.uid||!Array.isArray(f.lend))continue;
+      for(const m of f.lend){
+       if(!m?.u||!Number.isInteger(+m.id)||!(+m.level>0))continue;
+       const uid='f:'+f.uid+':'+m.u;
+       offerMap.set(uid,{uid,id:+m.id,level:Math.min(100,Math.max(1,Math.floor(+m.level))),xp:0,shiny:!!m.shiny,rank:Math.max(0,Math.min(5,+m.rank||0)),...(m.taste?{taste:m.taste}:{}),lent:{from:String(f.uid),name:String(f.name||''),u:String(m.u)}});
+      }
+     }
+     const want=new Set();
+     for(const arr of [...Object.values(S.eventTeams||{}),S.road]){
+      if(Array.isArray(arr))for(const u of arr)if(typeof u==='string'&&u.startsWith('f:'))want.add(u);
+     }
+     if(want.size){
+      S.fl=S.fl&&typeof S.fl==='object'?S.fl:{};
+      S.fl.copies=S.fl.copies&&typeof S.fl.copies==='object'?S.fl.copies:{};
+      for(const u of want)if(!S.fl.copies[u]&&offerMap.has(u))S.fl.copies[u]=offerMap.get(u);
+     }
+    }
+    S.lastTick=anchorTick;
+    const kalosUnlocked=!!G.STORY?.regionUnlocked?.('kalos',S.adv);
+    const chIdx=S.adv?.chapter,chObj=G.STORY?.CHAPTERS?.[chIdx];
+    const chapterReg=String(chObj?.reg||'kanto');
+    const leagueChs=(G.STORY?.chaptersOf?.(chapterReg)||[]).filter(i=>G.STORY?.CHAPTERS?.[i]?.league);
+    const firstLeague=leagueChs.length?Math.min(...leagueChs):Infinity;
+    const hasOutdoorWild=Array.isArray(chObj?.steps)&&chObj.steps.some(st=>st.kind==='route'&&st.wild>0&&(st.indoor!=null?!st.indoor:!(G.DAYTIME?.indoorNode?.({...st,ch:chIdx})??/cave|gym/.test(st.bg||''))));
+    const chapterRoamable=Number.isInteger(chIdx)&&chIdx<firstLeague&&hasOutdoorWild;
+    const roamBuff=S.buffs?.roam&&S.buffs.roam.until>anchorTick&&!(S.buffs.roam.side==='from'&&S.link?.side==='to')?S.buffs.roam:null;
+    const stayMin=Math.round((G.CONFIG?.ROAMING?.STAY_MIN||15)*(roamBuff?(G.CONFIG?.BUFF_BERRIES?.[roamBuff.key]?.mult||2):1));
+    const roamIds=[];
+    for(const grp of G.CONFIG?.ROAMING?.GROUPS||[]){
+     if(!Array.isArray(grp.regions)||!grp.regions.includes(chapterReg))continue;
+     for(const rid of grp.ids||[]){try{if(G.Roaming?.free?.(rid))roamIds.push(rid)}catch{}}
+    }
+    const inFixedMode=!!(S.adv?.event?.raid||S.adv?.tower||(S.adv?.zone&&(S.adv.zone.chroma>=1||S.adv.zone.mcap||S.adv.zone.mch||!S.adv.zone.elite)));
+    const relocIds=roamIds.filter(rid=>{const rec=S.roam?.at?.[rid];return !rec||!Number.isFinite(+rec.until)||+rec.until<=anchorTick+durationMs});
+    const nextMoveAt=roamIds.length?Math.min(...roamIds.map(rid=>{const rec=S.roam?.at?.[rid];return rec&&Number.isFinite(+rec.until)?+rec.until:anchorTick})):0;
+    const roamDrift={active:!inFixedMode&&chapterRoamable&&relocIds.length>0,ids:relocIds,allIds:roamIds,reg:chapterReg,stayMin,boosted:!!roamBuff,buffUntil:roamBuff?+roamBuff.until:0,nextMoveAt,chapterRoamable,inFixedMode};
+    const eliteFreezeMs=G.CONFIG?.ELITE?.FREEZE_MS||900000;
+    const active={
+     chapter:S.adv?.chapter??null,
+     teamCount:typeof Game.teamMons==='function'?Game.teamMons().length:(S.team?.length||0),
+     raid:S.adv?.event?.raid?{id:S.adv.event.id,reg:S.adv.event.reg}:null,
+     zone:S.adv?.zone?{id:S.adv.zone.id,foe:S.adv.zone.foe??S.adv.zone.id,elite:!!S.adv.zone.elite,chroma:S.adv.zone.chroma||0,mcap:!!S.adv.zone.mcap,mch:!!S.adv.zone.mch,mega:!!G.LegendZones?.get?.(S.adv.zone.id)?.mega,riddle:!!S.adv.zone.riddle}:null,
+     league:!!S.adv?.league,
+     tower:S.adv?.tower?{kind:S.adv.tower.kind||'tower'}:null,
+     looping:Array.isArray(S.adv?.loops)&&S.adv.loops.includes(S.adv?.chapter)
+    };
+    const isLg=id=>{try{return !!Game.isLegend(id)}catch{return false}};
+    const baseOf=id=>{try{return +(G.FORMS?.baseOf?.(id)||id)}catch{return +id}};
+    const formLabel=id=>{try{return String(G.FORMS?.label?.(id)||'')}catch{return ''}};
+    const zones=[];
+    try{
+     for(const z0 of G.LegendZones?.ZONES||[]){
+      let can=false,tries=0;
+      try{can=!!G.LegendZones.eliteCan(z0)}catch{}
+      try{tries=+(S.elite?.[z0.id]?.t||0)}catch{}
+      if(!can&&!tries)continue;
+      zones.push({id:z0.id,base:baseOf(z0.id),formLabel:formLabel(z0.id),zone:String(z0.zone||''),reg:String(z0.region||''),can,tries});
+     }
+     zones.sort((a,b)=>(b.can?1:0)-(a.can?1:0)||b.tries-a.tries);
+    }catch{}
+    const towerStartFloor=S.adv?.tower?(S.adv.tower.kind==='candy'?(S.candy?.run?.floor||1):(S.tower?.run?.floor||1)):0;
+    const adv=G.Adventure.offline(durationMs);
+    const events=[],recentCaps=[];
+    let prevCap=0,prevGem=0,prevFled=0,prevFull=0,towerEndAt=null,towerAt200=null,early=false,loops=0;
+    const tStart=Date.now();let lastPost=tStart;
+    onProgress?.({progress:0,steps:0,battles:0,captures:0,wallMs:0,events:[]});
+    while(!adv.done&&loops<250000){
+     if(cancelled)return;
+     adv.run(env.nowPerf()+chunkMs);
+     loops++;
+     const sum=adv.sum||{},at=Math.round(durationMs*adv.progress);
+     if(sum.tower){
+      const tCurCleared=sum.tower.week?Math.max(0,(sum.tower.floor||1)-1):(sum.tower.ended?(sum.tower.floor||0):Math.max(0,(towerStartFloor>0?towerStartFloor-1:0)+(sum.tower.floors||0)));
+      if(sum.tower.kind!=='candy'&&towerAt200===null&&tCurCleared>=200)towerAt200=at;
+      if(sum.tower.ended&&towerEndAt===null)towerEndAt=at;
+     }
+     const cp=sum.captures||[];
+     if(cp.length>prevCap){
+      for(let i=prevCap;i<cp.length;i++){
+       const c=cp[i]||{},id=+c.id,where=String(c.where||'');
+       const isLegend=isLg(id),isRaid=/raid|boss/i.test(where),isMega=id>=70000;
+       const tag=isLegend?'legend':isRaid?'raid':isMega?'mega':(c.shiny?'shiny':'normal');
+       const rec={kind:'cap',at,id,base:baseOf(id),formLabel:formLabel(id),shiny:!!c.shiny,isNew:!!c.isNew,level:c.level??null,where,ch:c.ch??null,isLegend,isRaid,isMega,tag};
+       if(recentCaps.length<30)recentCaps.push(rec);
+       if(c.shiny||isLegend||isRaid||isMega)events.push(rec);
+      }
+      prevCap=cp.length;
+     }
+     const gms=sum.gems||[];
+     if(gms.length>prevGem){
+      for(let i=prevGem;i<gms.length;i++){
+       const g=gms[i]||{},gid=+g.id;
+       events.push({kind:'gem',at,key:String(g.key||''),shiny:!!g.shiny,id:gid,base:baseOf(gid),formLabel:formLabel(gid),tag:'gem'});
+      }
+      prevGem=gms.length;
+     }
+     const fled=+(sum.shinyFled||0);if(fled>prevFled){events.push({kind:'shinyFled',at,count:fled-prevFled,tag:'warn'});prevFled=fled}
+     const full=+(sum.shinyFull||0);if(full>prevFull){events.push({kind:'shinyFull',at,count:full-prevFull,tag:'warn'});prevFull=full}
+     if(stopMode==='any'&&events.some(e=>e.kind==='gem'||(e.kind==='cap'&&(e.shiny||e.isLegend||e.isRaid||e.isMega)))){early=!adv.done;break}
+     if(stopMode==='legend'&&events.some(e=>e.kind==='gem'||(e.kind==='cap'&&(e.isLegend||e.isRaid||e.isMega)))){early=!adv.done;break}
+     const nowMs=Date.now();
+     if(nowMs-lastPost>=180){
+      const tCur=sum.tower?{kind:sum.tower.kind||'tower',floor:sum.tower.week?Math.max(0,(sum.tower.floor||1)-1):(sum.tower.ended?(sum.tower.floor||0):Math.max(0,(towerStartFloor>0?towerStartFloor-1:0)+(sum.tower.floors||0))),floors:sum.tower.floors||0,ended:!!sum.tower.ended}:null;
+      onProgress?.({progress:adv.progress,steps:sum.steps||0,battles:sum.battles||0,captures:(sum.captures||[]).length,wallMs:nowMs-tStart,events:events.slice(),tower:tCur});
+      lastPost=nowMs;
+     }
+     await new Promise(r=>setTimeout(r,0));
+    }
+    if(cancelled)return;
+    const finalSum=adv.sum||{};
+    if(!settled){
+     settled=true;
+     resolve({
+      version:rt.version,anchorTick,durationMs,elapsedMs:Math.round(durationMs*adv.progress),
+      done:!!adv.done,early,stopMode,kalosUnlocked,roamDrift,eliteFreezeMs,active,
+      sum:{
+       steps:finalSum.steps||0,battles:finalSum.battles||0,captures:(finalSum.captures||[]).length,
+       money:finalSum.money||0,items:finalSum.items||0,itemList:Array.isArray(finalSum.itemList)?finalSum.itemList:[],
+       chapters:finalSum.chapters||0,defeats:finalSum.defeats||0,shinyFled:finalSum.shinyFled||0,shinyFull:finalSum.shinyFull||0,
+       gems:Array.isArray(finalSum.gems)?finalSum.gems:[],raid:finalSum.raid||null,legend:finalSum.legend||null,
+       tower:finalSum.tower?{...finalSum.tower,startFloor:towerStartFloor||1,cleared:finalSum.tower.week?Math.max(0,(finalSum.tower.floor||1)-1):(finalSum.tower.ended?(finalSum.tower.floor||0):Math.max(0,(finalSum.tower.floor||1)-1)),endAt:towerEndAt,at200:towerAt200}:null,
+       farmed:!!finalSum.farmed,rotated:!!finalSum.rotated,giftWait:!!finalSum.giftWait,leader:finalSum.leader||null
+      },
+      events,recentCaps,zones:zones.slice(0,4),wallMs:Date.now()-tStart
+     });
+    }
+   }finally{env.setDateNow(null)}
+  }).catch(err=>{if(settled||cancelled)return;settled=true;reject(err)});
+ });
+ return {
+  promise,
+  cancel(){
+   if(settled||cancelled)return;
+   cancelled=true;settled=true;
+   if(rtEnv)rtEnv.state.cancelled=true;
+   rejectRef?.(Error('已停止计算'));
+  }
+ };
+}
 // Isolated single-shot Worker for offline prediction so Adventure/Clock state never leaks.
 function pcRunOfflineSim(raw,opts,onProgress,onStage){
+ if(!pcCanUseBlobWorker()&&pcGetBundledEngine())return pcRunInlineOfflineSim(raw,opts,onProgress,onStage);
  let worker=null,settled=false,cancelled=false,rejectRef=null;
  const cleanup=()=>{if(worker){try{worker.terminate()}catch{}worker=null}};
  const promise=new Promise((resolve,reject)=>{
@@ -5509,7 +5810,7 @@ function* caveSearch(s,opt){
   if(pcBlobWorkerOk===null){
    yield* pcExactWait(()=>pcProbeBlobWorker(),'检测浏览器原版引擎支持',0);
   }
-  if(pcCanUseBlobWorker()){
+  if(pcCanUseBlobWorker()||pcGetBundledEngine()){
    try{
     yield* pcExactWait(()=>pcInitExact(pcToolRaw,opt,activeTask),'读取游戏原版模拟引擎',0);
    }catch(e){
@@ -6818,7 +7119,7 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 <label id="wbShieldBoost">护盾伤害倍率<select id="wbBoost"><option value="auto">自动（读缓存）</option><option value="1">1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
 </div><div id="wbCaptureSettings" hidden>
 <div class="grid"><label>搜索强度<select id="wbCapDepth"><option value="fast">快速 · 1,000 场终测</option><option value="standard" selected>标准 · 2,000 场终测</option><option value="deep">深度 · 3,000 场终测</option></select></label>
-<label>战斗时段<select id="wbCapTime"><option value="auto">自动昼夜</option><option value="day">白天</option><option value="night">夜间</option></select></label></div>
+</div>
 <label class="pc-chk-pill"><input type="checkbox" id="wbCapUnban">模拟解除禁招</label>
 </div>
 <details id="wbManual" class="pc-adv-fold"><summary>自选阵容 · 对比推荐队</summary>
@@ -6858,7 +7159,6 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 <div class="grid">
 <label>出发楼层<select id="uStart"><option value="auto">比较已解锁起点</option></select></label>
 <label>想通过的楼层<input type="number" id="uGoal" min="1" max="1000" placeholder="自动选下一里程碑"></label>
-<label>游戏时段<select id="uTime"><option value="day">白天</option><option value="night">夜间</option></select></label>
 <label>每起点独立复测<select id="uSamples"><option value="30" selected>30 趟 · 快速初看</option><option value="100">100 趟 · 常规</option><option value="300">300 趟 · 细算</option><option value="1000">1,000 趟 · 精算</option></select></label>
 <label>排班种子模式<select id="uSchedSamples"><option value="fixed" selected>固定种子 · 按 u.n 精准推演（推荐）</option><option value="2">2 组随机种子 · 极速</option><option value="3">3 组随机种子 · 均衡</option><option value="6">6 组随机种子 · 精算</option></select></label>
 <label>并行核心<select id="uCores"><option value="auto" selected>自动（PC多核/手机省电）</option><option value="max">满核（最高28核·PC）</option><option value="half">均衡（50%核心）</option><option value="low">省电（1~2核）</option></select></label>
@@ -6901,7 +7201,6 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 <label>挑战日期（巴黎时间）<input id="cDate" type="date"></label>
 <label>每队最终复测<select id="cSamples"><option>100</option><option selected>300</option><option>1000</option></select></label>
 <label>成员等级<select id="cLow"><option value="100" selected>仅 100 级</option><option value="1">拥有</option></select></label>
-<label>游戏时段<select id="cTime"><option value="day">白天</option><option value="night">夜间</option></select></label>
 <label>耗时预测速度<select id="cSpeed"><option value="save">沿用存档</option><option value="1">1× 档</option><option value="3">3× 档</option></select></label>
 </div>
 <label class="pc-chk-pill"><input type="checkbox" id="cFree">模拟解除禁招</label>
@@ -6914,7 +7213,6 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 <label>模拟起点<select id="start"><option value="fresh">第 1 层 · 新开一局</option><option value="resume">从存档继续</option></select></label>
 <label>通关目标（1～500 层）<input id="end" type="number" min="1" max="500" value="200"></label>
 <label>模拟局数<select id="runs"><option>100</option><option selected>500</option><option>2000</option></select></label>
-<label>游戏时段<select id="towerTime"><option value="day">白天</option><option value="night">夜间</option></select></label>
 <label>自动换人<select id="switch"><option value="save">沿用存档</option><option value="yes">模拟开启</option><option value="no">模拟关闭</option></select></label>
 </div>
 <details id="inspect" class="pc-adv-fold"><summary>查看每层对手</summary>
@@ -6989,7 +7287,7 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 <details id="stones"><summary>闪光 Mega 石预测 <span id="stoneCount"></span></summary>
 <div class="row"><button data-stone="raid">章节团战</button><button data-stone="wild">野生掉落</button><button data-stone="spot">金色关卡</button><button id="stoneAll">显示全部</button></div>
 <div id="stoneList" tabindex="0" aria-label="Mega 石预测列表"></div>
-<details class="pc-notes-fold"><summary>规则与说明</summary><p id="stoneHelp" class="hint"></p><p class="hint">按已读存档预测 · v0.6.252 · 需通关卡洛斯并开启 Mega。进度变化后请重新读档。</p></details></details>
+<details class="pc-notes-fold"><summary>规则与说明</summary><p id="stoneHelp" class="hint"></p><p class="hint">按已读存档预测 · v0.6.35 · 需通关卡洛斯并开启 Mega。进度变化后请重新读档。</p></details></details>
 </div>
 <div id="toolbox" hidden>
 <div class="ttabs" role="tablist" aria-label="预测工具">
@@ -7025,7 +7323,7 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 <p>糖果工厂从第 1 层开始，用同一支队伍挑战。每 5 层补给并复活，敌人从第 60 层开始升阶。第 10、20、30 层各得 5 颗神奇糖果，此后每 20 层再得 5 颗，无每日上限。按存档中已通关地区推算敌人池。目标层相同的队伍优先比较通过率，再看平均层数。不会消耗挑战次数。</p>
 <p>对战塔按协调世界时周一零点换周。按能力总和排序、同种去重，按楼层等级门槛自动补位，全程保留血量和异常状态。对战塔不使用普通配队的等级筛选。续打从当前层重新模拟，状态时长、百变怪、换人与双打判定有近似。</p>
 <p>方块首领按巴黎日期、成员与站位估算 150 秒内的输出与奖励。方块首领和糖果工厂各每日 1 次，通关卡洛斯联盟后各每日 2 次，搜索次数仅指本地试算。识别不到当日活动请手选。队伍顺序、个体、口味或游戏版本改变都可能影响结果。</p>
-<p>按 v0.6.245 核对过的规则估算。每次从满血出发，含野怪时保留途中损耗和异常状态。野怪分布、出招、反击与状态判定有近似。游走目标只算遇到后的战斗。</p>
+<p>按 v0.6.35 核对过的规则估算。每次从满血出发，含野怪时保留途中损耗和异常状态。野怪分布、出招、反击与状态判定有近似。游走目标只算遇到后的战斗。</p>
 <p>按输出与生存能力生成候选，并尝试可用的攻略阵容。经初筛、复筛、独立复测后，优先展示胜率高的队伍，同胜率选平均回合少的。联盟进阶合并五阶候选。神兽、精英、章节和联盟可选快速、标准或深度。三档初筛分别为 30、32、40 场，复筛保留 20、50、150 队，各测 100、200、300 场，终测保留 8、15、30 队，另保留初筛冠军和同页历史推荐。候选数为目标，受可用队员及规则影响。后台线程不可用时自动回退。没有穷举全部组合。样本全胜仍有翻车可能。</p>
 <p>胜率指打赢战斗的比例，不含遇敌、捕获或解锁概率。未检查挑战资格。排除百变怪和已识别的外派成员。已存队伍若可还原，会单独对照，不受等级筛选限制。</p>
 <p>章节以故事战斗为基准，含回复点，使用近似的野怪池和随机训练家。一次性关底按首次挑战计算，忽略可选特殊遭遇、练级、天气轮换和道具。联盟全程固定同一队，每关开始前回复。若只选一关则单独估算。</p>
@@ -8321,12 +8619,15 @@ function* pcVerifyLegendPlan(s,opt,setEngine){
  const eligible=(opt.mode==='raid'&&+opt.tier>=0&&data.elites.some(x=>x.id===opt.id&&x.special))||(+opt.tier>0&&['elite','catch'].includes(opt.mode)&&data.elites.some(x=>x.id===opt.id&&!x.special))||isDrive;
  let exactReady=false,exactSkippedCsp=false,error='';
  if(eligible){
-  if(!pcCanUseBlobWorker()){exactSkippedCsp=true}
-  else{
+  if(pcCanUseBlobWorker()){
    try{yield* pcExactWait(()=>pcInitExact(pcToolRaw,opt,task),'读取原版战斗引擎',0);
        yield* pcExactWait(()=>pcSyncBattleData(),'同步原版全形态招式表',1);exactReady=true}
    catch(err){error=String(err.message||err);pcExactClose()}
-  }
+  }else if(pcGetBundledEngine()){
+   try{yield* pcExactWait(()=>pcInitInlineUnderExact(pcToolRaw,opt,task),'启动页内原版战斗引擎',0);
+       yield* pcExactWait(()=>pcSyncBattleData(),'同步原版全形态招式表',1);exactReady=true}
+   catch(err){error=String(err.message||err);pcExactClose()}
+  }else{exactSkippedCsp=true}
  }
  const e=engine(s,opt);setEngine(e);
  if(!eligible)return yield* plan(s,e,opt);
@@ -8470,11 +8771,11 @@ $('run').onclick=()=>{
 
 for(const id of Object.keys(blocMoves))addOption($('blocId'),data.species[id].zh,id);
 for(const [kind,name]of Object.entries(blocTaste))addOption($('taste'),name,kind);
-$('blocDate').value=blocDay();$('towerTime').value=$('time').value;
+$('blocDate').value=blocDay();
 let blocNote='',weekAnchor='',blocManualPick=false,blocAutoDay='';
 let candyNote='',candyManualPick=false,candyAutoDay='';
 towerTypes.forEach((t,i)=>addOption($('cType'),towerZh[i],t));
-$('cTime').value=$('time').value;$('cDate').value=blocDay();
+$('cDate').value=blocDay();
 function pcReadCandyDay(today=blocDay()){
  const df=pcReadDayFile();
  if(df?.candy&&(df.candy.day||df.day)===today&&towerTypes.includes(df.candy.type))return {day:today,type:df.candy.type,source:'dayfile'};
@@ -8559,8 +8860,8 @@ function openExtra(){
  }
 }
 function extraConfig(){
- if(mode==='candy')return {mode,type:val('cType'),speed:val('cSpeed')==='save'?(save?.candy.speed||1):+val('cSpeed'),day:val('cDate'),low:+val('cLow'),night:val('cTime')==='night',unban:$('cFree').checked,samples:+val('cSamples')};
- if(mode==='tower')return {mode,week:val('week'),end:+val('end'),samples:+val('runs'),resume:val('start')==='resume',auto:val('switch')==='save'?save?.autoSwitch:val('switch')==='yes',night:val('towerTime')==='night'};
+ if(mode==='candy')return {mode,type:val('cType'),speed:val('cSpeed')==='save'?(save?.candy.speed||1):+val('cSpeed'),day:val('cDate'),low:+val('cLow'),night:false,unban:$('cFree').checked,samples:+val('cSamples')};
+ if(mode==='tower')return {mode,week:val('week'),end:+val('end'),samples:+val('runs'),resume:val('start')==='resume',auto:val('switch')==='save'?save?.autoSwitch:val('switch')==='yes',night:false};
  return {mode,day:val('blocDate'),boss:+val('blocId'),taste:val('taste'),low:+val('blocLow'),samples:+val('attempts'),unban:$('blocFree').checked}
 }
 function displayFloor(){
@@ -8890,7 +9191,6 @@ $('uDirect').addEventListener('change',()=>{if($('uDirect').checked){$('uCompare
 for(const [key,label] of Object.entries(caveNames))addOption($('uTheme'),label+' · '+data.caves[key].types.map(caveType).join(' / '),key);
 for(const f of caveStarts)addOption($('uStart'),'第 '+f+' 层',f);
 $('uStart').value='auto';$('uObjective').value='loot';
-$('uTime').value=$('time').value;
 $('uGoal').oninput=update;
 function pcLoadUnderSkip(){
  try{
@@ -8982,7 +9282,7 @@ function underOptions(){
  const best=u?.best||0,autoStart=val('uStart')==='auto'&&['daily','bays'].includes(val('uTheme')),goal=val('uGoal')===''?underOptionsForDefault(best):+val('uGoal'),start=autoStart?caveStarts.filter(f=>f<=Math.max(1,best)).at(-1):val('uStart')==='auto'?1:+val('uStart');
  const theme=val('uTheme'),today=val('uDay')==='today'||val('uDay')==='auto'&&!!u&&u.unlocked&&caveAvailable(s,day)>0&&(theme==='daily'||u.occupied<u.bays);
  const rawSched=val('uSchedSamples'),fixedSeed=rawSched==='fixed';
- return {mode:'under',theme,day,today,simEngine:'exact',direct:!['daily','bays','all'].includes(theme)&&$('uDirect').checked,levelMode:val('uLow')==='compare'?'compare':val('uLow')==='full'?'full':'actual',objective:val('uObjective'),pace:val('uPace')||'max',cores:val('uCores')||'auto',low:val('uLow')==='100'?100:1,start,autoStart,goal,night:val('uTime')==='night',unban:$('uFree').checked,allowFriend:!!$('uFriend')?.checked,skipCaves:pcUnderSkipCaves.slice(),excludeDeep:pcUnderSkipCaves.length>0,fixedSeed,schedSamples:fixedSeed?1:(+rawSched||3),growth:!['daily','bays'].includes(theme)&&$('uGrowth').checked,samples:+val('uSamples'),
+ return {mode:'under',theme,day,today,simEngine:'exact',direct:!['daily','bays','all'].includes(theme)&&$('uDirect').checked,levelMode:val('uLow')==='compare'?'compare':val('uLow')==='full'?'full':'actual',objective:val('uObjective'),pace:val('uPace')||'max',cores:val('uCores')||'auto',low:val('uLow')==='100'?100:1,start,autoStart,goal,night:false,unban:$('uFree').checked,allowFriend:!!$('uFriend')?.checked,skipCaves:pcUnderSkipCaves.slice(),excludeDeep:pcUnderSkipCaves.length>0,fixedSeed,schedSamples:fixedSeed?1:(+rawSched||3),growth:!['daily','bays'].includes(theme)&&$('uGrowth').checked,samples:+val('uSamples'),
  custom:!['bays','daily'].includes(theme)&&($('uCompare').checked||$('uDirect').checked)?caveSelectors.map(val):[]}
 }
 // Small collapsible daily roster, rendered from the same read-only save as the planner.
@@ -9469,7 +9769,7 @@ function drawCaveComparison(r,opt,initialChoices={}){
  const cur=new Map(r.actual.results.map(x=>[id(x),x])),future=new Map(r.projected.results.map(x=>[id(x),x])),pairs=[...new Set([...cur.keys(),...future.keys()])];
  const header=el(box,'article','','best pc-ug-summary');
  el(header,'h3','实际阵容 vs 练满后的阵容');
- el(header,'div',(opt.today?'今日可派':'重置后预演')+' · '+(opt.night?'夜间':'白天')+' · 目标 '+opt.goal+' 层 · '+(opt.objective==='loot'?'传说 / 至尊晶洞收益优先':'目标层通过率优先'),'tinfo');
+ el(header,'div',(opt.today?'今日可派':'重置后预演')+' · 目标 '+opt.goal+' 层 · '+(opt.objective==='loot'?'传说 / 至尊晶洞收益优先':'目标层通过率优先'),'tinfo');
  el(header,'div','相同存档与派遣限制、星阶、口味、禁招；只把可用成员的等级设为100。分别搜索并复测，两个方案不能混合派遣；候选搜索非穷举。','hint');
  const sumBox=el(header,'div','','round');
  const selectedCount=row(sumBox,'参与对照的队伍','—'),cash=row(sumBox,'预计金币（实际 → 满级）','—'),legend=row(sumBox,'预计传说晶洞（实际 → 满级）','—'),supreme=row(sumBox,'预计至尊晶洞（实际 → 满级）','—'),layers=row(sumBox,'实际通过楼层合计','—');
@@ -9623,7 +9923,7 @@ function drawUnder(r,opt){
   pcRenderUgTeam(a,x.team,!!x.orderMatters);
   const d=el(a,'details','','pc-ug-fold');el(d,'summary','明细');
   if(x.orderMatters&&x.orderRange){const rr=x.orderRange;el(d,'div','顺位影响：6 种排法落点 F'+rr.minFloor+'～F'+rr.maxFloor+(rr.maxSup!==rr.minSup?' · 至尊 '+rr.minSup+'～'+rr.maxSup:'')+(rr.maxLeg!==rr.minLeg?' · 传说 '+rr.minLeg+'～'+rr.maxLeg:'')+'（已按最优 1→2→3 排列）','hint')}
-  el(d,'small',caveVerifiedLabel(opt)+' · '+caveLevelLabel(opt)+' · '+(opt.today?'今日派遣':'重置后预演')+' · '+(opt.night?'夜间':'白天')+' · '+opt.start+' 层出发 · 目标 '+opt.goal+' 层 · 复测 '+x.wins+'/'+x.N);
+  el(d,'small',caveVerifiedLabel(opt)+' · '+caveLevelLabel(opt)+' · '+(opt.today?'今日派遣':'重置后预演')+' · '+opt.start+' 层出发 · 目标 '+opt.goal+' 层 · 复测 '+x.wins+'/'+x.N);
   if(x.rewards)el(d,'div','完整奖励 · '+pcMineLootText(x),'tinfo');
   if(x.team?.some(m=>m.lent))el(d,'div','注：含好友借用精灵（好友换下或当日使用后失效；物资加成仅作用于金币 / 碎片 / 道具）。','hint');
   if(x.custom)el(d,'div','自选队 '+x.custom.team.map(v=>v.name).join('、')+' · 平均 '+fixed(x.custom.mean)+' 层 · 目标 '+pct(x.custom.rate)+(x.custom.rewards?' · '+pcMineLootText(x.custom):''),'tinfo');
@@ -9655,7 +9955,7 @@ function wbManualUids(){try{return JSON.parse($(wbManualField()).value||'[]')}ca
 function wbConfig(){
  const ctx=wbCurrent();
  const stage=wbStage(ctx),base={mode:'world',stage,low:+val('wbLow'),manual:wbManualUids(),ctx,wbState:save?.worldBoss||null};
- if(stage==='capture'){const depth=val('wbCapDepth'),hour=wbParisParts(online&&source==='游戏存档'?Date.now():save?.updatedAt||Date.now()).hour,t=val('wbCapTime');return {...base,id:493,reg:'sinnoh',tier:0,depth,samples:presets[depth][5],workers:pcMobile?1:Math.min(2,+val('threads')||0),night:t==='auto'?hour>=20||hour<8:t==='night',unban:$('wbCapUnban').checked,road:false};}
+ if(stage==='capture'){const depth=val('wbCapDepth');return {...base,id:493,reg:'sinnoh',tier:0,depth,samples:presets[depth][5],workers:pcMobile?1:Math.min(2,+val('threads')||0),night:false,unban:$('wbCapUnban').checked,road:false};}
  return {...base,scope:val('wbScope'),boost:val('wbBoost')};
 }
 function wbSetManual(ids){$(wbManualField()).value=JSON.stringify([...new Set(ids.map(String))].slice(0,6));refreshWorld();ui.restore()}
@@ -11130,6 +11430,56 @@ function createPanelTools(){
     };
   }
 
+  const PUSH_SKY_EVERY = 50;
+  const PUSH_SKY_MEGA_AT = 3300;
+  const PUSH_SKY_KINDS = Object.freeze([['gem', 0.55], ['stone', 0.3], ['evo', 0.15]]);
+  const PUSH_SKY_EVO = Object.freeze(['kings-rock', 'metal-coat', 'dragon-scale', 'prism-scale', 'deep-sea-tooth', 'deep-sea-scale']);
+  const PUSH_SKY_GEM_TYPES = Object.freeze(['normal', 'fire', 'water', 'grass', 'electric', 'ice', 'fighting', 'poison', 'ground', 'flying', 'psychic', 'bug', 'rock', 'ghost', 'dragon', 'dark', 'steel', 'fairy']);
+  const PUSH_SKY_GEM_TIERS = Object.freeze([0.6, 0.28, 0.1, 0.02]);
+  const PUSH_SKY_GEM_ZH = Object.freeze({ normal: '一般', fire: '火', water: '水', grass: '草', electric: '电', ice: '冰', fighting: '格斗', poison: '毒', ground: '地面', flying: '飞行', psychic: '超能力', bug: '虫', rock: '岩石', ghost: '幽灵', dragon: '龙', dark: '恶', steel: '钢', fairy: '妖精' });
+  const PUSH_SKY_TIER_ZH = Object.freeze(['普通', '少见', '稀有', '传说']);
+  const PUSH_SKY_EVO_ZH = Object.freeze({ 'kings-rock': '王者之证', 'metal-coat': '金属膜', 'dragon-scale': '龙之鳞片', 'prism-scale': '美丽鳞片', 'deep-sea-tooth': '深海之牙', 'deep-sea-scale': '深海鳞片' });
+  function pushGemUsableFallback(type, tier) {
+    return tier < 4 && !(type === 'poison' && tier === 3);
+  }
+  function pushSkyForecast(save, count) {
+    const n = clampInt(count, 1, 200, 20);
+    const root = save && isObject(save.casino) ? save.casino : {};
+    const push = isObject(root.push) ? root.push : {};
+    const k0 = Math.max(0, Math.floor(num(push.k, 0)));
+    const mc = Math.max(0, Math.floor(num(push.mc, 0)));
+    const stones = shopStones(save);
+    const usable = (type, tier) => pushGemUsableFallback(type, tier);
+    const drops = [];
+    for (let step = 1; step <= n; step++) {
+      const idx = k0 + step - 1;
+      const roll = sub => fixedRoll(save, 'pushsky', idx, sub);
+      let a = roll(0), kind = 'gem';
+      for (const [k, w] of PUSH_SKY_KINDS) { if ((a -= w) < 0) { kind = k; break; } }
+      if (kind === 'stone' && stones.length) {
+        const item = stones[Math.floor(roll(3) * stones.length)];
+        const meta = ITEM_META[item];
+        drops.push({ step, idx, coins: step * PUSH_SKY_EVERY, kind: 'stone', item, name: meta ? meta.name : item });
+        continue;
+      }
+      if (kind === 'evo') {
+        const item = PUSH_SKY_EVO[Math.floor(roll(3) * PUSH_SKY_EVO.length)];
+        drops.push({ step, idx, coins: step * PUSH_SKY_EVERY, kind: 'evo', item, name: PUSH_SKY_EVO_ZH[item] || item });
+        continue;
+      }
+      let g = roll(1), tier = 0;
+      while (tier < PUSH_SKY_GEM_TIERS.length - 1 && (g -= PUSH_SKY_GEM_TIERS[tier]) >= 0) tier++;
+      let type = PUSH_SKY_GEM_TYPES[Math.floor(roll(2) * PUSH_SKY_GEM_TYPES.length)];
+      if (!usable(type, tier)) {
+        const pool = PUSH_SKY_GEM_TYPES.filter(t => usable(t, tier));
+        if (pool.length) type = pool[Math.floor(roll(4) * pool.length)];
+      }
+      drops.push({ step, idx, coins: step * PUSH_SKY_EVERY, kind: 'gem', type, tier, name: PUSH_SKY_TIER_ZH[tier] + '·' + (PUSH_SKY_GEM_ZH[type] || type) + '宝石' });
+    }
+    const hasMega = !!(save && save.mega && save.mega.g && save.mega.g.alakazite && save.mega.g.alakazite.slice(0, 2).some(v => +v > 0) && save.mega.s && save.mega.s.alakazite && save.mega.s.alakazite.slice(0, 2).some(v => +v > 0));
+    return { k: k0, mc, every: PUSH_SKY_EVERY, megaAt: PUSH_SKY_MEGA_AT, megaRemain: hasMega ? 0 : Math.max(0, PUSH_SKY_MEGA_AT - mc), megaDone: hasMega, drops };
+  }
+
   function analyzePachi(save, options) {
     const opts = typeof options === 'number' ? { count: options } : normalizeOptions(options);
     return {
@@ -11155,12 +11505,14 @@ function createPanelTools(){
       progress: pachiStatus(save),
       mystery: mysterySequence(save, { count: mysteryCount }),
     };
+    const pushSkyCount = clampInt(opts.pushSkyCount, 0, 200, 20);
     return {
       ready: hasTrainer(save),
       money: Math.max(0, Math.floor(num(save && save.money, 0))),
       coins: Math.max(0, Math.floor(num(save && save.items && save.items.coin, 0))),
       slots: slots,
       pachi: pachi,
+      pushSky: pushSkyCount > 0 ? pushSkyForecast(save, pushSkyCount) : null,
     };
   }
 
@@ -11197,6 +11549,7 @@ function createPanelTools(){
     pachiStatus: pachiStatus,
     mysterySequence: mysterySequence,
     analyzePachi: analyzePachi,
+    pushSkyForecast: pushSkyForecast,
     casinoReport: casinoReport,
   };
 });
@@ -15824,7 +16177,7 @@ pcToolRenderers.pokeblock=function(body){
    '「刷口味·只看彩糖」忽略单色方块库存，只按现有彩虹方块筛选 1–2 颗（可调上限）就能刷出目标性格/口味的宝可梦；默认跳过已对属性或已拉满。',
    '「拉满·现有」不花 BP；「拉满·含BP」按商店价（彩虹 150 BP / 彩色 20 BP）计算缺口，并严格限制在当前 BP 余额内。',
    '自动目标按物种物攻/特攻种族值较高者推荐（特攻手 +特攻/-攻击，物攻手 +攻击/-特攻）。',
-   '模块按 v0.6.247（'+PB.VERSION+'）规则计算；仅本地只读分析，不会喂食、不会修改存档。'
+   '模块按 v0.6.35 规则计算；仅本地只读分析，不会喂食、不会修改存档。'
   ],'规则与说明');
   return;
  }
@@ -15931,7 +16284,7 @@ pcToolRenderers.pokeblock=function(body){
  pcToolNotes(body,[
   '本工具按「刷减项（讨厌项）」逻辑推荐：因为正向能力可通过彩色方块喂到 +20%，只需要用彩虹方块刷出理想的减项（如特攻手刷 -攻击、物攻手刷 -特攻）。',
   '口味功能需推进到合众（adv.unlocked ≥ 66）。预测基于存档里的训练家种子与当前方块使用计数；绑定账号或遇到游戏版本变化时以游戏为准。',
-  '模块按 v0.6.247（'+PB.VERSION+'）规则计算；仅本地读取，不会喂食、不会修改存档。'
+  '模块按 v0.6.35 规则计算；仅本地读取，不会喂食、不会修改存档。'
  ],'规则与说明');
 };
 
@@ -16661,11 +17014,11 @@ pcToolRenderers.nursery=function(body){
   ...(a.warnings||[]).filter(w=>!/已绑定账号|so 尚未回写|孵化器已满/.test(w)),
   ...(a.notes||[]),
   a.bx?.note||'',
-  '模块按 v0.6.247（'+N.SOURCE+'）规则计算；仅本地读取，不修改存档。'
+  '模块按 v0.6.35 规则计算；仅本地读取，不修改存档。'
  ],'规则与边界说明');
 };
 
-const PC_TRADE_CATALOG={"source":"app.2c1dc664ea.js","rulesSource":"app.cd5ebdd3b7.js","regions":[["kanto",1],["johto",0],["hoenn",0],["sinnoh",0],["unova",0],["kalos",0]],"rules":{"ON":true,"BASE":8,"K":2.5,"MIN":1,"MAX":60,"JITTER":0.2,"PER_SPECIES":5,"PER_MAX":10,"HELD":0.1,"LIFE":90,"LIFE_MAX":240,"BOARD_SHINY":0.2,"SHINY_MORE":3,"SHINY_ONLINE":true,"SHINY_NEW":[[0,0.15]],"SHINY_DAILY":0,"SHINY_DEMAND":[0.45,0.8,2.5],"SHINY_WAIT":1.5,"SHINY_LAST":3,"SHINY_LAST_HALF":18,"SHINY_OFFERS":3,"HOT":[0.1,7,14],"SHINY_DUP":0.08,"OFFERS":3,"WISH_MAX":5,"WISH_RATE":0.032,"ANY_SHARE":0.3,"MYSTERY_SHARE":0.02,"FORM_SWAP":0.5,"SHINY_ACCEPT":0.1,"SHINY_FLOOR":0.15,"SHINY_TICK":[0,20,8,12],"SHINY_TICK_FIRST":[0,0.06,0.13,0.8],"SHINY_TICK_DECAY":0.82,"SHINY_TICK_P":[0,0.009,0.009,0.12],"SHINY_SLOW":[3,3,3,12],"SHINY_MIN":[3,3,3,12],"SHINY_LIFE":180,"SHINY_TARGET":[180,180,90,120],"SHINY_AFTER":0.25,"SHINY_SURE":[0,0,0,1],"SHINY_MYST":{"EVERY":[7.5,15,10],"FIRST":[2,8],"P":[0.02,0.108],"BANDS":[[0.8,1.25],[0.5,1],[0,0.8]],"POP":0.6666666666666666},"SHINY_MOOD":[[0.15,0.3,0.6],[0.6,1,1],[0.2,2,1.6],[0.05,3,2.5]],"SHINY_BAND":1.8,"NORMAL_BAND":1.8,"SHINY_GOLDEN":["2026-12-19T15"]},"rows":[[1,1,2,0,2.087553138389535,0,0,"",0,0,0],[2,2,2,0,3.190411400180234,0,0,"",0,0,0],[3,3,2,0,4.825004895334304,0,0,"",0,0,0],[4,4,2,0,1.217435019484271,0,0,"",0,0,0],[5,5,2,0,1.9148007102568143,0,0,"",0,0,0],[6,6,2,0,2.945483561703692,0,0,"",0,0,0],[7,7,2,0,1.8287636041872664,0,0,"",0,0,0],[8,8,2,0,2.8305067249522655,0,0,"",0,0,0],[9,9,2,0,4.321473230276916,0,0,"",0,0,0],[10,10,0,0,0.31044914559392817,0,0,"",0,0,0],[11,11,1,0,0.39164353751849407,0,0,"",0,0,0],[12,12,1,0,0.8804019359663706,0,0,"",0,0,0],[13,13,0,0,0.4272235948540296,0,0,"",0,0,0],[14,14,1,0,0.5389589965850835,0,0,"",0,0,0],[15,15,1,0,1.2115622972014275,0,0,"",0,0,0],[16,16,0,0,0.35133359160859157,0,0,"",0,0,0],[17,17,1,0,0.5862091958791957,0,0,"",0,0,0],[18,18,1,0,0.9386625758275756,0,0,"",0,0,0],[19,19,0,0,0.34181539072039063,0,0,"",0,0,0],[20,20,1,0,0.6695798720989155,0,0,"",0,0,0],[21,21,0,0,0.23592041839991168,0,0,"",0,0,0],[22,22,1,0,0.4776037783179892,0,0,"",0,0,0],[23,23,0,0,0.3388290318612029,0,0,"",0,0,0],[24,24,1,0,0.6324808594742454,0,0,"",0,0,0],[25,25,0,0,0.8127904811341126,0,0,"",0,0,0],[26,26,1,0,1.478262687562667,0,0,"",0,0,0],[27,27,0,0,0.2556038601690775,0,0,"",0,0,0],[28,28,1,0,0.46008694830433944,0,0,"",0,0,0],[29,29,0,0,0.41159963466852023,0,0,"",0,0,0],[30,30,1,0,0.655565963581134,0,0,"",0,0,0],[31,31,1,0,1.0581852425841591,0,0,"",0,0,0],[32,32,0,0,0.506071877755073,0,0,"",0,0,0],[33,33,1,0,0.8119394961784686,0,0,"",0,0,0],[34,34,1,0,1.3105964013657017,0,0,"",0,0,0],[35,35,0,0,0.5444864465460056,0,0,"",0,0,0],[36,36,1,0,0.9770413139878169,0,0,"",0,0,0],[37,37,0,0,0.5258018883360708,0,0,"",0,0,0],[38,38,1,0,1.0656720546209326,0,0,"",0,0,0],[39,39,0,0,0.36806955864347163,0,0,"",0,0,0],[40,40,1,0,0.7116011467107118,0,0,"",0,0,0],[41,41,0,0,0.31013268367181407,0,0,"",0,0,0],[42,42,1,0,0.6911528378971855,0,0,"",0,0,0],[43,43,0,0,0.47267400965930784,0,0,"",0,0,0],[44,44,1,0,0.7001483768078496,0,0,"",0,0,0],[45,45,1,0,1.013294908207141,0,0,"",0,0,0],[46,46,0,0,0.3090666666666667,0,0,"",0,0,0],[47,47,1,0,0.5270400000000001,0,0,"",0,0,0],[48,48,0,0,0.25486922899575165,0,0,"",0,0,0],[49,49,1,0,0.45124388084493733,0,0,"",0,0,0],[50,50,0,0,0.21288150068367456,0,0,"",0,0,0],[51,51,1,0,0.4096964730138642,0,0,"",0,0,0],[52,52,0,0,0.25631071421659735,0,0,"",0,0,0],[53,53,1,0,0.46666226588401166,0,0,"",0,0,0],[54,54,0,0,0.268070533729709,0,0,"",0,0,0],[55,55,1,0,0.5026322507432043,0,0,"",0,0,0],[56,56,0,0,0.33645369501446837,0,0,"",0,0,0],[57,57,1,0,0.6023072704193433,0,0,"",0,0,0],[58,58,0,0,0.7682597000146935,0,0,"",0,0,0],[59,59,1,0,1.4618884577422449,0,0,"",0,0,0],[60,60,0,0,0.596,0,0,"",0,0,0],[61,61,1,0,0.9178400000000001,0,0,"",0,0,0],[62,62,1,0,1.41848,0,0,"",0,0,0],[63,63,0,0,0.781716799466342,0,0,"",0,0,0],[64,64,1,0,1.2104002056253036,0,0,"",0,0,0],[65,65,2,0,1.7651669665369012,0,0,"",0,0,0],[66,66,0,0,0.4788920894453503,0,0,"",0,0,0],[67,67,1,0,0.7630870671161974,0,0,"",0,0,0],[68,68,1,0,1.1100875647143036,0,0,"",0,0,0],[69,69,0,0,0.348384024564027,0,0,"",0,0,0],[70,70,1,0,0.5434790783198822,0,0,"",0,0,0],[71,71,1,0,0.7966381361697417,0,0,"",0,0,0],[72,72,0,0,0.30988925142403395,0,0,"",0,0,0],[73,73,1,0,0.5716762906867252,0,0,"",0,0,0],[74,74,0,0,0.5221621714882583,0,0,"",0,0,0],[75,75,1,0,0.8145729875216828,0,0,"",0,0,0],[76,76,1,0,1.2061946161378767,0,0,"",0,0,0],[77,77,0,0,0.44290965720386416,0,0,"",0,0,0],[78,78,1,0,0.6481604739568744,0,0,"",0,0,0],[79,79,0,0,0.7208028856767984,0,0,"",0,0,0],[80,80,1,0,1.3454987199300237,0,0,"",0,0,0],[81,81,0,0,0.795110579311666,0,0,"",0,0,0],[82,82,1,0,1.365143702325876,0,0,"",0,0,0],[83,83,0,0,0.510230189933916,0,0,"",0,0,0],[84,84,0,0,0.3179294991342469,0,0,"",0,0,0],[85,85,1,0,0.5784265726184363,0,0,"",0,0,0],[86,86,0,0,0.3718069864663454,0,0,"",0,0,0],[87,87,1,0,0.6520922531871289,0,0,"",0,0,0],[88,88,0,0,0.859721959552404,0,0,"",0,0,0],[89,89,1,0,1.587179002250592,0,0,"",0,0,0],[90,90,1,0,0.5509519189548213,0,0,"",0,0,0],[91,91,2,0,1.1380318325952044,0,0,"",0,0,0],[92,92,0,0,0.6980419705093617,0,0,"",0,0,0],[93,93,1,0,1.094349669895322,0,0,"",0,0,0],[94,94,2,0,1.576223804375978,0,0,"",0,0,0],[95,95,0,0,1.0296045760687587,0,0,"",0,0,0],[96,96,0,0,0.2950337665285111,0,0,"",0,0,0],[97,97,1,0,0.5213462532924543,0,0,"",0,0,0],[98,98,0,0,0.24817556509679012,0,0,"",0,0,0],[99,99,1,0,0.4352617603236011,0,0,"",0,0,0],[100,100,0,0,0.2570644536557579,0,0,"",0,0,0],[101,101,1,0,0.45804211742298684,0,0,"",0,0,0],[102,102,0,0,1.0476616396103806,0,0,"",0,0,0],[103,103,1,0,2.0501932393606217,0,0,"",0,0,0],[104,104,0,0,0.30680516050899254,0,0,"",0,0,0],[105,105,1,0,0.4136278520602789,0,0,"",0,0,0],[106,106,2,0,5.148809700633082,0,0,"",0,0,0],[107,107,2,0,5.148809700633082,0,0,"",0,0,0],[108,108,1,0,0.6958460078685992,0,0,"",0,0,0],[109,109,0,0,0.34371773136855027,0,0,"",0,0,0],[110,110,1,0,0.5944294883667869,0,0,"",0,0,0],[111,111,1,0,1.5471517210668124,0,0,"",0,0,0],[112,112,1,0,2.1436850768711335,0,0,"",0,0,0],[113,113,2,0,2.6645007036966604,0,0,"",0,0,0],[114,114,0,0,0.5407000263718493,0,0,"",0,0,0],[115,115,1,0,1.7574076817858744,0,0,"",0,0,0],[116,116,0,0,0.6709187564659209,0,0,"",0,0,0],[117,117,1,0,1.2008308590305294,0,0,"",0,0,0],[118,118,0,0,0.3518540254407433,0,0,"",0,0,0],[119,119,1,0,0.5937536679312542,0,0,"",0,0,0],[120,120,0,0,0.47440225677642806,0,0,"",0,0,0],[121,121,1,0,0.8706676712602678,0,0,"",0,0,0],[122,122,1,0,0.7967433714816836,0,0,"",0,0,0],[123,123,2,0,1.8728026136327423,0,0,"",0,0,0],[124,124,2,0,1.5621329812980902,0,0,"",0,0,0],[125,125,2,0,2.031942058860907,0,0,"",0,0,0],[126,126,2,0,1.644711524857779,0,0,"",0,0,0],[127,127,2,0,1.7626377540072866,0,0,"",0,0,0],[128,128,1,0,0.6053830522900355,0,0,"",0,0,0],[129,129,0,0,0.28481572990268633,0,0,"",0,0,0],[130,130,2,0,0.9228029648847037,0,0,"",0,0,0],[131,131,2,0,2.1900290619685094,0,0,"",0,0,0],[132,132,2,0,0.24621291598939324,0,0,"",1,0,0],[133,133,1,0,1.9008388915227468,0,0,"",0,0,0],[134,134,2,0,3.6847030820287086,0,0,"",0,0,0],[135,135,2,0,3.6847030820287086,0,0,"",0,0,0],[136,136,2,0,3.6847030820287086,0,0,"",0,0,0],[137,137,2,0,1.5203557088660145,0,0,"",0,0,0],[138,138,2,0,1.6670026772401794,0,0,"",0,0,0],[139,139,2,0,2.7892946205089197,0,0,"",0,0,0],[140,140,2,0,1.9949376301398867,0,0,"",0,0,0],[141,141,2,0,3.3380083163467402,0,0,"",0,0,0],[142,142,2,0,4.757366218122516,0,0,"",0,0,0],[143,143,2,0,8.02285934065904,0,0,"",0,0,0],[144,144,3,0,4.464842081733106,1,0,"",0,0,0],[145,145,3,0,4.464842081733106,1,0,"",0,0,0],[146,146,3,0,4.464842081733106,1,0,"",0,0,0],[147,147,2,0,1.6839224051798425,0,0,"",0,0,0],[148,148,2,0,2.569224666652049,0,0,"",0,0,0],[149,149,2,0,4.282041111086747,0,0,"",0,0,0],[150,150,3,0,5.234642440652607,1,0,"",0,0,0],[151,151,3,0,4.618802153517006,1,0,"",0,0,0],[152,152,2,1,1.204040557456434,0,0,"",0,0,0],[153,153,2,1,1.8401374557353045,0,0,"",0,0,0],[154,154,2,1,2.7829239299700594,0,0,"",0,0,0],[155,155,2,1,1.0506,0,0,"",0,0,0],[156,156,2,1,1.6524,0,0,"",0,0,0],[157,157,2,1,2.54184,0,0,"",0,0,0],[158,158,2,1,1.1575205870019476,0,0,"",0,0,0],[159,159,2,1,1.7915764499456897,0,0,"",0,0,0],[160,160,2,1,2.7352875017689335,0,0,"",0,0,0],[161,161,0,1,0.2594293738187718,0,0,"",0,0,0],[162,162,1,1,0.6009108286592946,0,0,"",0,0,0],[163,163,0,1,0.293384545024545,0,0,"",0,0,0],[164,164,1,1,0.6073731955011953,0,0,"",0,0,0],[165,165,0,1,0.3591768459501066,0,0,"",0,0,0],[166,166,1,1,0.6343198637911317,0,0,"",0,0,0],[167,167,0,1,0.3416560973974984,0,0,"",0,0,0],[168,168,1,1,0.5745840273575155,0,0,"",0,0,0],[169,169,1,1,0.9481199186538314,0,0,"",0,0,0],[170,170,0,1,0.3777240474208651,0,0,"",0,0,0],[171,171,1,1,0.6318293156858107,0,0,"",0,0,0],[172,172,0,1,1.2038323757130038,0,0,"",0,0,0],[173,173,0,1,1.7285097259178475,0,0,"",0,0,0],[174,174,0,1,1.8105704441786663,0,0,"",0,0,0],[175,175,0,1,3.7908818674990816,0,0,"",0,0,0],[176,176,2,1,6.266559821784197,0,0,"",0,0,0],[177,177,0,1,0.3115932771584945,0,0,"",0,0,0],[178,178,1,1,0.5491831509918466,0,0,"",0,0,0],[179,179,0,1,0.8963014159682369,0,0,"",0,0,0],[180,180,1,1,1.3554336799711004,0,0,"",0,0,0],[181,181,2,1,2.2095425741994648,0,0,"",0,0,0],[182,182,1,1,1.013294908207141,0,0,"",0,0,0],[183,183,0,1,0.3222747693134338,0,0,"",0,0,0],[184,184,1,1,0.6497059349358826,0,0,"",0,0,0],[185,185,1,1,0.9369188624501136,0,0,"",0,0,0],[186,186,1,1,1.3906666666666667,0,0,"",0,0,0],[187,187,0,1,0.37037638513634574,0,0,"",0,0,0],[188,188,1,1,0.604454260542516,0,0,"",0,0,0],[189,189,1,1,0.9540895681112264,0,0,"",0,0,0],[190,190,0,1,0.8067513520286159,0,0,"",0,0,0],[191,191,0,1,0.2642931705511892,0,0,"",0,0,0],[192,192,1,1,0.748830649895036,0,0,"",0,0,0],[193,193,0,1,0.5202652077323754,0,0,"",0,0,0],[194,194,0,1,0.6389425764495584,0,0,"",0,0,0],[195,195,1,1,1.5699731878474867,0,0,"",0,0,0],[196,196,2,1,3.6847030820287086,0,0,"",0,0,0],[197,197,2,1,3.6847030820287086,0,0,"",0,0,0],[198,198,0,1,0.41879064525746046,0,0,"",0,0,0],[199,199,1,1,1.3454987199300237,0,0,"",0,0,0],[200,200,0,1,0.5732863100871443,0,0,"",0,0,0],[201,201,0,1,0.5800439523576354,0,0,"",0,0,0],[202,202,1,1,0.624765601760258,0,0,"",0,0,0],[203,203,0,1,0.4133414307450565,0,0,"",0,0,0],[204,204,0,1,0.5670736149220317,0,0,"",0,0,0],[205,205,1,1,1.0911278521603232,0,0,"",0,0,0],[206,206,2,1,0.9058457067538845,0,0,"",0,0,0],[207,207,0,1,0.7874514736327771,0,0,"",0,0,0],[208,208,2,1,1.6366701313092995,0,0,"",0,0,0],[209,209,0,1,0.8726089616775661,0,0,"",0,0,0],[210,210,1,1,1.5706961310196188,0,0,"",0,0,0],[211,211,1,1,0.7572913065021305,0,0,"",0,0,0],[212,212,2,1,2.2473631363592905,0,0,"",0,0,0],[213,213,2,1,1.3039043932231638,0,0,"",0,0,0],[214,214,2,1,2.962851479384157,0,0,"",0,0,0],[215,215,0,1,0.811237965727096,0,0,"",0,0,0],[216,216,0,1,0.4635938222194079,0,0,"",0,0,0],[217,217,1,1,0.8428978585807417,0,0,"",0,0,0],[218,218,0,1,0.7113926454433137,0,0,"",0,0,0],[219,219,1,1,1.2761493349047273,0,0,"",0,0,0],[220,220,0,1,0.5225442703688616,0,0,"",0,0,0],[221,221,1,1,1.1286956239967412,0,0,"",0,0,0],[222,222,1,1,0.8332319084944679,0,0,"",0,0,0],[223,223,0,1,0.3374693148443847,0,0,"",0,0,0],[224,224,1,1,0.6479410845012186,0,0,"",0,0,0],[225,225,0,1,0.35508156503194765,0,0,"",0,0,0],[226,226,2,1,1.0919029379940324,0,0,"",0,0,0],[227,227,1,1,0.8866686453612007,0,0,"",0,0,0],[228,228,0,1,1.1906599388574388,0,0,"",0,0,0],[229,229,2,1,2.1648362524680707,0,0,"",0,0,0],[230,230,1,1,1.7193714572482581,0,0,"",0,0,0],[231,231,0,1,0.5351528828288229,0,0,"",0,0,0],[232,232,1,1,0.9730052415069509,0,0,"",0,0,0],[233,233,2,1,2.378683109061258,0,0,"",0,0,0],[234,234,0,1,0.48483841431965763,0,0,"",0,0,0],[235,235,0,1,0.3051733720969722,0,0,"",0,0,0],[236,236,1,1,2.3763737079844995,0,0,"",0,0,0],[237,237,2,1,5.148809700633082,0,0,"",0,0,0],[238,238,2,1,2.0661441633399407,0,0,"",0,0,0],[239,239,2,1,3.1038350471634284,0,0,"",0,0,0],[240,240,2,1,2.5287941790505606,0,0,"",0,0,0],[241,241,0,1,0.625236927892139,0,0,"",0,0,0],[242,242,2,1,3.836881013323191,0,0,"",0,0,0],[243,243,3,1,4.464842081733106,1,0,"",0,0,0],[244,244,3,1,4.464842081733106,1,0,"",0,0,0],[245,245,3,1,4.464842081733106,1,0,"",0,0,0],[246,246,2,1,2.8488790778128856,0,0,"",0,0,0],[247,247,2,1,3.2153481196465004,0,0,"",0,0,0],[248,248,2,1,5.4896187408598776,0,0,"",0,0,0],[249,249,3,1,5.234642440652607,1,0,"",0,0,0],[250,250,3,1,5.234642440652607,1,0,"",0,0,0],[251,251,3,1,4.618802153517006,1,0,"",0,0,0],[252,252,2,2,1.6747210518416138,0,0,"",0,0,0],[253,253,2,2,2.6255304232097556,0,0,"",0,0,0],[254,254,2,2,4.008525872472507,0,0,"",0,0,0],[255,255,2,2,1.488067212988167,0,0,"",0,0,0],[256,256,2,2,2.3329053726201585,0,0,"",0,0,0],[257,257,2,2,3.5617608775394185,0,0,"",0,0,0],[258,258,2,2,1.7849058733144982,0,0,"",0,0,0],[259,259,2,2,2.7982717884866006,0,0,"",0,0,0],[260,260,2,2,4.312562900363094,0,0,"",0,0,0],[261,261,0,2,0.26241996310691956,0,0,"",0,0,0],[262,262,1,2,0.6011802791176702,0,0,"",0,0,0],[263,263,0,2,0.27751276246928414,0,0,"",0,0,0],[264,264,1,2,0.5827768011854967,0,0,"",0,0,0],[265,265,0,2,0.31224191514181526,0,0,"",0,0,0],[266,266,1,2,0.3939051852558284,0,0,"",0,0,0],[267,267,1,2,0.8854860465303785,0,0,"",0,0,0],[268,268,1,2,0.3939051852558284,0,0,"",0,0,0],[269,269,1,2,0.8630686782637865,0,0,"",0,0,0],[270,270,0,2,0.40259450333759783,0,0,"",0,0,0],[271,271,1,2,0.746629806189727,0,0,"",0,0,0],[272,272,1,2,1.2297432101948444,0,0,"",0,0,0],[273,273,0,2,0.3938393731610031,0,0,"",0,0,0],[274,274,1,2,0.7303930193167694,0,0,"",0,0,0],[275,275,1,2,1.203000267109973,0,0,"",0,0,0],[276,276,0,2,0.3504421207560529,0,0,"",0,0,0],[277,277,1,2,0.68480963155815,0,0,"",0,0,0],[278,278,0,2,0.3220608638130376,0,0,"",0,0,0],[279,279,1,2,0.629807911456607,0,0,"",0,0,0],[280,280,1,2,0.8843999999999999,0,0,"",0,0,0],[281,281,1,2,1.4900799999999996,0,0,"",0,0,0],[282,282,2,2,3.2392266666666654,0,0,"",0,0,0],[283,283,1,2,0.4136075671885707,0,0,"",0,0,0],[284,284,1,2,0.8376706416517969,0,0,"",0,0,0],[285,285,0,2,0.6285696692419298,0,0,"",0,0,0],[286,286,1,2,1.176171042106933,0,0,"",0,0,0],[287,287,2,2,1.5620821659993858,0,0,"",0,0,0],[288,288,2,2,2.945640655884556,0,0,"",0,0,0],[289,289,2,2,5.232975256097943,0,0,"",0,0,0],[290,290,0,2,0.5932659213639797,0,0,"",0,0,0],[291,291,1,2,1.2204327525201872,0,0,"",0,0,0],[292,292,1,2,0.6316274771815003,0,0,"",0,0,0],[293,293,0,2,0.25414326668239706,0,0,"",0,0,0],[294,294,1,2,0.4574578800283147,0,0,"",0,0,0],[295,295,1,2,0.7264261706005182,0,0,"",0,0,0],[296,296,0,2,0.36121808740242595,0,0,"",0,0,0],[297,297,1,2,0.8669234097658222,0,0,"",0,0,0],[298,298,0,2,1.330984820571817,0,0,"",0,0,0],[299,299,0,2,0.43361369135825645,0,0,"",0,0,0],[300,300,0,2,0.23287383327076958,0,0,"",0,0,0],[301,301,1,2,0.4299209229614208,0,0,"",0,0,0],[302,302,1,2,0.8066986219565933,0,0,"",0,0,0],[303,303,1,2,1.247280177025194,0,0,"",0,0,0],[304,304,0,2,1.2035159602874679,0,0,"",0,0,0],[305,305,1,2,1.8818613197222227,0,0,"",0,0,0],[306,306,2,2,2.7060874016160645,0,0,"",0,0,0],[307,307,0,2,0.40555812480160297,0,0,"",0,0,0],[308,308,1,2,0.712623562151388,0,0,"",0,0,0],[309,309,0,2,0.8465944244245095,0,0,"",0,0,0],[310,310,1,2,1.6357926166846455,0,0,"",0,0,0],[311,311,1,2,0.4701908718807714,0,0,"",0,0,0],[312,312,1,2,0.505019825353421,0,0,"",0,0,0],[313,313,1,2,0.4641542206760902,0,0,"",0,0,0],[314,314,1,2,0.4641542206760902,0,0,"",0,0,0],[315,315,0,2,0.8641912388785813,0,0,"",0,0,0],[316,316,0,2,0.2204871676005288,0,0,"",0,0,0],[317,317,1,2,0.4091424129911799,0,0,"",0,0,0],[318,318,0,2,0.9716659126028276,0,0,"",0,0,0],[319,319,1,2,1.7585560123172483,0,0,"",0,0,0],[320,320,0,2,0.42112137190665494,0,0,"",0,0,0],[321,321,1,2,0.6316820578599825,0,0,"",0,0,0],[322,322,0,2,0.6533721530417181,0,0,"",0,0,0],[323,323,1,2,1.1824964868164864,0,0,"",0,0,0],[324,324,0,2,0.40616670542105315,0,0,"",0,0,0],[325,325,0,2,0.2828005657702969,0,0,"",0,0,0],[326,326,1,2,0.4833318760437801,0,0,"",0,0,0],[327,327,0,2,0.31548819312297566,0,0,"",0,0,0],[328,328,0,2,0.42357211113732846,0,0,"",0,0,0],[329,329,1,2,0.5959221425656206,0,0,"",0,0,0],[330,330,1,2,1.0633120583033622,0,0,"",0,0,0],[331,331,0,2,0.28368784253118784,0,0,"",0,0,0],[332,332,1,2,0.45268192806870483,0,0,"",0,0,0],[333,333,0,2,0.7871441112349453,0,0,"",0,0,0],[334,334,1,2,1.493034636794025,0,0,"",0,0,0],[335,335,0,2,0.6592393379969196,0,0,"",0,0,0],[336,336,0,2,0.5147485241893756,0,0,"",0,0,0],[337,337,1,2,0.5214866441242767,0,0,"",0,0,0],[338,338,1,2,0.5214866441242767,0,0,"",0,0,0],[339,339,0,2,0.35569263135465706,0,0,"",0,0,0],[340,340,1,2,0.6936006311415813,0,0,"",0,0,0],[341,341,0,2,0.35172507189354374,0,0,"",0,0,0],[342,342,1,2,0.6413272739461499,0,0,"",0,0,0],[343,343,0,2,0.2224491770351969,0,0,"",0,0,0],[344,344,1,2,0.4448983540703939,0,0,"",0,0,0],[345,345,2,2,1.4757072880486835,0,0,"",0,0,0],[346,346,2,2,2.4692116312701917,0,0,"",0,0,0],[347,347,2,2,1.8309701536900331,0,0,"",0,0,0],[348,348,2,2,3.0636514684278304,0,0,"",0,0,0],[349,349,2,2,1.678164782444512,0,0,"",0,0,0],[350,350,2,2,5.437253895120219,0,0,"",0,0,0],[351,351,2,2,2.0692233647756186,0,0,"",0,0,0],[352,352,1,2,0.8042256399792287,0,0,"",0,0,0],[353,353,0,2,0.5527498013180493,0,0,"",0,0,0],[354,354,1,2,1.0230555644734063,0,0,"",0,0,0],[355,355,0,2,0.5834581236134965,0,0,"",0,0,0],[356,356,1,2,1.0798919847219288,0,0,"",0,0,0],[357,357,1,2,0.5421874761180484,0,0,"",0,0,0],[358,358,1,2,1.2671977664355547,0,0,"",0,0,0],[359,359,1,2,2.493171667441561,0,0,"",0,0,0],[360,360,0,2,1.3009626065739566,0,0,"",0,0,0],[361,361,0,2,0.7455876557326793,0,0,"",0,0,0],[362,362,1,2,1.4315282990067442,0,0,"",0,0,0],[363,363,0,2,0.603590258370693,0,0,"",0,0,0],[364,364,1,2,1.0240220935116584,0,0,"",0,0,0],[365,365,1,2,1.5443585231415662,0,0,"",0,0,0],[366,366,0,2,0.3023428517428517,0,0,"",0,0,0],[367,367,1,2,0.5100392455488106,0,0,"",0,0,0],[368,368,1,2,0.5100392455488106,0,0,"",0,0,0],[369,369,1,2,2.0649699217744875,0,0,"",0,0,0],[370,370,0,2,0.4330856207169604,0,0,"",0,0,0],[371,371,2,2,2.923534846722371,0,0,"",0,0,0],[372,372,2,2,4.911538542493584,0,0,"",0,0,0],[373,373,2,2,8.185897570822638,0,0,"",0,0,0],[374,374,2,2,4.64189616428459,0,0,"",0,0,0],[375,375,2,2,5.384087316973973,0,0,"",0,0,0],[376,376,2,2,8.973478861623288,0,0,"",0,0,0],[377,377,3,2,4.464842081733106,1,0,"",0,0,0],[378,378,3,2,4.464842081733106,1,0,"",0,0,0],[379,379,3,2,4.464842081733106,1,0,"",0,0,0],[380,380,3,2,4.618802153517006,1,0,"",0,0,0],[381,381,3,2,4.618802153517006,1,0,"",0,0,0],[382,382,3,2,5.157662404760656,1,0,"",0,0,0],[383,383,3,2,5.157662404760656,1,0,"",0,0,0],[384,384,3,2,5.234642440652607,1,0,"",0,0,0],[385,385,3,2,4.618802153517006,1,0,"",0,0,0],[386,386,3,2,4.618802153517006,1,0,"",0,0,0],[387,387,2,3,1.0396015411044113,0,0,"",0,0,0],[388,388,2,3,1.5888249967822132,0,0,"",0,0,0],[389,389,2,3,2.402852618590384,0,0,"",0,0,0],[390,390,2,3,0.8383466061242212,0,0,"",0,0,0],[391,391,2,3,1.318564564972076,0,0,"",0,0,0],[392,392,2,3,2.0283104295743293,0,0,"",0,0,0],[393,393,2,3,1.3619617699752349,0,0,"",0,0,0],[394,394,2,3,2.1080045229552997,0,0,"",0,0,0],[395,395,2,3,3.218393736693071,0,0,"",0,0,0],[396,396,0,3,0.24452769289508414,0,0,"",0,0,0],[397,397,1,3,0.40721346408650744,0,0,"",0,0,0],[398,398,1,3,0.6776910345949474,0,0,"",0,0,0],[399,399,0,3,0.2160461199048155,0,0,"",0,0,0],[400,400,1,3,0.4251787639726769,0,0,"",0,0,0],[401,401,0,3,0.14403886101146968,0,0,"",0,0,0],[402,402,1,3,0.34212941832002697,0,0,"",0,0,0],[403,403,0,3,0.3681304167054166,0,0,"",0,0,0],[404,404,1,3,0.6097247510147508,0,0,"",0,0,0],[405,405,1,3,1.0248862779912777,0,0,"",0,0,0],[406,406,0,3,3.534923248158348,0,0,"",0,0,0],[407,407,1,3,1.3351754640674083,0,0,"",0,0,0],[408,408,2,3,5.415545524998689,0,0,"",0,0,0],[409,409,2,3,9.19095440528349,0,0,"",0,0,0],[410,410,2,3,1.6704667788553171,0,0,"",0,0,0],[411,411,2,3,2.8350207618287384,0,0,"",0,0,0],[412,412,0,3,0.3760973308374449,0,0,"",0,0,0],[413,413,1,3,0.8542782229021961,0,0,"",0,0,0],[414,414,1,3,0.8542782229021961,0,0,"",0,0,0],[415,415,0,3,0.23607715440717186,0,0,"",0,0,0],[416,416,1,3,0.5503306779786858,0,0,"",0,0,0],[417,417,0,3,0.48989472746703444,0,0,"",0,0,0],[418,418,0,3,0.34664256326462084,0,0,"",0,0,0],[419,419,1,3,0.6239566138763176,0,0,"",0,0,0],[420,420,1,3,1.608882750141757,0,0,"",0,0,0],[421,421,1,3,0.9683962825207457,0,0,"",0,0,0],[422,422,0,3,0.3472912775775998,0,0,"",0,0,0],[423,423,1,3,0.6090954714437905,0,0,"",0,0,0],[424,424,1,3,1.296180505592643,0,0,"",0,0,0],[425,425,0,3,0.7291008649379956,0,0,"",0,0,0],[426,426,1,3,1.252042174962489,0,0,"",0,0,0],[427,427,0,3,0.7247980868260253,0,0,"",0,0,0],[428,428,1,3,1.192810565747973,0,0,"",0,0,0],[429,429,1,3,0.7828323406707212,0,0,"",0,0,0],[430,430,1,3,0.6266348914222741,0,0,"",0,0,0],[431,431,0,3,0.4252314193471597,0,0,"",0,0,0],[432,432,1,3,0.7440178124319335,0,0,"",0,0,0],[433,433,1,3,1.8209627490240792,0,0,"",0,0,0],[434,434,0,3,1.1485971531895556,0,0,"",0,0,0],[435,435,1,3,2.006728400162178,0,0,"",0,0,0],[436,436,0,3,0.357146095223416,0,0,"",0,0,0],[437,437,1,3,0.7142921904468321,0,0,"",0,0,0],[438,438,0,3,1.986854726371232,0,0,"",0,0,0],[439,439,0,3,1.78978583448784,0,0,"",0,0,0],[440,440,0,3,1.9137236922738792,0,0,"",0,0,0],[441,441,1,3,0.4770643473019827,0,0,"",0,0,0],[442,442,2,3,3.2630561632105977,0,1,"spiritomb",0,0,0],[443,443,2,3,2.6762453699165922,0,0,"",0,0,0],[444,444,2,3,4.3890424066632105,0,0,"",0,0,0],[445,445,2,3,7.493487035766457,0,0,"",0,0,0],[446,446,1,3,5.794287301587084,0,0,"",0,0,0],[447,447,1,3,4.409801356070361,0,0,"",0,0,0],[448,448,2,3,8.123318287498034,0,0,"",0,0,0],[449,449,0,3,0.2922103877674431,0,0,"",0,0,0],[450,450,1,3,0.5578561948287551,0,0,"",0,0,0],[451,451,0,3,0.6867165998899959,0,0,"",0,0,0],[452,452,1,3,1.2485756361636289,0,0,"",0,0,0],[453,453,0,3,0.5451025242142635,0,0,"",0,0,0],[454,454,1,3,1.0684009474599567,0,0,"",0,0,0],[455,455,1,3,0.7344711111111112,0,0,"",0,0,0],[456,456,0,3,0.5191999999999999,0,0,"",0,0,0],[457,457,1,3,0.8684799999999998,0,0,"",0,0,0],[458,458,2,3,0.7767144610473016,0,0,"",0,0,0],[459,459,0,3,0.8171290261233737,0,0,"",0,0,0],[460,460,1,3,1.4502816966644787,0,0,"",0,0,0],[461,461,1,3,1.15459915122089,0,0,"",0,0,0],[462,462,1,3,1.8324240735521162,0,0,"",0,0,0],[463,463,2,3,1.116968397046219,0,0,"",0,0,0],[464,464,1,3,2.7587974614716133,0,0,"",0,0,0],[465,465,1,3,0.7979986596108672,0,0,"",0,0,0],[466,466,2,3,2.6871397023303425,0,0,"",0,0,0],[467,467,2,3,2.1530769052683647,0,0,"",0,0,0],[468,468,2,3,10.119333638140406,0,0,"",0,0,0],[469,469,1,3,0.824420252252841,0,0,"",0,0,0],[470,470,2,3,3.6847030820287086,0,0,"",0,0,0],[471,471,2,3,3.6847030820287086,0,0,"",0,0,0],[472,472,1,3,1.1207448880540918,0,0,"",0,0,0],[473,473,1,3,1.5509113944547814,0,0,"",0,0,0],[474,474,2,3,2.306321875322825,0,0,"",0,0,0],[475,475,2,3,3.2392266666666654,0,0,"",0,0,0],[476,476,1,3,0.7284710014818708,0,0,"",0,0,0],[477,477,1,3,1.4537007486641351,0,0,"",0,0,0],[478,478,1,3,1.4315282990067442,0,0,"",0,0,0],[479,479,2,3,2.658831326228374,0,1,"rotom-tv",0,0,0],[480,480,3,3,4.464842081733106,1,0,"",0,0,0],[481,481,3,3,4.464842081733106,1,0,"",0,0,0],[482,482,3,3,4.464842081733106,1,0,"",0,0,0],[483,483,3,3,5.234642440652607,1,0,"",0,0,0],[484,484,3,3,5.234642440652607,1,0,"",0,0,0],[485,485,3,3,4.618802153517006,1,0,"",0,0,0],[486,486,3,3,5.157662404760656,1,0,"",0,0,0],[487,487,3,3,5.234642440652607,1,0,"",0,0,0],[488,488,3,3,4.464842081733106,1,0,"",0,0,0],[489,489,3,3,3.6950417228136048,1,0,"",0,0,0],[490,490,3,3,4.618802153517006,1,0,"",0,0,0],[491,491,3,3,4.618802153517006,1,0,"",0,0,0],[492,492,3,3,4.618802153517006,1,0,"",0,0,0],[493,493,3,3,5.542562584220407,1,0,"",0,0,0],[494,494,3,4,4.618802153517006,1,0,"",0,0,0],[495,495,2,4,1.4159080158890347,0,0,"",0,0,0],[496,496,2,4,2.2783247164759923,0,0,"",0,0,0],[497,497,2,4,3.3981792381336837,0,0,"",0,0,0],[498,498,2,4,1.496017858716934,0,0,"",0,0,0],[499,499,2,4,2.4363719413390066,0,0,"",0,0,0],[500,500,2,4,3.590442860920641,0,0,"",0,0,0],[501,501,2,4,1.572878077063185,0,0,"",0,0,0],[502,502,2,4,2.5309038149107614,0,0,"",0,0,0],[503,503,2,4,3.774907384951644,0,0,"",0,0,0],[504,504,0,4,0.21105575882532399,0,0,"",0,0,0],[505,505,1,4,0.41714549979593446,0,0,"",0,0,0],[506,506,0,4,0.36484408136038565,0,0,"",0,0,0],[507,507,1,4,0.5890573531782225,0,0,"",0,0,0],[508,508,1,4,0.9286940252809817,0,0,"",0,0,0],[509,509,0,4,0.21889427720384239,0,0,"",0,0,0],[510,510,1,4,0.4169118048380656,0,0,"",0,0,0],[511,511,1,4,0.8086732084227478,0,0,"",0,0,0],[512,512,2,4,1.5293136371944116,0,0,"",0,0,0],[513,513,1,4,0.7083927841529726,0,0,"",0,0,0],[514,514,2,4,1.3396693918032165,0,0,"",0,0,0],[515,515,1,4,0.7357305245808414,0,0,"",0,0,0],[516,516,2,4,1.3913688654731355,0,0,"",0,0,0],[517,517,0,4,0.43042419501501183,0,0,"",0,0,0],[518,518,1,4,0.8614380122149757,0,0,"",0,0,0],[519,519,0,4,0.42251896916163234,0,0,"",0,0,0],[520,520,1,4,0.5671661662627553,0,0,"",0,0,0],[521,521,1,4,0.9019737541683297,0,0,"",0,0,0],[522,522,0,4,0.5078482491777165,0,0,"",0,0,0],[523,523,1,4,0.875934624183211,0,0,"",0,0,0],[524,524,0,4,0.712499043362961,0,0,"",0,0,0],[525,525,1,4,1.1449592342087989,0,0,"",0,0,0],[526,526,1,4,1.7639222390268035,0,0,"",0,0,0],[527,527,0,4,0.2791315869170216,0,0,"",0,0,0],[528,528,1,4,0.4407340846058236,0,0,"",0,0,0],[529,529,2,4,4.696398029696092,0,0,"",0,0,0],[530,530,2,4,8.728427557630297,0,0,"",0,0,0],[531,531,2,4,4.466528887222399,0,0,"",0,0,0],[532,532,0,4,1.1548239188002358,0,0,"",0,0,0],[533,533,1,4,1.3016757516985555,0,0,"",0,0,0],[534,534,1,4,1.8935900338495448,0,0,"",0,0,0],[535,535,1,4,0.7952442654164003,0,0,"",0,0,0],[536,536,1,4,0.6692110684655476,0,0,"",0,0,0],[537,537,1,4,1.0348954153397336,0,0,"",0,0,0],[538,538,1,4,0.5879866753227858,0,0,"",0,0,0],[539,539,1,4,0.6093680089708869,0,0,"",0,0,0],[540,540,1,4,0.6657170819388558,0,0,"",0,0,0],[541,541,1,4,0.7310717000639759,0,0,"",0,0,0],[542,542,1,4,1.1222591886947,0,0,"",0,0,0],[543,543,0,4,0.3164619221140959,0,0,"",0,0,0],[544,544,1,4,0.5258136552049595,0,0,"",0,0,0],[545,545,1,4,0.8264524812133506,0,0,"",0,0,0],[546,546,0,4,0.6617858308591427,0,0,"",0,0,0],[547,547,1,4,1.3613879949102365,0,0,"",0,0,0],[548,548,0,4,0.3933692001610289,0,0,"",0,0,0],[549,549,1,4,0.8092166403312594,0,0,"",0,0,0],[550,550,0,4,0.4512653090637972,0,0,"",0,0,0],[551,551,0,4,0.44793121156873617,0,0,"",0,0,0],[552,552,1,4,0.6461254325779167,0,0,"",0,0,0],[553,553,1,4,1.114612391526862,0,0,"",0,0,0],[554,554,0,4,0.7387832632105304,0,0,"",0,0,0],[555,555,1,4,1.3509179670135414,0,0,"",0,0,0],[556,556,2,4,1.880853216948017,0,0,"",0,0,0],[557,557,0,4,0.4095431506678211,0,0,"",0,0,0],[558,558,1,4,0.7333972728882211,0,0,"",0,0,0],[559,559,0,4,0.9804973688507723,0,0,"",0,0,0],[560,560,1,4,1.6499403999971618,0,0,"",0,0,0],[561,561,0,4,0.5745729357106707,0,0,"",0,0,0],[562,562,0,4,0.40585414522953933,0,0,"",0,0,0],[563,563,1,4,0.7763467411717525,0,0,"",0,0,0],[564,564,2,4,2.213560932073025,0,0,"",0,0,0],[565,565,2,4,3.7038174469052874,0,0,"",0,0,0],[566,566,2,4,3.6116723439426224,0,0,"",0,0,0],[567,567,2,4,6.128134321243293,0,0,"",0,0,0],[568,568,0,4,0.372414824266346,0,0,"",0,0,0],[569,569,1,4,0.6438588207984728,0,0,"",0,0,0],[570,570,2,4,1.0686311079132966,0,0,"",0,0,0],[571,571,2,4,1.9818249637664775,0,0,"",0,0,0],[572,572,0,4,0.27999999999999997,0,0,"",0,0,0],[573,573,1,4,0.5264,0,0,"",0,0,0],[574,574,0,4,0.3673333333333333,0,0,"",0,0,0],[575,575,1,4,0.5928,0,0,"",0,0,0],[576,576,1,4,0.868933333333333,0,0,"",0,0,0],[577,577,0,4,0.4292,0,0,"",0,0,0],[578,578,1,4,0.65712,0,0,"",0,0,0],[579,579,1,4,1.0152799999999997,0,0,"",0,0,0],[580,580,2,4,0.6589557481824392,0,0,"",0,0,0],[581,581,2,4,1.2263058448142703,0,0,"",0,0,0],[582,582,0,4,0.4788920894453503,0,0,"",0,0,0],[583,583,1,4,0.7442454111380196,0,0,"",0,0,0],[584,584,1,4,1.1760333606379254,0,0,"",0,0,0],[585,585,0,4,0.4681355875064319,0,0,"",0,0,0],[586,586,1,4,0.7965292085930332,0,0,"",0,0,0],[587,587,2,4,0.8860073619516704,0,0,"",0,0,0],[588,588,0,4,1.439144083005758,0,0,"",0,0,0],[589,589,1,4,2.713814556525144,0,0,"",0,0,0],[590,590,0,4,0.5152973821008603,0,0,"",0,0,0],[591,591,1,4,0.9759101440604047,0,0,"",0,0,0],[592,592,0,4,0.44977518709402897,0,0,"",0,0,0],[593,593,1,4,0.7733447993019721,0,0,"",0,0,0],[594,594,2,4,1.344581772600639,0,0,"",0,0,0],[595,595,0,4,0.36449515059664694,0,0,"",0,0,0],[596,596,1,4,0.6471788504637644,0,0,"",0,0,0],[597,597,0,4,1.19544264837572,0,0,"",0,0,0],[598,598,1,4,2.299953265793024,0,0,"",0,0,0],[599,599,0,4,0.4419040803018608,0,0,"",0,0,0],[600,600,1,4,0.777751181331275,0,0,"",0,0,0],[601,601,1,4,1.0723539015325154,0,0,"",0,0,0],[602,602,1,4,1.1476156853741903,0,0,"",0,0,0],[603,603,1,4,2.0281499021522054,0,0,"",0,0,0],[604,604,2,4,3.0088396696537862,0,0,"",0,0,0],[605,605,0,4,0.2772693302215041,0,0,"",0,0,0],[606,606,1,4,0.48170373190721005,0,0,"",0,0,0],[607,607,0,4,0.6948502636459807,0,0,"",0,0,0],[608,608,1,4,1.1218673347593289,0,0,"",0,0,0],[609,609,1,4,1.8394581524882683,0,0,"",0,0,0],[610,610,2,4,4.861414611132579,0,1,"axew-nest",0,0,0],[611,611,2,4,7.4744249646163405,0,1,"axew-nest",0,0,0],[612,612,2,4,11.485092018800716,0,1,"axew-nest",0,0,0],[613,613,0,4,0.3516032068048598,0,0,"",0,0,0],[614,614,1,4,0.6985952240122787,0,0,"",0,0,0],[615,615,2,4,0.9360360046215497,0,0,"",0,0,0],[616,616,0,4,0.4732325792610586,0,0,"",0,0,0],[617,617,1,4,0.9216398428887501,0,0,"",0,0,0],[618,618,0,4,0.3898324015950102,0,0,"",0,0,0],[619,619,1,4,0.6961359369537293,0,0,"",0,0,0],[620,620,2,4,1.2172434097590923,0,0,"",0,0,0],[621,621,1,4,0.8467003395282564,0,0,"",0,0,0],[622,622,0,4,1.1988294914267679,0,0,"",0,0,0],[623,623,1,4,2.2932065123133816,0,0,"",0,0,0],[624,624,0,4,1.027766134578965,0,0,"",0,0,0],[625,625,1,4,1.777430844507151,0,0,"",0,0,0],[626,626,2,4,1.0150157858854747,0,0,"",0,0,0],[627,627,1,4,0.6581596316391826,0,0,"",0,0,0],[628,628,2,4,1.1508391273233705,0,0,"",0,0,0],[629,629,1,4,0.5798072945392798,0,0,"",0,0,0],[630,630,2,4,0.9590326061028087,0,0,"",0,0,0],[631,631,1,4,0.5359717736764543,0,0,"",0,0,0],[632,632,0,4,0.4934881147448858,0,0,"",0,0,0],[633,633,2,4,3.816222681599641,0,0,"",0,0,0],[634,634,2,4,5.735949790575227,0,0,"",0,0,0],[635,635,2,4,9.55991631762538,0,0,"",0,0,0],[636,636,2,4,5.570275397141509,0,1,"egg:636",0,0,0],[637,637,2,4,10.2121715614261,0,1,"egg:636",0,0,0],[638,638,3,4,4.464842081733106,1,0,"",0,0,0],[639,639,3,4,4.464842081733106,1,0,"",0,0,0],[640,640,3,4,4.464842081733106,1,0,"",0,0,0],[641,641,3,4,4.464842081733106,1,0,"",0,0,0],[642,642,3,4,4.464842081733106,1,0,"",0,0,0],[643,643,3,4,5.234642440652607,1,0,"",0,0,0],[644,644,3,4,5.234642440652607,1,0,"",0,0,0],[645,645,3,4,4.618802153517006,1,0,"",0,0,0],[646,646,3,4,5.080682368868706,1,0,"",0,0,0],[647,647,3,4,4.464842081733106,1,0,"",0,0,0],[648,648,3,4,4.618802153517006,1,0,"",0,0,0],[649,649,3,4,4.618802153517006,1,0,"",0,0,0],[650,650,2,5,1.6797666666666666,0,0,"",0,0,0],[651,651,2,5,2.6082,0,0,"",0,0,0],[652,652,2,5,3.9820666666666664,0,0,"",0,0,0],[653,653,2,5,2.002615583405964,0,0,"",0,0,0],[654,654,2,5,3.2015756623310985,0,0,"",0,0,0],[655,655,2,5,4.876727720372308,0,0,"",0,0,0],[656,656,2,5,1.908954729688476,0,0,"",0,0,0],[657,657,2,5,2.954624199454137,0,0,"",0,0,0],[658,658,2,5,4.510969456779773,0,0,"",0,0,0],[659,659,0,5,0.3283125471034389,0,0,"",0,0,0],[660,660,1,5,0.7031706705050869,0,0,"",0,0,0],[661,661,0,5,0.48158447483715977,0,0,"",0,0,0],[662,662,1,5,0.7940946880048707,0,0,"",0,0,0],[663,663,1,5,1.2101975328102152,0,0,"",0,0,0],[664,664,0,5,0.3097981632624446,0,0,"",0,0,0],[665,665,1,5,0.3959220526494042,0,0,"",0,0,0],[666,666,1,5,0.8912893157060531,0,0,"",0,0,0],[667,667,1,5,0.6685896791851271,0,0,"",0,0,0],[668,668,2,5,1.1023576173881608,0,0,"",0,0,0],[669,669,1,5,0.9426666666666664,0,0,"",0,0,0],[670,670,1,5,1.3850666666666664,0,0,"",0,0,0],[671,671,2,5,2.4042666666666657,0,0,"",0,0,0],[672,672,1,5,0.7361976981453134,0,0,"",0,0,0],[673,673,2,5,1.3403004950234105,0,0,"",0,0,0],[674,674,0,5,1.313284988232737,0,0,"",0,0,0],[675,675,1,5,2.241641617845534,0,0,"",0,0,0],[676,676,1,5,0.9832428849830754,0,0,"",0,0,0],[677,677,0,5,1.1963273824009684,0,0,"",0,0,0],[678,678,1,5,1.884468372503159,0,0,"",0,0,0],[679,679,1,5,1.6480593182103211,0,0,"",0,0,0],[680,680,1,5,2.7261436599072884,0,0,"",0,0,0],[681,681,2,5,3.5496662238376153,0,0,"",0,0,0],[682,682,2,5,1.5658308643057637,0,0,"",0,0,0],[683,683,2,5,2.5457379213229188,0,0,"",0,0,0],[684,684,2,5,1.700044938389115,0,0,"",0,0,0],[685,685,2,5,2.8716301598596194,0,0,"",0,0,0],[686,686,1,5,1.097826383650894,0,0,"",0,0,0],[687,687,2,5,2.204801320498879,0,0,"",0,0,0],[688,688,1,5,0.7157540722651735,0,0,"",0,0,0],[689,689,2,5,1.403439357382693,0,0,"",0,0,0],[690,690,0,5,0.8917899822516759,0,0,"",0,0,0],[691,691,1,5,1.6520409421212296,0,0,"",0,0,0],[692,692,1,5,0.7481966800247111,0,0,"",0,0,0],[693,693,2,5,1.3603576000449296,0,0,"",0,0,0],[694,694,0,5,0.33065402215967427,0,0,"",0,0,0],[695,695,1,5,0.6603927390676954,0,0,"",0,0,0],[696,696,2,5,3.5669469430893996,0,0,"",0,0,0],[697,697,2,5,6.1603735602748415,0,0,"",0,0,0],[698,698,2,5,2.7588105262957074,0,0,"",0,0,0],[699,699,2,5,4.764663925525073,0,0,"",0,0,0],[700,700,2,5,3.6847030820287086,0,0,"",0,0,0],[701,701,2,5,0.9747891751398703,0,0,"",0,0,0],[702,702,2,5,0.8998663848939892,0,0,"",0,0,0],[703,703,2,5,2.3839935371525622,0,0,"",0,0,0],[704,704,2,5,2.075919073567175,0,0,"",0,0,0],[705,705,2,5,3.7532616850094525,0,0,"",0,0,0],[706,706,2,5,5.812573405988089,0,0,"",0,0,0],[707,707,2,5,1.8090308434608273,0,0,"",0,0,0],[708,708,0,5,0.8071950366547107,0,0,"",0,0,0],[709,709,1,5,1.4858658150459527,0,0,"",0,0,0],[710,710,1,5,1.5293689150958765,0,0,"",0,0,0],[711,711,2,5,2.7062981876681658,0,0,"",0,0,0],[712,712,1,5,1.0023825525003252,0,0,"",0,0,0],[713,713,2,5,2.0337814420467124,0,0,"",0,0,0],[714,714,1,5,0.738308082568737,0,0,"",0,0,0],[715,715,2,5,1.9346685265678742,0,0,"",0,0,0],[716,716,3,5,5.234642440652607,1,0,"",0,0,0],[717,717,3,5,5.234642440652607,1,0,"",0,0,0],[718,718,3,5,4.618802153517006,1,0,"",0,0,0],[719,719,3,5,4.618802153517006,1,0,"",0,0,0],[720,720,3,5,4.618802153517006,1,0,"",0,0,0],[721,721,3,5,4.618802153517006,1,0,"",0,0,0],[17201,172,0,1,1.2038323757130038,1,1,"",0,1,1],[20101,20101,1,1,1.2177764801290734,0,0,"",0,0,0],[20102,20102,1,1,1.2177764801290734,0,0,"",0,0,0],[20103,20103,1,1,1.3340072963318705,0,0,"",0,0,0],[20104,20104,1,1,1.491465498539384,0,0,"",0,0,0],[20105,20105,1,1,1.491465498539384,0,0,"",0,0,0],[20106,20106,1,1,1.7221960141375054,0,0,"",0,0,0],[20107,20107,1,1,1.7221960141375054,0,0,"",0,0,0],[20108,20108,1,1,2.1092507358459467,0,0,"",0,0,0],[20109,20109,1,1,2.1092507358459467,0,0,"",0,0,0],[20110,20110,1,1,1.491465498539384,0,0,"",0,0,0],[20111,20111,1,1,1.7221960141375054,0,0,"",0,0,0],[20112,20112,1,1,1.7221960141375054,0,0,"",0,0,0],[20113,20113,1,1,2.1092507358459467,0,0,"",0,0,0],[20114,20114,1,1,2.1092507358459467,0,0,"",0,0,0],[20115,20115,1,1,1.240455830195766,0,0,"",0,0,0],[20116,20116,1,1,1.51924191622006,0,0,"",0,0,0],[20117,20117,1,1,1.51924191622006,0,0,"",0,0,0],[20118,20118,1,1,1.7542694585876293,0,0,"",0,0,0],[20119,20119,1,1,2.148532522444098,0,0,"",0,0,0],[20120,20120,1,1,1.2846139065450324,0,0,"",0,0,0],[20121,20121,1,1,1.5733242937593424,0,0,"",0,0,0],[20122,20122,1,1,1.8167184090490682,0,0,"",0,0,0],[20123,20123,1,1,2.2250165542455336,0,0,"",0,0,0],[20124,20124,1,1,1.6235493627645983,0,0,"",0,0,0],[20125,20125,1,1,1.8747133232695725,0,0,"",0,0,0],[20126,20126,1,1,2.5670569400255485,0,0,"",0,0,0],[20127,20127,1,1,2.5865292059695233,0,0,"",0,0,0],[35101,351,2,2,2.0692233647756186,0,0,"",0,0,1],[35102,351,2,2,2.0692233647756186,0,0,"",0,0,1],[35103,351,2,2,2.0692233647756186,0,0,"",0,0,1],[38601,386,3,2,4.618802153517006,1,0,"",0,0,1],[38602,386,3,2,4.618802153517006,1,0,"",0,0,1],[38603,386,3,2,4.618802153517006,1,0,"",0,0,1],[41201,412,0,3,0.3760973308374449,0,0,"",0,0,1],[41202,412,0,3,0.3760973308374449,0,0,"",0,0,1],[41301,413,1,3,0.8542782229021961,0,0,"",0,0,1],[41302,413,1,3,0.8542782229021961,0,0,"",0,0,1],[42101,421,1,3,0.9683962825207457,0,0,"",0,0,1],[42201,422,0,3,0.3472912775775998,0,0,"",0,0,1],[42301,423,1,3,0.6090954714437905,0,0,"",0,0,1],[47901,479,2,3,2.658831326228374,0,1,"rotom-heat",0,0,1],[47902,479,2,3,2.658831326228374,0,1,"rotom-wash",0,0,1],[47903,479,2,3,2.658831326228374,0,1,"rotom-frost",0,0,1],[47904,479,2,3,2.658831326228374,0,1,"rotom-fan",0,0,1],[47905,479,2,3,2.658831326228374,0,1,"rotom-mow",0,0,1],[48701,487,3,3,5.234642440652607,1,0,"",0,0,1],[49201,492,3,3,4.618802153517006,1,0,"",0,0,1],[49301,493,3,3,5.542562584220407,1,0,"",0,0,1],[49302,493,3,3,5.542562584220407,1,0,"",0,0,1],[49303,493,3,3,5.542562584220407,1,0,"",0,0,1],[49304,493,3,3,5.542562584220407,1,0,"",0,0,1],[49305,493,3,3,5.542562584220407,1,0,"",0,0,1],[49306,493,3,3,5.542562584220407,1,0,"",0,0,1],[49307,493,3,3,5.542562584220407,1,0,"",0,0,1],[49308,493,3,3,5.542562584220407,1,0,"",0,0,1],[49309,493,3,3,5.542562584220407,1,0,"",0,0,1],[49310,493,3,3,5.542562584220407,1,0,"",0,0,1],[49311,493,3,3,5.542562584220407,1,0,"",0,0,1],[49312,493,3,3,5.542562584220407,1,0,"",0,0,1],[49313,493,3,3,5.542562584220407,1,0,"",0,0,1],[49314,493,3,3,5.542562584220407,1,0,"",0,0,1],[49315,493,3,3,5.542562584220407,1,0,"",0,0,1],[49316,493,3,3,5.542562584220407,1,0,"",0,0,1],[49317,493,3,3,5.542562584220407,1,0,"",0,0,1],[52101,521,1,4,0.9019737541683297,0,0,"",0,0,1],[55001,550,0,4,0.4512653090637972,0,0,"",0,0,1],[55501,555,1,4,1.3509179670135414,0,0,"",0,0,1],[58501,585,0,4,0.4681355875064319,0,0,"",0,0,1],[58502,585,0,4,0.4681355875064319,0,0,"",0,0,1],[58503,585,0,4,0.4681355875064319,0,0,"",0,0,1],[58601,586,1,4,0.7965292085930332,0,0,"",0,0,1],[58602,586,1,4,0.7965292085930332,0,0,"",0,0,1],[58603,586,1,4,0.7965292085930332,0,0,"",0,0,1],[59201,592,0,4,0.44977518709402897,0,0,"",0,0,1],[59301,593,1,4,0.7733447993019721,0,0,"",0,0,1],[64101,641,3,4,4.464842081733106,1,0,"",0,0,1],[64201,642,3,4,4.464842081733106,1,0,"",0,0,1],[64501,645,3,4,4.618802153517006,1,0,"",0,0,1],[64601,646,3,4,5.080682368868706,1,0,"",0,0,1],[64602,646,3,4,5.080682368868706,1,0,"",0,0,1],[64801,648,3,4,4.618802153517006,1,0,"",0,0,1],[64901,649,3,4,4.618802153517006,1,0,"",0,0,1],[64902,649,3,4,4.618802153517006,1,0,"",0,0,1],[64903,649,3,4,4.618802153517006,1,0,"",0,0,1],[64904,649,3,4,4.618802153517006,1,0,"",0,0,1],[66601,666,1,5,0.8912893157060531,0,0,"",0,0,1],[66602,666,1,5,0.8912893157060531,0,0,"",0,0,1],[66603,666,1,5,0.8912893157060531,0,0,"",0,0,1],[66604,666,1,5,0.8912893157060531,0,0,"",0,0,1],[66605,666,1,5,0.8912893157060531,0,0,"",0,0,1],[66606,666,1,5,0.8912893157060531,0,0,"",0,0,1],[66607,666,1,5,0.8912893157060531,0,0,"",0,0,1],[66608,666,1,5,0.8912893157060531,0,0,"",0,0,1],[66609,666,1,5,0.8912893157060531,0,0,"",0,0,1],[66610,666,1,5,0.8912893157060531,0,0,"",0,0,1],[66611,666,1,5,0.8912893157060531,0,0,"",0,0,1],[66612,666,1,5,0.8912893157060531,0,0,"",0,0,1],[66613,666,1,5,0.8912893157060531,0,0,"",0,0,1],[66614,666,1,5,0.8912893157060531,0,0,"",0,0,1],[66615,666,1,5,0.8912893157060531,0,0,"",0,0,1],[66616,666,1,5,0.8912893157060531,0,0,"",0,0,1],[66617,666,1,5,0.8912893157060531,0,0,"",0,0,1],[66618,666,1,5,0.8912893157060531,0,0,"",0,0,1],[66619,666,1,5,0.8912893157060531,0,0,"",0,0,1],[66801,668,2,5,1.1023576173881608,0,0,"",0,0,1],[66901,669,1,5,0.9426666666666664,0,0,"",0,0,1],[66902,669,1,5,0.9426666666666664,0,0,"",0,0,1],[66903,669,1,5,0.9426666666666664,0,0,"",0,0,1],[66904,669,1,5,0.9426666666666664,0,0,"",0,0,1],[67001,670,1,5,1.3850666666666664,0,0,"",0,0,1],[67002,670,1,5,1.3850666666666664,0,0,"",0,0,1],[67003,670,1,5,1.3850666666666664,0,0,"",0,0,1],[67004,670,1,5,1.3850666666666664,0,0,"",0,0,1],[67101,671,2,5,2.4042666666666657,0,0,"",0,0,1],[67102,671,2,5,2.4042666666666657,0,0,"",0,0,1],[67103,671,2,5,2.4042666666666657,0,0,"",0,0,1],[67104,671,2,5,2.4042666666666657,0,0,"",0,0,1],[67601,676,1,5,0.9832428849830754,0,0,"",0,0,1],[67602,676,1,5,0.9832428849830754,0,0,"",0,0,1],[67603,676,1,5,0.9832428849830754,0,0,"",0,0,1],[67604,676,1,5,0.9832428849830754,0,0,"",0,0,1],[67605,676,1,5,0.9832428849830754,0,0,"",0,0,1],[67606,676,1,5,0.9832428849830754,0,0,"",0,0,1],[67607,676,1,5,0.9832428849830754,0,0,"",0,0,1],[67608,676,1,5,0.9832428849830754,0,0,"",0,0,1],[67609,676,1,5,0.9832428849830754,0,0,"",0,0,1],[67801,678,1,5,1.884468372503159,0,0,"",0,0,1],[68101,681,2,5,3.5496662238376153,0,0,"",0,0,1],[70031,3,2,5,4.825004895334304,1,0,"",0,0,1],[70061,6,2,5,2.945483561703692,1,0,"",0,0,1],[70062,6,2,5,2.945483561703692,1,0,"",0,0,1],[70091,9,2,5,4.321473230276916,1,0,"",0,0,1],[70151,15,1,5,1.2115622972014275,1,0,"",0,0,1],[70181,18,1,5,0.9386625758275756,1,0,"",0,0,1],[70651,65,2,5,1.7651669665369012,1,0,"",0,0,1],[70801,80,1,5,1.3454987199300237,1,0,"",0,0,1],[70941,94,2,5,1.576223804375978,1,0,"",0,0,1],[71001,710,1,5,1.5293689150958765,0,0,"",0,0,1],[71002,710,1,5,1.5293689150958765,0,0,"",0,0,1],[71003,710,1,5,1.5293689150958765,0,0,"",0,0,1],[71101,711,2,5,2.7062981876681658,0,0,"",0,0,1],[71102,711,2,5,2.7062981876681658,0,0,"",0,0,1],[71103,711,2,5,2.7062981876681658,0,0,"",0,0,1],[71151,115,1,5,1.7574076817858744,1,0,"",0,0,1],[71271,127,2,5,1.7626377540072866,1,0,"",0,0,1],[71301,130,2,5,0.9228029648847037,1,0,"",0,0,1],[71421,142,2,5,4.757366218122516,1,0,"",0,0,1],[71501,150,5,5,5.234642440652607,1,0,"",0,0,1],[71502,150,5,5,5.234642440652607,1,0,"",0,0,1],[71811,181,2,5,2.2095425741994648,1,0,"",0,0,1],[72001,720,3,5,4.618802153517006,1,0,"",0,0,1],[72081,208,2,5,1.6366701313092995,1,0,"",0,0,1],[72121,212,2,5,2.2473631363592905,1,0,"",0,0,1],[72141,214,2,5,2.962851479384157,1,0,"",0,0,1],[72291,229,2,5,2.1648362524680707,1,0,"",0,0,1],[72481,248,2,5,5.4896187408598776,1,0,"",0,0,1],[72541,254,2,5,4.008525872472507,1,0,"",0,0,1],[72571,257,2,5,3.5617608775394185,1,0,"",0,0,1],[72601,260,2,5,4.312562900363094,1,0,"",0,0,1],[72821,282,2,5,3.2392266666666654,1,0,"",0,0,1],[73021,302,1,5,0.8066986219565933,1,0,"",0,0,1],[73031,303,1,5,1.247280177025194,1,0,"",0,0,1],[73061,306,2,5,2.7060874016160645,1,0,"",0,0,1],[73081,308,1,5,0.712623562151388,1,0,"",0,0,1],[73101,310,1,5,1.6357926166846455,1,0,"",0,0,1],[73191,319,1,5,1.7585560123172483,1,0,"",0,0,1],[73231,323,1,5,1.1824964868164864,1,0,"",0,0,1],[73341,334,1,5,1.493034636794025,1,0,"",0,0,1],[73541,354,1,5,1.0230555644734063,1,0,"",0,0,1],[73591,359,1,5,2.493171667441561,1,0,"",0,0,1],[73621,362,1,5,1.4315282990067442,1,0,"",0,0,1],[73731,373,2,5,8.185897570822638,1,0,"",0,0,1],[73761,376,2,5,8.973478861623288,1,0,"",0,0,1],[73801,380,5,5,4.618802153517006,1,0,"",0,0,1],[73811,381,5,5,4.618802153517006,1,0,"",0,0,1],[73821,382,5,5,5.157662404760656,1,0,"",0,0,1],[73831,383,5,5,5.157662404760656,1,0,"",0,0,1],[73841,384,5,5,5.234642440652607,1,0,"",0,0,1],[74281,428,1,5,1.192810565747973,1,0,"",0,0,1],[74451,445,2,5,7.493487035766457,1,0,"",0,0,1],[74481,448,2,5,8.123318287498034,1,0,"",0,0,1],[74601,460,1,5,1.4502816966644787,1,0,"",0,0,1],[74751,475,2,5,3.2392266666666654,1,0,"",0,0,1],[75311,531,2,5,4.466528887222399,1,0,"",0,0,1],[77191,719,5,5,4.618802153517006,1,0,"",0,0,1]],"forms":[[35101,351],[35102,351],[35103,351],[38601,386],[38602,386],[38603,386],[41201,412],[41202,412],[41301,413],[41302,413],[42201,422],[42301,423],[47901,479],[47902,479],[47903,479],[47904,479],[47905,479],[48701,487],[49201,492],[49301,493],[49302,493],[49303,493],[49304,493],[49305,493],[49306,493],[49307,493],[49308,493],[49309,493],[49310,493],[49311,493],[49312,493],[49313,493],[49314,493],[49315,493],[49316,493],[49317,493],[64601,646],[64602,646],[64101,641],[64201,642],[64501,645],[64801,648],[58501,585],[58601,586],[58502,585],[58602,586],[58503,585],[58603,586],[64901,649],[64902,649],[64903,649],[64904,649],[72001,720],[52101,521],[59201,592],[59301,593],[66801,668],[67801,678],[66901,669],[67001,670],[67101,671],[66902,669],[67002,670],[67102,671],[66903,669],[67003,670],[67103,671],[66904,669],[67004,670],[67104,671],[71001,710],[71101,711],[71002,710],[71102,711],[71003,710],[71103,711],[66601,666],[66602,666],[66603,666],[66604,666],[66605,666],[66606,666],[66607,666],[66608,666],[66609,666],[66610,666],[66611,666],[66612,666],[66613,666],[66614,666],[66615,666],[66616,666],[66617,666],[66618,666],[66619,666],[67601,676],[67602,676],[67603,676],[67604,676],[67605,676],[67606,676],[67607,676],[67608,676],[67609,676],[17201,172],[42101,421],[55001,550],[55501,555],[68101,681],[70031,3],[70061,6],[70062,6],[70091,9],[70151,15],[70181,18],[70651,65],[70801,80],[70941,94],[71151,115],[71271,127],[71301,130],[71421,142],[71501,150],[71502,150],[71811,181],[72081,208],[72121,212],[72141,214],[72291,229],[72481,248],[72541,254],[72571,257],[72601,260],[72821,282],[73021,302],[73031,303],[73061,306],[73081,308],[73101,310],[73191,319],[73231,323],[73341,334],[73541,354],[73591,359],[73621,362],[73731,373],[73761,376],[73801,380],[73811,381],[73821,382],[73831,383],[73841,384],[74281,428],[74451,445],[74481,448],[74601,460],[74751,475],[75311,531],[77191,719]]};
+const PC_TRADE_CATALOG={"source":"app.2c1dc664ea.js","rulesSource":"app.cd5ebdd3b7.js","regions":[["kanto",1],["johto",0],["hoenn",0],["sinnoh",0],["unova",0],["kalos",0]],"rules":{"ON":true,"BASE":8,"K":2.5,"MIN":1,"MAX":60,"JITTER":0.2,"PER_SPECIES":5,"PER_MAX":10,"HELD":0.1,"LIFE":90,"LIFE_MAX":240,"BOARD_SHINY":0.2,"SHINY_MORE":3,"SHINY_ONLINE":true,"SHINY_NEW":[[0,0.15]],"SHINY_DAILY":0,"SHINY_DEMAND":[0.45,0.8,2.5],"SHINY_WAIT":1.5,"SHINY_LAST":3,"SHINY_LAST_HALF":18,"SHINY_OFFERS":3,"HOT":[0.1,7,14],"SHINY_DUP":0.08,"OFFERS":3,"WISH_MAX":5,"WISH_RATE":0.032,"ANY_SHARE":0.3,"MYSTERY_SHARE":0.02,"FORM_SWAP":0.5,"SHINY_ACCEPT":0.1,"SHINY_FLOOR":0.15,"SHINY_TICK":[0,20,8,12],"SHINY_TICK_FIRST":[0,0.06,0.13,0.8],"SHINY_TICK_DECAY":0.82,"SHINY_TICK_P":[0,0.009,0.009,0.12],"SHINY_SLOW":[3,3,3,12],"SHINY_MIN":[3,3,3,12],"SHINY_LIFE":180,"SHINY_TARGET":[180,180,90,120],"SHINY_AFTER":0.25,"SHINY_SURE":[0,0,0,1],"SHINY_MYST":{"EVERY":[7.5,15,10],"FIRST":[2,8],"P":[0.02,0.108],"BANDS":[[0.8,1.25],[0.5,1],[0,0.8]],"POP":0.6666666666666666},"SHINY_MOOD":[[0.15,0.3,0.6],[0.6,1,1],[0.2,2,1.6],[0.05,3,2.5]],"SHINY_BAND":1.8,"NORMAL_BAND":1.8,"SHINY_GOLDEN":["2026-12-19T15"]},"rows":[[1,1,2,0,2.087553138389535,0,0,"",0,0,0],[2,2,2,0,3.190411400180234,0,0,"",0,0,0],[3,3,2,0,4.825004895334304,0,0,"",0,0,0],[4,4,2,0,1.217435019484271,0,0,"",0,0,0],[5,5,2,0,1.9148007102568143,0,0,"",0,0,0],[6,6,2,0,2.945483561703692,0,0,"",0,0,0],[7,7,2,0,1.8287636041872664,0,0,"",0,0,0],[8,8,2,0,2.8305067249522655,0,0,"",0,0,0],[9,9,2,0,4.321473230276916,0,0,"",0,0,0],[10,10,0,0,0.31044914559392817,0,0,"",0,0,0],[11,11,1,0,0.39164353751849407,0,0,"",0,0,0],[12,12,1,0,0.8804019359663706,0,0,"",0,0,0],[13,13,0,0,0.4272235948540296,0,0,"",0,0,0],[14,14,1,0,0.5389589965850835,0,0,"",0,0,0],[15,15,1,0,1.2115622972014275,0,0,"",0,0,0],[16,16,0,0,0.35133359160859157,0,0,"",0,0,0],[17,17,1,0,0.5862091958791957,0,0,"",0,0,0],[18,18,1,0,0.9386625758275756,0,0,"",0,0,0],[19,19,0,0,0.34181539072039063,0,0,"",0,0,0],[20,20,1,0,0.6695798720989155,0,0,"",0,0,0],[21,21,0,0,0.23592041839991168,0,0,"",0,0,0],[22,22,1,0,0.4776037783179892,0,0,"",0,0,0],[23,23,0,0,0.3388290318612029,0,0,"",0,0,0],[24,24,1,0,0.6324808594742454,0,0,"",0,0,0],[25,25,0,0,0.8127904811341126,0,0,"",0,0,0],[26,26,1,0,1.478262687562667,0,0,"",0,0,0],[27,27,0,0,0.2556038601690775,0,0,"",0,0,0],[28,28,1,0,0.46008694830433944,0,0,"",0,0,0],[29,29,0,0,0.41159963466852023,0,0,"",0,0,0],[30,30,1,0,0.655565963581134,0,0,"",0,0,0],[31,31,1,0,1.0581852425841591,0,0,"",0,0,0],[32,32,0,0,0.506071877755073,0,0,"",0,0,0],[33,33,1,0,0.8119394961784686,0,0,"",0,0,0],[34,34,1,0,1.3105964013657017,0,0,"",0,0,0],[35,35,0,0,0.5444864465460056,0,0,"",0,0,0],[36,36,1,0,0.9770413139878169,0,0,"",0,0,0],[37,37,0,0,0.5258018883360708,0,0,"",0,0,0],[38,38,1,0,1.0656720546209326,0,0,"",0,0,0],[39,39,0,0,0.36806955864347163,0,0,"",0,0,0],[40,40,1,0,0.7116011467107118,0,0,"",0,0,0],[41,41,0,0,0.31013268367181407,0,0,"",0,0,0],[42,42,1,0,0.6911528378971855,0,0,"",0,0,0],[43,43,0,0,0.47267400965930784,0,0,"",0,0,0],[44,44,1,0,0.7001483768078496,0,0,"",0,0,0],[45,45,1,0,1.013294908207141,0,0,"",0,0,0],[46,46,0,0,0.3090666666666667,0,0,"",0,0,0],[47,47,1,0,0.5270400000000001,0,0,"",0,0,0],[48,48,0,0,0.25486922899575165,0,0,"",0,0,0],[49,49,1,0,0.45124388084493733,0,0,"",0,0,0],[50,50,0,0,0.21288150068367456,0,0,"",0,0,0],[51,51,1,0,0.4096964730138642,0,0,"",0,0,0],[52,52,0,0,0.25631071421659735,0,0,"",0,0,0],[53,53,1,0,0.46666226588401166,0,0,"",0,0,0],[54,54,0,0,0.268070533729709,0,0,"",0,0,0],[55,55,1,0,0.5026322507432043,0,0,"",0,0,0],[56,56,0,0,0.33645369501446837,0,0,"",0,0,0],[57,57,1,0,0.6023072704193433,0,0,"",0,0,0],[58,58,0,0,0.7682597000146935,0,0,"",0,0,0],[59,59,1,0,1.4618884577422449,0,0,"",0,0,0],[60,60,0,0,0.596,0,0,"",0,0,0],[61,61,1,0,0.9178400000000001,0,0,"",0,0,0],[62,62,1,0,1.41848,0,0,"",0,0,0],[63,63,0,0,0.781716799466342,0,0,"",0,0,0],[64,64,1,0,1.2104002056253036,0,0,"",0,0,0],[65,65,2,0,1.7651669665369012,0,0,"",0,0,0],[66,66,0,0,0.4788920894453503,0,0,"",0,0,0],[67,67,1,0,0.7630870671161974,0,0,"",0,0,0],[68,68,1,0,1.1100875647143036,0,0,"",0,0,0],[69,69,0,0,0.348384024564027,0,0,"",0,0,0],[70,70,1,0,0.5434790783198822,0,0,"",0,0,0],[71,71,1,0,0.7966381361697417,0,0,"",0,0,0],[72,72,0,0,0.30988925142403395,0,0,"",0,0,0],[73,73,1,0,0.5716762906867252,0,0,"",0,0,0],[74,74,0,0,0.5221621714882583,0,0,"",0,0,0],[75,75,1,0,0.8145729875216828,0,0,"",0,0,0],[76,76,1,0,1.2061946161378767,0,0,"",0,0,0],[77,77,0,0,0.44290965720386416,0,0,"",0,0,0],[78,78,1,0,0.6481604739568744,0,0,"",0,0,0],[79,79,0,0,0.7208028856767984,0,0,"",0,0,0],[80,80,1,0,1.3454987199300237,0,0,"",0,0,0],[81,81,0,0,0.795110579311666,0,0,"",0,0,0],[82,82,1,0,1.365143702325876,0,0,"",0,0,0],[83,83,0,0,0.510230189933916,0,0,"",0,0,0],[84,84,0,0,0.3179294991342469,0,0,"",0,0,0],[85,85,1,0,0.5784265726184363,0,0,"",0,0,0],[86,86,0,0,0.3718069864663454,0,0,"",0,0,0],[87,87,1,0,0.6520922531871289,0,0,"",0,0,0],[88,88,0,0,0.859721959552404,0,0,"",0,0,0],[89,89,1,0,1.587179002250592,0,0,"",0,0,0],[90,90,1,0,0.5509519189548213,0,0,"",0,0,0],[91,91,2,0,1.1380318325952044,0,0,"",0,0,0],[92,92,0,0,0.6980419705093617,0,0,"",0,0,0],[93,93,1,0,1.094349669895322,0,0,"",0,0,0],[94,94,2,0,1.576223804375978,0,0,"",0,0,0],[95,95,0,0,1.0296045760687587,0,0,"",0,0,0],[96,96,0,0,0.2950337665285111,0,0,"",0,0,0],[97,97,1,0,0.5213462532924543,0,0,"",0,0,0],[98,98,0,0,0.24817556509679012,0,0,"",0,0,0],[99,99,1,0,0.4352617603236011,0,0,"",0,0,0],[100,100,0,0,0.2570644536557579,0,0,"",0,0,0],[101,101,1,0,0.45804211742298684,0,0,"",0,0,0],[102,102,0,0,1.0476616396103806,0,0,"",0,0,0],[103,103,1,0,2.0501932393606217,0,0,"",0,0,0],[104,104,0,0,0.30680516050899254,0,0,"",0,0,0],[105,105,1,0,0.4136278520602789,0,0,"",0,0,0],[106,106,2,0,5.148809700633082,0,0,"",0,0,0],[107,107,2,0,5.148809700633082,0,0,"",0,0,0],[108,108,1,0,0.6958460078685992,0,0,"",0,0,0],[109,109,0,0,0.34371773136855027,0,0,"",0,0,0],[110,110,1,0,0.5944294883667869,0,0,"",0,0,0],[111,111,1,0,1.5471517210668124,0,0,"",0,0,0],[112,112,1,0,2.1436850768711335,0,0,"",0,0,0],[113,113,2,0,2.6645007036966604,0,0,"",0,0,0],[114,114,0,0,0.5407000263718493,0,0,"",0,0,0],[115,115,1,0,1.7574076817858744,0,0,"",0,0,0],[116,116,0,0,0.6709187564659209,0,0,"",0,0,0],[117,117,1,0,1.2008308590305294,0,0,"",0,0,0],[118,118,0,0,0.3518540254407433,0,0,"",0,0,0],[119,119,1,0,0.5937536679312542,0,0,"",0,0,0],[120,120,0,0,0.47440225677642806,0,0,"",0,0,0],[121,121,1,0,0.8706676712602678,0,0,"",0,0,0],[122,122,1,0,0.7967433714816836,0,0,"",0,0,0],[123,123,2,0,1.8728026136327423,0,0,"",0,0,0],[124,124,2,0,1.5621329812980902,0,0,"",0,0,0],[125,125,2,0,2.031942058860907,0,0,"",0,0,0],[126,126,2,0,1.644711524857779,0,0,"",0,0,0],[127,127,2,0,1.7626377540072866,0,0,"",0,0,0],[128,128,1,0,0.6053830522900355,0,0,"",0,0,0],[129,129,0,0,0.28481572990268633,0,0,"",0,0,0],[130,130,2,0,0.9228029648847037,0,0,"",0,0,0],[131,131,2,0,2.1900290619685094,0,0,"",0,0,0],[132,132,2,0,0.24621291598939324,0,0,"",1,0,0],[133,133,1,0,1.9008388915227468,0,0,"",0,0,0],[134,134,2,0,3.6847030820287086,0,0,"",0,0,0],[135,135,2,0,3.6847030820287086,0,0,"",0,0,0],[136,136,2,0,3.6847030820287086,0,0,"",0,0,0],[137,137,2,0,1.5203557088660145,0,0,"",0,0,0],[138,138,2,0,1.6670026772401794,0,0,"",0,0,0],[139,139,2,0,2.7892946205089197,0,0,"",0,0,0],[140,140,2,0,1.9949376301398867,0,0,"",0,0,0],[141,141,2,0,3.3380083163467402,0,0,"",0,0,0],[142,142,2,0,4.757366218122516,0,0,"",0,0,0],[143,143,2,0,8.02285934065904,0,0,"",0,0,0],[144,144,3,0,4.464842081733106,1,0,"",0,0,0],[145,145,3,0,4.464842081733106,1,0,"",0,0,0],[146,146,3,0,4.464842081733106,1,0,"",0,0,0],[147,147,2,0,1.6839224051798425,0,0,"",0,0,0],[148,148,2,0,2.569224666652049,0,0,"",0,0,0],[149,149,2,0,4.282041111086747,0,0,"",0,0,0],[150,150,3,0,5.234642440652607,1,0,"",0,0,0],[151,151,3,0,4.618802153517006,1,0,"",0,0,0],[152,152,2,1,1.204040557456434,0,0,"",0,0,0],[153,153,2,1,1.8401374557353045,0,0,"",0,0,0],[154,154,2,1,2.7829239299700594,0,0,"",0,0,0],[155,155,2,1,1.0506,0,0,"",0,0,0],[156,156,2,1,1.6524,0,0,"",0,0,0],[157,157,2,1,2.54184,0,0,"",0,0,0],[158,158,2,1,1.1575205870019476,0,0,"",0,0,0],[159,159,2,1,1.7915764499456897,0,0,"",0,0,0],[160,160,2,1,2.7352875017689335,0,0,"",0,0,0],[161,161,0,1,0.2594293738187718,0,0,"",0,0,0],[162,162,1,1,0.6009108286592946,0,0,"",0,0,0],[163,163,0,1,0.293384545024545,0,0,"",0,0,0],[164,164,1,1,0.6073731955011953,0,0,"",0,0,0],[165,165,0,1,0.3591768459501066,0,0,"",0,0,0],[166,166,1,1,0.6343198637911317,0,0,"",0,0,0],[167,167,0,1,0.3416560973974984,0,0,"",0,0,0],[168,168,1,1,0.5745840273575155,0,0,"",0,0,0],[169,169,1,1,0.9481199186538314,0,0,"",0,0,0],[170,170,0,1,0.3777240474208651,0,0,"",0,0,0],[171,171,1,1,0.6318293156858107,0,0,"",0,0,0],[172,172,0,1,1.2038323757130038,0,0,"",0,0,0],[173,173,0,1,1.7285097259178475,0,0,"",0,0,0],[174,174,0,1,1.8105704441786663,0,0,"",0,0,0],[175,175,0,1,3.7908818674990816,0,0,"",0,0,0],[176,176,2,1,6.266559821784197,0,0,"",0,0,0],[177,177,0,1,0.3115932771584945,0,0,"",0,0,0],[178,178,1,1,0.5491831509918466,0,0,"",0,0,0],[179,179,0,1,0.8963014159682369,0,0,"",0,0,0],[180,180,1,1,1.3554336799711004,0,0,"",0,0,0],[181,181,2,1,2.2095425741994648,0,0,"",0,0,0],[182,182,1,1,1.013294908207141,0,0,"",0,0,0],[183,183,0,1,0.3222747693134338,0,0,"",0,0,0],[184,184,1,1,0.6497059349358826,0,0,"",0,0,0],[185,185,1,1,0.9369188624501136,0,0,"",0,0,0],[186,186,1,1,1.3906666666666667,0,0,"",0,0,0],[187,187,0,1,0.37037638513634574,0,0,"",0,0,0],[188,188,1,1,0.604454260542516,0,0,"",0,0,0],[189,189,1,1,0.9540895681112264,0,0,"",0,0,0],[190,190,0,1,0.8067513520286159,0,0,"",0,0,0],[191,191,0,1,0.2642931705511892,0,0,"",0,0,0],[192,192,1,1,0.748830649895036,0,0,"",0,0,0],[193,193,0,1,0.5202652077323754,0,0,"",0,0,0],[194,194,0,1,0.6389425764495584,0,0,"",0,0,0],[195,195,1,1,1.5699731878474867,0,0,"",0,0,0],[196,196,2,1,3.6847030820287086,0,0,"",0,0,0],[197,197,2,1,3.6847030820287086,0,0,"",0,0,0],[198,198,0,1,0.41879064525746046,0,0,"",0,0,0],[199,199,1,1,1.3454987199300237,0,0,"",0,0,0],[200,200,0,1,0.5732863100871443,0,0,"",0,0,0],[201,201,0,1,0.5800439523576354,0,0,"",0,0,0],[202,202,1,1,0.624765601760258,0,0,"",0,0,0],[203,203,0,1,0.4133414307450565,0,0,"",0,0,0],[204,204,0,1,0.5670736149220317,0,0,"",0,0,0],[205,205,1,1,1.0911278521603232,0,0,"",0,0,0],[206,206,2,1,0.9058457067538845,0,0,"",0,0,0],[207,207,0,1,0.7874514736327771,0,0,"",0,0,0],[208,208,2,1,1.6366701313092995,0,0,"",0,0,0],[209,209,0,1,0.8726089616775661,0,0,"",0,0,0],[210,210,1,1,1.5706961310196188,0,0,"",0,0,0],[211,211,1,1,0.7572913065021305,0,0,"",0,0,0],[212,212,2,1,2.2473631363592905,0,0,"",0,0,0],[213,213,2,1,1.3039043932231638,0,0,"",0,0,0],[214,214,2,1,2.962851479384157,0,0,"",0,0,0],[215,215,0,1,0.811237965727096,0,0,"",0,0,0],[216,216,0,1,0.4635938222194079,0,0,"",0,0,0],[217,217,1,1,0.8428978585807417,0,0,"",0,0,0],[218,218,0,1,0.7113926454433137,0,0,"",0,0,0],[219,219,1,1,1.2761493349047273,0,0,"",0,0,0],[220,220,0,1,0.5225442703688616,0,0,"",0,0,0],[221,221,1,1,1.1286956239967412,0,0,"",0,0,0],[222,222,1,1,0.8332319084944679,0,0,"",0,0,0],[223,223,0,1,0.3374693148443847,0,0,"",0,0,0],[224,224,1,1,0.6479410845012186,0,0,"",0,0,0],[225,225,0,1,0.35508156503194765,0,0,"",0,0,0],[226,226,2,1,1.0919029379940324,0,0,"",0,0,0],[227,227,1,1,0.8866686453612007,0,0,"",0,0,0],[228,228,0,1,1.1906599388574388,0,0,"",0,0,0],[229,229,2,1,2.1648362524680707,0,0,"",0,0,0],[230,230,1,1,1.7193714572482581,0,0,"",0,0,0],[231,231,0,1,0.5351528828288229,0,0,"",0,0,0],[232,232,1,1,0.9730052415069509,0,0,"",0,0,0],[233,233,2,1,2.1804595166394867,0,0,"",0,0,0],[234,234,0,1,0.48483841431965763,0,0,"",0,0,0],[235,235,0,1,0.3051733720969722,0,0,"",0,0,0],[236,236,1,1,2.3763737079844995,0,0,"",0,0,0],[237,237,2,1,5.148809700633082,0,0,"",0,0,0],[238,238,2,1,2.0661441633399407,0,0,"",0,0,0],[239,239,2,1,3.1038350471634284,0,0,"",0,0,0],[240,240,2,1,2.5287941790505606,0,0,"",0,0,0],[241,241,0,1,0.625236927892139,0,0,"",0,0,0],[242,242,2,1,3.836881013323191,0,0,"",0,0,0],[243,243,3,1,4.464842081733106,1,0,"",0,0,0],[244,244,3,1,4.464842081733106,1,0,"",0,0,0],[245,245,3,1,4.464842081733106,1,0,"",0,0,0],[246,246,2,1,2.8488790778128856,0,0,"",0,0,0],[247,247,2,1,3.2153481196465004,0,0,"",0,0,0],[248,248,2,1,5.4896187408598776,0,0,"",0,0,0],[249,249,3,1,5.234642440652607,1,0,"",0,0,0],[250,250,3,1,5.234642440652607,1,0,"",0,0,0],[251,251,3,1,4.618802153517006,1,0,"",0,0,0],[252,252,2,2,1.6747210518416138,0,0,"",0,0,0],[253,253,2,2,2.6255304232097556,0,0,"",0,0,0],[254,254,2,2,4.008525872472507,0,0,"",0,0,0],[255,255,2,2,1.488067212988167,0,0,"",0,0,0],[256,256,2,2,2.3329053726201585,0,0,"",0,0,0],[257,257,2,2,3.5617608775394185,0,0,"",0,0,0],[258,258,2,2,1.7849058733144982,0,0,"",0,0,0],[259,259,2,2,2.7982717884866006,0,0,"",0,0,0],[260,260,2,2,4.312562900363094,0,0,"",0,0,0],[261,261,0,2,0.26241996310691956,0,0,"",0,0,0],[262,262,1,2,0.6011802791176702,0,0,"",0,0,0],[263,263,0,2,0.27751276246928414,0,0,"",0,0,0],[264,264,1,2,0.5827768011854967,0,0,"",0,0,0],[265,265,0,2,0.31224191514181526,0,0,"",0,0,0],[266,266,1,2,0.3939051852558284,0,0,"",0,0,0],[267,267,1,2,0.8854860465303785,0,0,"",0,0,0],[268,268,1,2,0.3939051852558284,0,0,"",0,0,0],[269,269,1,2,0.8630686782637865,0,0,"",0,0,0],[270,270,0,2,0.40259450333759783,0,0,"",0,0,0],[271,271,1,2,0.746629806189727,0,0,"",0,0,0],[272,272,1,2,1.2297432101948444,0,0,"",0,0,0],[273,273,0,2,0.3938393731610031,0,0,"",0,0,0],[274,274,1,2,0.7303930193167694,0,0,"",0,0,0],[275,275,1,2,1.203000267109973,0,0,"",0,0,0],[276,276,0,2,0.3504421207560529,0,0,"",0,0,0],[277,277,1,2,0.68480963155815,0,0,"",0,0,0],[278,278,0,2,0.3220608638130376,0,0,"",0,0,0],[279,279,1,2,0.629807911456607,0,0,"",0,0,0],[280,280,1,2,0.8843999999999999,0,0,"",0,0,0],[281,281,1,2,1.4900799999999996,0,0,"",0,0,0],[282,282,2,2,3.2392266666666654,0,0,"",0,0,0],[283,283,1,2,0.4136075671885707,0,0,"",0,0,0],[284,284,1,2,0.8376706416517969,0,0,"",0,0,0],[285,285,0,2,0.6285696692419298,0,0,"",0,0,0],[286,286,1,2,1.176171042106933,0,0,"",0,0,0],[287,287,2,2,1.5620821659993858,0,0,"",0,0,0],[288,288,2,2,2.945640655884556,0,0,"",0,0,0],[289,289,2,2,5.232975256097943,0,0,"",0,0,0],[290,290,0,2,0.5932659213639797,0,0,"",0,0,0],[291,291,1,2,1.2204327525201872,0,0,"",0,0,0],[292,292,1,2,0.6316274771815003,0,0,"",0,0,0],[293,293,0,2,0.25414326668239706,0,0,"",0,0,0],[294,294,1,2,0.4574578800283147,0,0,"",0,0,0],[295,295,1,2,0.7264261706005182,0,0,"",0,0,0],[296,296,0,2,0.36121808740242595,0,0,"",0,0,0],[297,297,1,2,0.8669234097658222,0,0,"",0,0,0],[298,298,0,2,1.330984820571817,0,0,"",0,0,0],[299,299,0,2,0.43361369135825645,0,0,"",0,0,0],[300,300,0,2,0.23287383327076958,0,0,"",0,0,0],[301,301,1,2,0.4299209229614208,0,0,"",0,0,0],[302,302,1,2,0.8066986219565933,0,0,"",0,0,0],[303,303,1,2,1.247280177025194,0,0,"",0,0,0],[304,304,0,2,1.2035159602874679,0,0,"",0,0,0],[305,305,1,2,1.8818613197222227,0,0,"",0,0,0],[306,306,2,2,2.7060874016160645,0,0,"",0,0,0],[307,307,0,2,0.40555812480160297,0,0,"",0,0,0],[308,308,1,2,0.712623562151388,0,0,"",0,0,0],[309,309,0,2,0.8465944244245095,0,0,"",0,0,0],[310,310,1,2,1.6357926166846455,0,0,"",0,0,0],[311,311,1,2,0.4701908718807714,0,0,"",0,0,0],[312,312,1,2,0.505019825353421,0,0,"",0,0,0],[313,313,1,2,0.4641542206760902,0,0,"",0,0,0],[314,314,1,2,0.4641542206760902,0,0,"",0,0,0],[315,315,0,2,0.8641912388785813,0,0,"",0,0,0],[316,316,0,2,0.2204871676005288,0,0,"",0,0,0],[317,317,1,2,0.4091424129911799,0,0,"",0,0,0],[318,318,0,2,0.9716659126028276,0,0,"",0,0,0],[319,319,1,2,1.7585560123172483,0,0,"",0,0,0],[320,320,0,2,0.42112137190665494,0,0,"",0,0,0],[321,321,1,2,0.6316820578599825,0,0,"",0,0,0],[322,322,0,2,0.6533721530417181,0,0,"",0,0,0],[323,323,1,2,1.1824964868164864,0,0,"",0,0,0],[324,324,0,2,0.40616670542105315,0,0,"",0,0,0],[325,325,0,2,0.2828005657702969,0,0,"",0,0,0],[326,326,1,2,0.4833318760437801,0,0,"",0,0,0],[327,327,0,2,0.31548819312297566,0,0,"",0,0,0],[328,328,0,2,0.42357211113732846,0,0,"",0,0,0],[329,329,1,2,0.5959221425656206,0,0,"",0,0,0],[330,330,1,2,1.0633120583033622,0,0,"",0,0,0],[331,331,0,2,0.28368784253118784,0,0,"",0,0,0],[332,332,1,2,0.45268192806870483,0,0,"",0,0,0],[333,333,0,2,0.7871441112349453,0,0,"",0,0,0],[334,334,1,2,1.493034636794025,0,0,"",0,0,0],[335,335,0,2,0.6592393379969196,0,0,"",0,0,0],[336,336,0,2,0.5147485241893756,0,0,"",0,0,0],[337,337,1,2,0.5214866441242767,0,0,"",0,0,0],[338,338,1,2,0.5214866441242767,0,0,"",0,0,0],[339,339,0,2,0.35569263135465706,0,0,"",0,0,0],[340,340,1,2,0.6936006311415813,0,0,"",0,0,0],[341,341,0,2,0.35172507189354374,0,0,"",0,0,0],[342,342,1,2,0.6413272739461499,0,0,"",0,0,0],[343,343,0,2,0.2224491770351969,0,0,"",0,0,0],[344,344,1,2,0.4448983540703939,0,0,"",0,0,0],[345,345,2,2,1.4757072880486835,0,0,"",0,0,0],[346,346,2,2,2.4692116312701917,0,0,"",0,0,0],[347,347,2,2,1.8309701536900331,0,0,"",0,0,0],[348,348,2,2,3.0636514684278304,0,0,"",0,0,0],[349,349,2,2,1.678164782444512,0,0,"",0,0,0],[350,350,2,2,5.437253895120219,0,0,"",0,0,0],[351,351,2,2,2.0692233647756186,0,0,"",0,0,0],[352,352,1,2,0.8042256399792287,0,0,"",0,0,0],[353,353,0,2,0.5527498013180493,0,0,"",0,0,0],[354,354,1,2,1.0230555644734063,0,0,"",0,0,0],[355,355,0,2,0.5834581236134965,0,0,"",0,0,0],[356,356,1,2,1.0798919847219288,0,0,"",0,0,0],[357,357,1,2,0.5421874761180484,0,0,"",0,0,0],[358,358,1,2,1.2671977664355547,0,0,"",0,0,0],[359,359,1,2,2.493171667441561,0,0,"",0,0,0],[360,360,0,2,1.3009626065739566,0,0,"",0,0,0],[361,361,0,2,0.7455876557326793,0,0,"",0,0,0],[362,362,1,2,1.4315282990067442,0,0,"",0,0,0],[363,363,0,2,0.603590258370693,0,0,"",0,0,0],[364,364,1,2,1.0240220935116584,0,0,"",0,0,0],[365,365,1,2,1.5443585231415662,0,0,"",0,0,0],[366,366,0,2,0.3023428517428517,0,0,"",0,0,0],[367,367,1,2,0.5100392455488106,0,0,"",0,0,0],[368,368,1,2,0.5100392455488106,0,0,"",0,0,0],[369,369,1,2,2.0649699217744875,0,0,"",0,0,0],[370,370,0,2,0.4330856207169604,0,0,"",0,0,0],[371,371,2,2,2.923534846722371,0,0,"",0,0,0],[372,372,2,2,4.911538542493584,0,0,"",0,0,0],[373,373,2,2,8.185897570822638,0,0,"",0,0,0],[374,374,2,2,4.64189616428459,0,0,"",0,0,0],[375,375,2,2,5.384087316973973,0,0,"",0,0,0],[376,376,2,2,8.973478861623288,0,0,"",0,0,0],[377,377,3,2,4.464842081733106,1,0,"",0,0,0],[378,378,3,2,4.464842081733106,1,0,"",0,0,0],[379,379,3,2,4.464842081733106,1,0,"",0,0,0],[380,380,3,2,4.618802153517006,1,0,"",0,0,0],[381,381,3,2,4.618802153517006,1,0,"",0,0,0],[382,382,3,2,5.157662404760656,1,0,"",0,0,0],[383,383,3,2,5.157662404760656,1,0,"",0,0,0],[384,384,3,2,5.234642440652607,1,0,"",0,0,0],[385,385,3,2,4.618802153517006,1,0,"",0,0,0],[386,386,3,2,4.618802153517006,1,0,"",0,0,0],[387,387,2,3,1.0396015411044113,0,0,"",0,0,0],[388,388,2,3,1.5888249967822132,0,0,"",0,0,0],[389,389,2,3,2.402852618590384,0,0,"",0,0,0],[390,390,2,3,0.8383466061242212,0,0,"",0,0,0],[391,391,2,3,1.318564564972076,0,0,"",0,0,0],[392,392,2,3,2.0283104295743293,0,0,"",0,0,0],[393,393,2,3,1.3619617699752349,0,0,"",0,0,0],[394,394,2,3,2.1080045229552997,0,0,"",0,0,0],[395,395,2,3,3.218393736693071,0,0,"",0,0,0],[396,396,0,3,0.24452769289508414,0,0,"",0,0,0],[397,397,1,3,0.40721346408650744,0,0,"",0,0,0],[398,398,1,3,0.6776910345949474,0,0,"",0,0,0],[399,399,0,3,0.2160461199048155,0,0,"",0,0,0],[400,400,1,3,0.4251787639726769,0,0,"",0,0,0],[401,401,0,3,0.14403886101146968,0,0,"",0,0,0],[402,402,1,3,0.34212941832002697,0,0,"",0,0,0],[403,403,0,3,0.3681304167054166,0,0,"",0,0,0],[404,404,1,3,0.6097247510147508,0,0,"",0,0,0],[405,405,1,3,1.0248862779912777,0,0,"",0,0,0],[406,406,0,3,3.534923248158348,0,0,"",0,0,0],[407,407,1,3,1.3351754640674083,0,0,"",0,0,0],[408,408,2,3,5.415545524998689,0,0,"",0,0,0],[409,409,2,3,9.19095440528349,0,0,"",0,0,0],[410,410,2,3,1.6704667788553171,0,0,"",0,0,0],[411,411,2,3,2.8350207618287384,0,0,"",0,0,0],[412,412,0,3,0.3760973308374449,0,0,"",0,0,0],[413,413,1,3,0.8542782229021961,0,0,"",0,0,0],[414,414,1,3,0.8542782229021961,0,0,"",0,0,0],[415,415,0,3,0.23607715440717186,0,0,"",0,0,0],[416,416,1,3,0.5503306779786858,0,0,"",0,0,0],[417,417,0,3,0.48989472746703444,0,0,"",0,0,0],[418,418,0,3,0.34664256326462084,0,0,"",0,0,0],[419,419,1,3,0.6239566138763176,0,0,"",0,0,0],[420,420,1,3,1.608882750141757,0,0,"",0,0,0],[421,421,1,3,0.9683962825207457,0,0,"",0,0,0],[422,422,0,3,0.3472912775775998,0,0,"",0,0,0],[423,423,1,3,0.6090954714437905,0,0,"",0,0,0],[424,424,1,3,1.296180505592643,0,0,"",0,0,0],[425,425,0,3,0.7291008649379956,0,0,"",0,0,0],[426,426,1,3,1.252042174962489,0,0,"",0,0,0],[427,427,0,3,0.7247980868260253,0,0,"",0,0,0],[428,428,1,3,1.192810565747973,0,0,"",0,0,0],[429,429,1,3,0.7828323406707212,0,0,"",0,0,0],[430,430,1,3,0.6266348914222741,0,0,"",0,0,0],[431,431,0,3,0.4252314193471597,0,0,"",0,0,0],[432,432,1,3,0.7440178124319335,0,0,"",0,0,0],[433,433,1,3,1.8209627490240792,0,0,"",0,0,0],[434,434,0,3,1.1485971531895556,0,0,"",0,0,0],[435,435,1,3,2.006728400162178,0,0,"",0,0,0],[436,436,0,3,0.357146095223416,0,0,"",0,0,0],[437,437,1,3,0.7142921904468321,0,0,"",0,0,0],[438,438,0,3,1.986854726371232,0,0,"",0,0,0],[439,439,0,3,1.78978583448784,0,0,"",0,0,0],[440,440,0,3,1.9137236922738792,0,0,"",0,0,0],[441,441,1,3,0.4770643473019827,0,0,"",0,0,0],[442,442,2,3,3.2630561632105977,0,1,"spiritomb",0,0,0],[443,443,2,3,2.6762453699165922,0,0,"",0,0,0],[444,444,2,3,4.3890424066632105,0,0,"",0,0,0],[445,445,2,3,7.493487035766457,0,0,"",0,0,0],[446,446,1,3,5.794287301587084,0,0,"",0,0,0],[447,447,1,3,4.409801356070361,0,0,"",0,0,0],[448,448,2,3,8.123318287498034,0,0,"",0,0,0],[449,449,0,3,0.2922103877674431,0,0,"",0,0,0],[450,450,1,3,0.5578561948287551,0,0,"",0,0,0],[451,451,0,3,0.6867165998899959,0,0,"",0,0,0],[452,452,1,3,1.2485756361636289,0,0,"",0,0,0],[453,453,0,3,0.5451025242142635,0,0,"",0,0,0],[454,454,1,3,1.0684009474599567,0,0,"",0,0,0],[455,455,1,3,0.7344711111111112,0,0,"",0,0,0],[456,456,0,3,0.5191999999999999,0,0,"",0,0,0],[457,457,1,3,0.8684799999999998,0,0,"",0,0,0],[458,458,2,3,0.7767144610473016,0,0,"",0,0,0],[459,459,0,3,0.8171290261233737,0,0,"",0,0,0],[460,460,1,3,1.4502816966644787,0,0,"",0,0,0],[461,461,1,3,1.15459915122089,0,0,"",0,0,0],[462,462,1,3,1.8324240735521162,0,0,"",0,0,0],[463,463,2,3,1.116968397046219,0,0,"",0,0,0],[464,464,1,3,2.7587974614716133,0,0,"",0,0,0],[465,465,1,3,0.7979986596108672,0,0,"",0,0,0],[466,466,2,3,2.6871397023303425,0,0,"",0,0,0],[467,467,2,3,2.1530769052683647,0,0,"",0,0,0],[468,468,2,3,10.119333638140406,0,0,"",0,0,0],[469,469,1,3,0.824420252252841,0,0,"",0,0,0],[470,470,2,3,3.6847030820287086,0,0,"",0,0,0],[471,471,2,3,3.6847030820287086,0,0,"",0,0,0],[472,472,1,3,1.1207448880540918,0,0,"",0,0,0],[473,473,1,3,1.5509113944547814,0,0,"",0,0,0],[474,474,2,3,2.306321875322825,0,0,"",0,0,0],[475,475,2,3,3.2392266666666654,0,0,"",0,0,0],[476,476,1,3,0.7284710014818708,0,0,"",0,0,0],[477,477,1,3,1.4537007486641351,0,0,"",0,0,0],[478,478,1,3,1.4315282990067442,0,0,"",0,0,0],[479,479,2,3,2.658831326228374,0,1,"rotom-tv",0,0,0],[480,480,3,3,4.464842081733106,1,0,"",0,0,0],[481,481,3,3,4.464842081733106,1,0,"",0,0,0],[482,482,3,3,4.464842081733106,1,0,"",0,0,0],[483,483,3,3,5.234642440652607,1,0,"",0,0,0],[484,484,3,3,5.234642440652607,1,0,"",0,0,0],[485,485,3,3,4.618802153517006,1,0,"",0,0,0],[486,486,3,3,5.157662404760656,1,0,"",0,0,0],[487,487,3,3,5.234642440652607,1,0,"",0,0,0],[488,488,3,3,4.464842081733106,1,0,"",0,0,0],[489,489,3,3,3.6950417228136048,1,0,"",0,0,0],[490,490,3,3,4.618802153517006,1,0,"",0,0,0],[491,491,3,3,4.618802153517006,1,0,"",0,0,0],[492,492,3,3,4.618802153517006,1,0,"",0,0,0],[493,493,3,3,5.542562584220407,1,0,"",0,0,0],[494,494,3,4,4.618802153517006,1,0,"",0,0,0],[495,495,2,4,1.4159080158890347,0,0,"",0,0,0],[496,496,2,4,2.2783247164759923,0,0,"",0,0,0],[497,497,2,4,3.3981792381336837,0,0,"",0,0,0],[498,498,2,4,1.496017858716934,0,0,"",0,0,0],[499,499,2,4,2.4363719413390066,0,0,"",0,0,0],[500,500,2,4,3.590442860920641,0,0,"",0,0,0],[501,501,2,4,1.572878077063185,0,0,"",0,0,0],[502,502,2,4,2.5309038149107614,0,0,"",0,0,0],[503,503,2,4,3.774907384951644,0,0,"",0,0,0],[504,504,0,4,0.21105575882532399,0,0,"",0,0,0],[505,505,1,4,0.41714549979593446,0,0,"",0,0,0],[506,506,0,4,0.36484408136038565,0,0,"",0,0,0],[507,507,1,4,0.5890573531782225,0,0,"",0,0,0],[508,508,1,4,0.9286940252809817,0,0,"",0,0,0],[509,509,0,4,0.21889427720384239,0,0,"",0,0,0],[510,510,1,4,0.4169118048380656,0,0,"",0,0,0],[511,511,1,4,0.8086732084227478,0,0,"",0,0,0],[512,512,2,4,1.5293136371944116,0,0,"",0,0,0],[513,513,1,4,0.7083927841529726,0,0,"",0,0,0],[514,514,2,4,1.3396693918032165,0,0,"",0,0,0],[515,515,1,4,0.7357305245808414,0,0,"",0,0,0],[516,516,2,4,1.3913688654731355,0,0,"",0,0,0],[517,517,0,4,0.43042419501501183,0,0,"",0,0,0],[518,518,1,4,0.8614380122149757,0,0,"",0,0,0],[519,519,0,4,0.42251896916163234,0,0,"",0,0,0],[520,520,1,4,0.5671661662627553,0,0,"",0,0,0],[521,521,1,4,0.9019737541683297,0,0,"",0,0,0],[522,522,0,4,0.5078482491777165,0,0,"",0,0,0],[523,523,1,4,0.875934624183211,0,0,"",0,0,0],[524,524,0,4,0.712499043362961,0,0,"",0,0,0],[525,525,1,4,1.1449592342087989,0,0,"",0,0,0],[526,526,1,4,1.7639222390268035,0,0,"",0,0,0],[527,527,0,4,0.2791315869170216,0,0,"",0,0,0],[528,528,1,4,0.4407340846058236,0,0,"",0,0,0],[529,529,2,4,4.696398029696092,0,0,"",0,0,0],[530,530,2,4,8.728427557630297,0,0,"",0,0,0],[531,531,2,4,4.466528887222399,0,0,"",0,0,0],[532,532,0,4,1.1548239188002358,0,0,"",0,0,0],[533,533,1,4,1.3016757516985555,0,0,"",0,0,0],[534,534,1,4,1.8935900338495448,0,0,"",0,0,0],[535,535,1,4,0.7952442654164003,0,0,"",0,0,0],[536,536,1,4,0.6692110684655476,0,0,"",0,0,0],[537,537,1,4,1.0348954153397336,0,0,"",0,0,0],[538,538,1,4,0.5879866753227858,0,0,"",0,0,0],[539,539,1,4,0.6093680089708869,0,0,"",0,0,0],[540,540,1,4,0.6657170819388558,0,0,"",0,0,0],[541,541,1,4,0.7310717000639759,0,0,"",0,0,0],[542,542,1,4,1.1222591886947,0,0,"",0,0,0],[543,543,0,4,0.3164619221140959,0,0,"",0,0,0],[544,544,1,4,0.5258136552049595,0,0,"",0,0,0],[545,545,1,4,0.8264524812133506,0,0,"",0,0,0],[546,546,0,4,0.6617858308591427,0,0,"",0,0,0],[547,547,1,4,1.3613879949102365,0,0,"",0,0,0],[548,548,0,4,0.3933692001610289,0,0,"",0,0,0],[549,549,1,4,0.8092166403312594,0,0,"",0,0,0],[550,550,0,4,0.4512653090637972,0,0,"",0,0,0],[551,551,0,4,0.44793121156873617,0,0,"",0,0,0],[552,552,1,4,0.6461254325779167,0,0,"",0,0,0],[553,553,1,4,1.114612391526862,0,0,"",0,0,0],[554,554,0,4,0.7387832632105304,0,0,"",0,0,0],[555,555,1,4,1.3509179670135414,0,0,"",0,0,0],[556,556,2,4,1.880853216948017,0,0,"",0,0,0],[557,557,0,4,0.4095431506678211,0,0,"",0,0,0],[558,558,1,4,0.7333972728882211,0,0,"",0,0,0],[559,559,0,4,0.9804973688507723,0,0,"",0,0,0],[560,560,1,4,1.6499403999971618,0,0,"",0,0,0],[561,561,0,4,0.5745729357106707,0,0,"",0,0,0],[562,562,0,4,0.40585414522953933,0,0,"",0,0,0],[563,563,1,4,0.7763467411717525,0,0,"",0,0,0],[564,564,2,4,2.213560932073025,0,0,"",0,0,0],[565,565,2,4,3.7038174469052874,0,0,"",0,0,0],[566,566,2,4,3.6116723439426224,0,0,"",0,0,0],[567,567,2,4,6.128134321243293,0,0,"",0,0,0],[568,568,0,4,0.372414824266346,0,0,"",0,0,0],[569,569,1,4,0.6438588207984728,0,0,"",0,0,0],[570,570,2,4,1.0686311079132966,0,0,"",0,0,0],[571,571,2,4,1.9818249637664775,0,0,"",0,0,0],[572,572,0,4,0.27999999999999997,0,0,"",0,0,0],[573,573,1,4,0.5264,0,0,"",0,0,0],[574,574,0,4,0.3673333333333333,0,0,"",0,0,0],[575,575,1,4,0.5928,0,0,"",0,0,0],[576,576,1,4,0.868933333333333,0,0,"",0,0,0],[577,577,0,4,0.4292,0,0,"",0,0,0],[578,578,1,4,0.65712,0,0,"",0,0,0],[579,579,1,4,1.0152799999999997,0,0,"",0,0,0],[580,580,2,4,0.6589557481824392,0,0,"",0,0,0],[581,581,2,4,1.2263058448142703,0,0,"",0,0,0],[582,582,0,4,0.4788920894453503,0,0,"",0,0,0],[583,583,1,4,0.7442454111380196,0,0,"",0,0,0],[584,584,1,4,1.1760333606379254,0,0,"",0,0,0],[585,585,0,4,0.4681355875064319,0,0,"",0,0,0],[586,586,1,4,0.7965292085930332,0,0,"",0,0,0],[587,587,2,4,0.8860073619516704,0,0,"",0,0,0],[588,588,0,4,1.439144083005758,0,0,"",0,0,0],[589,589,1,4,2.713814556525144,0,0,"",0,0,0],[590,590,0,4,0.5152973821008603,0,0,"",0,0,0],[591,591,1,4,0.9759101440604047,0,0,"",0,0,0],[592,592,0,4,0.44977518709402897,0,0,"",0,0,0],[593,593,1,4,0.7733447993019721,0,0,"",0,0,0],[594,594,2,4,1.344581772600639,0,0,"",0,0,0],[595,595,0,4,0.36449515059664694,0,0,"",0,0,0],[596,596,1,4,0.6471788504637644,0,0,"",0,0,0],[597,597,0,4,1.19544264837572,0,0,"",0,0,0],[598,598,1,4,2.299953265793024,0,0,"",0,0,0],[599,599,0,4,0.4419040803018608,0,0,"",0,0,0],[600,600,1,4,0.777751181331275,0,0,"",0,0,0],[601,601,1,4,1.0723539015325154,0,0,"",0,0,0],[602,602,1,4,1.1476156853741903,0,0,"",0,0,0],[603,603,1,4,2.0281499021522054,0,0,"",0,0,0],[604,604,2,4,3.0088396696537862,0,0,"",0,0,0],[605,605,0,4,0.2772693302215041,0,0,"",0,0,0],[606,606,1,4,0.48170373190721005,0,0,"",0,0,0],[607,607,0,4,0.6948502636459807,0,0,"",0,0,0],[608,608,1,4,1.1218673347593289,0,0,"",0,0,0],[609,609,1,4,1.8394581524882683,0,0,"",0,0,0],[610,610,2,4,4.861414611132579,0,1,"axew-nest",0,0,0],[611,611,2,4,7.4744249646163405,0,1,"axew-nest",0,0,0],[612,612,2,4,11.485092018800716,0,1,"axew-nest",0,0,0],[613,613,0,4,0.3516032068048598,0,0,"",0,0,0],[614,614,1,4,0.6985952240122787,0,0,"",0,0,0],[615,615,2,4,0.9360360046215497,0,0,"",0,0,0],[616,616,0,4,0.4732325792610586,0,0,"",0,0,0],[617,617,1,4,0.9216398428887501,0,0,"",0,0,0],[618,618,0,4,0.3898324015950102,0,0,"",0,0,0],[619,619,1,4,0.6961359369537293,0,0,"",0,0,0],[620,620,2,4,1.2172434097590923,0,0,"",0,0,0],[621,621,1,4,0.8467003395282564,0,0,"",0,0,0],[622,622,0,4,1.1988294914267679,0,0,"",0,0,0],[623,623,1,4,2.2932065123133816,0,0,"",0,0,0],[624,624,0,4,1.027766134578965,0,0,"",0,0,0],[625,625,1,4,1.777430844507151,0,0,"",0,0,0],[626,626,2,4,1.0150157858854747,0,0,"",0,0,0],[627,627,1,4,0.6581596316391826,0,0,"",0,0,0],[628,628,2,4,1.1508391273233705,0,0,"",0,0,0],[629,629,1,4,0.5798072945392798,0,0,"",0,0,0],[630,630,2,4,0.9590326061028087,0,0,"",0,0,0],[631,631,1,4,0.5359717736764543,0,0,"",0,0,0],[632,632,0,4,0.4934881147448858,0,0,"",0,0,0],[633,633,2,4,3.816222681599641,0,0,"",0,0,0],[634,634,2,4,5.735949790575227,0,0,"",0,0,0],[635,635,2,4,9.55991631762538,0,0,"",0,0,0],[636,636,2,4,5.570275397141509,0,1,"egg:636",0,0,0],[637,637,2,4,10.2121715614261,0,1,"egg:636",0,0,0],[638,638,3,4,4.464842081733106,1,0,"",0,0,0],[639,639,3,4,4.464842081733106,1,0,"",0,0,0],[640,640,3,4,4.464842081733106,1,0,"",0,0,0],[641,641,3,4,4.464842081733106,1,0,"",0,0,0],[642,642,3,4,4.464842081733106,1,0,"",0,0,0],[643,643,3,4,5.234642440652607,1,0,"",0,0,0],[644,644,3,4,5.234642440652607,1,0,"",0,0,0],[645,645,3,4,4.618802153517006,1,0,"",0,0,0],[646,646,3,4,5.080682368868706,1,0,"",0,0,0],[647,647,3,4,4.464842081733106,1,0,"",0,0,0],[648,648,3,4,4.618802153517006,1,0,"",0,0,0],[649,649,3,4,4.618802153517006,1,0,"",0,0,0],[650,650,2,5,1.6797666666666666,0,0,"",0,0,0],[651,651,2,5,2.6082,0,0,"",0,0,0],[652,652,2,5,3.9820666666666664,0,0,"",0,0,0],[653,653,2,5,2.002615583405964,0,0,"",0,0,0],[654,654,2,5,3.2015756623310985,0,0,"",0,0,0],[655,655,2,5,4.876727720372308,0,0,"",0,0,0],[656,656,2,5,1.908954729688476,0,0,"",0,0,0],[657,657,2,5,2.954624199454137,0,0,"",0,0,0],[658,658,2,5,4.510969456779773,0,0,"",0,0,0],[659,659,0,5,0.3283125471034389,0,0,"",0,0,0],[660,660,1,5,0.7031706705050869,0,0,"",0,0,0],[661,661,0,5,0.48158447483715977,0,0,"",0,0,0],[662,662,1,5,0.7940946880048707,0,0,"",0,0,0],[663,663,1,5,1.2101975328102152,0,0,"",0,0,0],[664,664,0,5,0.3097981632624446,0,0,"",0,0,0],[665,665,1,5,0.3959220526494042,0,0,"",0,0,0],[666,666,1,5,0.8912893157060531,0,0,"",0,0,0],[667,667,1,5,0.6685896791851271,0,0,"",0,0,0],[668,668,2,5,1.1023576173881608,0,0,"",0,0,0],[669,669,1,5,0.9426666666666664,0,0,"",0,0,0],[670,670,1,5,1.3850666666666664,0,0,"",0,0,0],[671,671,2,5,2.4042666666666657,0,0,"",0,0,0],[672,672,1,5,0.7361976981453134,0,0,"",0,0,0],[673,673,2,5,1.3403004950234105,0,0,"",0,0,0],[674,674,0,5,1.313284988232737,0,0,"",0,0,0],[675,675,1,5,2.241641617845534,0,0,"",0,0,0],[676,676,1,5,0.9832428849830754,0,0,"",0,0,0],[677,677,0,5,1.1963273824009684,0,0,"",0,0,0],[678,678,1,5,1.884468372503159,0,0,"",0,0,0],[679,679,1,5,1.6480593182103211,0,0,"",0,0,0],[680,680,1,5,2.7261436599072884,0,0,"",0,0,0],[681,681,2,5,3.5496662238376153,0,0,"",0,0,0],[682,682,2,5,1.5658308643057637,0,0,"",0,0,0],[683,683,2,5,2.5457379213229188,0,0,"",0,0,0],[684,684,2,5,1.700044938389115,0,0,"",0,0,0],[685,685,2,5,2.8716301598596194,0,0,"",0,0,0],[686,686,1,5,1.097826383650894,0,0,"",0,0,0],[687,687,2,5,2.204801320498879,0,0,"",0,0,0],[688,688,1,5,0.7157540722651735,0,0,"",0,0,0],[689,689,2,5,1.403439357382693,0,0,"",0,0,0],[690,690,0,5,0.8917899822516759,0,0,"",0,0,0],[691,691,1,5,1.6520409421212296,0,0,"",0,0,0],[692,692,1,5,0.7481966800247111,0,0,"",0,0,0],[693,693,2,5,1.3603576000449296,0,0,"",0,0,0],[694,694,0,5,0.33065402215967427,0,0,"",0,0,0],[695,695,1,5,0.6603927390676954,0,0,"",0,0,0],[696,696,2,5,3.5669469430893996,0,0,"",0,0,0],[697,697,2,5,6.1603735602748415,0,0,"",0,0,0],[698,698,2,5,2.7588105262957074,0,0,"",0,0,0],[699,699,2,5,4.764663925525073,0,0,"",0,0,0],[700,700,2,5,3.6847030820287086,0,0,"",0,0,0],[701,701,2,5,0.9747891751398703,0,0,"",0,0,0],[702,702,2,5,0.8998663848939892,0,0,"",0,0,0],[703,703,2,5,2.3839935371525622,0,0,"",0,0,0],[704,704,2,5,2.075919073567175,0,0,"",0,0,0],[705,705,2,5,3.7532616850094525,0,0,"",0,0,0],[706,706,2,5,5.812573405988089,0,0,"",0,0,0],[707,707,2,5,1.8090308434608273,0,0,"",0,0,0],[708,708,0,5,0.8071950366547107,0,0,"",0,0,0],[709,709,1,5,1.4858658150459527,0,0,"",0,0,0],[710,710,1,5,1.5293689150958765,0,0,"",0,0,0],[711,711,2,5,2.7062981876681658,0,0,"",0,0,0],[712,712,1,5,1.0023825525003252,0,0,"",0,0,0],[713,713,2,5,2.0337814420467124,0,0,"",0,0,0],[714,714,1,5,0.738308082568737,0,0,"",0,0,0],[715,715,2,5,1.9346685265678742,0,0,"",0,0,0],[716,716,3,5,5.234642440652607,1,0,"",0,0,0],[717,717,3,5,5.234642440652607,1,0,"",0,0,0],[718,718,3,5,4.618802153517006,1,0,"",0,0,0],[719,719,3,5,4.618802153517006,1,0,"",0,0,0],[720,720,3,5,4.618802153517006,1,0,"",0,0,0],[721,721,3,5,4.618802153517006,1,0,"",0,0,0],[17201,172,0,1,1.2038323757130038,1,1,"",0,1,1],[20101,20101,1,1,1.2177764801290734,0,0,"",0,0,0],[20102,20102,1,1,1.2177764801290734,0,0,"",0,0,0],[20103,20103,1,1,1.3340072963318705,0,0,"",0,0,0],[20104,20104,1,1,1.491465498539384,0,0,"",0,0,0],[20105,20105,1,1,1.491465498539384,0,0,"",0,0,0],[20106,20106,1,1,1.7221960141375054,0,0,"",0,0,0],[20107,20107,1,1,1.7221960141375054,0,0,"",0,0,0],[20108,20108,1,1,2.1092507358459467,0,0,"",0,0,0],[20109,20109,1,1,2.1092507358459467,0,0,"",0,0,0],[20110,20110,1,1,1.491465498539384,0,0,"",0,0,0],[20111,20111,1,1,1.7221960141375054,0,0,"",0,0,0],[20112,20112,1,1,1.7221960141375054,0,0,"",0,0,0],[20113,20113,1,1,2.1092507358459467,0,0,"",0,0,0],[20114,20114,1,1,2.1092507358459467,0,0,"",0,0,0],[20115,20115,1,1,1.240455830195766,0,0,"",0,0,0],[20116,20116,1,1,1.51924191622006,0,0,"",0,0,0],[20117,20117,1,1,1.51924191622006,0,0,"",0,0,0],[20118,20118,1,1,1.7542694585876293,0,0,"",0,0,0],[20119,20119,1,1,2.148532522444098,0,0,"",0,0,0],[20120,20120,1,1,1.2846139065450324,0,0,"",0,0,0],[20121,20121,1,1,1.5733242937593424,0,0,"",0,0,0],[20122,20122,1,1,1.8167184090490682,0,0,"",0,0,0],[20123,20123,1,1,2.2250165542455336,0,0,"",0,0,0],[20124,20124,1,1,1.6235493627645983,0,0,"",0,0,0],[20125,20125,1,1,1.8747133232695725,0,0,"",0,0,0],[20126,20126,1,1,2.5670569400255485,0,0,"",0,0,0],[20127,20127,1,1,2.5865292059695233,0,0,"",0,0,0],[35101,351,2,2,2.0692233647756186,0,0,"",0,0,1],[35102,351,2,2,2.0692233647756186,0,0,"",0,0,1],[35103,351,2,2,2.0692233647756186,0,0,"",0,0,1],[38601,386,3,2,4.618802153517006,1,0,"",0,0,1],[38602,386,3,2,4.618802153517006,1,0,"",0,0,1],[38603,386,3,2,4.618802153517006,1,0,"",0,0,1],[41201,412,0,3,0.3760973308374449,0,0,"",0,0,1],[41202,412,0,3,0.3760973308374449,0,0,"",0,0,1],[41301,413,1,3,0.8542782229021961,0,0,"",0,0,1],[41302,413,1,3,0.8542782229021961,0,0,"",0,0,1],[42101,421,1,3,0.9683962825207457,0,0,"",0,0,1],[42201,422,0,3,0.3472912775775998,0,0,"",0,0,1],[42301,423,1,3,0.6090954714437905,0,0,"",0,0,1],[47901,479,2,3,2.658831326228374,0,1,"rotom-heat",0,0,1],[47902,479,2,3,2.658831326228374,0,1,"rotom-wash",0,0,1],[47903,479,2,3,2.658831326228374,0,1,"rotom-frost",0,0,1],[47904,479,2,3,2.658831326228374,0,1,"rotom-fan",0,0,1],[47905,479,2,3,2.658831326228374,0,1,"rotom-mow",0,0,1],[48701,487,3,3,5.234642440652607,1,0,"",0,0,1],[49201,492,3,3,4.618802153517006,1,0,"",0,0,1],[49301,493,3,3,5.542562584220407,1,0,"",0,0,1],[49302,493,3,3,5.542562584220407,1,0,"",0,0,1],[49303,493,3,3,5.542562584220407,1,0,"",0,0,1],[49304,493,3,3,5.542562584220407,1,0,"",0,0,1],[49305,493,3,3,5.542562584220407,1,0,"",0,0,1],[49306,493,3,3,5.542562584220407,1,0,"",0,0,1],[49307,493,3,3,5.542562584220407,1,0,"",0,0,1],[49308,493,3,3,5.542562584220407,1,0,"",0,0,1],[49309,493,3,3,5.542562584220407,1,0,"",0,0,1],[49310,493,3,3,5.542562584220407,1,0,"",0,0,1],[49311,493,3,3,5.542562584220407,1,0,"",0,0,1],[49312,493,3,3,5.542562584220407,1,0,"",0,0,1],[49313,493,3,3,5.542562584220407,1,0,"",0,0,1],[49314,493,3,3,5.542562584220407,1,0,"",0,0,1],[49315,493,3,3,5.542562584220407,1,0,"",0,0,1],[49316,493,3,3,5.542562584220407,1,0,"",0,0,1],[49317,493,3,3,5.542562584220407,1,0,"",0,0,1],[52101,521,1,4,0.9019737541683297,0,0,"",0,0,1],[55001,550,0,4,0.4512653090637972,0,0,"",0,0,1],[55501,555,1,4,1.3509179670135414,0,0,"",0,0,1],[58501,585,0,4,0.4681355875064319,0,0,"",0,0,1],[58502,585,0,4,0.4681355875064319,0,0,"",0,0,1],[58503,585,0,4,0.4681355875064319,0,0,"",0,0,1],[58601,586,1,4,0.7965292085930332,0,0,"",0,0,1],[58602,586,1,4,0.7965292085930332,0,0,"",0,0,1],[58603,586,1,4,0.7965292085930332,0,0,"",0,0,1],[59201,592,0,4,0.44977518709402897,0,0,"",0,0,1],[59301,593,1,4,0.7733447993019721,0,0,"",0,0,1],[64101,641,3,4,4.464842081733106,1,0,"",0,0,1],[64201,642,3,4,4.464842081733106,1,0,"",0,0,1],[64501,645,3,4,4.618802153517006,1,0,"",0,0,1],[64601,646,3,4,5.080682368868706,1,0,"",0,0,1],[64602,646,3,4,5.080682368868706,1,0,"",0,0,1],[64801,648,3,4,4.618802153517006,1,0,"",0,0,1],[64901,649,3,4,4.618802153517006,1,0,"",0,0,1],[64902,649,3,4,4.618802153517006,1,0,"",0,0,1],[64903,649,3,4,4.618802153517006,1,0,"",0,0,1],[64904,649,3,4,4.618802153517006,1,0,"",0,0,1],[66601,666,1,5,0.8912893157060531,0,0,"",0,0,1],[66602,666,1,5,0.8912893157060531,0,0,"",0,0,1],[66603,666,1,5,0.8912893157060531,0,0,"",0,0,1],[66604,666,1,5,0.8912893157060531,0,0,"",0,0,1],[66605,666,1,5,0.8912893157060531,0,0,"",0,0,1],[66606,666,1,5,0.8912893157060531,0,0,"",0,0,1],[66607,666,1,5,0.8912893157060531,0,0,"",0,0,1],[66608,666,1,5,0.8912893157060531,0,0,"",0,0,1],[66609,666,1,5,0.8912893157060531,0,0,"",0,0,1],[66610,666,1,5,0.8912893157060531,0,0,"",0,0,1],[66611,666,1,5,0.8912893157060531,0,0,"",0,0,1],[66612,666,1,5,0.8912893157060531,0,0,"",0,0,1],[66613,666,1,5,0.8912893157060531,0,0,"",0,0,1],[66614,666,1,5,0.8912893157060531,0,0,"",0,0,1],[66615,666,1,5,0.8912893157060531,0,0,"",0,0,1],[66616,666,1,5,0.8912893157060531,0,0,"",0,0,1],[66617,666,1,5,0.8912893157060531,0,0,"",0,0,1],[66618,666,1,5,0.8912893157060531,0,0,"",0,0,1],[66619,666,1,5,0.8912893157060531,0,0,"",0,0,1],[66801,668,2,5,1.1023576173881608,0,0,"",0,0,1],[66901,669,1,5,0.9426666666666664,0,0,"",0,0,1],[66902,669,1,5,0.9426666666666664,0,0,"",0,0,1],[66903,669,1,5,0.9426666666666664,0,0,"",0,0,1],[66904,669,1,5,0.9426666666666664,0,0,"",0,0,1],[67001,670,1,5,1.3850666666666664,0,0,"",0,0,1],[67002,670,1,5,1.3850666666666664,0,0,"",0,0,1],[67003,670,1,5,1.3850666666666664,0,0,"",0,0,1],[67004,670,1,5,1.3850666666666664,0,0,"",0,0,1],[67101,671,2,5,2.4042666666666657,0,0,"",0,0,1],[67102,671,2,5,2.4042666666666657,0,0,"",0,0,1],[67103,671,2,5,2.4042666666666657,0,0,"",0,0,1],[67104,671,2,5,2.4042666666666657,0,0,"",0,0,1],[67601,676,1,5,0.9832428849830754,0,0,"",0,0,1],[67602,676,1,5,0.9832428849830754,0,0,"",0,0,1],[67603,676,1,5,0.9832428849830754,0,0,"",0,0,1],[67604,676,1,5,0.9832428849830754,0,0,"",0,0,1],[67605,676,1,5,0.9832428849830754,0,0,"",0,0,1],[67606,676,1,5,0.9832428849830754,0,0,"",0,0,1],[67607,676,1,5,0.9832428849830754,0,0,"",0,0,1],[67608,676,1,5,0.9832428849830754,0,0,"",0,0,1],[67609,676,1,5,0.9832428849830754,0,0,"",0,0,1],[67801,678,1,5,1.884468372503159,0,0,"",0,0,1],[68101,681,2,5,3.5496662238376153,0,0,"",0,0,1],[70031,3,2,5,4.825004895334304,1,0,"",0,0,1],[70061,6,2,5,2.945483561703692,1,0,"",0,0,1],[70062,6,2,5,2.945483561703692,1,0,"",0,0,1],[70091,9,2,5,4.321473230276916,1,0,"",0,0,1],[70151,15,1,5,1.2115622972014275,1,0,"",0,0,1],[70181,18,1,5,0.9386625758275756,1,0,"",0,0,1],[70651,65,2,5,1.7651669665369012,1,0,"",0,0,1],[70801,80,1,5,1.3454987199300237,1,0,"",0,0,1],[70941,94,2,5,1.576223804375978,1,0,"",0,0,1],[71001,710,1,5,1.5293689150958765,0,0,"",0,0,1],[71002,710,1,5,1.5293689150958765,0,0,"",0,0,1],[71003,710,1,5,1.5293689150958765,0,0,"",0,0,1],[71101,711,2,5,2.7062981876681658,0,0,"",0,0,1],[71102,711,2,5,2.7062981876681658,0,0,"",0,0,1],[71103,711,2,5,2.7062981876681658,0,0,"",0,0,1],[71151,115,1,5,1.7574076817858744,1,0,"",0,0,1],[71271,127,2,5,1.7626377540072866,1,0,"",0,0,1],[71301,130,2,5,0.9228029648847037,1,0,"",0,0,1],[71421,142,2,5,4.757366218122516,1,0,"",0,0,1],[71501,150,5,5,5.234642440652607,1,0,"",0,0,1],[71502,150,5,5,5.234642440652607,1,0,"",0,0,1],[71811,181,2,5,2.2095425741994648,1,0,"",0,0,1],[72001,720,3,5,4.618802153517006,1,0,"",0,0,1],[72081,208,2,5,1.6366701313092995,1,0,"",0,0,1],[72121,212,2,5,2.2473631363592905,1,0,"",0,0,1],[72141,214,2,5,2.962851479384157,1,0,"",0,0,1],[72291,229,2,5,2.1648362524680707,1,0,"",0,0,1],[72481,248,2,5,5.4896187408598776,1,0,"",0,0,1],[72541,254,2,5,4.008525872472507,1,0,"",0,0,1],[72571,257,2,5,3.5617608775394185,1,0,"",0,0,1],[72601,260,2,5,4.312562900363094,1,0,"",0,0,1],[72821,282,2,5,3.2392266666666654,1,0,"",0,0,1],[73021,302,1,5,0.8066986219565933,1,0,"",0,0,1],[73031,303,1,5,1.247280177025194,1,0,"",0,0,1],[73061,306,2,5,2.7060874016160645,1,0,"",0,0,1],[73081,308,1,5,0.712623562151388,1,0,"",0,0,1],[73101,310,1,5,1.6357926166846455,1,0,"",0,0,1],[73191,319,1,5,1.7585560123172483,1,0,"",0,0,1],[73231,323,1,5,1.1824964868164864,1,0,"",0,0,1],[73341,334,1,5,1.493034636794025,1,0,"",0,0,1],[73541,354,1,5,1.0230555644734063,1,0,"",0,0,1],[73591,359,1,5,2.493171667441561,1,0,"",0,0,1],[73621,362,1,5,1.4315282990067442,1,0,"",0,0,1],[73731,373,2,5,8.185897570822638,1,0,"",0,0,1],[73761,376,2,5,8.973478861623288,1,0,"",0,0,1],[73801,380,5,5,4.618802153517006,1,0,"",0,0,1],[73811,381,5,5,4.618802153517006,1,0,"",0,0,1],[73821,382,5,5,5.157662404760656,1,0,"",0,0,1],[73831,383,5,5,5.157662404760656,1,0,"",0,0,1],[73841,384,5,5,5.234642440652607,1,0,"",0,0,1],[74281,428,1,5,1.192810565747973,1,0,"",0,0,1],[74451,445,2,5,7.493487035766457,1,0,"",0,0,1],[74481,448,2,5,8.123318287498034,1,0,"",0,0,1],[74601,460,1,5,1.4502816966644787,1,0,"",0,0,1],[74751,475,2,5,3.2392266666666654,1,0,"",0,0,1],[75311,531,2,5,4.466528887222399,1,0,"",0,0,1],[77191,719,5,5,4.618802153517006,1,0,"",0,0,1]],"forms":[[35101,351],[35102,351],[35103,351],[38601,386],[38602,386],[38603,386],[41201,412],[41202,412],[41301,413],[41302,413],[42201,422],[42301,423],[47901,479],[47902,479],[47903,479],[47904,479],[47905,479],[48701,487],[49201,492],[49301,493],[49302,493],[49303,493],[49304,493],[49305,493],[49306,493],[49307,493],[49308,493],[49309,493],[49310,493],[49311,493],[49312,493],[49313,493],[49314,493],[49315,493],[49316,493],[49317,493],[64601,646],[64602,646],[64101,641],[64201,642],[64501,645],[64801,648],[58501,585],[58601,586],[58502,585],[58602,586],[58503,585],[58603,586],[64901,649],[64902,649],[64903,649],[64904,649],[72001,720],[52101,521],[59201,592],[59301,593],[66801,668],[67801,678],[66901,669],[67001,670],[67101,671],[66902,669],[67002,670],[67102,671],[66903,669],[67003,670],[67103,671],[66904,669],[67004,670],[67104,671],[71001,710],[71101,711],[71002,710],[71102,711],[71003,710],[71103,711],[66601,666],[66602,666],[66603,666],[66604,666],[66605,666],[66606,666],[66607,666],[66608,666],[66609,666],[66610,666],[66611,666],[66612,666],[66613,666],[66614,666],[66615,666],[66616,666],[66617,666],[66618,666],[66619,666],[67601,676],[67602,676],[67603,676],[67604,676],[67605,676],[67606,676],[67607,676],[67608,676],[67609,676],[17201,172],[42101,421],[55001,550],[55501,555],[68101,681],[70031,3],[70061,6],[70062,6],[70091,9],[70151,15],[70181,18],[70651,65],[70801,80],[70941,94],[71151,115],[71271,127],[71301,130],[71421,142],[71501,150],[71502,150],[71811,181],[72081,208],[72121,212],[72141,214],[72291,229],[72481,248],[72541,254],[72571,257],[72601,260],[72821,282],[73021,302],[73031,303],[73061,306],[73081,308],[73101,310],[73191,319],[73231,323],[73341,334],[73541,354],[73591,359],[73621,362],[73731,373],[73761,376],[73801,380],[73811,381],[73821,382],[73831,383],[73841,384],[74281,428],[74451,445],[74481,448],[74601,460],[74751,475],[75311,531],[77191,719]]};
 const pcTradeRows=new Map(PC_TRADE_CATALOG.rows.map(r=>[r[0],r]));
 const pcTradeFormsByBase=new Map();
 for(const [id,base] of PC_TRADE_CATALOG.forms){
@@ -16701,9 +17054,6 @@ function pcTradeDexFlag(s,id,key){
 function pcTradeShinyGot(s,id){
  // Display the exact form's registration; a sibling form is not this form.
  return !!pcTradeDexFlag(s,id,'shiny');
-}
-function pcTradeNormalCaught(s,row){
- return pcTradeDexFlag(s,row[0],'n')===1||pcTradeDexFlag(s,row[1],'n')===1;
 }
 function pcTradeRegionSet(s){
  const set=new Set(PC_TRADE_CATALOG.regions.filter(r=>r[1]).map(r=>r[0]));
@@ -17492,6 +17842,171 @@ function pcTradeReport(s,now,dexHas=pcTradeDexHas,tierOf=pcTradeTier){
  return {caps,used,remaining,reserved,available,unknownReserved,resetPending,offers,day:today,
   logs:pcTradeWorldLogs(s).reverse()};
 }
+const PC_WT_VIVILLON_ALL=[66603,66616,66605,66619,66615,66608,66610,66612,66614,66606,66618,66607,66601,66611,66617,666,66602,66609];
+const PC_WT_HASH=s=>{let h=2166136261;for(const c of String(s))h=Math.imul(h^c.charCodeAt(0),16777619);return h>>>0};
+const PC_WT_RNG=seed=>()=>{seed|=0;seed=seed+1831565813|0;let u=Math.imul(seed^seed>>>15,1|seed);u=u+Math.imul(u^u>>>7,61|u)^u;return ((u^u>>>14)>>>0)/4294967296};
+const PC_WT_PICK_MAX=(arr,key)=>{const p=PC_WT_HASH(key);let best=null,max=-1;for(const x of arr){let h=Math.imul(p^Math.imul(x,2654435761),2246822507);h^=h>>>13;h=Math.imul(h,3266489909);h=(h^h>>>16)>>>0;if(h>max){max=h;best=x}}return best};
+const PC_WT_CUM=(ids,w)=>{const c=new Float64Array(ids.length);let t=0;ids.forEach((id,i)=>{t+=w(id);c[i]=t});return {ids,cum:c,tot:t}};
+const PC_WT_DRAW=(rng,cm)=>{const p=rng()*cm.tot;let l=0,r=cm.ids.length-1;while(l<r){const m=l+r>>1;if(cm.cum[m]<p)l=m+1;else r=m}return cm.ids[l]};
+const PC_WT_FORMS_BY_BASE=(()=>{const mp=new Map();for(const [fid,bid] of PC_TRADE_CATALOG.forms||[]){const r=pcTradeRows.get(+fid);if(!r||r[5]||r[2]>2||r[3]<0)continue;if(!mp.has(+bid))mp.set(+bid,[]);mp.get(+bid).push(+fid)}return mp})();
+function pcTradeBoardForecast(s,now=Date.now(),opts={}){
+ const R=pcTradeRules,horizonMin=Math.max(60,Math.min(720,+opts.horizonMin||360));
+ if(!s||!s.trainer?.id)return {ready:false,wishHits:[],shinyHits:[],wishes:[]};
+ const tid=String(s.trainer.id),open=pcTradeRegionSet(s),openList=[...open];
+ const view=s.link?.side==='to'||s.link?.side==='from'?s.link.side:'all';
+ const viewPre=view==='all'?'':'-'+view;
+ const ok=id=>{const row=pcTradeRows.get(+id);return !!row&&!row[5]&&row[2]<=2&&row[3]>=0&&pcTradeEligible(s,row,false)};
+ const rowG=id=>pcTradeRows.get(pcTradeNameBase(id))?.[4]??pcTradeRows.get(+id)?.[4]??1;
+ const tierOf=id=>Math.min(2,pcTradeRows.get(+id)?.[2]??0);
+ const pool=[];
+ for(const row of PC_TRADE_CATALOG.rows){
+  const id=row[0];if(id>=10000||pcTradeNameBase(id)!==id)continue;
+  const reg=PC_TRADE_CATALOG.regions[row[3]]?.[0];if(!open.has(reg))continue;
+  if(!ok(id)||row[2]>2)continue;
+  pool.push(id);
+ }
+ if(!pool.length)return {ready:true,wishHits:[],shinyHits:[],wishes:[]};
+ const poolSet=new Set(pool);
+ const sortedG=pool.map(rowG).sort((a,b)=>a-b),medG=sortedG[sortedG.length>>1]||1;
+ const hot=R.HOT||[0,0,0],top=[...pool].sort((a,b)=>rowG(b)-rowG(a)),hotN=Math.round(pool.length*hot[0]);
+ const hotMap=new Map(top.slice(0,hotN).map((id,i)=>[id,hot[2]-(hot[2]-hot[1])*i/Math.max(1,hotN-1)]));
+ const online=id=>hotMap.get(id)??Math.min(R.PER_MAX,R.PER_SPECIES*Math.pow(medG/rowG(id),.8));
+ const perMin=pool.reduce((a,id)=>a+online(id),0)/R.LIFE;
+ const byTier=[0,1,2].map(t=>pool.filter(id=>tierOf(id)===t));
+ const tierSet=byTier.map(a=>new Set(a));
+ const giveCum=PC_WT_CUM(pool,online);
+ const wantCum=byTier.map(a=>PC_WT_CUM(a,rowG));
+ const shinyScoreAt=(id,ms)=>pcTradeShinyScore(id,ms);
+ const shinyCum=byTier.map(a=>PC_WT_CUM(a,id=>shinyScoreAt(id,now)));
+ const forms=new Map();
+ for(const base of pool){
+  const list=base===666?PC_WT_VIVILLON_ALL.slice():[base,...(PC_WT_FORMS_BY_BASE.get(base)||[])];
+  const flt=list.filter(f=>{const r=pcTradeRows.get(f);return r&&ok(f)&&openList.includes(PC_TRADE_CATALOG.regions[r[3]]?.[0])});
+  if(flt.length>1)forms.set(base,flt);
+ }
+ const mineRows=(s.mons||[]).filter(m=>m&&!m.lent&&!m.fav&&(+m.level||0)>=5&&ok(m.id));
+ const mine=[...new Set(mineRows.map(m=>+m.id))];
+ const mineSet=new Set(mine);
+ const mineShiny=[...new Set(mineRows.filter(m=>m.shiny).map(m=>+m.id))];
+ const heldBy=[0,1,2].map(t=>mine.filter(id=>tierSet[t].has(id)));
+ const lackCum=[0,1,2].map(t=>{const lk=byTier[t].filter(id=>!mineSet.has(id));return lk.length?PC_WT_CUM(lk,rowG):wantCum[t]});
+ const nBand=R.NORMAL_BAND||0;
+ const nBands=nBand?[0,1,2].map(t=>{const ps=[...lackCum[t].ids].sort((a,b)=>rowG(a)-rowG(b));return {...PC_WT_CUM(ps,rowG),sc:ps.map(rowG)}}):null;
+ const pickNormBand=(t,pa,rng)=>{
+  const rs=nBands[t],os=rowG(pa),dn=pcTradeNameBase(pa),len=rs.ids.length;
+  const lb=v=>{let l=0,r=len;while(l<r){const m=l+r>>1;if(rs.sc[m]<v)l=m+1;else r=m}return l};
+  const lo=lb(os/nBand),hi=lb(os*nBand*(1+1e-9))-1;
+  if(lo<=hi)for(let k=0;k<6;k++){const q=lo?rs.cum[lo-1]:0,u=q+rng()*(rs.cum[hi]-q);let l=lo,r=hi;while(l<r){const m=l+r>>1;if(rs.cum[m]<u)l=m+1;else r=m}if(rs.ids[l]!==dn)return rs.ids[l]}
+  const dist=i=>Math.abs(Math.log(rs.sc[i]/os)),cand=[lo-2,lo-1,lo,hi,hi+1,hi+2].filter(i=>i>=0&&i<len&&rs.ids[i]!==dn);
+  return cand.length?rs.ids[cand.reduce((a,b)=>dist(b)<dist(a)?b:a)]:null;
+ };
+ const newKeepFn=ratio=>{const tbl=R.SHINY_NEW;if(!tbl?.length)return 1;const i=tbl.findIndex(x=>ratio<=x[0]);if(i===0)return tbl[0][1];if(i<0)return tbl[tbl.length-1][1];const [a0,a1]=tbl[i-1],[b0,b1]=tbl[i];return a1+(b1-a1)*(ratio-a0)/(b0-a0)};
+ const haveBase=new Set(pool.filter(id=>pcTradeShinyGot(s,id)||(PC_WT_FORMS_BY_BASE.get(id)||[]).some(f=>pcTradeShinyGot(s,f))));
+ const shinyNewArr=Array.isArray(s.shinyNew)?s.shinyNew:[];
+ const shinyMineT=[0,1,2].map(t=>mineShiny.filter(id=>tierSet[t].has(id)&&pcTradeEligible(s,pcTradeRows.get(id),true)));
+ const veCache=new Map();
+ const veAt=N=>{
+  const sub=shinyNewArr.filter(x=>x[1]>=N*6e4).map(x=>x[0]);
+  if(veCache.has(sub.length))return veCache.get(sub.length);
+  const rm=new Set(sub),ev=sub.length?new Set([...haveBase].filter(id=>!rm.has(id))):haveBase;
+  const got=id=>ev.has(id)||(pcTradeNameBase(id)!==id?!rm.has(id)&&pcTradeShinyGot(s,id):false);
+  const obj={
+   got,
+   shinyAcc:byTier.map(a=>(R.SHINY_ACCEPT??.1)*Math.max(R.SHINY_FLOOR||0,a.length?a.filter(x=>ev.has(x)).length/a.length:0)),
+   shinyLack:byTier.map(a=>{const l=a.filter(x=>!ev.has(x));return l.length?PC_WT_CUM(l,id=>shinyScoreAt(id,now)):null}),
+   newKeep:byTier.map(a=>newKeepFn(a.length?a.filter(x=>ev.has(x)).length/a.length:0)),
+   haveT:byTier.map(a=>a.filter(x=>ev.has(x)))
+  };
+  veCache.set(sub.length,obj);return obj;
+ };
+ const isLast=id=>(pcTradeRows.get(pcTradeNameBase(id))?.[3]===5);
+ const taken=new Set((Array.isArray(s.worldTaken)?s.worldTaken:[]).map(x=>x.id));
+ const wishes=(Array.isArray(s.tradeWish)?s.tradeWish:[]).filter(w=>w&&(poolSet.has(+w.id)||forms.get(pcTradeNameBase(+w.id))?.includes(+w.id)));
+ const curMin=Math.floor(now/60000),endMin=curMin+horizonMin;
+ const wishHits=[],shinyHits=[];
+ const canTradeNormal=id=>mineSet.has(+id);
+ const canTradeShiny=(t,wantId,minScore)=>shinyMineT[t].some(id=>wantId?id===wantId:shinyScoreAt(id,now)>=minScore);
+ const gen=(N,sa,pa,wa,rs,rng,out)=>{
+  const os=tierOf(pa);
+  if(pa===666)pa=PC_WT_VIVILLON_ALL[Math.floor(rng()*PC_WT_VIVILLON_ALL.length)];
+  const dn=pcTradeNameBase(pa),vt=heldBy[os].filter(x=>x!==dn);
+  if(byTier[os].length<2)return;
+  const je=vt.length&&rng()<R.HELD;
+  let te=je?vt[Math.floor(rng()*vt.length)]:PC_WT_DRAW(rng,lackCum[os]);
+  for(let k=0;te===dn&&k<6;k++)te=PC_WT_DRAW(rng,k<3?lackCum[os]:wantCum[os]);
+  const fList=forms.get(dn),fRng=fList&&PC_WT_RNG(PC_WT_HASH('form:'+N+':'+sa+':'+dn));
+  const ae=!!wa&&+wa.id!==dn;
+  if(fList&&dn!==666&&!ae)pa=fList[Math.floor(fRng()*fList.length)];
+  const qe=!!fList&&fRng()<(R.FORM_SWAP||0);
+  if(qe){const ca=fList.filter(x=>x!==pa),ms=ca.filter(x=>mineSet.has(x));te=ms.length&&fRng()<R.HELD?ms[Math.floor(fRng()*ms.length)]:ca[Math.floor(fRng()*ca.length)]}
+  else if(te===dn)return;
+  const from=N*6e4+Math.floor(rng()*6e4),life=Math.min(R.LIFE_MAX,1-Math.log(1-rng())*R.LIFE),expires=from+life*6e4;
+  const la=wa?!!wa.shiny:(rs||rng()<R.BOARD_SHINY);
+  const ts=10+Math.floor(rng()*50);
+  if(expires<=now)return;
+  const {got,shinyAcc,shinyLack,haveT,newKeep}=veAt(N);
+  const mood=pcTradeMood(N*6e4),moodF=mood?mood.accept:1;
+  let ps=false,ks=false,va=la&&!qe&&PC_WT_RNG(PC_WT_HASH('any:'+N+':'+sa+':'+pa))()<(R.ANY_SHARE||0);
+  if(la){
+   const sRng=PC_WT_RNG(PC_WT_HASH('sacc:'+N+':'+sa+':'+pa));
+   const ls=qe?fList.filter(x=>x!==pa&&shinyMineT[os].includes(x)):shinyMineT[os].filter(x=>pcTradeNameBase(x)!==dn);
+   if(sRng()<shinyAcc[os]*moodF&&(va||ls.length)){if(!va)te=PC_WT_PICK_MAX(ls,'own:'+N+':'+sa)}
+   else if(!qe&&!wa&&haveT[os].length>1&&sRng()<(R.SHINY_DUP||0)*moodF&&(va||ls.length)){if(!va)te=PC_WT_PICK_MAX(ls,'own:'+N+':'+sa);ks=true}
+   else{
+    va=false;ps=true;const ze=qe?fList.filter(x=>x!==pa&&!got(x)):null;
+    if(qe&&ze.length)te=ze[Math.floor(sRng()*ze.length)];
+    else if(shinyLack[os])for(let k=0;k<6&&(k===0||pcTradeNameBase(te)===dn);k++){te=null;for(let a=0;te==null&&a<40;a++){const h=PC_WT_DRAW(sRng,shinyCum[os]);if(!got(h))te=h}te??=PC_WT_DRAW(sRng,shinyLack[os])}
+    if(!(qe&&ze.length)&&pcTradeNameBase(te)===dn)return;
+   }
+  }
+  if(nBand&&!la&&!qe){
+   const cRng=PC_WT_RNG(PC_WT_HASH('nband:'+N+':'+sa)),ms=rowG(pa);
+   if(je){const ze=vt.filter(x=>x!==dn&&Math.abs(Math.log(rowG(x)/ms))<=Math.log(nBand));if(ze.length)te=ze[Math.floor(cRng()*ze.length)]}
+   else{const ze=pickNormBand(os,pa,cRng);if(ze!=null)te=ze}
+  }
+  let aa=la&&!va&&!qe&&!wa&&!ks&&PC_WT_RNG(PC_WT_HASH('myst:'+N+':'+sa+':'+pa))()<(R.MYSTERY_SHARE||0),ua=false;
+  if(la&&!ps&&!ks&&!qe&&!wa&&(aa||!got(pcTradeNameBase(pa)))&&(rs||PC_WT_RNG(PC_WT_HASH('new:'+N+':'+sa))()>=newKeep[os])){ks=ua=true;aa=false}
+  if(ks){const ca=haveT[os].filter(x=>pcTradeNameBase(x)!==pcTradeNameBase(te)&&pcTradeNameBase(x)!==dn);if(ca.length)pa=PC_WT_PICK_MAX(ca,'lack:'+N+':'+sa);else if(ua)return}
+  let uaMin=0;const atBand=R.SHINY_BAND||0;
+  if(atBand&&la&&!ps&&!qe&&!aa){
+   const ca=isLast(pa),ms=shinyScoreAt(pa,now),ls=shinyMineT[os].filter(x=>pcTradeNameBase(x)!==pcTradeNameBase(pa)),ze=x=>Math.abs(Math.log(ms/shinyScoreAt(x,now)));
+   if(va)uaMin=ca?ms/atBand:ls.length?Math.min(ms/atBand,Math.max(...ls.map(x=>shinyScoreAt(x,now)))):0;
+   else if(ls.length){
+    const bt=ls.filter(x=>ze(x)<=Math.log(atBand));
+    if(!bt.length&&ca){const da=byTier[os].filter(x=>isLast(x)&&!got(x)&&x!==pcTradeNameBase(pa));if(!da.length)return;te=PC_WT_PICK_MAX(da,'band:'+N+':'+sa)}
+    else te=bt.length?PC_WT_PICK_MAX(bt,'band:'+N+':'+sa):ls.reduce((a,b)=>ze(b)<ze(a)?b:a);
+   }
+  }
+  const oid='world'+viewPre+'-'+N+'-'+sa;
+  if(taken.has(oid))return;
+  const giveId=aa?0:pa,wantId=va?0:te,live=from<=now&&expires>now;
+  const canFulfill=la?canTradeShiny(os,wantId,uaMin):canTradeNormal(wantId);
+  out.push({id:oid,from,expires,live,giveId,giveShiny:la,wantId,anyWant:va,mystery:aa,tier:os,lv:ts,minScore:uaMin,canFulfill,missingShiny:la&&(aa||!pcTradeShinyGot(s,giveId)),fromWish:!!wa});
+ };
+ const startMin=curMin-R.LIFE_MAX;
+ for(let N=startMin;N<=endMin;N++){
+  const bRng=PC_WT_RNG(PC_WT_HASH('world:'+N+':'+tid)),bN=Math.floor(perMin)+(bRng()<perMin%1?1:0),bOut=[];
+  for(let i=0;i<bN;i++)gen(N,i,PC_WT_DRAW(bRng,giveCum),null,false,bRng,bOut);
+  const mVal=perMin*(R.BOARD_SHINY||0)*(R.SHINY_MORE||0),mRng=PC_WT_RNG(PC_WT_HASH('more:'+N+':'+tid)),mN=Math.floor(mVal)+(mRng()<mVal%1?1:0);
+  for(let i=0;i<mN;i++)gen(N,'x'+i,PC_WT_DRAW(mRng,giveCum),null,true,mRng,bOut);
+  for(const o of bOut)if(o.missingShiny)shinyHits.push(o);
+  for(const w of wishes){
+   const key=N+'|'+w.id+(w.shiny?'s':''),wRng=PC_WT_RNG(PC_WT_HASH('wish:'+key+':'+tid)),wOut=[];
+   if(wRng()<(R.WISH_RATE||0)*(w.shiny?R.BOARD_SHINY??1:1))gen(N,'w'+w.id+(w.shiny?'s':''),+w.id,w,false,wRng,wOut);
+   for(const o of wOut)wishHits.push(o);
+  }
+ }
+ wishHits.sort((a,b)=>(b.live-a.live)||(b.canFulfill-a.canFulfill)||(a.from-b.from));
+ shinyHits.sort((a,b)=>(b.live-a.live)||(b.canFulfill-a.canFulfill)||(a.from-b.from));
+ return {ready:true,horizonMin,wishes,wishHits,shinyHits};
+}
+let pcTradeBoardCache={key:'',data:null};
+function pcTradeBoardCached(s,now,horizonMin){
+ const key=pcHistoryHash([s?.trainer?.id,s?.mons?.length,s?.tradeWish,s?.worldTaken,s?.shinyNew?.length,s?.link?.side,Math.floor(now/60000),horizonMin]);
+ if(pcTradeBoardCache.key===key&&pcTradeBoardCache.data)return pcTradeBoardCache.data;
+ const res=pcTradeBoardForecast(s,now,{horizonMin});
+ pcTradeBoardCache={key,data:res};return res;
+}
 function pcTradeDexHas(id){
  if(!Number.isInteger(+id)||+id<=0)return false;
  if(pcTradeRows.has(+id)||data.species[id]||data.forms?.[id])return true;
@@ -17603,6 +18118,40 @@ pcToolRenderers.trade=function(body){
   if(n.mon?.shiny)block.append(pcToolEl('div','hint','额度归属（巴黎日期）：'+(row.postedDay||'旧单未记录 · 按结算日判断')));
   if(!row.expiryOnly&&row.ready>0&&row.expires)block.append(pcToolEl('div','hint','最晚到期 '+pcTradeTime(row.expires)));
   pending.append(block);
+ }
+ // World Trade board & wishlist upcoming arrival forecast.
+ const wtH=[120,360,720].includes(+pcToolUI.tradeHorizon)?+pcToolUI.tradeHorizon:360;
+ const wtOnly=!!pcToolUI.tradeOnlyCan;
+ const bfCard=pcToolCard(body,'世界公告板 · 心愿单与异色预报','');
+ const bfBar=pcToolEl('div','trow');bfBar.style.cssText='gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:6px';
+ bfBar.append(pcToolSelect('扫描范围',[{value:120,label:'未来 2 小时'},{value:360,label:'未来 6 小时'},{value:720,label:'未来 12 小时'}],wtH,v=>{pcToolUI.tradeHorizon=+v;pcToolRefresh()}).wrap);
+ bfBar.append(pcToolCheck('仅看手头可换',wtOnly,v=>{pcToolUI.tradeOnlyCan=v;pcToolRefresh()}));
+ bfCard.append(bfBar);
+ const bf=pcTradeBoardCached(s,now,wtH);
+ if(!bf.ready)bfCard.append(pcToolEl('div','tinfo','缺少训练家 ID，无法推演公告板序列。'));
+ else{
+  const wList=bf.wishHits.filter(o=>!wtOnly||o.canFulfill).slice(0,20);
+  const sList=bf.shinyHits.filter(o=>!wtOnly||o.canFulfill).slice(0,30);
+  const fmtHM=ms=>new Date(ms).toLocaleTimeString('zh-CN',{timeZone:'Asia/Shanghai',hour:'2-digit',minute:'2-digit',hour12:false});
+  bfCard.append(pcToolEl('div','tinfo','心愿单（'+bf.wishes.length+'/5）：命中 '+wList.length+' 单　·　未收集异色：命中 '+bf.shinyHits.filter(o=>!wtOnly||o.canFulfill).length+' 单'));
+  const renderOffer=(box,o)=>{
+   const row=pcToolEl('div','split');row.style.cssText='padding:4px 0;border-bottom:1px solid #8a9f9e28;font-size:12px';
+   const left=pcToolEl('div');
+   const gName=o.mystery?'神秘异色蛋':(o.giveShiny?'闪 · ':'')+pcTradeSpeciesName(o.giveId);
+   const wName=o.anyWant?'任意同档闪':pcTradeSpeciesName(o.wantId);
+   left.append(pcToolEl('b','',gName+' → '+wName));
+   left.append(pcToolEl('div','hint',(o.live?'进行中 · 截止 ':'预计 '+fmtHM(o.from)+'～')+fmtHM(o.expires)+'（北京时间）'));
+   row.append(left,pcToolPill(o.canFulfill?'可换':o.anyWant?'同档闪':'缺筹码',o.canFulfill?'green':''));
+   box.append(row);
+  };
+  if(wList.length){bfCard.append(pcToolEl('div','hint','心愿单到货（进行中优先）：'));for(const o of wList)renderOffer(bfCard,o)}
+  else bfCard.append(pcToolEl('div','hint','所选时段内暂无心愿单到货'+(wtOnly?'（可取消「仅看手头可换」查看全部）':'')+'。'));
+  const sDet=pcToolEl('details','pc-adv-fold');sDet.open=sList.length>0&&wList.length===0;
+  sDet.append(pcToolEl('summary','','查看未收集异色到货（前 '+sList.length+' 单）'));
+  if(sList.length)for(const o of sList)renderOffer(sDet,o);
+  else sDet.append(pcToolEl('div','hint','所选时段内暂无匹配单。'));
+  bfCard.append(sDet);
+  bfCard.append(pcToolEl('div','hint','按原版 WorldTrade 分钟种子预测；捕获或换得新闪光后，后续分钟的匹配会随图鉴变化刷新。'));
  }
  // Secondary: preflight simulator + collapsed market hours.
  pcTradeRenderPreflight(body,s,r,now);
@@ -18206,7 +18755,8 @@ pcToolRenderers.casino=function(body){
  if(!C||!raw){pcToolEmpty(body,'尚未读取游戏存档；在线页面将自动等待并刷新。');return}
  const slotCount=[10,20,50,100,200].includes(+pcToolUI.casinoSlotCount)?+pcToolUI.casinoSlotCount:20;
  const mysteryCount=[10,20,50,100].includes(+pcToolUI.casinoMysteryCount)?+pcToolUI.casinoMysteryCount:20;
- let r;try{r=C.casinoReport(raw,{slotCount,mysteryCount})}catch(err){pcToolStatusLine(body,'游戏城分析失败：'+(err?.message||err),'tinfo');return}
+ const pushSkyCount=[10,20,50].includes(+pcToolUI.casinoPushSkyCount)?+pcToolUI.casinoPushSkyCount:20;
+ let r;try{r=C.casinoReport(raw,{slotCount,mysteryCount,pushSkyCount})}catch(err){pcToolStatusLine(body,'游戏城分析失败：'+(err?.message||err),'tinfo');return}
  const meta=$('toolMeta');if(meta)meta.textContent=view.live?'游戏城：实时读取本地存档':'游戏城：本地快照';
 
  const slots=r.slots,pr=slots.plan||{},plan=pr.plan;
@@ -18280,9 +18830,26 @@ pcToolRenderers.casino=function(body){
   }
   mCard.append(mt);
  }else pcToolCard(body,'弹珠台道具','读取存档后显示。');
+
+ const ps=r.pushSky;
+ if(ps){
+  const psCard=pcToolCard(body,'推币机 · 未来 '+ps.drops.length+' 次天空掉落','每投满 50 币触发 1 次（宝石 55% / 进化石 30% / 进化道具 15%）。');
+  psCard.append(pcToolSelect('预测掉落数',[10,20,50].map(n=>({value:n,label:n+' 次'})),pushSkyCount,v=>{pcToolUI.casinoPushSkyCount=+v;pcToolRefresh()}).wrap);
+  const megaTxt=ps.megaDone?'胡地石：普/闪已集齐':('胡地石大奖槽：'+ps.mc+' / '+ps.megaAt+' 币（还差 '+ps.megaRemain+' 币）');
+  psCard.append(pcToolEl('div','tinfo','当前计数 k = '+pcToolFmtNum(ps.k)+'　·　'+megaTxt));
+  const pt=pcToolEl('table','tbl');const ph=pcToolEl('tr');for(const h of ['第几轮','累计投币','掉落内容','分类'])ph.append(pcToolEl('th','',h));pt.append(ph);
+  for(const d of ps.drops){
+   const tr=pcToolEl('tr');
+   const cls=d.kind==='gem'&&d.tier===3?'tgain':d.kind==='gem'&&d.tier===2?'tnum':'';
+   const lbl=d.kind==='gem'?(d.tier===3?'传说宝石':d.tier===2?'稀有宝石':'宝石'):d.kind==='stone'?'进化石':'进化道具';
+   tr.append(pcToolEl('td','tnum',String(d.step)),pcToolEl('td','tnum','+'+d.coins),pcToolEl('td',cls,d.name),pcToolEl('td','tmuted',lbl));
+   pt.append(tr);
+  }
+  psCard.append(pt);
+ }
  pcToolNotes(body,[
   '各倍率独立计数；游戏保存后自动更新（约 1 秒检查一次）。只读取存档，不自动投币或开局。',
-  '老虎机计数、停轮与派彩已按 app.a81aa0cb63.js 核对；理论值为长期数学期望，实际结果由存档随机序列决定。'
+  '老虎机、弹珠台与推币机天空掉落已按 v0.6.35 核对；理论值为长期数学期望，实际结果由存档随机序列决定。'
  ],'规则与说明');
 };
 
@@ -19071,7 +19638,7 @@ function pcGemRenderSourceCard(host,src,compact){
   }
  }
  wrap.append(sh);
- if(src.tier<=3&&!compact)wrap.append(pcToolEl('div','hint','补充：地下商店为随机刷新不可预测；游戏城推币机亦有低概率掉落 0～3 档宝石。'));
+ if(src.tier<=3&&!compact)wrap.append(pcToolEl('div','hint','补充：地下商店为随机刷新不可预测；推币机天空宝石序列可在「游戏城/交换 → 游戏城」精准查看。'));
  return wrap;
 }
 
@@ -20410,6 +20977,9 @@ async function pcTargetPlan(snapshot,raw,pref,guard,progress){
  if(pcCanUseBlobWorker()){
   try{guard();progress('读取原版引擎并同步形态专属技能');await pcInitExact(raw,opt,task);await pcSyncBattleData();guard();exactOk=true}
   catch{pcExactClose();exactOk=false}
+ }else if(pcGetBundledEngine()){
+  try{guard();progress('启动页内原版引擎并同步形态专属技能');await pcInitInlineUnderExact(raw,opt,task);await pcSyncBattleData();guard();exactOk=true}
+  catch{pcExactClose();exactOk=false}
  }
  for(const scope of scopes){
   try{const g=elitePreparation(snapshot,opt,pref.goal,scope,'actual',pref.quality);
@@ -21156,7 +21726,7 @@ pcToolRenderers.offline=function(body){
  if(online){
   const soloBtn=pcToolBtn('退出游戏并开始预测（推荐）',()=>pcOpenOfflineStandalone('solo'),'starbutton boxtrain pc-off-primary');
   const tabBtn=pcToolBtn('新开独立标签页',()=>pcOpenOfflineStandalone('tab'),'');
-  if(pcCanUseBlobWorker()){
+  if(pcCanUseBlobWorker()||pcGetBundledEngine()){
    runBtn=pcToolBtn(pcOfflineJob?'停止计算':'当前页试算',onRunClick,'');
    row.append(soloBtn,tabBtn,runBtn);
   }else{
@@ -21586,6 +22156,112 @@ pcToolRenderers.megaguide=function(body){
  chkMiss.onchange=()=>{pcMegaGuideState.onlyMissing=chkMiss.checked;renderList()};
  renderList();
 };
+/* ---------- v2.27.8 隐藏任务 / 未知图腾 / 好友礼物异色蛋池 ---------- */
+const PC_QUEST_DEFS=[
+ {key:'spiritomb',name:'花岩怪',loc:'神奥 · 神圣之塔（夜间）',needItem:'soul',needN:108},
+ {key:'rotom-tv',name:'洛托姆（电视）',loc:'神奥 · 森林洋馆（夜间）'},
+ {key:'rotom-heat',name:'加热洛托姆',loc:'神奥 · 227 号道路'},
+ {key:'rotom-wash',name:'清洗洛托姆',loc:'神奥 · 213 号道路（雨/雷暴）'},
+ {key:'rotom-frost',name:'结冰洛托姆',loc:'神奥 · 217 号道路'},
+ {key:'rotom-fan',name:'旋转洛托姆',loc:'神奥 · 山谷发电厂'},
+ {key:'rotom-mow',name:'切割洛托姆',loc:'神奥 · 自慢的后院（白天）'},
+ {key:'egg:636',name:'燃烧虫蛋',loc:'合众 · 古代城堡 / 沙漠'},
+ {key:'axew-nest',name:'牙牙',loc:'合众 · 吹寄洞窟',needItem:'axew-fang',needN:10},
+ {key:'17201',name:'刺刺耳皮丘',loc:'培育屋（城都开放后皮卡丘/雷丘 1%）',dexId:17201},
+ {key:'togepi',name:'波克比蛋（城都）',loc:'城都 · 空木助手'},
+ {key:'togepi-sinnoh',name:'波克比蛋（神奥）',loc:'神奥 · 百代市'},
+ {key:'riolu-sinnoh',name:'利欧路蛋',loc:'神奥 · 钢铁岛'},
+ {key:'red-gyarados',name:'红色暴鲤龙',loc:'城都 · 愤怒之湖'},
+ {key:'devon-scope',name:'得文侦测镜（变隐龙）',loc:'丰缘 · 120 号道路'},
+ {key:'kalos-snorlax',name:'卡比兽（卡洛斯）',loc:'卡洛斯 · 7 号道路'}
+];
+const PC_UNOWN_LETTERS=[...'ABCDEFGHIJKLMNOPQRSTUVWXYZ','!','?'];
+const PC_UNOWN_IDS=PC_UNOWN_LETTERS.map((_,i)=>i?20100+i:201);
+function pcComputeQuestSummary(s){
+ const gifts=s?.adv?.gifts||{},badges=s?.adv?.badges||[],qf=s?.adv?.questFrom||{},items=s?.items||{},dex=s?.dex||{};
+ const hatched=Math.max(0,Math.floor(+s?.stats?.hatched||0));
+ const sinnohDone=badges.includes('Maître Sinnoh');
+ const hasManaphy=!!dex[490],manaphyShiny=!!dex[490]?.shiny;
+ const q1From=qf['egg:490']!=null?+qf['egg:490']:null,q2From=qf['egg:490:shiny']!=null?+qf['egg:490:shiny']:null;
+ const manaphy={
+  sinnohDone,hasManaphy,manaphyShiny,hatched,
+  stage1Done:!!gifts['egg:490'],stage1Prog:q1From!=null?Math.max(0,hatched-q1From):null,stage1Need:20,
+  stage2Done:!!gifts['egg:490:shiny'],stage2Prog:q2From!=null?Math.max(0,hatched-q2From):null,stage2Need:100
+ };
+ const quests=PC_QUEST_DEFS.map(q=>{
+  const done=q.dexId?!!dex[q.dexId]:!!gifts[q.key];
+  const itemN=q.needItem?Math.max(0,Math.floor(+items[q.needItem]||0)):null;
+  return {...q,done,itemN};
+ });
+ let unownN=0,unownS=0;
+ const unown=PC_UNOWN_IDS.map((id,i)=>{const d=dex[id];const has=!!d,sh=!!d?.shiny;if(has)unownN++;if(sh)unownS++;return {id,ch:PC_UNOWN_LETTERS[i],has,sh}});
+ let fg=null;
+ try{
+  const rt=typeof pcBootBundledEngine==='function'?pcBootBundledEngine():null;
+  if(rt?.ns?.Fete?.pool&&rt?.ns?.Game&&rt?.ns?.STORY){
+   const G0=rt.ns.Game,F0=rt.ns.Fete,FR0=rt.ns.FORMS,ST0=rt.ns.STORY;
+   if(s&&s.adv){
+    const unlocked=Math.max(0,+s.adv.unlocked||0),bSet=new Set(s.adv.badges||[]);
+    const regDone=reg=>{
+     const chs=ST0.chaptersOf(reg)||[];
+     if(!chs.length)return false;
+     const lgs=chs.filter(i=>ST0.CHAPTERS[i]?.league);
+     const check=lgs.length?lgs:chs;
+     if(bSet.has(PC_REGION_BADGES[reg]))return true;
+     return check.every(i=>{const bd=ST0.CHAPTERS[i]?.badge;return bd?bSet.has(bd):unlocked>i});
+    };
+    const doneRegs=F0.regions().map(r=>r.key).filter(regDone);
+    const useRegs=doneRegs.length?doneRegs:['kanto'];
+    const pool=[...new Set(useRegs.flatMap(r=>F0.pool(r)))];
+    const ownedSh=new Set([...(s.mons||[]),...(s.pension?.mons||[]).map(x=>x?.mon),...(s.under?.slots||[]).flatMap(x=>x?.mons||[])].filter(m=>m?.shiny).map(m=>G0.candyFamily(FR0?.baseOf?.(m.id)??m.id)));
+    const remain=pool.filter(id=>!ownedSh.has(id));
+    fg={regs:useRegs,total:pool.length,owned:pool.length-remain.length,remain};
+   }
+  }
+ }catch{}
+ return {manaphy,quests,unown,unownN,unownS,fg,friendCount:Object.keys(s?.fl?.fp||{}).length};
+}
+pcToolRenderers.quests=function(body){
+ let s=pcToolRaw||save;
+ if(online){try{const liveS=pcLiveRead().save;if(liveS)s=liveS}catch{}}
+ if(!s){pcToolEmpty(body,'请点击顶部刷新图标载入存档。');return}
+ const q=pcComputeQuestSummary(s),m=q.manaphy;
+ // Card 1: Manaphy 2nd quest
+ const mc=pcToolCard(body,'玛纳霏任务与二阶必闪蛋（v0.6.34）','');
+ const s1=m.stage1Done?'已完成':!m.sinnohDone?'需先通神奥联盟':(m.stage1Prog!=null?'孵蛋 '+Math.min(20,m.stage1Prog)+'/20'+(m.stage1Prog>=20?'（携队去 220/223 水路）':''):'进行中（共 20 蛋）');
+ const s2=m.stage2Done?'已完成':!m.hasManaphy?'需先获得第一只玛纳霏':(m.stage2Prog!=null?'孵蛋 '+Math.min(100,m.stage2Prog)+'/100'+(m.stage2Prog>=100?'（带玛纳霏去 220/223 水路领'+(m.manaphyShiny?'普通':'必闪')+'蛋）':''):'待记录起点（需再孵 100 蛋）');
+ pcToolRow(mc,'一阶 · 玛纳霏蛋',s1);
+ pcToolRow(mc,'二阶 · '+(m.manaphyShiny?'补普通蛋':'必闪蛋'),s2);
+ // Card 2: Special quest Pokémon
+ const qc=pcToolCard(body,'特殊任务宝可梦（影响培育与交换）','已完成 '+q.quests.filter(x=>x.done).length+' / '+q.quests.length);
+ for(const x of q.quests){
+  const r=pcToolEl('div','split');r.style.cssText='padding:3px 0;border-bottom:1px solid #8a9f9e24;font-size:12px';
+  const l=pcToolEl('div');l.append(pcToolEl('b','',x.name),pcToolEl('div','hint',x.loc+(x.needItem&&!x.done?' · 道具 '+x.itemN+'/'+x.needN:'')));
+  r.append(l,pcToolPill(x.done?'已完成':'未完成',x.done?'green':'warn'));
+  qc.append(r);
+ }
+ // Card 3: Unown 28 letters
+ const uc=pcToolCard(body,'未知图腾 28 字母收集','普通 '+q.unownN+'/28 · 异色 '+q.unownS+'/28');
+ const grid=pcToolEl('div');grid.style.cssText='display:flex;flex-wrap:wrap;gap:4px;margin-top:4px';
+ for(const u of q.unown){
+  grid.append(pcToolPill(u.ch,u.sh?'gold':u.has?'green':''));
+ }
+ uc.append(grid);
+ // Card 4: Friend gifts shiny egg pool
+ const fc=pcToolCard(body,'好友礼物异色蛋 · 剩余未拥有家族池','每次开礼 1% 出蛋（v0.6.35 优先从箱内/培育屋/地下未拥有闪光家族中抽取）');
+ if(q.fg){
+  pcToolRow(fc,'已通关地区池',q.fg.total+' 家族');
+  pcToolRow(fc,'已拥有闪光家族',q.fg.owned+' / '+q.fg.total);
+  pcToolRow(fc,'剩余必出新家族',q.fg.remain.length?q.fg.remain.length+' 家族':'已满池（后续全池随机）');
+  if(q.fg.remain.length){
+   const d=pcToolEl('details','pc-adv-fold');d.append(pcToolEl('summary','','查看剩余未拥有家族（'+q.fg.remain.length+'）'));
+   d.append(pcToolEl('div','hint',q.fg.remain.map(id=>pcToolName(id)).join('、')));
+   fc.append(d);
+  }
+ }else fc.append(pcToolEl('div','hint','原版引擎未就绪，暂无法计算精确家族池。'));
+ if(q.friendCount)fc.append(pcToolEl('div','hint','存档记录好友亲密度：'+q.friendCount+' 位。'));
+};
+
 const pcWorkGroups=[
  ['offline','离线预测',[['offline','离线预测','tool','offline']]],
  ['battle','战斗配队',[['catch','神兽 / 精英','mode','catch'],['push','批量推图','mode','push'],['league','宝可梦联盟','mode','league'],['map','地图章节','mode','map'],['world','世界首领','mode','world'],['tower','每周对战塔','mode','tower'],['candy','糖果工厂','mode','candy'],['bloc','方块首领','mode','bloc']]],
@@ -21593,7 +22269,7 @@ const pcWorkGroups=[
  ['under','地下通道',[['under','探险配队','mode','under'],['loot','奖励 / 晶洞','tool','under']]],
  ['wild','路闪 / 团战',[['wild','路闪接闪','tool','wildplus'],['raid','异色团战','tool','dailyraid']]],
  ['nursery','培育屋',[['nursery','培育屋','tool','nursery']]],
- ['growth','培养规划',[['shinyprep','闪光备战','tool','shinyprep'],['gems','宝石缺口','tool','gemplan'],['taste','宝可方块','tool','pokeblock']]],
+ ['growth','培养规划',[['shinyprep','闪光备战','tool','shinyprep'],['gems','宝石缺口','tool','gemplan'],['taste','宝可方块','tool','pokeblock'],['quests','收集 / 任务','tool','quests']]],
  ['daily','游戏城/交换',[['casino','游戏城','tool','casino'],['trade','交换检测','tool','trade'],['traderec','交换推荐','tool','traderec']]]
 ];
 if(pcMobile&&$('threads'))$('threads').value='1';
