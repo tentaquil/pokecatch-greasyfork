@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.26.93
+// @version      2.26.94
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/十二洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -36,7 +36,7 @@ SOFTWARE.
 */
 (function(){
 "use strict";
-const PC_APP_VER='v2.26.93';
+const PC_APP_VER='v2.26.94';
 const online=location.hostname==='pokecatch-online.app';
 /* ---------- v2.26.23 被动观察好友借出精灵（零额外请求，仅限即时战斗） ---------- */
 const pcOffPredEarly=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
@@ -3786,7 +3786,7 @@ function* pcMineSchedule({s,opt,pool,slots,plans,models,keys,requested,choices,s
   const sh=supremeHits?.get(i),tCap=useParExact?10:7;
   if(sh?.length){
    add(sh[0].t);
-   for(const tk of all){if(teams.size>=tCap)break;const m=sh.find(h=>(h.byThemeSup?.[tk]||0)>0);if(m)add(m.t)}
+   for(const tk of keys){if(teams.size>=tCap)break;const m=sh.find(h=>(h.byThemeSup?.[tk]||0)>0);if(m)add(m.t)}
    for(const h of sh){if(teams.size>=tCap)break;add(h.t)}
   }
   const list=[...teams.values()];rounds.push(list);
@@ -4165,7 +4165,7 @@ function* caveDailySearch(s,opt,choices){
  const pace=opt.pace||'balanced',fastStarts=rawStarts.filter(f=>f>=100);
  const effStarts=(opt.autoStart&&pace==='fast')?(fastStarts.length?fastStarts:rawStarts.slice(-2)):rawStarts;
  const rawRef=typeof pcToolRaw!=='undefined'?pcToolRaw:null;
- const seedIntel=opt.fixedSeed?pcMineSeedIntel(rawRef,s,s.under.runN,count,effStarts,allKeys,opt):null;
+ const seedIntel=opt.fixedSeed?pcMineSeedIntel(rawRef,s,s.under.runN,count,effStarts,keys,opt):null;
  const closeUsed=pcMineFriendClose(pool,s,opt);
  // Rank full teams by their coverage, including reserve members, not just the best attacker.
  const scores=(team,scope)=>{
@@ -4192,8 +4192,8 @@ function* caveDailySearch(s,opt,choices){
  if(supTrips.length){
   const useParExact=opt.simEngine==='exact'&&!pcIsMobile()&&pcExactMaxWorkers(opt.cores)>=4&&!!rawRef;
   const activeTask=typeof task!=='undefined'?task:0;
-  const knownCaves=[...new Set((s.under.next||[]).filter(k=>allKeys.includes(k)))];
-  const indByCave={};for(const k of allKeys)indByCave[k]=pool.map((_,i)=>[i,indScore(k,i)]).sort((a,b)=>b[1]-a[1]);
+  const knownCaves=[...new Set((s.under.next||[]).filter(k=>keys.includes(k)))];
+  const indByCave={};for(const k of keys)indByCave[k]=pool.map((_,i)=>[i,indScore(k,i)]).sort((a,b)=>b[1]-a[1]);
   const mkEntry=(t,runN,k,from)=>{
    const team=t.map(j=>pool[j]),fb=Math.max(0,...team.map(m=>+m?.fb||0));
    const lentMons=team.filter(m=>m?.lent).map(m=>({uid:String(m.uid),id:m.id,level:m.level,rank:m.rank||0,shiny:!!m.shiny,...(m.shiny&&m.sb!=null&&m.sb>=0?{sb:Math.min(20,Math.floor(+m.sb))}:{}),taste:m.taste,lent:m.lent,fb:m.fb||0}));
@@ -4222,14 +4222,14 @@ function* caveDailySearch(s,opt,choices){
    const closed=closeUsed(freeMask);
    const freeIdx=pool.map((_,i)=>i).filter(i=>!freeSet.has(i)&&!(closed&(1n<<BigInt(i))));
    const topLent=opt.allowFriend?freeIdx.filter(i=>pool[i].lent).sort((a,b)=>powOf(b)-powOf(a)):[];
-   const candMap=new Map(),orderK=targetCaves.length?[...targetCaves,...allKeys.filter(k=>!targetCaves.includes(k))]:allKeys;
+   const candMap=new Map(),orderK=targetCaves.length?[...targetCaves,...keys.filter(k=>!targetCaves.includes(k))]:keys;
    for(const k of orderK){
     const byK=indByCave[k].map(x=>x[0]).filter(i=>!freeSet.has(i)&&!(closed&(1n<<BigInt(i))));
     const pick=[...new Set(easy?[...byK.slice(0,6),...byK.slice(10,18),...topLent.slice(0,3)]:[...byK.slice(0,9),...freeIdx.slice(0,6),...topLent.slice(0,4)])];
     const trios=[];
     for(let a=0;a<pick.length;a++)for(let b=a+1;b<pick.length;b++)for(let c=b+1;c<pick.length;c++){
      const t=[pick[a],pick[b],pick[c]];if(!valid(t))continue;
-     trios.push({t,tk:t.slice().sort((x,y)=>x-y).join(':'),scK:scores(t,[k]),scAll:scores(t,allKeys),pow:t.reduce((z,j)=>z+powOf(j),0),lent:t.some(j=>pool[j].lent)});
+     trios.push({t,tk:t.slice().sort((x,y)=>x-y).join(':'),scK:scores(t,[k]),scAll:scores(t,keys),pow:t.reduce((z,j)=>z+powOf(j),0),lent:t.some(j=>pool[j].lent)});
     }
     const push=x=>{if(!candMap.has(x.tk))candMap.set(x.tk,x)};
     trios.sort((a,b)=>b.scK-a.scK);for(const x of trios.slice(0,useParExact?4:3))push(x);
@@ -4243,12 +4243,12 @@ function* caveDailySearch(s,opt,choices){
    const hits=[];
    for(const info of cands){
     let sumS=0,minS=Infinity,maxS=0,cnt=0;const byTh={};
-    for(const k of allKeys){
+    for(const k of keys){
      const r=simStore.get(st.runN+'|'+info.t.join(':')+'|'+k+'|'+p0);if(!r)continue;
      const sv=r.rewards?.[7]||0;sumS+=sv;cnt++;if(sv<minS)minS=sv;if(sv>maxS)maxS=sv;byTh[k]=sv;
     }
     if(!cnt||maxS<=0)continue;
-    const meanS=sumS/allKeys.length,covS=cnt===allKeys.length?minS:0;
+    const meanS=sumS/keys.length,covS=cnt===keys.length?minS:0;
     const uMax=(unclaimed.length&&st.i<knownCaves.length+1)?Math.max(0,...unclaimed.map(k=>byTh[k]||0)):maxS;
     hits.push({t:info.t,tk:info.tk,pow:info.pow,mask:info.t.reduce((m,j)=>m|(1n<<BigInt(j)),0n),bestSup:maxS,uMax,bestMean:meanS,bestCov:covS,bestFrom:p0,byThemeSup:byTh});
    }
@@ -4259,13 +4259,13 @@ function* caveDailySearch(s,opt,choices){
    const easy=st.hardestF<=310;
    const unclaimed=(!easy&&knownCaves.length)?knownCaves.filter(k=>!claimedCaves.has(k)):[];
    const cands=makeCands(st,taken,takenMask,unclaimed,easy);
-   const jobs=[];for(const c of cands)for(const k of allKeys)jobs.push(mkEntry(c.t,st.runN,k,p0));
+   const jobs=[];for(const c of cands)for(const k of keys)jobs.push(mkEntry(c.t,st.runN,k,p0));
    yield* runBatch(jobs,'定向检索至尊 #'+st.runN,19+Math.min(1,ti));
    let hits=scoreCands(st,cands,p0,unclaimed);
    // 1-swap near-miss pass only when 0 hits found
    if(!hits.length&&cands.length){
-    let bestF=-1,bestT=null,bestK=allKeys[0];
-    for(const c of cands)for(const k of allKeys){
+    let bestF=-1,bestT=null,bestK=keys[0];
+    for(const c of cands)for(const k of keys){
      const r=simStore.get(st.runN+'|'+c.t.join(':')+'|'+k+'|'+p0);
      if(r&&r.mean>bestF){bestF=r.mean;bestT=c.t;bestK=k}
     }
@@ -7342,6 +7342,7 @@ $('run').onclick=()=>{
    $('stage').textContent=r.value.label;$('pct').textContent=r.value.percent+'%';$('progress').value=r.value.percent;ui.updateBadge();
    setTimeout(step,r.value.wait||pcExactPending?40:0)
   }catch(err){
+   try{console.error('[PokeCatch]',err)}catch{}
    stop();ui.restore(true);$('msg').textContent=/^(可用成员|方块首领|对战塔|糖果工厂|地下通道|离线原版引擎|当前浏览器|内置引擎|无法自动读取|未找到当前游戏引擎|原版)/.test(err.message)?err.message:'无法模拟这份存档。请检查游戏版本和已选目标。';ui.updateBadge()
   }
  }
