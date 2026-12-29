@@ -1,15 +1,16 @@
 {
   "schema": 1,
-  "version": "2.27.27",
-  "tag": "v2.27.27",
-  "releasedAt": "2026-12-28T23:46:41.872Z",
+  "version": "2.27.28",
+  "tag": "v2.27.28",
+  "releasedAt": "2026-12-29T03:03:31.298Z",
   "changelog": [
-    "放宽手机端单洞特化候选与突破整编补全上限，避免第 3 顺位自有高配特化队被截断"
+    "同步隔离原版引擎至 v0.6.354，对齐首领愤怒按存活队友计数及异色精英 +15% 属性加成",
+    "同步 60 只精英传说调整、71 只异色精英（含卡洛斯 7 只）及 4 只章节超级进化战力系数"
   ],
   "extensionZip": {
     "path": "dist/pokecatch-extension.zip",
-    "bytes": 1093794,
-    "sha256": "8e8b63c42486a2aa6a56c14d979593706f9e4041750843f3245e5f4afba87e46"
+    "bytes": 1094422,
+    "sha256": "219ca4cc88e5440af47ce36ce7359eec17e64b46f397462735692ebc85917c9b"
   },
   "userscript": {
     "path": "pokecatch.user.js"
