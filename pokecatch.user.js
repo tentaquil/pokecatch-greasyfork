@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.27.29
+// @version      2.27.30
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/十二洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -44,7 +44,7 @@ SOFTWARE.
 */
 (function(){
 "use strict";
-const PC_APP_VER='v2.27.29';
+const PC_APP_VER='v2.27.30';
 const online=location.hostname==='pokecatch-online.app';
 /* ---------- v2.26.23 被动观察好友借出精灵（零额外请求，仅限即时战斗） ---------- */
 const pcOffPredEarly=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
@@ -6752,15 +6752,35 @@ nav [data-mode=under]{grid-column:1/-1}nav [data-mode=under]:not([aria-pressed=t
 #panel .trade-picker-label{display:block;font-size:12.5px;font-weight:650}
 #panel .trade-picker-line{display:flex;align-items:center;gap:4px;margin-top:3px}
 #panel .trade-picker-line input{box-sizing:border-box;flex:1;min-width:0;margin:0;cursor:text;padding:9px 10px;font-size:14px;background:#fff;border:1px solid #c9dcda;border-radius:9px;font-weight:400}
+#panel .trade-picker-line input[readonly]{cursor:pointer}
 #panel .trade-picker-line button{flex:0 0 34px;padding:6px 4px;align-self:stretch;font-size:13px;background:#fff;border:1px solid #c9dcda;border-radius:9px;color:#175e57}
 #panel .trade-picker-menu{margin-top:4px;border:1px solid #c9dcda;border-radius:9px;background:#fff;overflow:hidden}
 #panel .trade-picker-count{color:#577275;font-size:11px;padding:5px 8px;background:#f4f9f8;border-bottom:1px solid #e3eeeb}
-#panel .trade-picker-list{max-height:230px;overflow:auto;overscroll-behavior:contain;display:grid;gap:0}
+#panel .trade-picker-list{position:relative;max-height:230px;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;display:block}
 #panel .trade-picker-list button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #e3eeeb;border-radius:0;padding:9px 10px;color:inherit;background:white;font-size:13px;font-weight:500;line-height:1.35;overflow-wrap:anywhere}
 #panel .trade-picker-list button[aria-selected="true"]{font-weight:700;color:#006c62}
 #panel .trade-picker-list button[data-active="true"]{background:#e0f2ed;outline:0}
 #panel .trade-picker-list button:disabled{opacity:.48;cursor:default}
 #panel .trade-picker-empty{padding:12px 10px;color:#577275;font-size:12px}
+#pcPickerModal{position:fixed;inset:0;z-index:2147483647;pointer-events:auto;background:rgba(15,38,40,.42);touch-action:none}
+#pcPickerCard{position:fixed;display:flex;flex-direction:column;overflow:hidden;background:#fff;border:1px solid #c9dcda;border-radius:14px;box-shadow:0 14px 40px rgba(10,38,40,.32);touch-action:auto}
+.pc-pm-head{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px 6px;background:#f4f9f8;border-bottom:1px solid #e3eeeb}
+.pc-pm-head b{font-size:13.5px;color:#123e41;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pc-pm-acts{flex:none;display:flex;align-items:center;gap:6px}
+.pc-pm-kbd{padding:4px 9px;font-size:12px;font-weight:650;border-radius:8px;border:1px solid #9ccbc0;background:#e6f5f1;color:#085c53;line-height:1.25}
+.pc-pm-close{padding:2px 8px;font-size:18px;font-weight:600;line-height:1.1;border:1px solid #c9dcda;border-radius:8px;background:#fff;color:#416361}
+.pc-pm-search{flex:none;display:flex;align-items:center;gap:6px;padding:7px 10px;background:#fff;border-bottom:1px solid #e3eeeb}
+#pcPickerInput{box-sizing:border-box;flex:1;min-width:0;margin:0;padding:8px 10px;font-size:16px;line-height:1.25;background:#f9fcfb;border:1.5px solid #9ccbc0;border-radius:9px;color:#163b42;font-weight:400;cursor:text}
+#pcPickerInput:focus{outline:0;border-color:#006c62;background:#fff;box-shadow:0 0 0 2px #006c6222}
+#pcPickerInput::placeholder{font-size:13.5px;color:#6c8687}
+.pc-pm-clear{flex:none;width:30px;height:30px;padding:0;border-radius:8px;border:1px solid #c9dcda;background:#f4f9f8;color:#496b67;font-size:16px;line-height:1}
+#pcPickerCount{flex:none;color:#577275;font-size:11.5px;padding:5px 10px;background:#f4f9f8;border-bottom:1px solid #e3eeeb}
+#pcPickerList{position:relative;flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;display:block;touch-action:pan-y}
+#pcPickerList button{display:block;width:100%;text-align:left;border:0;border-bottom:1px solid #e3eeeb;border-radius:0;padding:11px 12px;color:#163b42;background:#fff;font-size:14px;font-weight:500;line-height:1.35;overflow-wrap:anywhere}
+#pcPickerList button[aria-selected="true"]{font-weight:700;color:#006c62;background:#eff9f6}
+#pcPickerList button[data-active="true"]{background:#e0f2ed;outline:0}
+#pcPickerList button:disabled{opacity:.48;cursor:default}
+#pcPickerList .trade-picker-empty{padding:16px 12px;color:#577275;font-size:13px}
 #panel .trade-picker.pc-sel-picker{width:100%;margin-top:3px}
 #panel .trade-picker.pc-sel-picker .trade-picker-line{margin-top:0}
 #panel .trade-picker.pc-sel-picker .trade-picker-line input{padding:7px 9px;font-size:14px}
@@ -7389,6 +7409,7 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 }
 </style>
 <div id="copyNotice" role="status" aria-live="polite" hidden></div>
+<div id="pcPickerModal" hidden role="dialog" aria-modal="true" aria-labelledby="pcPickerTitle"><div id="pcPickerCard"><div class="pc-pm-head"><b id="pcPickerTitle">选择选项</b><div class="pc-pm-acts"><button type="button" id="pcPickerKbd" class="pc-pm-kbd" hidden>收起键盘</button><button type="button" id="pcPickerClose" class="pc-pm-close" aria-label="关闭选择弹窗">×</button></div></div><div class="pc-pm-search"><input type="text" id="pcPickerInput" autocomplete="off" spellcheck="false" enterkeyhint="search" role="combobox" aria-autocomplete="list" aria-expanded="true" aria-controls="pcPickerList"><button type="button" id="pcPickerClear" class="pc-pm-clear" hidden aria-label="清空搜索">×</button></div><div id="pcPickerCount" aria-live="polite"></div><div id="pcPickerList" role="listbox"></div></div></div>
 <button id="open" hidden title="PokeCatch 工具箱 ${PC_APP_VER} · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具箱"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
 <main id="panel" hidden>
 <div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>工具箱</b><button id="verBtn" class="pc-ver-btn" type="button" aria-expanded="false" title="查看版本与更新"><span id="mobileVer">${PC_APP_VER}</span><small id="caption">${PC_APP_VER}</small></button></div><div class="tools"><button id="read" class="pc-hdr-icon" type="button" title="读取 / 刷新游戏存档" aria-label="读取或刷新游戏存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button id="copySave" class="pc-hdr-icon" type="button" title="复制完整存档 JSON" aria-label="复制完整存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><button id="clearHistory" class="pc-hdr-icon" type="button" hidden title="清空全部历史计算（不影响游戏存档）" aria-label="清空全部历史计算"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 11v6M14 11v6"/></svg></button><button id="mini" hidden title="精简悬浮监控（路闪 / 果子 / Mega 石）">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="pcUpdateCard" hidden></div><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
@@ -10858,13 +10879,14 @@ function createPanelTools(){
   for(const type of ['pointerdown','pointerup','mousedown','mouseup','dblclick','wheel','touchstart','touchend','contextmenu'])
    root.addEventListener(type,e=>e.stopPropagation());
   root.addEventListener('keydown',ev=>{
-   if(ev.key==='Escape'&&ev.target.tagName!=='SELECT'&&!ev.isComposing){
-    ev.preventDefault();
-    $('close').click()
+   if(ev.key==='Escape'&&!ev.isComposing){
+    if(pcActivePickerClose){ev.preventDefault();pcActivePickerClose();return}
+    if(ev.target.tagName!=='SELECT'){ev.preventDefault();$('close').click()}
    }
   })
  }
  function hide(){
+  pcActivePickerClose?.();
   hiddenTop=panel.scrollTop;panel.hidden=true;opener.hidden=false;
   updateBadge();adjust()
  }
@@ -17289,89 +17311,247 @@ function pcTradeSearchRank(o,query){
 function pcTradeSearchFilter(options,query){
  return options.map((o,i)=>({o,i,rank:pcTradeSearchRank(o,query)})).filter(x=>Number.isFinite(x.rank)).sort((a,b)=>a.rank-b.rank||a.i-b.i).map(x=>x.o);
 }
+let pcActivePickerClose=null;
 function pcTradeSearchEditing(){
- return !!root.activeElement?.dataset?.tradeSearch;
+ return !!(root.activeElement?.dataset?.tradeSearch||pcActivePickerClose);
 }
-function pcTradeSearchSelect(key,label,options,value,onChange,opts={}){
- const maxShow=opts.maxShow||80,unit=opts.unit||'只';
- const wrap=pcToolEl('div','trade-picker'+(opts.fullWidth?' pc-full':''));
- const row=pcToolEl('div','trade-picker-line'),input=pcToolEl('input'),toggle=pcToolEl('button','','⌄');
- const menu=pcToolEl('div','trade-picker-menu'),count=pcToolEl('div','trade-picker-count'),list=pcToolEl('div','trade-picker-list');
- const chosen=options.find(o=>o.value===String(value)),chosenLabel=chosen?.label||'';
- input.type='text';input.id='pc-trade-search-'+key;input.dataset.tradeSearch=key;
- input.placeholder=opts.placeholder||'搜索名称、英文或图鉴编号';input.autocomplete='off';input.spellcheck=false;
- input.setAttribute('role','combobox');input.setAttribute('aria-autocomplete','list');input.setAttribute('aria-expanded','false');
- list.id=input.id+'-list';list.setAttribute('role','listbox');input.setAttribute('aria-controls',list.id);
- toggle.type='button';toggle.setAttribute('aria-label','展开或收起'+(label||'下拉列表'));toggle.setAttribute('aria-expanded','false');
- count.setAttribute('aria-live','polite');menu.hidden=true;input.value=chosenLabel;input.title=chosenLabel;
- row.append(input,toggle);menu.append(count,list);
- if(label){const heading=pcToolEl('label','trade-picker-label',label);heading.htmlFor=input.id;wrap.append(heading)}
- wrap.append(row,menu);
- let opened=false,active=-1,matches=[],shown=[],buttons=[];
- function mark(scroll=false){
-  buttons.forEach((b,i)=>b.dataset.active=i===active?'true':'false');
-  if(active>=0&&buttons[active]){
-   input.setAttribute('aria-activedescendant',buttons[active].id);
-   if(scroll)buttons[active].scrollIntoView({block:'nearest'});
-  }else input.removeAttribute('aria-activedescendant');
+function pcUsePickerSheet(){
+ const vv=typeof window!=='undefined'?window.visualViewport:null;
+ const kb=!!(vv&&typeof innerHeight==='number'&&innerHeight-vv.height>100);
+ const coarse=typeof matchMedia==='function'&&matchMedia('(pointer:coarse)').matches;
+ return (typeof innerWidth==='number'&&innerWidth<=700)||coarse||kb;
+}
+function pcIsIOSLike(){
+ const ua=typeof navigator!=='undefined'?(navigator.userAgent||''):'';
+ const touch=typeof navigator!=='undefined'?(navigator.maxTouchPoints||0):0;
+ return /iP(hone|ad|od)/i.test(ua)||(/Macintosh/i.test(ua)&&touch>1);
+}
+function pcScrollOptionIntoList(list,btn){
+ if(!list||!btn)return;
+ const top=btn.offsetTop,bot=top+btn.offsetHeight;
+ if(top<list.scrollTop)list.scrollTop=top;
+ else if(bot>list.scrollTop+list.clientHeight)list.scrollTop=bot-list.clientHeight;
+}
+function pcFitInlineMenu(wrap,menu,list){
+ const panel=$('panel');
+ if(!panel||panel.hidden||menu.hidden)return;
+ const vv=typeof window!=='undefined'?window.visualViewport:null;
+ const vpBot=vv?vv.offsetTop+vv.height:(typeof innerHeight==='number'?innerHeight:800);
+ const pRect=panel.getBoundingClientRect();
+ const visBot=Math.min(pRect.bottom,vpBot)-10;
+ const lRect=list.getBoundingClientRect();
+ let avail=Math.floor(visBot-lRect.top);
+ if(avail<150){
+  const need=Math.min(200,150-avail);
+  const chromeH=$('workspaceChrome')?.getBoundingClientRect().height||0;
+  const maxScroll=Math.max(0,wrap.getBoundingClientRect().top-pRect.top-chromeH-8);
+  const delta=Math.min(need,maxScroll);
+  if(delta>4){
+   panel.scrollTop+=delta;
+   avail=Math.floor(visBot-list.getBoundingClientRect().top);
+  }
  }
- function choose(o){if(!o||o.disabled)return;close();onChange(o.value)}
- function render(){
-  matches=pcTradeSearchFilter(options,input.value);shown=matches.slice(0,maxShow);buttons=[];list.replaceChildren();
-  if(matches.length>shown.length)count.textContent='显示前 '+shown.length+' / '+matches.length+' '+unit+'（共 '+options.length+' '+unit+'，输入关键词缩小范围）';
-  else count.textContent=matches.length+' / '+options.length+' '+unit+(input.value?'匹配':'可选');
-  if(!shown.length)list.append(pcToolEl('div','trade-picker-empty','没有匹配结果，请换个名称或编号'));
-  shown.forEach((o,i)=>{
-   const b=pcToolEl('button','',o.label);b.type='button';b.id=list.id+'-'+i;b.tabIndex=-1;
-   if(o.disabled)b.disabled=true;
-   b.setAttribute('role','option');b.setAttribute('aria-selected',String(o.value===String(value)));
-   b.onpointerdown=e=>e.preventDefault();b.onclick=()=>choose(o);list.append(b);buttons.push(b);
-  });
-  active=shown.length?(input.value?Math.max(0,shown.findIndex(o=>!o.disabled)):Math.max(0,shown.findIndex(o=>o.value===String(value)&&!o.disabled))):-1;
-  mark(false);list.scrollTop=0;
+ list.style.maxHeight=Math.max(120,Math.min(230,avail>0?avail:230))+'px';
+}
+function pcRenderPickerList(listEl,countEl,all,q,curVal,unit,maxShow,idPrefix,onPick){
+ const matches=pcTradeSearchFilter(all,q),shown=matches.slice(0,maxShow),buttons=[];
+ listEl.replaceChildren();
+ countEl.textContent=matches.length>shown.length
+  ?`显示前 ${shown.length} / ${matches.length} ${unit}（共 ${all.length} ${unit}，输入关键词缩小范围）`
+  :`${matches.length} / ${all.length} ${unit}${q?'匹配':'可选'}`;
+ if(!shown.length)listEl.append(pcToolEl('div','trade-picker-empty','没有匹配结果，请换个名称或编号'));
+ shown.forEach((o,i)=>{
+  const b=pcToolEl('button','',o.label);b.type='button';b.id=idPrefix+i;b.tabIndex=-1;
+  if(o.disabled)b.disabled=true;
+  b.setAttribute('role','option');b.setAttribute('aria-selected',String(o.value===curVal));
+  b.onpointerdown=e=>{if(e.pointerType==='mouse')e.preventDefault()};
+  b.onclick=()=>{if(!o.disabled)onPick(o)};
+  listEl.append(b);buttons.push(b);
+ });
+ const active=shown.length?(q?Math.max(0,shown.findIndex(o=>!o.disabled)):Math.max(0,shown.findIndex(o=>o.value===curVal&&!o.disabled))):-1;
+ listEl.scrollTop=0;
+ return {shown,buttons,active};
+}
+function pcMarkPickerOption(inp,listEl,buttons,active,scroll=false){
+ buttons.forEach((b,i)=>b.dataset.active=i===active?'true':'false');
+ if(active>=0&&buttons[active]){
+  inp.setAttribute('aria-activedescendant',buttons[active].id);
+  if(scroll)pcScrollOptionIntoList(listEl,buttons[active]);
+ }else inp.removeAttribute('aria-activedescendant');
+}
+function pcOpenPickerModal(cfg){
+ const modal=$('pcPickerModal'),card=$('pcPickerCard'),titleEl=$('pcPickerTitle'),kbdBtn=$('pcPickerKbd'),closeBtn=$('pcPickerClose'),sInp=$('pcPickerInput'),clearBtn=$('pcPickerClear'),countEl=$('pcPickerCount'),listEl=$('pcPickerList');
+ if(!modal||!card||!sInp||!listEl)return false;
+ pcActivePickerClose?.();
+ const unit=cfg.unit||'只',maxShow=cfg.maxShow||80,all=cfg.getOptions(),curVal=String(cfg.getValue());
+ titleEl.textContent=cfg.title||'选择选项';
+ sInp.placeholder=cfg.placeholder||'搜索名称、英文或编号';
+ sInp.value='';sInp.dataset.tradeSearch='sheet';clearBtn.hidden=true;
+ let active=-1,shown=[],buttons=[],timers=[],downOnBackdrop=false;
+ const clearTimers=()=>{timers.forEach(t=>clearTimeout(t));timers=[]};
+ function syncLayout(){
+  if(modal.hidden)return;
+  const vv=typeof window!=='undefined'?window.visualViewport:null;
+  const vw=Math.max(240,vv?vv.width:(typeof innerWidth==='number'?innerWidth:390));
+  const vh=Math.max(180,vv?vv.height:(typeof innerHeight==='number'?innerHeight:700));
+  const vLeft=vv?vv.offsetLeft:0,vTop=vv?vv.offsetTop:0;
+  const isIOS=pcIsIOSLike(),focused=root.activeElement===sInp;
+  const kbShrink=Math.max(0,(typeof innerHeight==='number'?innerHeight:vh)-vh);
+  const kbOpen=kbShrink>80||(isIOS&&focused);
+  const topPad=10,botPad=kbOpen?(isIOS&&focused?72:14):18,cardW=Math.min(460,vw-16);
+  const cap=(isIOS&&focused&&kbShrink<=80)?Math.floor(vh*0.48):560;
+  const maxH=Math.max(150,Math.min(kbOpen&&kbShrink>80?vh:cap,Math.floor(vh-topPad-botPad)));
+  Object.assign(card.style,{left:Math.round(vLeft+(vw-cardW)/2)+'px',top:Math.round(vTop+topPad)+'px',width:Math.round(cardW)+'px',maxHeight:maxH+'px'});
+  kbdBtn.hidden=!(focused||kbShrink>80);
  }
- function open(){
-  if(opened||input.disabled)return;opened=true;input.value='';input.title='';menu.hidden=false;toggle.textContent='⌃';
-  input.setAttribute('aria-expanded','true');toggle.setAttribute('aria-expanded','true');render();
+ function scheduleSync(){
+  clearTimers();
+  if(typeof requestAnimationFrame==='function')requestAnimationFrame(syncLayout);
+  timers.push(setTimeout(syncLayout,120),setTimeout(syncLayout,320));
  }
  function close(){
-  if(!opened)return;opened=false;menu.hidden=true;input.value=chosenLabel;input.title=chosenLabel;toggle.textContent='⌄';
-  input.setAttribute('aria-expanded','false');toggle.setAttribute('aria-expanded','false');input.removeAttribute('aria-activedescendant');
+  if(modal.hidden)return;
+  clearTimers();
+  const vv=typeof window!=='undefined'?window.visualViewport:null;
+  vv?.removeEventListener('resize',syncLayout);vv?.removeEventListener('scroll',syncLayout);
+  window.removeEventListener('resize',syncLayout);window.removeEventListener('scroll',syncLayout);
+  sInp.onfocus=sInp.onblur=sInp.oninput=sInp.onkeydown=null;
+  clearBtn.onpointerdown=clearBtn.onclick=kbdBtn.onpointerdown=kbdBtn.onclick=closeBtn.onclick=modal.onpointerdown=modal.onclick=null;
+  if(root.activeElement===sInp)sInp.blur();
+  modal.hidden=true;
+  if(pcActivePickerClose===close)pcActivePickerClose=null;
+  cfg.onClose?.();
  }
- input.onchange=e=>e.stopPropagation();
- input.onfocus=open;input.onclick=open;input.oninput=()=>{if(!opened){let q=input.value;open();input.value=q}render()};
- input.onkeydown=e=>{
+ function render(){
+  const q=sInp.value;clearBtn.hidden=!q;
+  ({shown,buttons,active}=pcRenderPickerList(listEl,countEl,all,q,curVal,unit,maxShow,'pc-pm-opt-',o=>{close();cfg.onSelect(o)}));
+  pcMarkPickerOption(sInp,listEl,buttons,active,!q);
+ }
+ modal.hidden=false;pcActivePickerClose=close;
+ render();syncLayout();scheduleSync();
+ const vv=typeof window!=='undefined'?window.visualViewport:null;
+ vv?.addEventListener('resize',syncLayout);vv?.addEventListener('scroll',syncLayout);
+ window.addEventListener('resize',syncLayout);window.addEventListener('scroll',syncLayout);
+ sInp.onfocus=sInp.onblur=()=>{syncLayout();scheduleSync()};
+ sInp.oninput=render;
+ sInp.onkeydown=e=>{
   if(e.isComposing||e.keyCode===229)return;
   if(e.key==='ArrowDown'||e.key==='ArrowUp'){
-   e.preventDefault();if(!opened){open();return}
-   if(shown.length){active=Math.max(0,Math.min(shown.length-1,active+(e.key==='ArrowDown'?1:-1)));mark(true)}
-  }else if(e.key==='Enter'&&opened){e.preventDefault();if(active>=0)choose(shown[active])}
-  else if(e.key==='Escape'&&opened){e.preventDefault();close();input.blur()}
+   e.preventDefault();
+   if(shown.length){active=Math.max(0,Math.min(shown.length-1,active+(e.key==='ArrowDown'?1:-1)));pcMarkPickerOption(sInp,listEl,buttons,active,true)}
+  }else if(e.key==='Enter'){
+   e.preventDefault();
+   if(active>=0&&shown[active]&&!shown[active].disabled){const picked=shown[active];close();cfg.onSelect(picked)}
+   else sInp.blur();
+  }else if(e.key==='Escape'){e.preventDefault();e.stopPropagation();close()}
  };
- toggle.onpointerdown=e=>e.preventDefault();toggle.onclick=e=>{e.preventDefault();e.stopPropagation();if(opened){close();input.blur()}else{open();input.focus()}};
- wrap.addEventListener('focusout',e=>{if(!e.relatedTarget||!wrap.contains(e.relatedTarget))close()});
- return {wrap,input,toggle,setDisabled(v){const dis=!!v;input.disabled=dis;toggle.disabled=dis;if(dis)close()}};
+ clearBtn.onpointerdown=kbdBtn.onpointerdown=e=>e.preventDefault();
+ clearBtn.onclick=e=>{e.preventDefault();e.stopPropagation();sInp.value='';render();syncLayout()};
+ kbdBtn.onclick=e=>{e.preventDefault();e.stopPropagation();sInp.blur();syncLayout();scheduleSync()};
+ closeBtn.onclick=e=>{e.preventDefault();e.stopPropagation();close()};
+ modal.onpointerdown=e=>{downOnBackdrop=e.target===modal};
+ modal.onclick=e=>{if(downOnBackdrop&&e.target===modal)close();downOnBackdrop=false};
+ return true;
+}
+function pcCreateSearchPicker(cfg){
+ const maxShow=cfg.maxShow||80,unit=cfg.unit||'只',key=cfg.key||'sel';
+ const wrap=pcToolEl('div',cfg.wrapClass||('trade-picker'+(cfg.fullWidth?' pc-full':'')));
+ const row=pcToolEl('div','trade-picker-line'),input=pcToolEl('input'),toggle=pcToolEl('button','','⌄');
+ const menu=pcToolEl('div','trade-picker-menu'),count=pcToolEl('div','trade-picker-count'),list=pcToolEl('div','trade-picker-list');
+ input.type='text';if(cfg.inputId)input.id=cfg.inputId;input.dataset.tradeSearch=key;
+ input.placeholder=cfg.placeholder||'搜索名称、英文或编号';input.autocomplete='off';input.spellcheck=false;
+ input.setAttribute('role','combobox');input.setAttribute('aria-autocomplete','list');input.setAttribute('aria-expanded','false');
+ const listId=cfg.listId||((input.id||'pc-sel-list-'+key)+'-list');
+ list.id=listId;list.setAttribute('role','listbox');input.setAttribute('aria-controls',listId);
+ if(cfg.ariaLabel)input.setAttribute('aria-label',cfg.ariaLabel);
+ toggle.type='button';toggle.setAttribute('aria-label','展开或收起'+(cfg.toggleLabel||'下拉列表'));toggle.setAttribute('aria-expanded','false');
+ count.setAttribute('aria-live','polite');menu.hidden=true;
+ row.append(input,toggle);menu.append(count,list);
+ if(cfg.label){const heading=pcToolEl('label','trade-picker-label',cfg.label);if(input.id)heading.htmlFor=input.id;wrap.append(heading)}
+ wrap.append(row,menu);
+ let opened=false,sheetOpen=false,active=-1,shown=[],buttons=[];
+ const syncReadOnly=()=>{const sheet=pcUsePickerSheet();input.readOnly=sheet;input.inputMode=sheet?'none':''};
+ function onOutside(e){
+  if(!opened)return;
+  if(!wrap.isConnected){close();return}
+  if(!(typeof e.composedPath==='function'?e.composedPath():[e.target]).includes(wrap))close();
+ }
+ function choose(o){if(!o||o.disabled)return;close();cfg.onSelect(o)}
+ function render(){
+  ({shown,buttons,active}=pcRenderPickerList(list,count,cfg.getOptions(),input.value,String(cfg.getValue()),unit,maxShow,listId+'-',choose));
+  pcMarkPickerOption(input,list,buttons,active,!input.value);
+ }
+ function openSheet(){
+  if(input.disabled)return false;
+  const ok=pcOpenPickerModal({title:cfg.getTitle(),placeholder:input.placeholder,unit,maxShow,getOptions:cfg.getOptions,getValue:cfg.getValue,onSelect:o=>cfg.onSelect(o),onClose:()=>{sheetOpen=false}});
+  if(ok)sheetOpen=true;
+  return ok;
+ }
+ function open(){
+  if(input.disabled)return;
+  if(pcUsePickerSheet()&&openSheet())return;
+  if(opened)return;
+  pcActivePickerClose?.();
+  opened=true;pcActivePickerClose=close;
+  input.value='';input.title='';menu.hidden=false;toggle.textContent='⌃';
+  input.setAttribute('aria-expanded','true');toggle.setAttribute('aria-expanded','true');
+  render();pcFitInlineMenu(wrap,menu,list);
+  root.addEventListener('pointerdown',onOutside,true);document.addEventListener('pointerdown',onOutside,true);
+ }
+ function close(){
+  if(sheetOpen){sheetOpen=false;pcActivePickerClose?.();return}
+  if(!opened)return;
+  opened=false;menu.hidden=true;list.style.removeProperty('max-height');
+  const lbl=cfg.getCurrentLabel();input.value=lbl;input.title=lbl;toggle.textContent='⌄';
+  input.setAttribute('aria-expanded','false');toggle.setAttribute('aria-expanded','false');input.removeAttribute('aria-activedescendant');
+  root.removeEventListener('pointerdown',onOutside,true);document.removeEventListener('pointerdown',onOutside,true);
+  if(pcActivePickerClose===close)pcActivePickerClose=null;
+ }
+ syncReadOnly();
+ input.onchange=e=>e.stopPropagation();
+ input.onpointerdown=syncReadOnly;
+ input.onfocus=()=>{syncReadOnly();if(!pcUsePickerSheet())open()};
+ input.onclick=e=>{syncReadOnly();if(pcUsePickerSheet()){e.preventDefault();input.blur();openSheet();return}open()};
+ input.oninput=()=>{if(pcUsePickerSheet())return;if(!opened){let q=input.value;open();input.value=q}render()};
+ input.onkeydown=e=>{
+  if(e.isComposing||e.keyCode===229)return;
+  if(pcUsePickerSheet()){if(e.key==='Enter'||e.key===' '){e.preventDefault();openSheet()}return}
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){
+   e.preventDefault();if(!opened){open();return}
+   if(shown.length){active=Math.max(0,Math.min(shown.length-1,active+(e.key==='ArrowDown'?1:-1)));pcMarkPickerOption(input,list,buttons,active,true)}
+  }else if(e.key==='Enter'&&opened){e.preventDefault();if(active>=0)choose(shown[active])}
+  else if(e.key==='Escape'&&opened){e.preventDefault();e.stopPropagation();close();input.blur()}
+ };
+ toggle.onpointerdown=e=>e.preventDefault();
+ toggle.onclick=e=>{
+  e.preventDefault();e.stopPropagation();
+  if(pcUsePickerSheet()){input.blur();openSheet();return}
+  if(opened){close();input.blur()}else{open();input.focus()}
+ };
+ wrap.addEventListener('focusout',e=>{if(e.relatedTarget&&!wrap.contains(e.relatedTarget))close()});
+ return {wrap,input,toggle,close,isOpen:()=>opened,syncReadOnly};
+}
+function pcTradeSearchSelect(key,label,options,value,onChange,opts={}){
+ const chosen=options.find(o=>o.value===String(value)),chosenLabel=chosen?.label||'';
+ const ctl=pcCreateSearchPicker({
+  key,label,inputId:'pc-trade-search-'+key,listId:'pc-trade-search-'+key+'-list',
+  toggleLabel:label||'下拉列表',
+  placeholder:opts.placeholder||'搜索名称、英文或图鉴编号',
+  unit:opts.unit||'只',maxShow:opts.maxShow||80,fullWidth:opts.fullWidth,
+  getOptions:()=>options,getValue:()=>String(value),getTitle:()=>label||'选择选项',
+  getCurrentLabel:()=>chosenLabel,onSelect:o=>onChange(o.value)
+ });
+ ctl.input.value=chosenLabel;ctl.input.title=chosenLabel;
+ return {wrap:ctl.wrap,input:ctl.input,toggle:ctl.toggle,setDisabled(v){const dis=!!v;ctl.input.disabled=dis;ctl.toggle.disabled=dis;if(dis)ctl.close()}};
 }
 function pcEnhanceSelect(sel,opts={}){
  if(!sel||sel.__pcSearchEnhanced)return null;
  sel.__pcSearchEnhanced=true;
- const maxShow=opts.maxShow||80,unit=opts.unit||'只',key=opts.key||sel.id||'sel';
+ const key=opts.key||sel.id||'sel';
  const protoVal=typeof HTMLSelectElement!=='undefined'?Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype,'value'):null;
  const readVal=()=>protoVal?.get?protoVal.get.call(sel):sel.value;
  const writeVal=v=>{if(protoVal?.set)protoVal.set.call(sel,v);else sel.value=v};
- const wrap=pcToolEl('div','trade-picker pc-sel-picker'+(opts.fullWidth?' pc-full':''));
- const row=pcToolEl('div','trade-picker-line'),input=pcToolEl('input'),toggle=pcToolEl('button','','⌄');
- const menu=pcToolEl('div','trade-picker-menu'),count=pcToolEl('div','trade-picker-count'),list=pcToolEl('div','trade-picker-list');
- input.type='text';input.dataset.tradeSearch=key;
- input.placeholder=opts.placeholder||'搜索名称、英文或编号';input.autocomplete='off';input.spellcheck=false;
- input.setAttribute('role','combobox');input.setAttribute('aria-autocomplete','list');input.setAttribute('aria-expanded','false');
- const listId='pc-sel-list-'+key;list.id=listId;list.setAttribute('role','listbox');input.setAttribute('aria-controls',listId);
- if(sel.getAttribute('aria-label'))input.setAttribute('aria-label',sel.getAttribute('aria-label'));
- toggle.type='button';toggle.setAttribute('aria-label','展开或收起'+(sel.getAttribute('aria-label')||'下拉列表'));toggle.setAttribute('aria-expanded','false');
- count.setAttribute('aria-live','polite');menu.hidden=true;
- row.append(input,toggle);menu.append(count,list);wrap.append(row,menu);
- sel.after(wrap);sel.hidden=true;
- let opened=false,active=-1,matches=[],shown=[],buttons=[],curLabel='';
+ let curLabel='';
  function buildOptions(){
   const out=[];
   for(const o of [...sel.options]){
@@ -17384,72 +17564,49 @@ function pcEnhanceSelect(sel,opts={}){
   }
   return out;
  }
+ function resolveTitle(){
+  const lbl=sel.id?root.querySelector('label[for="'+sel.id+'"]'):null;
+  if(lbl&&lbl.textContent.trim())return lbl.textContent.trim();
+  const aria=sel.getAttribute('aria-label');
+  if(aria)return aria;
+  const pLbl=sel.closest?.('label');
+  if(pLbl){
+   const t=[...pLbl.childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent).join('').trim();
+   if(t)return t;
+  }
+  return opts.title||'选择选项';
+ }
+ const ctl=pcCreateSearchPicker({
+  key,wrapClass:'trade-picker pc-sel-picker'+(opts.fullWidth?' pc-full':''),
+  listId:'pc-sel-list-'+key,
+  ariaLabel:sel.getAttribute('aria-label')||'',
+  toggleLabel:sel.getAttribute('aria-label')||'下拉列表',
+  placeholder:opts.placeholder||'搜索名称、英文或编号',
+  unit:opts.unit||'只',maxShow:opts.maxShow||80,fullWidth:opts.fullWidth,
+  getOptions:buildOptions,getValue:()=>String(readVal()),getTitle:resolveTitle,
+  getCurrentLabel:()=>curLabel,
+  onSelect:o=>{writeVal(o.value);sync();sel.dispatchEvent(new Event('change',{bubbles:true}))}
+ });
  function sync(){
   const cur=readVal();
   const chosen=[...sel.options].find(o=>o.value===cur);
   curLabel=chosen?chosen.textContent:'';
   const dis=!!sel.disabled||!sel.options.length;
-  input.disabled=dis;toggle.disabled=dis;
-  if(dis)close();
-  if(!opened){input.value=curLabel;input.title=curLabel}
+  ctl.input.disabled=dis;ctl.toggle.disabled=dis;
+  if(dis)ctl.close();
+  if(!ctl.isOpen()){ctl.input.value=curLabel;ctl.input.title=curLabel}
  }
- function mark(scroll=false){
-  buttons.forEach((b,i)=>b.dataset.active=i===active?'true':'false');
-  if(active>=0&&buttons[active]){
-   input.setAttribute('aria-activedescendant',buttons[active].id);
-   if(scroll)buttons[active].scrollIntoView({block:'nearest'});
-  }else input.removeAttribute('aria-activedescendant');
- }
- function render(){
-  const all=buildOptions(),cur=String(readVal());
-  matches=pcTradeSearchFilter(all,input.value);shown=matches.slice(0,maxShow);buttons=[];list.replaceChildren();
-  if(matches.length>shown.length)count.textContent='显示前 '+shown.length+' / '+matches.length+' '+unit+'（共 '+all.length+' '+unit+'，输入关键词缩小范围）';
-  else count.textContent=matches.length+' / '+all.length+' '+unit+(input.value?'匹配':'可选');
-  if(!shown.length)list.append(pcToolEl('div','trade-picker-empty','没有匹配结果，请换个名称或编号'));
-  shown.forEach((o,i)=>{
-   const b=pcToolEl('button','',o.label);b.type='button';b.id=listId+'-'+i;b.tabIndex=-1;
-   if(o.disabled)b.disabled=true;
-   b.setAttribute('role','option');b.setAttribute('aria-selected',String(o.value===cur));
-   b.onpointerdown=e=>e.preventDefault();
-   b.onclick=()=>{if(o.disabled)return;close();writeVal(o.value);sync();sel.dispatchEvent(new Event('change',{bubbles:true}))};
-   list.append(b);buttons.push(b);
-  });
-  active=shown.length?(input.value?Math.max(0,shown.findIndex(o=>!o.disabled)):Math.max(0,shown.findIndex(o=>o.value===cur&&!o.disabled))):-1;
-  mark(false);list.scrollTop=0;
- }
- function open(){
-  if(opened||input.disabled)return;opened=true;input.value='';input.title='';menu.hidden=false;toggle.textContent='⌃';
-  input.setAttribute('aria-expanded','true');toggle.setAttribute('aria-expanded','true');render();
- }
- function close(){
-  if(!opened)return;opened=false;menu.hidden=true;input.value=curLabel;input.title=curLabel;toggle.textContent='⌄';
-  input.setAttribute('aria-expanded','false');toggle.setAttribute('aria-expanded','false');input.removeAttribute('aria-activedescendant');
- }
- input.onchange=e=>e.stopPropagation();
- input.onfocus=open;input.onclick=open;input.oninput=()=>{if(!opened){let q=input.value;open();input.value=q}render()};
- input.onkeydown=e=>{
-  if(e.isComposing||e.keyCode===229)return;
-  if(e.key==='ArrowDown'||e.key==='ArrowUp'){
-   e.preventDefault();if(!opened){open();return}
-   if(shown.length){active=Math.max(0,Math.min(shown.length-1,active+(e.key==='ArrowDown'?1:-1)));mark(true)}
-  }else if(e.key==='Enter'&&opened){
-   e.preventDefault();const picked=active>=0?shown[active]:null;
-   if(picked&&!picked.disabled){close();writeVal(picked.value);sync();sel.dispatchEvent(new Event('change',{bubbles:true}))}
-  }else if(e.key==='Escape'&&opened){e.preventDefault();close();input.blur()}
- };
- toggle.onpointerdown=e=>e.preventDefault();
- toggle.onclick=e=>{e.preventDefault();e.stopPropagation();if(opened){close();input.blur()}else{open();input.focus()}};
- wrap.addEventListener('focusout',e=>{if(!e.relatedTarget||!wrap.contains(e.relatedTarget))close()});
+ sel.after(ctl.wrap);sel.hidden=true;
  sel.addEventListener('change',sync);
  if(protoVal){
   try{Object.defineProperty(sel,'value',{get(){return protoVal.get.call(this)},set(v){protoVal.set.call(this,v);sync()},configurable:true})}catch{}
  }
- try{sel.focus=o=>input.focus(o)}catch{}
+ try{sel.focus=o=>ctl.input.focus(o)}catch{}
  if(typeof MutationObserver==='function'){
   new MutationObserver(sync).observe(sel,{childList:true,subtree:true,attributes:true,attributeFilter:['disabled']});
  }
  sync();
- return {wrap,input,toggle,sync};
+ return {wrap:ctl.wrap,input:ctl.input,toggle:ctl.toggle,sync};
 }
 let pcTradePickUid='',pcTradePickTarget='',pcTradeOnlyShiny=true;
 let pcTradeSimMode='give';

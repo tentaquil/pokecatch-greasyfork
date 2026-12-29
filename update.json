@@ -1,15 +1,16 @@
 {
   "schema": 1,
-  "version": "2.27.29",
-  "tag": "v2.27.29",
-  "releasedAt": "2026-12-29T03:19:13.411Z",
+  "version": "2.27.30",
+  "tag": "v2.27.30",
+  "releasedAt": "2026-12-29T12:04:42.318Z",
   "changelog": [
-    "清理脚本内重复覆盖的静态表数据，为后续版本更新恢复约 1.5 万字符体积余量"
+    "手机端改为顶部视口弹窗，默认不强弹键盘即可完整浏览和点选全部选项",
+    "搜索呼出键盘时自动贴顶并避让底部工具栏，收起键盘不关闭弹窗且展开列表"
   ],
   "extensionZip": {
     "path": "dist/pokecatch-extension.zip",
-    "bytes": 1094053,
-    "sha256": "7da8ffdeda95c7da58c58dbcf689fbb672d509e527e6b19b7518271c9614a22c"
+    "bytes": 1096702,
+    "sha256": "1933dfa25aa6063cc5c342538a503f625f7b9458ec861b90725d62849d47624b"
   },
   "userscript": {
     "path": "pokecatch.user.js"
