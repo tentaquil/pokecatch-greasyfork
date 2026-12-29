@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.27.30
+// @version      2.27.31
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/十二洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -44,7 +44,7 @@ SOFTWARE.
 */
 (function(){
 "use strict";
-const PC_APP_VER='v2.27.30';
+const PC_APP_VER='v2.27.31';
 const online=location.hostname==='pokecatch-online.app';
 /* ---------- v2.26.23 被动观察好友借出精灵（零额外请求，仅限即时战斗） ---------- */
 const pcOffPredEarly=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
@@ -10903,1074 +10903,1001 @@ function createPanelTools(){
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
 
-  const META = Object.freeze({
-    module: 'casino.js',
-    version: '1.0.0',
-    gameVersion: 'v0.6.247',
-    bundle: 'app.f62bce8f30.js',
-    sourceFile: 'build/live-app.js',
-    sourceSha256: 'f62bce8f3018c1f487ab814b31eec93289ce42dfe7df10678ab6a69c46b8dcaf',
-    checkedAt: '2026-12-15',
-  });
-
-  function isObject(v) {
-    return !!v && typeof v === 'object' && !Array.isArray(v);
-  }
-  function num(v, fallback) {
-    const n = +v;
-    return Number.isFinite(n) ? n : (fallback == null ? 0 : fallback);
-  }
-  function clampInt(v, min, max, fallback) {
-    let n = Math.floor(num(v, fallback == null ? min : fallback));
-    if (!Number.isFinite(n)) n = fallback == null ? min : fallback;
-    return Math.max(min, Math.min(max, n));
-  }
-  function normalizeOptions(options) {
-    return isObject(options) ? options : {};
-  }
-  function hasTrainer(save) {
-    const t = save && save.trainer;
-    if (!t || typeof t !== 'object') return false;
-    const valid = (v) =>
-      (typeof v === 'string' && v.trim() !== '') ||
-      (typeof v === 'number' && Number.isFinite(v));
-    return valid(t.since) && valid(t.id);
-  }
-  function trainerKey(save) {
-    const t = (save && save.trainer) || {};
-    return (t.since == null ? '' : String(t.since)) + ':' + (t.id == null ? '' : String(t.id));
-  }
-
-  /* =========================================================================
-   * 游戏固定随机数（Game.fixedRoll）
-   * 源码：live-app.js @ 1132282-1132790 附近
-   *   fo=[24348,41597,15337,49222]
-   *   hash(text) 见下，fixedRoll(context,index,sub=0) 的 text 为
-   *   `${trainer.since ?? ''}:${trainer.id ?? ''}|${context}|${index}|${sub}`
-   * 必须与游戏保持逐位一致（Math.imul 的 32 位语义）。
-   * ========================================================================= */
-  const FIXED_ROLL_SEEDS = Object.freeze([24348, 41597, 15337, 49222]);
-  function fixedRollHash(text) {
-    const seeds = FIXED_ROLL_SEEDS;
-    let a = 1779033703 ^ ((seeds[0] << 16) | seeds[1]);
-    let b = 3144134277 ^ ((seeds[2] << 16) | seeds[3]);
-    for (let i = 0; i < text.length; i++) {
-      const ch = text.charCodeAt(i);
-      a = Math.imul(a ^ ch, 2654435761);
-      b = Math.imul(b ^ ch, 1597334677);
-    }
-    a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
-    b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
-    return (4294967296 * (2097151 & b) + (a >>> 0)) / 9007199254740992;
-  }
-  function fixedRoll(save, context, index, sub) {
-    return fixedRollHash(trainerKey(save) + '|' + context + '|' + index + '|' + (sub == null ? 0 : sub));
-  }
-
-  const SLOT_MULTS = Object.freeze([1, 5, 10, 50, 100, 250]);
-  const SLOT_BASE_BET = 2500; // 每个倍率档的每转成本 = 2500 * 倍率；六个地区的 CASINOS.bet 都是 2500
-  const SLOT_LINE_TIER = 3; // 固定 3 档，即 5 条线；live-app.js 没有切线条数的入口
-  const SLOT_LINES = Object.freeze([
-    Object.freeze({ id: 1, name: '中横', rows: Object.freeze([1, 1, 1]) }),
-    Object.freeze({ id: 2, name: '上横', rows: Object.freeze([0, 0, 0]) }),
-    Object.freeze({ id: 3, name: '下横', rows: Object.freeze([2, 2, 2]) }),
-    Object.freeze({ id: 4, name: '主斜', rows: Object.freeze([0, 1, 2]) }),
-    Object.freeze({ id: 5, name: '副斜', rows: Object.freeze([2, 1, 0]) }),
-  ]);
-  const SLOT_LINE_COUNT = 5;
-  const SLOT_REELS = Object.freeze([
-    'seven berry psy koki pika bar magneti berry psy koki seven pika magneti berry koki psy bar pika magneti berry',
-    'bar psy seven koki berry magneti pika koki psy bar berry magneti seven pika koki psy berry magneti pika koki',
-    'koki seven psy berry magneti pika bar koki psy berry magneti psy pika koki bar berry magneti psy pika koki',
-  ].map(function (s) { return Object.freeze(s.split(' ')); }));
-  const SLOT_REEL_LEN = SLOT_REELS[0].length; // 20
-  const SLOT_SYMBOLS = Object.freeze({
-    seven: Object.freeze({ key: 'seven', name: '7', short: '7', pay3: 220, pay2: 0 }),
-    bar: Object.freeze({ key: 'bar', name: 'BAR', short: 'BAR', pay3: 66, pay2: 0 }),
-    pika: Object.freeze({ key: 'pika', name: '皮卡丘', short: '皮', pay3: 15, pay2: 0 }),
-    magneti: Object.freeze({ key: 'magneti', name: '小磁怪', short: '磁', pay3: 12, pay2: 0 }),
-    psy: Object.freeze({ key: 'psy', name: '可达鸭', short: '鸭', pay3: 10, pay2: 0 }),
-    koki: Object.freeze({ key: 'koki', name: '大舌贝', short: '贝', pay3: 8, pay2: 1 }),
-    berry: Object.freeze({ key: 'berry', name: '蔓莓果', short: '莓', pay3: 6, pay2: 2 }),
-  });
-  // 与 live-app.js 的 vt() 完全一致：3 个相同按 pay3（含 7、BAR），否则 2 个 berry 或 koki 只认最左两列。
-  const SLOT_TWO_PAY = Object.freeze({ berry: 2, koki: 1 });
-
-  // 弹珠台神秘道具池（live-app.js K，v0.6.247 第 0 档为 cheri-berry，不再是旧版 razz-berry）
-  const PACHI_MYSTERY_POOL = Object.freeze([
-    Object.freeze({ tier: 0, items: Object.freeze([Object.freeze(['exp-candy-s', 19]), Object.freeze(['berry-oran', 17]), Object.freeze(['berry-pecha', 9]), Object.freeze(['cheri-berry', 8.5])]) }),
-    Object.freeze({ tier: 1, items: Object.freeze([Object.freeze(['exp-candy-m', 10]), Object.freeze(['pinap-berry', 5]), Object.freeze(['lansat-berry', 5]), Object.freeze(['berry-sitrus', 5])]) }),
-    Object.freeze({ tier: 2, items: Object.freeze([Object.freeze(['stone', 4]), Object.freeze(['golden-razz-berry', 3]), Object.freeze(['nanab-berry', 3]), Object.freeze(['enigma-berry', 3]), Object.freeze(['rowap-berry', 3])]) }),
-    Object.freeze({ tier: 3, items: Object.freeze([Object.freeze(['rare-candy', 1]), Object.freeze(['exp-candy-xl', 0.5]), Object.freeze(['starf-berry', 1.5]), Object.freeze(['belue-berry', 2.5])]) }),
-  ]);
-
-  // live-app.js X：五档保底，每档 at 为累计投入代币；qo() 发放对应图鉴编号的闪光宝可梦
-  const PACHI_GAUGE_STAGES = Object.freeze([
-    Object.freeze({ idx: 0, at: 25000, id: 137, name: '多边兽', need: '第 2 档默认开放' }),
-    Object.freeze({ idx: 1, at: 50000, id: 233, name: '多边兽２型', need: '第 2 档默认开放' }),
-    Object.freeze({ idx: 2, at: 100000, id: 474, name: '多边兽乙型', need: '神奥解锁后首次发射记录 zFrom' }),
-    Object.freeze({ idx: 3, at: 150000, id: 556, name: '沙铃仙人掌', need: '合众解锁后首次发射记录 mFrom' }),
-    Object.freeze({ idx: 4, at: 200000, id: 707, name: '钥圈儿', need: '卡洛斯解锁后首次发射记录 kFrom' }),
-  ]);
-
-  const PACHI_COST_PER_BALL = 5; // G = {1:5,5:25,10:50,50:250,100:500}
-  const PACHI_QUANTITIES = Object.freeze([1, 5, 10, 50, 100]);
-
-  // live-app.js SHOP 中可进入「任意进化石」的条目，按出现顺序。region 字段决定解锁。
-  const PACHI_STONE_ITEMS = Object.freeze([
-    Object.freeze({ id: 'fire-stone', region: null }),
-    Object.freeze({ id: 'water-stone', region: null }),
-    Object.freeze({ id: 'thunder-stone', region: null }),
-    Object.freeze({ id: 'leaf-stone', region: null }),
-    Object.freeze({ id: 'moon-stone', region: null }),
-    Object.freeze({ id: 'sun-stone', region: 'johto' }),
-    Object.freeze({ id: 'shiny-stone', region: 'sinnoh' }),
-    Object.freeze({ id: 'dusk-stone', region: 'sinnoh' }),
-    Object.freeze({ id: 'dawn-stone', region: 'sinnoh' }),
-    Object.freeze({ id: 'ice-stone', region: 'sinnoh' }),
-  ]);
-
-  const EXP_CANDY_ORDER = Object.freeze(['exp-candy-s', 'exp-candy-m', 'exp-candy-xl', 'exp-candy-big']);
-  const EXP_CANDIES = Object.freeze({
-    'exp-candy-s': Object.freeze({ xp: 1000, badges: 0 }),
-    'exp-candy-m': Object.freeze({ xp: 15000, badges: 3 }),
-    'exp-candy-xl': Object.freeze({ xp: 250000, badges: 6 }),
-    'exp-candy-big': Object.freeze({ xp: 1000000, badges: 8 }),
-  });
-
-  // 地区章节边界（STORY.CHAPTERS 解析结果，v0.6.247：共 102 章）
-  const REGION_ORDER = Object.freeze(['kanto', 'johto', 'hoenn', 'sinnoh', 'unova', 'kalos']);
-  const REGION_INFO = Object.freeze({
-    kanto: Object.freeze({ firstChapter: 0, lastChapter: 13, name: '关都', casino: '玉虹游戏城', maxPrizeLevel: 26 }),
-    johto: Object.freeze({ firstChapter: 14, lastChapter: 30, name: '城都', casino: '满金游戏城', maxPrizeLevel: 30 }),
-    hoenn: Object.freeze({ firstChapter: 31, lastChapter: 47, name: '丰缘', casino: '紫堇游戏城', maxPrizeLevel: 32 }),
-    sinnoh: Object.freeze({ firstChapter: 48, lastChapter: 65, name: '神奥', casino: '帷幕游戏城', maxPrizeLevel: 35 }),
-    unova: Object.freeze({ firstChapter: 66, lastChapter: 83, name: '合众', casino: '飞云游戏城', maxPrizeLevel: 32 }),
-    kalos: Object.freeze({ firstChapter: 84, lastChapter: 101, name: '卡洛斯', casino: '密阿雷游戏城', maxPrizeLevel: 42 }),
-  });
-  // 每个地区带真实 badge 的章节（含联盟冠军），用于 Game.shopBadges() 的等价计算
-  const BADGE_CHAPTERS = Object.freeze({
-    kanto: Object.freeze([0, 1, 2, 3, 4, 5, 6, 7, 13]),
-    johto: Object.freeze([14, 15, 16, 17, 18, 19, 21, 23, 29, 30]),
-    hoenn: Object.freeze([31, 32, 33, 34, 36, 37, 39, 41, 47]),
-    sinnoh: Object.freeze([48, 49, 50, 51, 52, 53, 55, 58, 64]),
-    unova: Object.freeze([66, 67, 68, 70, 71, 72, 73, 75, 82]),
-    kalos: Object.freeze([84, 87, 88, 89, 90, 91, 92, 94, 100]),
-  });
-
-  // 中文名/效果按 v0.6.247 的 BUFF_BERRIES、PENSION、EXP_CANDIES、SHOP 核对；仅作展示用，不影响计算。
-  const ITEM_META = Object.freeze({
-    'rare-candy': Object.freeze({ name: '神奇糖果', desc: '等级 +1', tier: 3, kind: 'rare-candy' }),
-    'exp-candy-xl': Object.freeze({ name: '经验糖果XL', desc: '基础 XP +250,000（实际按地区/徽章倍率）', tier: 3, kind: 'exp-candy' }),
-    'exp-candy-m': Object.freeze({ name: '经验糖果M', desc: '基础 XP +15,000（实际按地区/徽章倍率）', tier: 1, kind: 'exp-candy' }),
-    'exp-candy-s': Object.freeze({ name: '经验糖果S', desc: '基础 XP +1,000（实际按地区/徽章倍率）', tier: 0, kind: 'exp-candy' }),
-    'starf-berry': Object.freeze({ name: '星桃果', desc: '60 分钟内野生异色概率 ×2', tier: 3, kind: 'epic-berry' }),
-    'belue-berry': Object.freeze({ name: '靛莓果', desc: '培育屋蛋闪概率 ×2', tier: 3, kind: 'epic-berry' }),
-    'golden-razz-berry': Object.freeze({ name: '金色蔓莓果', desc: '60 分钟内捕获率 ×1.5', tier: 2, kind: 'berry' }),
-    'nanab-berry': Object.freeze({ name: '蕉香果', desc: '60 分钟内稀有宝可梦出现率 ×2', tier: 2, kind: 'berry' }),
-    'enigma-berry': Object.freeze({ name: '谜芝果', desc: '60 分钟内未在当前地区登录图鉴的宝可梦出现率 ×3', tier: 2, kind: 'berry' }),
-    'rowap-berry': Object.freeze({ name: '雾莲果', desc: '60 分钟内游走宝可梦停留时间 ×2', tier: 2, kind: 'berry' }),
-    'cheri-berry': Object.freeze({ name: '樱子果', desc: '60 分钟内只出现普通宝可梦', tier: 0, kind: 'berry' }),
-    'razz-berry': Object.freeze({ name: '蔓莓果', desc: '60 分钟内捕获率 ×1.25', tier: 0, kind: 'berry' }),
-    'pinap-berry': Object.freeze({ name: '凰梨果', desc: '60 分钟内经验 ×1.25', tier: 1, kind: 'berry' }),
-    'lansat-berry': Object.freeze({ name: '兰萨果', desc: '60 分钟内金钱 ×1.25', tier: 1, kind: 'berry' }),
-    'berry-sitrus': Object.freeze({ name: '文柚果', desc: '培育屋加速 +30 分钟', tier: 1, kind: 'berry' }),
-    'berry-oran': Object.freeze({ name: '橙橙果', desc: '培育屋加速 +5 分钟', tier: 0, kind: 'berry' }),
-    'berry-pecha': Object.freeze({ name: '桃桃果', desc: '培育屋加速 +15 分钟', tier: 0, kind: 'berry' }),
-    'fire-stone': Object.freeze({ name: '火之石', desc: '进化石', tier: 2, kind: 'stone', isStone: true }),
-    'water-stone': Object.freeze({ name: '水之石', desc: '进化石', tier: 2, kind: 'stone', isStone: true }),
-    'thunder-stone': Object.freeze({ name: '雷之石', desc: '进化石', tier: 2, kind: 'stone', isStone: true }),
-    'leaf-stone': Object.freeze({ name: '叶之石', desc: '进化石', tier: 2, kind: 'stone', isStone: true }),
-    'moon-stone': Object.freeze({ name: '月之石', desc: '进化石', tier: 2, kind: 'stone', isStone: true }),
-    'sun-stone': Object.freeze({ name: '日之石', desc: '进化石', tier: 2, kind: 'stone', isStone: true }),
-    'shiny-stone': Object.freeze({ name: '光之石', desc: '进化石', tier: 2, kind: 'stone', isStone: true }),
-    'dusk-stone': Object.freeze({ name: '暗之石', desc: '进化石', tier: 2, kind: 'stone', isStone: true }),
-    'dawn-stone': Object.freeze({ name: '觉醒之石', desc: '进化石', tier: 2, kind: 'stone', isStone: true }),
-    'ice-stone': Object.freeze({ name: '冰之石', desc: '进化石', tier: 2, kind: 'stone', isStone: true }),
-  });
-
-  function mod(a, b) {
-    return ((a % b) + b) % b;
-  }
-
-  // 内部：给定 3 个停轮位置（0..19），按 live-app.js vt()/qt() 求结果。
-  // 返回：grid[列][行]（行 0 上、1 中、2 下）；wins[].pay 为「基础单位」，再乘以倍率才是代币。
-  function evalStops(stops) {
-    const grid = stops.map(function (s, col) {
-      return [0, 1, 2].map(function (r) { return SLOT_REELS[col][mod(s + r, SLOT_REEL_LEN)]; });
-    });
-    const wins = [];
-    let near = null;
-    for (let li = 0; li < SLOT_LINE_COUNT; li++) {
-      const line = SLOT_LINES[li];
-      const s0 = grid[0][line.rows[0]];
-      const s1 = grid[1][line.rows[1]];
-      const s2 = grid[2][line.rows[2]];
-      if (s0 === s1 && s1 === s2) {
-        wins.push({ line: line, sym: s0, n: 3, pay: SLOT_SYMBOLS[s0].pay3 });
-      } else if (s0 === 'berry' && s1 === 'berry') {
-        wins.push({ line: line, sym: 'berry', n: 2, pay: SLOT_TWO_PAY.berry });
-      } else if (s0 === 'koki' && s1 === 'koki') {
-        wins.push({ line: line, sym: 'koki', n: 2, pay: SLOT_TWO_PAY.koki });
-      }
-      if (!near && s0 === s1 && (s0 === 'seven' || s0 === 'bar')) near = s0;
-    }
-    const basePay = wins.reduce(function (sum, w) { return sum + w.pay; }, 0);
-    let tier = 'miss';
-    if (basePay >= SLOT_SYMBOLS.seven.pay3) tier = 'jackpot';
-    else if (basePay >= SLOT_SYMBOLS.bar.pay3) tier = 'big';
-    else if (basePay >= 15) tier = 'good';
-    else if (basePay > 0) tier = 'small';
-    else if (near) tier = 'near';
-    return { stops: stops.slice(), grid: grid, wins: wins, basePay: basePay, near: near, tier: tier };
-  }
-
-  // 与 live-app.js 的 ae() 相同：20^3 穷举，基础收益期望；再换算成每万投入的期望代币。
-  const SLOT_EXACT_EV = (function () {
-    let sum = 0, hits = 0, sevens = 0, bars = 0, maxBasePay = 0;
-    for (let a = 0; a < SLOT_REEL_LEN; a++) {
-      for (let b = 0; b < SLOT_REEL_LEN; b++) {
-        for (let c = 0; c < SLOT_REEL_LEN; c++) {
-          const ev = evalStops([a, b, c]);
-          sum += ev.basePay;
-          if (ev.basePay > 0) hits++;
-          if (ev.basePay > maxBasePay) maxBasePay = ev.basePay;
-          if (ev.tier === 'jackpot') sevens++;
-          else if (ev.tier === 'big') bars++;
-        }
-      }
-    }
-    const total = Math.pow(SLOT_REEL_LEN, 3);
-    const baseCoins = sum / total;
-    const per10k = (baseCoins / SLOT_BASE_BET) * 10000;
-    return Object.freeze({
-      baseCoins: baseCoins,
-      per10k: per10k,
-      hitRate: hits / total,
-      sevenRate: sevens / total,
-      barRate: bars / total,
-      maxBasePay: maxBasePay,
-      rtp: per10k / 10000,
-      edge: 1 - per10k / 10000,
-    });
-  })();
-
-  function slotKey(mult) {
-    return mult + 'x' + SLOT_LINE_TIER;
-  }
-  function slotCounter(save, mult) {
-    const m = +mult;
-    if (!SLOT_MULTS.includes(m)) throw new RangeError('未知的老虎机倍率: ' + mult);
-    const c = save && save.casino;
-    const n = c && isObject(c.n) ? c.n : null;
-    const sq = n && isObject(n.sq) ? n.sq : null;
-    if (!sq) return 0;
-    const raw = +sq[slotKey(m)];
-    if (!Number.isFinite(raw)) return 0;
-    return Math.max(0, Math.floor(raw));
-  }
-  function slotCounters(save) {
-    const out = {};
-    for (const m of SLOT_MULTS) out[m] = slotCounter(save, m);
-    return out;
-  }
-
-  // 预测「某一倍率、某一序号」的下一转。序号来自存档 casino.n.sq[`${mult}x3`]（从当前值开始）。
-  // 与 live-app.js lt() 相同：stops = floor(fixedRoll('slot', `${mult}x3:${seq}`, col) * 20)，col=0..2。
-  function predictSlotSpin(save, mult, seq) {
-    const m = +mult;
-    if (!SLOT_MULTS.includes(m)) throw new RangeError('未知的老虎机倍率: ' + mult);
-    const s = Math.max(0, Math.floor(num(seq, 0)));
-    const key = slotKey(m);
-    const stops = [0, 1, 2].map(function (col) {
-      return Math.min(SLOT_REEL_LEN - 1, Math.floor(fixedRoll(save, 'slot', key + ':' + s, col) * SLOT_REEL_LEN));
-    });
-    const ev = evalStops(stops);
-    const cost = SLOT_BASE_BET * m;
-    return {
-      mult: m,
-      seq: s,
-      cost: cost,
-      stops: stops,
-      grid: ev.grid,
-      wins: ev.wins.map(function (w) {
-        return {
-          line: { id: w.line.id, name: w.line.name, rows: w.line.rows.slice() },
-          sym: w.sym,
-          n: w.n,
-          pay: w.pay,
-          payCoins: w.pay * m,
-        };
-      }),
-      near: ev.near,
-      basePay: ev.basePay,
-      pay: ev.basePay * m,
-      tier: ev.tier,
-    };
-  }
-
-  function bestOf(list, compare) {
-    let best = null;
-    for (const item of list) {
-      if (!item) continue;
-      if (!best || compare(item, best) > 0) best = item;
-    }
-    return best;
-  }
-  // 把 analyzeSlots 的逐转对象压缩成「前 k 转」摘要；coins/cost 都是累计值。
-  function prefixView(spin) {
-    if (!spin) return null;
-    return {
-      mult: spin.mult, spins: spin.step, seq: spin.seq,
-      cost: spin.cumCost, coins: spin.cumCoins,
-      per10k: spin.per10k, ratio: spin.ratio,
-      tier: spin.tier, pay: spin.pay,
-      hasSeven: spin.hasSeven, hasBar: spin.hasBar,
-    };
-  }
-
-  // 未来 count 转的六倍率序列与亮点；可视需要同时给出最优预算方案（plan:true）。
-  // 选项：
-  //   count       每个倍率预测的未来转数，默认 60，范围 0..1000
-  //   budget      可用金钱；缺省为 max(0, money - floorMoney)
-  //   floorMoney  保留底仓，默认 0
-  //   plan        是否附带 planSlots 结果，默认 false
-  //   planHorizon 附带方案的每倍率最大转数，默认 max(1,count)（上限 400）
-  function analyzeSlots(save, options) {
-    const opts = normalizeOptions(options);
-    const count = clampInt(opts.count, 0, 1000, 60);
-    const money = Math.max(0, Math.floor(num(save && save.money, 0)));
-    const floorMoney = Math.max(0, Math.floor(num(opts.floorMoney, 0)));
-    const budget = opts.budget == null
-      ? Math.max(0, money - floorMoney)
-      : Math.max(0, Math.floor(num(opts.budget, 0)));
-    const byMult = {};
-    const allSpins = [];
-    const counters = {};
-
-    for (const m of SLOT_MULTS) {
-      const startSeq = slotCounter(save, m);
-      counters[m] = startSeq;
-      const spins = [];
-      let totalCoins = 0, totalCost = 0, hits = 0;
-      let firstSeven = -1, firstBar = -1, sevenCount = 0, barCount = 0;
-      let bestPrefix = null;
-      let bestCoinsPrefix = null;
-      let seenSeven = false, seenBar = false;
-      const unitCost = SLOT_BASE_BET * m;
-
-      for (let i = 0; i < count; i++) {
-        const base = predictSlotSpin(save, m, startSeq + i);
-        const cumCoins = totalCoins + base.pay;
-        const cumCost = totalCost + base.cost;
-        const hit = base.basePay > 0;
-        if (hit) hits++;
-        if (base.tier === 'jackpot') { sevenCount++; seenSeven = true; if (firstSeven < 0) firstSeven = i + 1; }
-        else if (base.tier === 'big') { barCount++; seenBar = true; if (firstBar < 0) firstBar = i + 1; }
-        const per10k = cumCost > 0 ? (cumCoins / cumCost) * 10000 : 0;
-        const spin = {
-          step: i + 1,
-          mult: m,
-          seq: base.seq,
-          cost: base.cost,
-          stops: base.stops,
-          grid: base.grid,
-          wins: base.wins,
-          near: base.near,
-          basePay: base.basePay,
-          pay: base.pay,
-          tier: base.tier,
-          isHit: hit,
-          cumCoins: cumCoins,
-          cumCost: cumCost,
-          per10k: per10k,
-          ratio: SLOT_EXACT_EV.per10k > 0 ? per10k / SLOT_EXACT_EV.per10k : 0,
-          hasSeven: seenSeven,
-          hasBar: seenBar,
-        };
-        spins.push(spin);
-        allSpins.push(spin);
-        totalCoins = cumCoins;
-        totalCost = cumCost;
-        const prefix = {
-          mult: m, spins: i + 1, cost: cumCost, coins: cumCoins,
-          per10k: per10k, ratio: spin.ratio, hasSeven: seenSeven, hasBar: seenBar,
-        };
-        if (!bestPrefix || per10k > bestPrefix.per10k ||
-            (per10k === bestPrefix.per10k && (cumCoins > bestPrefix.coins ||
-              (cumCoins === bestPrefix.coins && cumCost < bestPrefix.cost)))) {
-          bestPrefix = prefix;
-        }
-        // 同一倍率内累计代币最多的前缀（同币数取更少成本）；用于「只玩这一档、预算内尽量换币」
-        if (!bestCoinsPrefix || cumCoins > bestCoinsPrefix.coins ||
-            (cumCoins === bestCoinsPrefix.coins && cumCost < bestCoinsPrefix.cost)) {
-          bestCoinsPrefix = Object.assign({}, prefix);
-        }
-      }
-
-      const per10k = totalCost > 0 ? (totalCoins / totalCost) * 10000 : 0;
-      const expectedCoins = SLOT_EXACT_EV.baseCoins * m * count;
-      byMult[m] = {
-        mult: m,
-        key: slotKey(m),
-        startSeq: startSeq,
-        unitCost: unitCost,
-        count: count,
-        spins: spins,
-        totalCoins: totalCoins,
-        totalCost: totalCost,
-        per10k: per10k,
-        ratio: SLOT_EXACT_EV.per10k > 0 ? per10k / SLOT_EXACT_EV.per10k : 0,
-        diffPct: expectedCoins > 0 ? ((totalCoins - expectedCoins) / expectedCoins) * 100 : 0,
-        expectedCoins: expectedCoins,
-        hits: hits,
-        hitRate: count > 0 ? hits / count : 0,
-        firstSeven: firstSeven,
-        firstBar: firstBar,
-        sevenCount: sevenCount,
-        barCount: barCount,
-        bestPrefix: bestPrefix,
-        bestCoinsPrefix: bestCoinsPrefix,
-      };
-    }
-
-    const infos = SLOT_MULTS.map(function (m) { return byMult[m]; });
-    const nextByMult = {};
-    for (const info of infos) nextByMult[info.mult] = info.spins[0] || null;
-    const nextSpins = infos.map(function (info) { return info.spins[0]; }).filter(Boolean);
-    const nextTiming = function (a, b) {
-      return (b.mult - a.mult) || (b.seq - a.seq); // 同分时高倍率优先
-    };
-    const next = {
-      byMult: nextByMult,
-      bestBase: bestOf(nextSpins.filter(function (s) { return s.basePay > 0; }), function (a, b) {
-        return (a.basePay - b.basePay) || nextTiming(a, b);
-      }),
-      bestPay: bestOf(nextSpins.filter(function (s) { return s.pay > 0; }), function (a, b) {
-        return (a.pay - b.pay) || nextTiming(a, b);
-      }),
-    };
-
-    const affordableSpins = allSpins.filter(function (s) { return s.cumCost <= budget && s.cumCoins > 0; });
-    const comparePrefix = function (a, b) {
-      return (a.per10k - b.per10k) || (a.cumCoins - b.cumCoins) || (b.cumCost - a.cumCost) || (b.mult - a.mult);
-    };
-    const bestAffordablePrefix = bestOf(affordableSpins, comparePrefix);
-    const bestAffordableCoins = bestOf(allSpins.filter(function (s) { return s.cumCost <= budget; }), function (a, b) {
-      return (a.cumCoins - b.cumCoins) || (b.cumCost - a.cumCost) || (b.mult - a.mult);
-    });
-    const fullInfos = infos.filter(function (i) { return i.count > 0; });
-    const bestRun = bestOf(fullInfos, function (a, b) {
-      return (a.per10k - b.per10k) || (a.totalCoins - b.totalCoins) || (b.mult - a.mult);
-    });
-    const highlights = {
-      bestRun: bestRun ? {
-        mult: bestRun.mult, spins: bestRun.count, cost: bestRun.totalCost, coins: bestRun.totalCoins,
-        per10k: bestRun.per10k, ratio: bestRun.ratio, diffPct: bestRun.diffPct,
-      } : null,
-      bestPrefixByPer10k: prefixView(bestOf(allSpins.filter(function (s) { return s.cumCoins > 0; }), comparePrefix)),
-      bestAffordablePrefixByPer10k: prefixView(bestAffordablePrefix),
-      bestAffordableCoinsPrefix: prefixView(bestAffordableCoins),
-    };
-
-    const result = {
-      ready: hasTrainer(save),
-      count: count,
-      money: money,
-      floorMoney: floorMoney,
-      budget: budget,
-      coins: Math.max(0, Math.floor(num(save && save.items && save.items.coin, 0))),
-      theory: SLOT_EXACT_EV,
-      multipliers: SLOT_MULTS.slice(),
-      counters: counters,
-      byMult: byMult,
-      next: next,
-      highlights: highlights,
-    };
-    if (opts.plan === true) {
-      result.plan = planSlots(save, {
-        budget: budget,
-        horizon: opts.planHorizon != null ? opts.planHorizon : Math.min(400, Math.max(1, count)),
-      });
-    }
-    return result;
-  }
-
-  // 最优预算方案（精确动态规划，不是启发式贪心）
-  // 货币口径：老虎机花的是 money（₽），赢得的是 coin（代币）；两者不是同一种货币，也不能互相兑换。
-  // 因此这里不最大化「coin - money」，而是在 money 预算内最大化可获得的代币总数（objective:'coins'）。
-  // 每个倍率档的序列相互独立；同一档短停/长停只是取该序列的不同前缀。
-  // 等价于 6 组「选 0..k 转」的多选背包：每组只保留累计代币刷新纪录的前缀（支配剪枝），
-  // 按 2500 ₽ 为单位做精确 DP。方案内各倍率的先后顺序不影响结果（只受总预算约束）。
-  // 选项：budget（缺省 money-floorMoney）、floorMoney、horizon（每倍率最大转数，1..400，默认 100）。
-  // 返回的 bestSingleByCoins 是预算内单倍率最大代币前缀；bestSingleByRate 是预算内单倍率最高 per10k 前缀。
-  function planSlots(save, options) {
-    const opts = normalizeOptions(options);
-    const money = Math.max(0, Math.floor(num(save && save.money, 0)));
-    const floorMoney = Math.max(0, Math.floor(num(opts.floorMoney, 0)));
-    const budget = opts.budget == null
-      ? Math.max(0, money - floorMoney)
-      : Math.max(0, Math.floor(num(opts.budget, 0)));
-    const horizon = clampInt(opts.horizon, 1, 400, 100);
-    const unit = SLOT_BASE_BET;
-    const sumM = SLOT_MULTS.reduce(function (a, b) { return a + b; }, 0); // 416
-    const maxUnits = Math.min(Math.floor(budget / unit), horizon * sumM);
-    const budgetConsidered = maxUnits * unit;
-
-    let bestSingleByCoins = null;
-    let bestSingleByRate = null;
-    const groups = SLOT_MULTS.map(function (m) {
-      const startSeq = slotCounter(save, m);
-      const maxSpins = Math.min(horizon, Math.floor(maxUnits / m));
-      const options = [];
-      let coins = 0, cost = 0, bestRecordCoins = -1;
-      let sevenCount = 0, barCount = 0, firstSeven = -1, firstBar = -1;
-      for (let k = 1; k <= maxSpins; k++) {
-        const sp = predictSlotSpin(save, m, startSeq + k - 1);
-        coins += sp.pay;
-        cost += sp.cost;
-        if (sp.tier === 'jackpot') { sevenCount++; if (firstSeven < 0) firstSeven = k; }
-        else if (sp.tier === 'big') { barCount++; if (firstBar < 0) firstBar = k; }
-        const per10k = cost > 0 ? (coins / cost) * 10000 : 0;
-        const rec = {
-          mult: m, spins: k, unitCost: unit, cost: cost, coins: coins,
-          per10k: per10k,
-          ratio: SLOT_EXACT_EV.per10k > 0 ? per10k / SLOT_EXACT_EV.per10k : 0,
-          firstSeven: firstSeven, firstBar: firstBar, sevenCount: sevenCount, barCount: barCount,
-          hasSeven: sevenCount > 0, hasBar: barCount > 0,
-        };
-        if (!bestSingleByCoins || coins > bestSingleByCoins.coins ||
-            (coins === bestSingleByCoins.coins && (cost < bestSingleByCoins.cost ||
-              (cost === bestSingleByCoins.cost && m > bestSingleByCoins.mult)))) {
-          bestSingleByCoins = rec;
-        }
-        if (coins > 0 && (!bestSingleByRate || per10k > bestSingleByRate.per10k ||
-            (per10k === bestSingleByRate.per10k && (coins > bestSingleByRate.coins ||
-              (coins === bestSingleByRate.coins && (cost < bestSingleByRate.cost ||
-                (cost === bestSingleByRate.cost && m > bestSingleByRate.mult))))))) {
-          bestSingleByRate = rec;
-        }
-        if (coins > bestRecordCoins) {
-          bestRecordCoins = coins;
-          options.push(rec);
-        }
-      }
-      return { mult: m, startSeq: startSeq, maxSpins: maxSpins, options: options };
-    });
-
-    // 多选背包：dp[c] = 精确花费 c 个 2500 单位时的最大代币总数。
-    let dp = new Float64Array(maxUnits + 1);
-    dp.fill(-Infinity);
-    dp[0] = 0;
-    const choices = [];
-    for (const g of groups) {
-      const ndp = new Float64Array(dp);
-      const choice = new Int16Array(maxUnits + 1);
-      for (const rec of g.options) {
-        if (rec.coins <= 0) continue; // 0 代币前缀不优于 0 花费
-        const cu = rec.spins * g.mult;
-        for (let c = 0; c + cu <= maxUnits; c++) {
-          const base = dp[c];
-          if (base === -Infinity) continue;
-          const val = base + rec.coins;
-          if (val > ndp[c + cu]) {
-            ndp[c + cu] = val;
-            choice[c + cu] = rec.spins;
-          }
-        }
-      }
-      choices.push(choice);
-      dp = ndp;
-    }
-
-    let bestUnits = 0, bestCoins = 0;
-    for (let c = 1; c <= maxUnits; c++) {
-      if (dp[c] > bestCoins) { bestCoins = dp[c]; bestUnits = c; }
-    }
-
-    const plays = [];
-    let c = bestUnits;
-    for (let gi = groups.length - 1; gi >= 0; gi--) {
-      const g = groups[gi];
-      const k = choices[gi][c];
-      if (k > 0) {
-        const rec = g.options.find(function (r) { return r.spins === k; });
-        if (rec) plays.push(Object.assign({}, rec));
-        c -= k * g.mult;
-      }
-    }
-    plays.sort(function (a, b) { return a.mult - b.mult; });
-    let totalCoins = 0, totalCost = 0;
-    for (const p of plays) { totalCoins += p.coins; totalCost += p.cost; }
-    const totalPer10k = totalCost > 0 ? (totalCoins / totalCost) * 10000 : 0;
-
-    return {
-      ready: hasTrainer(save),
-      money: money,
-      floorMoney: floorMoney,
-      budget: budget,
-      horizon: horizon,
-      objective: 'coins',
-      unit: unit,
-      budgetConsidered: budgetConsidered,
-      plan: {
-        plays: plays,
-        order: 'any',
-        totalCoins: totalCoins,
-        totalCost: totalCost,
-        per10k: totalPer10k,
-        ratio: SLOT_EXACT_EV.per10k > 0 ? totalPer10k / SLOT_EXACT_EV.per10k : 0,
-        coinsPositive: totalCoins > 0,
-        unusedBudget: Math.max(0, budget - totalCost),
-      },
-      bestSingleByCoins: bestSingleByCoins,
-      bestSingleByRate: bestSingleByRate,
-    };
-  }
-
-  function regionOfChapter(chapter) {
-    const c = Math.floor(num(chapter, 0));
-    for (const key of REGION_ORDER) {
-      const info = REGION_INFO[key];
-      if (c >= info.firstChapter && c <= info.lastChapter) return key;
-    }
-    return 'kanto'; // 游戏里 CHAPTERS[越界] 未定义时 regionOf() 回退 kanto
-  }
-
-  function readAdv(save) {
-    const adv = save && isObject(save.adv) ? save.adv : {};
-    const unlocked = Math.max(0, Math.floor(num(adv.unlocked, 0)));
-    return { adv: adv, unlocked: unlocked };
-  }
-
-  // 游戏加载存档时 Oe() 会把 travel.to 中列出的地区设为 open；kanto 初始 open。
-  // 注意：不是仅看 adv.unlocked 阈值；地区必须在 travel.to 中 / 为 kanto。
-  function openRegionSet(save) {
-    const set = new Set(['kanto']);
-    const travel = save && isObject(save.travel) ? save.travel : null;
-    if (travel && Array.isArray(travel.to)) {
-      for (const r of travel.to) {
-        if (typeof r === 'string' && Object.prototype.hasOwnProperty.call(REGION_INFO, r)) set.add(r);
-      }
-    }
-    return set;
-  }
-  function regionUnlocked(save, region) {
-    const info = REGION_INFO[region];
-    if (!info) return false;
-    const st = readAdv(save);
-    return st.unlocked >= info.firstChapter && openRegionSet(save).has(region);
-  }
-
-  // Game.shopRegion()：优先 link.from；否则从 adv.unlocked 向下找第一个 open 地区的章节。
-  function shopRegion(save) {
-    const link = save && isObject(save.link) ? save.link : null;
-    if (link && link.side === 'from' && typeof link.from === 'string' && REGION_INFO[link.from]) return link.from;
-    const st = readAdv(save);
-    const open = openRegionSet(save);
-    let b = st.unlocked;
-    while (b > 0 && !open.has(regionOfChapter(b))) b--;
-    return regionOfChapter(b);
-  }
-
-  // Game.shopBadges()：当前商店地区内、章节序号 < adv.unlocked 且含 gym+badge 的章节数。
-  // 注意：不是 adv.badges 的总数；换地区后从该地区的 0 重新计。
-  function shopBadges(save) {
-    const region = shopRegion(save);
-    const st = readAdv(save);
-    const list = BADGE_CHAPTERS[region] || [];
-    let n = 0;
-    for (const idx of list) if (idx < st.unlocked) n++;
-    return n;
-  }
-  function candyUnlocked(save, id) {
-    const meta = EXP_CANDIES[id];
-    if (!meta) return true;
-    return shopBadges(save) >= meta.badges;
-  }
-  // 游戏 Q()：经验糖果未解锁时向下换到已解锁的最大号；其他道具原样返回。
-  function downgradeCandy(save, id) {
-    const idx = EXP_CANDY_ORDER.indexOf(id);
-    if (idx < 0) return id;
-    let i = idx;
-    while (i > 0 && !candyUnlocked(save, EXP_CANDY_ORDER[i])) i--;
-    return EXP_CANDY_ORDER[i];
-  }
-
-  // Game.shopStones() 无参版本：基础五种 + 城都已开放时的日之石 + 神奥已开放时的四种神奥石；
-  // 顺序按 SHOP 出现顺序；oval-stone 带 once，被排除。
-  function shopStones(save) {
-    const out = [];
-    for (const s of PACHI_STONE_ITEMS) {
-      if (!s.region || regionUnlocked(save, s.region)) out.push(s.id);
-    }
-    return out;
-  }
-
-  function casinoParts(save) {
-    const root = save && isObject(save.casino) ? save.casino : {};
-    const n = isObject(root.n) ? root.n : {};
-    return { root: root, n: n };
-  }
-  function mysteryCounter(save) {
-    const { n } = casinoParts(save);
-    const raw = +n.mys;
-    if (!Number.isFinite(raw)) return 0;
-    return Math.max(0, Math.floor(raw));
-  }
-  function markerOn(v) {
-    return v !== null && v !== undefined;
-  }
-  function markerNumber(v) {
-    if (!markerOn(v)) return Infinity;
-    const n = +v;
-    return Number.isFinite(n) ? n : Infinity;
-  }
-  function paidValue(save) {
-    const { n } = casinoParts(save);
-    return Math.max(0, num(n.paid, 0));
-  }
-
-  // 游戏 Ha()：当 got 不是数组时，按 paid 与地区标记（zFrom/mFrom/kFrom）补算已获得的保底档位。
-  // 注意：这是「补算」，不是用当前 adv.unlocked 直接判断；标记 zFrom 等是神奥/合众/卡洛斯解锁后首次发射时的 paid。
-  function reconstructGot(save) {
-    const { root, n } = casinoParts(save);
-    const paid = Math.max(0, num(n.paid, 0));
-    const tiers = [
-      [0, 2],
-      [markerOn(root.zFrom) ? markerNumber(root.zFrom) : Infinity, 3],
-      [markerOn(root.mFrom) ? markerNumber(root.mFrom) : Infinity, 4],
-      [markerOn(root.kFrom) ? markerNumber(root.kFrom) : Infinity, 5],
-    ];
-    const got = new Set();
-    let ya = 0, tt = 0;
-    for (let i = 0; i < tiers.length; i++) {
-      const start = tiers[i][0];
-      const count = tiers[i][1];
-      const nextStart = i + 1 < tiers.length ? tiers[i + 1][0] : paid;
-      const zt = Math.min(paid, nextStart);
-      if (zt > start) {
-        ya %= count;
-        tt += zt - start;
-        while (tt >= PACHI_GAUGE_STAGES[ya].at) {
-          got.add(ya);
-          tt -= PACHI_GAUGE_STAGES[ya].at;
-          ya = (ya + 1) % count;
-        }
-      }
-    }
-    return Array.from(got).sort(function (a, b) { return a - b; });
-  }
-
-  // 与 live-app.js Ma() 一致：界面进度条与「下一次发射」的档位数。
-  // 发射函数 _e() 会先把已解锁地区的 zFrom/mFrom/kFrom 补写成当前 paid，再用同样的规则（Fe）取档位数；
-  // 补写后 Fe 与 Ma 相等，所以这里直接用 Ma。已经结算过的旧档位不会因为后续解锁而改变 got/已获档。
-  function stageCountDisplay(save) {
-    const { root } = casinoParts(save);
-    const st = readAdv(save);
-    const u = st.unlocked;
-    if (markerOn(root.kFrom) || u >= REGION_INFO.kalos.firstChapter) return 5;
-    if (markerOn(root.mFrom) || u >= REGION_INFO.unova.firstChapter) return 4;
-    if (markerOn(root.zFrom) || u >= REGION_INFO.sinnoh.firstChapter) return 3;
-    return 2;
-  }
-
-  // 当前闪光保底进度，逐项对应游戏 pachi 页面 tn() 的进度条：
-  //   Sa=Ma(save)，Za=未获得的档位，当前档 tt=(stage||0)%Sa；
-  //   目标档 = allDone/当前档未获得 ? 当前档 : 当前档之后的下一个未获得档（没有则回绕到第一个）；
-  //   只有目标档就是当前存档档位时才显示 gauge，否则显示 0（等下一次发射 _e() 会切档并清零）。
-  // 注意：got 不是数组时，tn() 内部的 nt() 会调用 Ha() 按当前 paid/地区标记补算；本函数在内存中做同样补算，但不写回存档。
-  function pachiStatus(save) {
-    const { root } = casinoParts(save);
-    const gotReconstructed = !Array.isArray(root.got);
-    const gotSet = gotReconstructed ? new Set(reconstructGot(save)) : new Set(root.got);
-    const got = Array.from(gotSet).sort(function (a, b) { return a - b; });
-
-    const stageCount = stageCountDisplay(save);
-    const remaining = [];
-    for (let i = 0; i < stageCount; i++) if (!gotSet.has(i)) remaining.push(i);
-
-    const rawStage = Math.floor(num(root.stage, 0));
-    const rawGauge = Math.max(0, num(root.gauge, 0));
-    const norm = function (v, n) { return ((v % n) + n) % n; };
-    const currentStageIdx = norm(rawStage, stageCount);
-    const allDone = remaining.length === 0;
-
-    let targetIdx;
-    if (allDone) targetIdx = stageCount - 1;
-    else if (remaining.includes(currentStageIdx)) targetIdx = currentStageIdx;
-    else {
-      const next = remaining.find(function (i) { return i > currentStageIdx; });
-      targetIdx = next !== undefined ? next : remaining[0];
-    }
-    const targetStage = PACHI_GAUGE_STAGES[targetIdx];
-    const gauge = allDone ? targetStage.at : (targetIdx === currentStageIdx ? Math.min(rawGauge, targetStage.at) : 0);
-    const remainingCoins = allDone ? 0 : Math.max(0, targetStage.at - gauge);
-    const remainingBalls = Math.ceil(remainingCoins / PACHI_COST_PER_BALL);
-    let minLaunch = null;
-    if (!allDone && remainingCoins > 0) {
-      const q = PACHI_QUANTITIES.find(function (qty) { return qty * PACHI_COST_PER_BALL >= remainingCoins; });
-      if (q != null) minLaunch = { balls: q, cost: q * PACHI_COST_PER_BALL };
-    }
-    const target = {
-      idx: targetIdx,
-      at: targetStage.at,
-      id: targetStage.id,
-      name: targetStage.name,
-      gauge: gauge,
-      progress: targetStage.at > 0 ? gauge / targetStage.at : 0,
-      remainingCoins: remainingCoins,
-      remainingBalls: remainingBalls,
-      minLaunch: minLaunch,
-      done: allDone,
-    };
-
-    const stages = PACHI_GAUGE_STAGES.map(function (s) {
-      return {
-        idx: s.idx, at: s.at, id: s.id, name: s.name,
-        obtained: gotSet.has(s.idx),
-        available: s.idx < stageCount,
-        isTarget: s.idx === targetIdx,
-      };
-    });
-
-    return {
-      ready: hasTrainer(save),
-      coins: Math.max(0, Math.floor(num(save && save.items && save.items.coin, 0))),
-      money: Math.max(0, Math.floor(num(save && save.money, 0))),
-      paid: paidValue(save),
-      mys: mysteryCounter(save),
-      markers: { zFrom: root.zFrom == null ? null : root.zFrom, mFrom: root.mFrom == null ? null : root.mFrom, kFrom: root.kFrom == null ? null : root.kFrom },
-      stageCount: stageCount,
-      got: got,
-      gotReconstructed: gotReconstructed,
-      rawStage: rawStage,
-      rawGauge: rawGauge,
-      currentStageIdx: currentStageIdx,
-      allDone: allDone,
-      remaining: remaining,
-      target: target,
-      stages: stages,
-    };
-  }
-
-  function pickMysteryBase(roll) {
-    let v = roll * 100;
-    for (const group of PACHI_MYSTERY_POOL) {
-      for (const item of group.items) {
-        if ((v -= item[1]) < 0) return item[0];
-      }
-    }
-    return 'exp-candy-s';
-  }
-
-  // 预测第 seq 个神秘道具（从 0 起的累计计数，对应 casino.n.mys）。每出现一次「神秘道具」口袋，mys +1。
-  // 与 live-app.js Ao()/Ta() 一致：
-  //   roll = fixedRoll('mys', seq, 0) → 按 100 总权重选基础档；
-  //   若为 stone：再用 fixedRoll('mys', seq, 1) 从 shopStones() 中均匀选一个；
-  //   否则执行 Q() 的经验糖果降级（按当前商店地区徽章计算）。
-  function mysteryAt(save, seq, context) {
-    const s = Math.max(0, Math.floor(num(seq, 0)));
-    const base = pickMysteryBase(fixedRoll(save, 'mys', s, 0));
-    let itemId = base;
-    let downgraded = false;
-    const ctx = context || {};
-    if (base === 'stone') {
-      const stones = Array.isArray(ctx.stones) ? ctx.stones : shopStones(save);
-      const idx = stones.length ? Math.floor(fixedRoll(save, 'mys', s, 1) * stones.length) : 0;
-      itemId = stones[Math.min(stones.length - 1, idx)] || 'fire-stone';
-    } else {
-      itemId = ctx.downgrade ? ctx.downgrade(base) : downgradeCandy(save, base);
-      downgraded = itemId !== base;
-    }
-    const meta = ITEM_META[itemId] || { name: itemId, desc: '', tier: 0, kind: 'other' };
-    return {
-      seq: s,
-      rolled: base,
-      itemId: itemId,
-      name: meta.name,
-      desc: meta.desc,
-      tier: meta.tier,
-      kind: meta.kind || 'other',
-      isStone: !!meta.isStone,
-      downgraded: downgraded,
-    };
-  }
-
-  // 未来 count 个弹珠台神秘道具（序列型预测；只有球落入「神秘道具」口袋时才会消耗下一项）。
-  // 选项：count 默认 100，0..1000。
-  function mysterySequence(save, options) {
-    const opts = typeof options === 'number' ? { count: options } : normalizeOptions(options);
-    const count = clampInt(opts.count, 0, 1000, 100);
-    const startSeq = mysteryCounter(save);
-    const badges = shopBadges(save);
-    const stones = shopStones(save);
-    const ctx = {
-      stones: stones,
-      downgrade: function (id) { return downgradeCandy(save, id); },
-    };
-    const drops = [];
-    const summary = {
-      rareCandy: { n: 0, first: -1 },
-      xlCandy: { n: 0, first: -1 },
-      expCandy: { n: 0, first: -1 },
-      stone: { n: 0, first: -1 },
-      epicBerry: { n: 0, first: -1 },
-      downgraded: 0,
-      counts: {},
-    };
-    for (let i = 0; i < count; i++) {
-      const d = mysteryAt(save, startSeq + i, ctx);
-      d.step = i + 1;
-      drops.push(d);
-      summary.counts[d.itemId] = (summary.counts[d.itemId] || 0) + 1;
-      if (d.downgraded) summary.downgraded++;
-      const first = function (bucket) { if (bucket.first < 0) bucket.first = i + 1; bucket.n++; };
-      if (d.itemId === 'rare-candy') first(summary.rareCandy);
-      if (d.itemId === 'exp-candy-xl') first(summary.xlCandy);
-      if (d.kind === 'exp-candy') first(summary.expCandy);
-      if (d.isStone) first(summary.stone);
-      if (d.itemId === 'starf-berry' || d.itemId === 'belue-berry') first(summary.epicBerry);
-    }
-    return {
-      ready: hasTrainer(save),
-      count: count,
-      startSeq: startSeq,
-      shopRegion: shopRegion(save),
-      badges: badges,
-      stones: stones.slice(),
-      candyUnlocked: {
-        'exp-candy-s': candyUnlocked(save, 'exp-candy-s'),
-        'exp-candy-m': candyUnlocked(save, 'exp-candy-m'),
-        'exp-candy-xl': candyUnlocked(save, 'exp-candy-xl'),
-      },
-      drops: drops,
-      summary: summary,
-    };
-  }
-
-  const PUSH_SKY_EVERY = 50;
-  const PUSH_SKY_MEGA_AT = 3300;
-  const PUSH_SKY_KINDS = Object.freeze([['gem', 0.55], ['stone', 0.3], ['evo', 0.15]]);
-  const PUSH_SKY_EVO = Object.freeze(['kings-rock', 'metal-coat', 'dragon-scale', 'prism-scale', 'deep-sea-tooth', 'deep-sea-scale']);
-  const PUSH_SKY_GEM_TYPES = Object.freeze(['normal', 'fire', 'water', 'grass', 'electric', 'ice', 'fighting', 'poison', 'ground', 'flying', 'psychic', 'bug', 'rock', 'ghost', 'dragon', 'dark', 'steel', 'fairy']);
-  const PUSH_SKY_GEM_TIERS = Object.freeze([0.6, 0.28, 0.1, 0.02]);
-  const PUSH_SKY_GEM_ZH = Object.freeze({ normal: '一般', fire: '火', water: '水', grass: '草', electric: '电', ice: '冰', fighting: '格斗', poison: '毒', ground: '地面', flying: '飞行', psychic: '超能力', bug: '虫', rock: '岩石', ghost: '幽灵', dragon: '龙', dark: '恶', steel: '钢', fairy: '妖精' });
-  const PUSH_SKY_TIER_ZH = Object.freeze(['普通', '少见', '稀有', '传说']);
-  const PUSH_SKY_EVO_ZH = Object.freeze({ 'kings-rock': '王者之证', 'metal-coat': '金属膜', 'dragon-scale': '龙之鳞片', 'prism-scale': '美丽鳞片', 'deep-sea-tooth': '深海之牙', 'deep-sea-scale': '深海鳞片' });
-  function pushGemUsableFallback(type, tier) {
-    return tier < 4 && !(type === 'poison' && tier === 3);
-  }
-  function pushSkyForecast(save, count) {
-    const n = clampInt(count, 1, 200, 20);
-    const root = save && isObject(save.casino) ? save.casino : {};
-    const push = isObject(root.push) ? root.push : {};
-    const k0 = Math.max(0, Math.floor(num(push.k, 0)));
-    const mc = Math.max(0, Math.floor(num(push.mc, 0)));
-    const stones = shopStones(save);
-    const usable = (type, tier) => pushGemUsableFallback(type, tier);
-    const drops = [];
-    for (let step = 1; step <= n; step++) {
-      const idx = k0 + step - 1;
-      const roll = sub => fixedRoll(save, 'pushsky', idx, sub);
-      let a = roll(0), kind = 'gem';
-      for (const [k, w] of PUSH_SKY_KINDS) { if ((a -= w) < 0) { kind = k; break; } }
-      if (kind === 'stone' && stones.length) {
-        const item = stones[Math.floor(roll(3) * stones.length)];
-        const meta = ITEM_META[item];
-        drops.push({ step, idx, coins: step * PUSH_SKY_EVERY, kind: 'stone', item, name: meta ? meta.name : item });
-        continue;
-      }
-      if (kind === 'evo') {
-        const item = PUSH_SKY_EVO[Math.floor(roll(3) * PUSH_SKY_EVO.length)];
-        drops.push({ step, idx, coins: step * PUSH_SKY_EVERY, kind: 'evo', item, name: PUSH_SKY_EVO_ZH[item] || item });
-        continue;
-      }
-      let g = roll(1), tier = 0;
-      while (tier < PUSH_SKY_GEM_TIERS.length - 1 && (g -= PUSH_SKY_GEM_TIERS[tier]) >= 0) tier++;
-      let type = PUSH_SKY_GEM_TYPES[Math.floor(roll(2) * PUSH_SKY_GEM_TYPES.length)];
-      if (!usable(type, tier)) {
-        const pool = PUSH_SKY_GEM_TYPES.filter(t => usable(t, tier));
-        if (pool.length) type = pool[Math.floor(roll(4) * pool.length)];
-      }
-      drops.push({ step, idx, coins: step * PUSH_SKY_EVERY, kind: 'gem', type, tier, name: PUSH_SKY_TIER_ZH[tier] + '·' + (PUSH_SKY_GEM_ZH[type] || type) + '宝石' });
-    }
-    const hasMega = !!(save && save.mega && save.mega.g && save.mega.g.alakazite && save.mega.g.alakazite.slice(0, 2).some(v => +v > 0) && save.mega.s && save.mega.s.alakazite && save.mega.s.alakazite.slice(0, 2).some(v => +v > 0));
-    return { k: k0, mc, every: PUSH_SKY_EVERY, megaAt: PUSH_SKY_MEGA_AT, megaRemain: hasMega ? 0 : Math.max(0, PUSH_SKY_MEGA_AT - mc), megaDone: hasMega, drops };
-  }
-
-  function analyzePachi(save, options) {
-    const opts = typeof options === 'number' ? { count: options } : normalizeOptions(options);
-    return {
-      progress: pachiStatus(save),
-      mystery: mysterySequence(save, { count: opts.count }),
-    };
-  }
-
-  // 选项：slotCount（默认 60）、mysteryCount（默认 100）、budget、floorMoney、
-  //       plan（默认 true）、planHorizon（默认 slotCount，上限 400）。
-  function casinoReport(save, options) {
-    const opts = normalizeOptions(options);
-    const slotCount = clampInt(opts.slotCount, 0, 1000, 60);
-    const mysteryCount = clampInt(opts.mysteryCount, 0, 1000, 100);
-    const slots = analyzeSlots(save, {
-      count: slotCount,
-      budget: opts.budget,
-      floorMoney: opts.floorMoney,
-      plan: opts.plan !== false,
-      planHorizon: opts.planHorizon != null ? opts.planHorizon : Math.min(400, Math.max(1, slotCount)),
-    });
-    const pachi = {
-      progress: pachiStatus(save),
-      mystery: mysterySequence(save, { count: mysteryCount }),
-    };
-    const pushSkyCount = clampInt(opts.pushSkyCount, 0, 200, 20);
-    return {
-      ready: hasTrainer(save),
-      money: Math.max(0, Math.floor(num(save && save.money, 0))),
-      coins: Math.max(0, Math.floor(num(save && save.items && save.items.coin, 0))),
-      slots: slots,
-      pachi: pachi,
-      pushSky: pushSkyCount > 0 ? pushSkyForecast(save, pushSkyCount) : null,
-    };
-  }
-
-  const constants = Object.freeze({
-    SLOT_MULTS: SLOT_MULTS,
-    SLOT_BASE_BET: SLOT_BASE_BET,
-    SLOT_LINE_TIER: SLOT_LINE_TIER,
-    SLOT_LINES: SLOT_LINES,
-    SLOT_REEL_LEN: SLOT_REEL_LEN,
-    SLOT_REELS: SLOT_REELS,
-    SLOT_SYMBOLS: SLOT_SYMBOLS,
-    SLOT_EXACT_EV: SLOT_EXACT_EV,
-    PACHI_MYSTERY_POOL: PACHI_MYSTERY_POOL,
-    PACHI_GAUGE_STAGES: PACHI_GAUGE_STAGES,
-    PACHI_COST_PER_BALL: PACHI_COST_PER_BALL,
-    PACHI_QUANTITIES: PACHI_QUANTITIES,
-    PACHI_STONE_ITEMS: PACHI_STONE_ITEMS,
-    EXP_CANDIES: EXP_CANDIES,
-    ITEM_META: ITEM_META,
-    REGION_INFO: REGION_INFO,
-    REGION_ORDER: REGION_ORDER,
-    BADGE_CHAPTERS: BADGE_CHAPTERS,
-  });
-
-  return {
-    meta: META,
-    constants: constants,
-    hasTrainer: hasTrainer,
-    slotCounters: slotCounters,
-    slotCounter: slotCounter,
-    predictSlotSpin: predictSlotSpin,
-    analyzeSlots: analyzeSlots,
-    planSlots: planSlots,
-    pachiStatus: pachiStatus,
-    mysterySequence: mysterySequence,
-    analyzePachi: analyzePachi,
-    pushSkyForecast: pushSkyForecast,
-    casinoReport: casinoReport,
-  };
+const META = Object.freeze({
+module: 'casino.js',
+version: '1.0.0',
+gameVersion: 'v0.6.247',
+bundle: 'app.f62bce8f30.js',
+sourceFile: 'build/live-app.js',
+sourceSha256: 'f62bce8f3018c1f487ab814b31eec93289ce42dfe7df10678ab6a69c46b8dcaf',
+checkedAt: '2026-12-15',
+});
+function isObject(v) {
+return !!v && typeof v === 'object' && !Array.isArray(v);
+}
+function num(v, fallback) {
+const n = +v;
+return Number.isFinite(n) ? n : (fallback == null ? 0 : fallback);
+}
+function clampInt(v, min, max, fallback) {
+let n = Math.floor(num(v, fallback == null ? min : fallback));
+if (!Number.isFinite(n)) n = fallback == null ? min : fallback;
+return Math.max(min, Math.min(max, n));
+}
+function normalizeOptions(options) {
+return isObject(options) ? options : {};
+}
+function hasTrainer(save) {
+const t = save && save.trainer;
+if (!t || typeof t !== 'object') return false;
+const valid = (v) =>
+(typeof v === 'string' && v.trim() !== '') ||
+(typeof v === 'number' && Number.isFinite(v));
+return valid(t.since) && valid(t.id);
+}
+function trainerKey(save) {
+const t = (save && save.trainer) || {};
+return (t.since == null ? '' : String(t.since)) + ':' + (t.id == null ? '' : String(t.id));
+}
+const FIXED_ROLL_SEEDS = Object.freeze([24348, 41597, 15337, 49222]);
+function fixedRollHash(text) {
+const seeds = FIXED_ROLL_SEEDS;
+let a = 1779033703 ^ ((seeds[0] << 16) | seeds[1]);
+let b = 3144134277 ^ ((seeds[2] << 16) | seeds[3]);
+for (let i = 0; i < text.length; i++) {
+const ch = text.charCodeAt(i);
+a = Math.imul(a ^ ch, 2654435761);
+b = Math.imul(b ^ ch, 1597334677);
+}
+a = Math.imul(a ^ (a >>> 16), 2246822507) ^ Math.imul(b ^ (b >>> 13), 3266489909);
+b = Math.imul(b ^ (b >>> 16), 2246822507) ^ Math.imul(a ^ (a >>> 13), 3266489909);
+return (4294967296 * (2097151 & b) + (a >>> 0)) / 9007199254740992;
+}
+function fixedRoll(save, context, index, sub) {
+return fixedRollHash(trainerKey(save) + '|' + context + '|' + index + '|' + (sub == null ? 0 : sub));
+}
+const SLOT_MULTS = Object.freeze([1, 5, 10, 50, 100, 250]);
+const SLOT_BASE_BET = 2500;
+const SLOT_LINE_TIER = 3;
+const SLOT_LINES = Object.freeze([
+Object.freeze({ id: 1, name: '中横', rows: Object.freeze([1, 1, 1]) }),
+Object.freeze({ id: 2, name: '上横', rows: Object.freeze([0, 0, 0]) }),
+Object.freeze({ id: 3, name: '下横', rows: Object.freeze([2, 2, 2]) }),
+Object.freeze({ id: 4, name: '主斜', rows: Object.freeze([0, 1, 2]) }),
+Object.freeze({ id: 5, name: '副斜', rows: Object.freeze([2, 1, 0]) }),
+]);
+const SLOT_LINE_COUNT = 5;
+const SLOT_REELS = Object.freeze([
+'seven berry psy koki pika bar magneti berry psy koki seven pika magneti berry koki psy bar pika magneti berry',
+'bar psy seven koki berry magneti pika koki psy bar berry magneti seven pika koki psy berry magneti pika koki',
+'koki seven psy berry magneti pika bar koki psy berry magneti psy pika koki bar berry magneti psy pika koki',
+].map(function (s) { return Object.freeze(s.split(' ')); }));
+const SLOT_REEL_LEN = SLOT_REELS[0].length;
+const SLOT_SYMBOLS = Object.freeze({
+seven: Object.freeze({ key: 'seven', name: '7', short: '7', pay3: 220, pay2: 0 }),
+bar: Object.freeze({ key: 'bar', name: 'BAR', short: 'BAR', pay3: 66, pay2: 0 }),
+pika: Object.freeze({ key: 'pika', name: '皮卡丘', short: '皮', pay3: 15, pay2: 0 }),
+magneti: Object.freeze({ key: 'magneti', name: '小磁怪', short: '磁', pay3: 12, pay2: 0 }),
+psy: Object.freeze({ key: 'psy', name: '可达鸭', short: '鸭', pay3: 10, pay2: 0 }),
+koki: Object.freeze({ key: 'koki', name: '大舌贝', short: '贝', pay3: 8, pay2: 1 }),
+berry: Object.freeze({ key: 'berry', name: '蔓莓果', short: '莓', pay3: 6, pay2: 2 }),
+});
+const SLOT_TWO_PAY = Object.freeze({ berry: 2, koki: 1 });
+const PACHI_MYSTERY_POOL = Object.freeze([
+Object.freeze({ tier: 0, items: Object.freeze([Object.freeze(['exp-candy-s', 19]), Object.freeze(['berry-oran', 17]), Object.freeze(['berry-pecha', 9]), Object.freeze(['cheri-berry', 8.5])]) }),
+Object.freeze({ tier: 1, items: Object.freeze([Object.freeze(['exp-candy-m', 10]), Object.freeze(['pinap-berry', 5]), Object.freeze(['lansat-berry', 5]), Object.freeze(['berry-sitrus', 5])]) }),
+Object.freeze({ tier: 2, items: Object.freeze([Object.freeze(['stone', 4]), Object.freeze(['golden-razz-berry', 3]), Object.freeze(['nanab-berry', 3]), Object.freeze(['enigma-berry', 3]), Object.freeze(['rowap-berry', 3])]) }),
+Object.freeze({ tier: 3, items: Object.freeze([Object.freeze(['rare-candy', 1]), Object.freeze(['exp-candy-xl', 0.5]), Object.freeze(['starf-berry', 1.5]), Object.freeze(['belue-berry', 2.5])]) }),
+]);
+const PACHI_GAUGE_STAGES = Object.freeze([
+Object.freeze({ idx: 0, at: 25000, id: 137, name: '多边兽', need: '第 2 档默认开放' }),
+Object.freeze({ idx: 1, at: 50000, id: 233, name: '多边兽２型', need: '第 2 档默认开放' }),
+Object.freeze({ idx: 2, at: 100000, id: 474, name: '多边兽乙型', need: '神奥解锁后首次发射记录 zFrom' }),
+Object.freeze({ idx: 3, at: 150000, id: 556, name: '沙铃仙人掌', need: '合众解锁后首次发射记录 mFrom' }),
+Object.freeze({ idx: 4, at: 200000, id: 707, name: '钥圈儿', need: '卡洛斯解锁后首次发射记录 kFrom' }),
+]);
+const PACHI_COST_PER_BALL = 5;
+const PACHI_QUANTITIES = Object.freeze([1, 5, 10, 50, 100]);
+const PACHI_STONE_ITEMS = Object.freeze([
+Object.freeze({ id: 'fire-stone', region: null }),
+Object.freeze({ id: 'water-stone', region: null }),
+Object.freeze({ id: 'thunder-stone', region: null }),
+Object.freeze({ id: 'leaf-stone', region: null }),
+Object.freeze({ id: 'moon-stone', region: null }),
+Object.freeze({ id: 'sun-stone', region: 'johto' }),
+Object.freeze({ id: 'shiny-stone', region: 'sinnoh' }),
+Object.freeze({ id: 'dusk-stone', region: 'sinnoh' }),
+Object.freeze({ id: 'dawn-stone', region: 'sinnoh' }),
+Object.freeze({ id: 'ice-stone', region: 'sinnoh' }),
+]);
+const EXP_CANDY_ORDER = Object.freeze(['exp-candy-s', 'exp-candy-m', 'exp-candy-xl', 'exp-candy-big']);
+const EXP_CANDIES = Object.freeze({
+'exp-candy-s': Object.freeze({ xp: 1000, badges: 0 }),
+'exp-candy-m': Object.freeze({ xp: 15000, badges: 3 }),
+'exp-candy-xl': Object.freeze({ xp: 250000, badges: 6 }),
+'exp-candy-big': Object.freeze({ xp: 1000000, badges: 8 }),
+});
+const REGION_ORDER = Object.freeze(['kanto', 'johto', 'hoenn', 'sinnoh', 'unova', 'kalos']);
+const REGION_INFO = Object.freeze({
+kanto: Object.freeze({ firstChapter: 0, lastChapter: 13, name: '关都', casino: '玉虹游戏城', maxPrizeLevel: 26 }),
+johto: Object.freeze({ firstChapter: 14, lastChapter: 30, name: '城都', casino: '满金游戏城', maxPrizeLevel: 30 }),
+hoenn: Object.freeze({ firstChapter: 31, lastChapter: 47, name: '丰缘', casino: '紫堇游戏城', maxPrizeLevel: 32 }),
+sinnoh: Object.freeze({ firstChapter: 48, lastChapter: 65, name: '神奥', casino: '帷幕游戏城', maxPrizeLevel: 35 }),
+unova: Object.freeze({ firstChapter: 66, lastChapter: 83, name: '合众', casino: '飞云游戏城', maxPrizeLevel: 32 }),
+kalos: Object.freeze({ firstChapter: 84, lastChapter: 101, name: '卡洛斯', casino: '密阿雷游戏城', maxPrizeLevel: 42 }),
+});
+const BADGE_CHAPTERS = Object.freeze({
+kanto: Object.freeze([0, 1, 2, 3, 4, 5, 6, 7, 13]),
+johto: Object.freeze([14, 15, 16, 17, 18, 19, 21, 23, 29, 30]),
+hoenn: Object.freeze([31, 32, 33, 34, 36, 37, 39, 41, 47]),
+sinnoh: Object.freeze([48, 49, 50, 51, 52, 53, 55, 58, 64]),
+unova: Object.freeze([66, 67, 68, 70, 71, 72, 73, 75, 82]),
+kalos: Object.freeze([84, 87, 88, 89, 90, 91, 92, 94, 100]),
+});
+const ITEM_META = Object.freeze({
+'rare-candy': Object.freeze({ name: '神奇糖果', desc: '等级 +1', tier: 3, kind: 'rare-candy' }),
+'exp-candy-xl': Object.freeze({ name: '经验糖果XL', desc: '基础 XP +250,000（实际按地区/徽章倍率）', tier: 3, kind: 'exp-candy' }),
+'exp-candy-m': Object.freeze({ name: '经验糖果M', desc: '基础 XP +15,000（实际按地区/徽章倍率）', tier: 1, kind: 'exp-candy' }),
+'exp-candy-s': Object.freeze({ name: '经验糖果S', desc: '基础 XP +1,000（实际按地区/徽章倍率）', tier: 0, kind: 'exp-candy' }),
+'starf-berry': Object.freeze({ name: '星桃果', desc: '60 分钟内野生异色概率 ×2', tier: 3, kind: 'epic-berry' }),
+'belue-berry': Object.freeze({ name: '靛莓果', desc: '培育屋蛋闪概率 ×2', tier: 3, kind: 'epic-berry' }),
+'golden-razz-berry': Object.freeze({ name: '金色蔓莓果', desc: '60 分钟内捕获率 ×1.5', tier: 2, kind: 'berry' }),
+'nanab-berry': Object.freeze({ name: '蕉香果', desc: '60 分钟内稀有宝可梦出现率 ×2', tier: 2, kind: 'berry' }),
+'enigma-berry': Object.freeze({ name: '谜芝果', desc: '60 分钟内未在当前地区登录图鉴的宝可梦出现率 ×3', tier: 2, kind: 'berry' }),
+'rowap-berry': Object.freeze({ name: '雾莲果', desc: '60 分钟内游走宝可梦停留时间 ×2', tier: 2, kind: 'berry' }),
+'cheri-berry': Object.freeze({ name: '樱子果', desc: '60 分钟内只出现普通宝可梦', tier: 0, kind: 'berry' }),
+'razz-berry': Object.freeze({ name: '蔓莓果', desc: '60 分钟内捕获率 ×1.25', tier: 0, kind: 'berry' }),
+'pinap-berry': Object.freeze({ name: '凰梨果', desc: '60 分钟内经验 ×1.25', tier: 1, kind: 'berry' }),
+'lansat-berry': Object.freeze({ name: '兰萨果', desc: '60 分钟内金钱 ×1.25', tier: 1, kind: 'berry' }),
+'berry-sitrus': Object.freeze({ name: '文柚果', desc: '培育屋加速 +30 分钟', tier: 1, kind: 'berry' }),
+'berry-oran': Object.freeze({ name: '橙橙果', desc: '培育屋加速 +5 分钟', tier: 0, kind: 'berry' }),
+'berry-pecha': Object.freeze({ name: '桃桃果', desc: '培育屋加速 +15 分钟', tier: 0, kind: 'berry' }),
+'fire-stone': Object.freeze({ name: '火之石', desc: '进化石', tier: 2, kind: 'stone', isStone: true }),
+'water-stone': Object.freeze({ name: '水之石', desc: '进化石', tier: 2, kind: 'stone', isStone: true }),
+'thunder-stone': Object.freeze({ name: '雷之石', desc: '进化石', tier: 2, kind: 'stone', isStone: true }),
+'leaf-stone': Object.freeze({ name: '叶之石', desc: '进化石', tier: 2, kind: 'stone', isStone: true }),
+'moon-stone': Object.freeze({ name: '月之石', desc: '进化石', tier: 2, kind: 'stone', isStone: true }),
+'sun-stone': Object.freeze({ name: '日之石', desc: '进化石', tier: 2, kind: 'stone', isStone: true }),
+'shiny-stone': Object.freeze({ name: '光之石', desc: '进化石', tier: 2, kind: 'stone', isStone: true }),
+'dusk-stone': Object.freeze({ name: '暗之石', desc: '进化石', tier: 2, kind: 'stone', isStone: true }),
+'dawn-stone': Object.freeze({ name: '觉醒之石', desc: '进化石', tier: 2, kind: 'stone', isStone: true }),
+'ice-stone': Object.freeze({ name: '冰之石', desc: '进化石', tier: 2, kind: 'stone', isStone: true }),
+});
+function mod(a, b) {
+return ((a % b) + b) % b;
+}
+function evalStops(stops) {
+const grid = stops.map(function (s, col) {
+return [0, 1, 2].map(function (r) { return SLOT_REELS[col][mod(s + r, SLOT_REEL_LEN)]; });
+});
+const wins = [];
+let near = null;
+for (let li = 0; li < SLOT_LINE_COUNT; li++) {
+const line = SLOT_LINES[li];
+const s0 = grid[0][line.rows[0]];
+const s1 = grid[1][line.rows[1]];
+const s2 = grid[2][line.rows[2]];
+if (s0 === s1 && s1 === s2) {
+wins.push({ line: line, sym: s0, n: 3, pay: SLOT_SYMBOLS[s0].pay3 });
+} else if (s0 === 'berry' && s1 === 'berry') {
+wins.push({ line: line, sym: 'berry', n: 2, pay: SLOT_TWO_PAY.berry });
+} else if (s0 === 'koki' && s1 === 'koki') {
+wins.push({ line: line, sym: 'koki', n: 2, pay: SLOT_TWO_PAY.koki });
+}
+if (!near && s0 === s1 && (s0 === 'seven' || s0 === 'bar')) near = s0;
+}
+const basePay = wins.reduce(function (sum, w) { return sum + w.pay; }, 0);
+let tier = 'miss';
+if (basePay >= SLOT_SYMBOLS.seven.pay3) tier = 'jackpot';
+else if (basePay >= SLOT_SYMBOLS.bar.pay3) tier = 'big';
+else if (basePay >= 15) tier = 'good';
+else if (basePay > 0) tier = 'small';
+else if (near) tier = 'near';
+return { stops: stops.slice(), grid: grid, wins: wins, basePay: basePay, near: near, tier: tier };
+}
+const SLOT_EXACT_EV = (function () {
+let sum = 0, hits = 0, sevens = 0, bars = 0, maxBasePay = 0;
+for (let a = 0; a < SLOT_REEL_LEN; a++) {
+for (let b = 0; b < SLOT_REEL_LEN; b++) {
+for (let c = 0; c < SLOT_REEL_LEN; c++) {
+const ev = evalStops([a, b, c]);
+sum += ev.basePay;
+if (ev.basePay > 0) hits++;
+if (ev.basePay > maxBasePay) maxBasePay = ev.basePay;
+if (ev.tier === 'jackpot') sevens++;
+else if (ev.tier === 'big') bars++;
+}
+}
+}
+const total = Math.pow(SLOT_REEL_LEN, 3);
+const baseCoins = sum / total;
+const per10k = (baseCoins / SLOT_BASE_BET) * 10000;
+return Object.freeze({
+baseCoins: baseCoins,
+per10k: per10k,
+hitRate: hits / total,
+sevenRate: sevens / total,
+barRate: bars / total,
+maxBasePay: maxBasePay,
+rtp: per10k / 10000,
+edge: 1 - per10k / 10000,
+});
+})();
+function slotKey(mult) {
+return mult + 'x' + SLOT_LINE_TIER;
+}
+function slotCounter(save, mult) {
+const m = +mult;
+if (!SLOT_MULTS.includes(m)) throw new RangeError('未知的老虎机倍率: ' + mult);
+const c = save && save.casino;
+const n = c && isObject(c.n) ? c.n : null;
+const sq = n && isObject(n.sq) ? n.sq : null;
+if (!sq) return 0;
+const raw = +sq[slotKey(m)];
+if (!Number.isFinite(raw)) return 0;
+return Math.max(0, Math.floor(raw));
+}
+function slotCounters(save) {
+const out = {};
+for (const m of SLOT_MULTS) out[m] = slotCounter(save, m);
+return out;
+}
+function predictSlotSpin(save, mult, seq) {
+const m = +mult;
+if (!SLOT_MULTS.includes(m)) throw new RangeError('未知的老虎机倍率: ' + mult);
+const s = Math.max(0, Math.floor(num(seq, 0)));
+const key = slotKey(m);
+const stops = [0, 1, 2].map(function (col) {
+return Math.min(SLOT_REEL_LEN - 1, Math.floor(fixedRoll(save, 'slot', key + ':' + s, col) * SLOT_REEL_LEN));
+});
+const ev = evalStops(stops);
+const cost = SLOT_BASE_BET * m;
+return {
+mult: m,
+seq: s,
+cost: cost,
+stops: stops,
+grid: ev.grid,
+wins: ev.wins.map(function (w) {
+return {
+line: { id: w.line.id, name: w.line.name, rows: w.line.rows.slice() },
+sym: w.sym,
+n: w.n,
+pay: w.pay,
+payCoins: w.pay * m,
+};
+}),
+near: ev.near,
+basePay: ev.basePay,
+pay: ev.basePay * m,
+tier: ev.tier,
+};
+}
+function bestOf(list, compare) {
+let best = null;
+for (const item of list) {
+if (!item) continue;
+if (!best || compare(item, best) > 0) best = item;
+}
+return best;
+}
+function prefixView(spin) {
+if (!spin) return null;
+return {
+mult: spin.mult, spins: spin.step, seq: spin.seq,
+cost: spin.cumCost, coins: spin.cumCoins,
+per10k: spin.per10k, ratio: spin.ratio,
+tier: spin.tier, pay: spin.pay,
+hasSeven: spin.hasSeven, hasBar: spin.hasBar,
+};
+}
+function analyzeSlots(save, options) {
+const opts = normalizeOptions(options);
+const count = clampInt(opts.count, 0, 1000, 60);
+const money = Math.max(0, Math.floor(num(save && save.money, 0)));
+const floorMoney = Math.max(0, Math.floor(num(opts.floorMoney, 0)));
+const budget = opts.budget == null
+? Math.max(0, money - floorMoney)
+: Math.max(0, Math.floor(num(opts.budget, 0)));
+const byMult = {};
+const allSpins = [];
+const counters = {};
+for (const m of SLOT_MULTS) {
+const startSeq = slotCounter(save, m);
+counters[m] = startSeq;
+const spins = [];
+let totalCoins = 0, totalCost = 0, hits = 0;
+let firstSeven = -1, firstBar = -1, sevenCount = 0, barCount = 0;
+let bestPrefix = null;
+let bestCoinsPrefix = null;
+let seenSeven = false, seenBar = false;
+const unitCost = SLOT_BASE_BET * m;
+for (let i = 0; i < count; i++) {
+const base = predictSlotSpin(save, m, startSeq + i);
+const cumCoins = totalCoins + base.pay;
+const cumCost = totalCost + base.cost;
+const hit = base.basePay > 0;
+if (hit) hits++;
+if (base.tier === 'jackpot') { sevenCount++; seenSeven = true; if (firstSeven < 0) firstSeven = i + 1; }
+else if (base.tier === 'big') { barCount++; seenBar = true; if (firstBar < 0) firstBar = i + 1; }
+const per10k = cumCost > 0 ? (cumCoins / cumCost) * 10000 : 0;
+const spin = {
+step: i + 1,
+mult: m,
+seq: base.seq,
+cost: base.cost,
+stops: base.stops,
+grid: base.grid,
+wins: base.wins,
+near: base.near,
+basePay: base.basePay,
+pay: base.pay,
+tier: base.tier,
+isHit: hit,
+cumCoins: cumCoins,
+cumCost: cumCost,
+per10k: per10k,
+ratio: SLOT_EXACT_EV.per10k > 0 ? per10k / SLOT_EXACT_EV.per10k : 0,
+hasSeven: seenSeven,
+hasBar: seenBar,
+};
+spins.push(spin);
+allSpins.push(spin);
+totalCoins = cumCoins;
+totalCost = cumCost;
+const prefix = {
+mult: m, spins: i + 1, cost: cumCost, coins: cumCoins,
+per10k: per10k, ratio: spin.ratio, hasSeven: seenSeven, hasBar: seenBar,
+};
+if (!bestPrefix || per10k > bestPrefix.per10k ||
+(per10k === bestPrefix.per10k && (cumCoins > bestPrefix.coins ||
+(cumCoins === bestPrefix.coins && cumCost < bestPrefix.cost)))) {
+bestPrefix = prefix;
+}
+if (!bestCoinsPrefix || cumCoins > bestCoinsPrefix.coins ||
+(cumCoins === bestCoinsPrefix.coins && cumCost < bestCoinsPrefix.cost)) {
+bestCoinsPrefix = Object.assign({}, prefix);
+}
+}
+const per10k = totalCost > 0 ? (totalCoins / totalCost) * 10000 : 0;
+const expectedCoins = SLOT_EXACT_EV.baseCoins * m * count;
+byMult[m] = {
+mult: m,
+key: slotKey(m),
+startSeq: startSeq,
+unitCost: unitCost,
+count: count,
+spins: spins,
+totalCoins: totalCoins,
+totalCost: totalCost,
+per10k: per10k,
+ratio: SLOT_EXACT_EV.per10k > 0 ? per10k / SLOT_EXACT_EV.per10k : 0,
+diffPct: expectedCoins > 0 ? ((totalCoins - expectedCoins) / expectedCoins) * 100 : 0,
+expectedCoins: expectedCoins,
+hits: hits,
+hitRate: count > 0 ? hits / count : 0,
+firstSeven: firstSeven,
+firstBar: firstBar,
+sevenCount: sevenCount,
+barCount: barCount,
+bestPrefix: bestPrefix,
+bestCoinsPrefix: bestCoinsPrefix,
+};
+}
+const infos = SLOT_MULTS.map(function (m) { return byMult[m]; });
+const nextByMult = {};
+for (const info of infos) nextByMult[info.mult] = info.spins[0] || null;
+const nextSpins = infos.map(function (info) { return info.spins[0]; }).filter(Boolean);
+const nextTiming = function (a, b) {
+return (b.mult - a.mult) || (b.seq - a.seq);
+};
+const next = {
+byMult: nextByMult,
+bestBase: bestOf(nextSpins.filter(function (s) { return s.basePay > 0; }), function (a, b) {
+return (a.basePay - b.basePay) || nextTiming(a, b);
+}),
+bestPay: bestOf(nextSpins.filter(function (s) { return s.pay > 0; }), function (a, b) {
+return (a.pay - b.pay) || nextTiming(a, b);
+}),
+};
+const affordableSpins = allSpins.filter(function (s) { return s.cumCost <= budget && s.cumCoins > 0; });
+const comparePrefix = function (a, b) {
+return (a.per10k - b.per10k) || (a.cumCoins - b.cumCoins) || (b.cumCost - a.cumCost) || (b.mult - a.mult);
+};
+const bestAffordablePrefix = bestOf(affordableSpins, comparePrefix);
+const bestAffordableCoins = bestOf(allSpins.filter(function (s) { return s.cumCost <= budget; }), function (a, b) {
+return (a.cumCoins - b.cumCoins) || (b.cumCost - a.cumCost) || (b.mult - a.mult);
+});
+const fullInfos = infos.filter(function (i) { return i.count > 0; });
+const bestRun = bestOf(fullInfos, function (a, b) {
+return (a.per10k - b.per10k) || (a.totalCoins - b.totalCoins) || (b.mult - a.mult);
+});
+const highlights = {
+bestRun: bestRun ? {
+mult: bestRun.mult, spins: bestRun.count, cost: bestRun.totalCost, coins: bestRun.totalCoins,
+per10k: bestRun.per10k, ratio: bestRun.ratio, diffPct: bestRun.diffPct,
+} : null,
+bestPrefixByPer10k: prefixView(bestOf(allSpins.filter(function (s) { return s.cumCoins > 0; }), comparePrefix)),
+bestAffordablePrefixByPer10k: prefixView(bestAffordablePrefix),
+bestAffordableCoinsPrefix: prefixView(bestAffordableCoins),
+};
+const result = {
+ready: hasTrainer(save),
+count: count,
+money: money,
+floorMoney: floorMoney,
+budget: budget,
+coins: Math.max(0, Math.floor(num(save && save.items && save.items.coin, 0))),
+theory: SLOT_EXACT_EV,
+multipliers: SLOT_MULTS.slice(),
+counters: counters,
+byMult: byMult,
+next: next,
+highlights: highlights,
+};
+if (opts.plan === true) {
+result.plan = planSlots(save, {
+budget: budget,
+horizon: opts.planHorizon != null ? opts.planHorizon : Math.min(400, Math.max(1, count)),
+});
+}
+return result;
+}
+function planSlots(save, options) {
+const opts = normalizeOptions(options);
+const money = Math.max(0, Math.floor(num(save && save.money, 0)));
+const floorMoney = Math.max(0, Math.floor(num(opts.floorMoney, 0)));
+const budget = opts.budget == null
+? Math.max(0, money - floorMoney)
+: Math.max(0, Math.floor(num(opts.budget, 0)));
+const horizon = clampInt(opts.horizon, 1, 400, 100);
+const unit = SLOT_BASE_BET;
+const sumM = SLOT_MULTS.reduce(function (a, b) { return a + b; }, 0);
+const maxUnits = Math.min(Math.floor(budget / unit), horizon * sumM);
+const budgetConsidered = maxUnits * unit;
+let bestSingleByCoins = null;
+let bestSingleByRate = null;
+const groups = SLOT_MULTS.map(function (m) {
+const startSeq = slotCounter(save, m);
+const maxSpins = Math.min(horizon, Math.floor(maxUnits / m));
+const options = [];
+let coins = 0, cost = 0, bestRecordCoins = -1;
+let sevenCount = 0, barCount = 0, firstSeven = -1, firstBar = -1;
+for (let k = 1; k <= maxSpins; k++) {
+const sp = predictSlotSpin(save, m, startSeq + k - 1);
+coins += sp.pay;
+cost += sp.cost;
+if (sp.tier === 'jackpot') { sevenCount++; if (firstSeven < 0) firstSeven = k; }
+else if (sp.tier === 'big') { barCount++; if (firstBar < 0) firstBar = k; }
+const per10k = cost > 0 ? (coins / cost) * 10000 : 0;
+const rec = {
+mult: m, spins: k, unitCost: unit, cost: cost, coins: coins,
+per10k: per10k,
+ratio: SLOT_EXACT_EV.per10k > 0 ? per10k / SLOT_EXACT_EV.per10k : 0,
+firstSeven: firstSeven, firstBar: firstBar, sevenCount: sevenCount, barCount: barCount,
+hasSeven: sevenCount > 0, hasBar: barCount > 0,
+};
+if (!bestSingleByCoins || coins > bestSingleByCoins.coins ||
+(coins === bestSingleByCoins.coins && (cost < bestSingleByCoins.cost ||
+(cost === bestSingleByCoins.cost && m > bestSingleByCoins.mult)))) {
+bestSingleByCoins = rec;
+}
+if (coins > 0 && (!bestSingleByRate || per10k > bestSingleByRate.per10k ||
+(per10k === bestSingleByRate.per10k && (coins > bestSingleByRate.coins ||
+(coins === bestSingleByRate.coins && (cost < bestSingleByRate.cost ||
+(cost === bestSingleByRate.cost && m > bestSingleByRate.mult))))))) {
+bestSingleByRate = rec;
+}
+if (coins > bestRecordCoins) {
+bestRecordCoins = coins;
+options.push(rec);
+}
+}
+return { mult: m, startSeq: startSeq, maxSpins: maxSpins, options: options };
+});
+let dp = new Float64Array(maxUnits + 1);
+dp.fill(-Infinity);
+dp[0] = 0;
+const choices = [];
+for (const g of groups) {
+const ndp = new Float64Array(dp);
+const choice = new Int16Array(maxUnits + 1);
+for (const rec of g.options) {
+if (rec.coins <= 0) continue;
+const cu = rec.spins * g.mult;
+for (let c = 0; c + cu <= maxUnits; c++) {
+const base = dp[c];
+if (base === -Infinity) continue;
+const val = base + rec.coins;
+if (val > ndp[c + cu]) {
+ndp[c + cu] = val;
+choice[c + cu] = rec.spins;
+}
+}
+}
+choices.push(choice);
+dp = ndp;
+}
+let bestUnits = 0, bestCoins = 0;
+for (let c = 1; c <= maxUnits; c++) {
+if (dp[c] > bestCoins) { bestCoins = dp[c]; bestUnits = c; }
+}
+const plays = [];
+let c = bestUnits;
+for (let gi = groups.length - 1; gi >= 0; gi--) {
+const g = groups[gi];
+const k = choices[gi][c];
+if (k > 0) {
+const rec = g.options.find(function (r) { return r.spins === k; });
+if (rec) plays.push(Object.assign({}, rec));
+c -= k * g.mult;
+}
+}
+plays.sort(function (a, b) { return a.mult - b.mult; });
+let totalCoins = 0, totalCost = 0;
+for (const p of plays) { totalCoins += p.coins; totalCost += p.cost; }
+const totalPer10k = totalCost > 0 ? (totalCoins / totalCost) * 10000 : 0;
+return {
+ready: hasTrainer(save),
+money: money,
+floorMoney: floorMoney,
+budget: budget,
+horizon: horizon,
+objective: 'coins',
+unit: unit,
+budgetConsidered: budgetConsidered,
+plan: {
+plays: plays,
+order: 'any',
+totalCoins: totalCoins,
+totalCost: totalCost,
+per10k: totalPer10k,
+ratio: SLOT_EXACT_EV.per10k > 0 ? totalPer10k / SLOT_EXACT_EV.per10k : 0,
+coinsPositive: totalCoins > 0,
+unusedBudget: Math.max(0, budget - totalCost),
+},
+bestSingleByCoins: bestSingleByCoins,
+bestSingleByRate: bestSingleByRate,
+};
+}
+function regionOfChapter(chapter) {
+const c = Math.floor(num(chapter, 0));
+for (const key of REGION_ORDER) {
+const info = REGION_INFO[key];
+if (c >= info.firstChapter && c <= info.lastChapter) return key;
+}
+return 'kanto';
+}
+function readAdv(save) {
+const adv = save && isObject(save.adv) ? save.adv : {};
+const unlocked = Math.max(0, Math.floor(num(adv.unlocked, 0)));
+return { adv: adv, unlocked: unlocked };
+}
+function openRegionSet(save) {
+const set = new Set(['kanto']);
+const travel = save && isObject(save.travel) ? save.travel : null;
+if (travel && Array.isArray(travel.to)) {
+for (const r of travel.to) {
+if (typeof r === 'string' && Object.prototype.hasOwnProperty.call(REGION_INFO, r)) set.add(r);
+}
+}
+return set;
+}
+function regionUnlocked(save, region) {
+const info = REGION_INFO[region];
+if (!info) return false;
+const st = readAdv(save);
+return st.unlocked >= info.firstChapter && openRegionSet(save).has(region);
+}
+function shopRegion(save) {
+const link = save && isObject(save.link) ? save.link : null;
+if (link && link.side === 'from' && typeof link.from === 'string' && REGION_INFO[link.from]) return link.from;
+const st = readAdv(save);
+const open = openRegionSet(save);
+let b = st.unlocked;
+while (b > 0 && !open.has(regionOfChapter(b))) b--;
+return regionOfChapter(b);
+}
+function shopBadges(save) {
+const region = shopRegion(save);
+const st = readAdv(save);
+const list = BADGE_CHAPTERS[region] || [];
+let n = 0;
+for (const idx of list) if (idx < st.unlocked) n++;
+return n;
+}
+function candyUnlocked(save, id) {
+const meta = EXP_CANDIES[id];
+if (!meta) return true;
+return shopBadges(save) >= meta.badges;
+}
+function downgradeCandy(save, id) {
+const idx = EXP_CANDY_ORDER.indexOf(id);
+if (idx < 0) return id;
+let i = idx;
+while (i > 0 && !candyUnlocked(save, EXP_CANDY_ORDER[i])) i--;
+return EXP_CANDY_ORDER[i];
+}
+function shopStones(save) {
+const out = [];
+for (const s of PACHI_STONE_ITEMS) {
+if (!s.region || regionUnlocked(save, s.region)) out.push(s.id);
+}
+return out;
+}
+function casinoParts(save) {
+const root = save && isObject(save.casino) ? save.casino : {};
+const n = isObject(root.n) ? root.n : {};
+return { root: root, n: n };
+}
+function mysteryCounter(save) {
+const { n } = casinoParts(save);
+const raw = +n.mys;
+if (!Number.isFinite(raw)) return 0;
+return Math.max(0, Math.floor(raw));
+}
+function markerOn(v) {
+return v !== null && v !== undefined;
+}
+function markerNumber(v) {
+if (!markerOn(v)) return Infinity;
+const n = +v;
+return Number.isFinite(n) ? n : Infinity;
+}
+function paidValue(save) {
+const { n } = casinoParts(save);
+return Math.max(0, num(n.paid, 0));
+}
+function reconstructGot(save) {
+const { root, n } = casinoParts(save);
+const paid = Math.max(0, num(n.paid, 0));
+const tiers = [
+[0, 2],
+[markerOn(root.zFrom) ? markerNumber(root.zFrom) : Infinity, 3],
+[markerOn(root.mFrom) ? markerNumber(root.mFrom) : Infinity, 4],
+[markerOn(root.kFrom) ? markerNumber(root.kFrom) : Infinity, 5],
+];
+const got = new Set();
+let ya = 0, tt = 0;
+for (let i = 0; i < tiers.length; i++) {
+const start = tiers[i][0];
+const count = tiers[i][1];
+const nextStart = i + 1 < tiers.length ? tiers[i + 1][0] : paid;
+const zt = Math.min(paid, nextStart);
+if (zt > start) {
+ya %= count;
+tt += zt - start;
+while (tt >= PACHI_GAUGE_STAGES[ya].at) {
+got.add(ya);
+tt -= PACHI_GAUGE_STAGES[ya].at;
+ya = (ya + 1) % count;
+}
+}
+}
+return Array.from(got).sort(function (a, b) { return a - b; });
+}
+function stageCountDisplay(save) {
+const { root } = casinoParts(save);
+const st = readAdv(save);
+const u = st.unlocked;
+if (markerOn(root.kFrom) || u >= REGION_INFO.kalos.firstChapter) return 5;
+if (markerOn(root.mFrom) || u >= REGION_INFO.unova.firstChapter) return 4;
+if (markerOn(root.zFrom) || u >= REGION_INFO.sinnoh.firstChapter) return 3;
+return 2;
+}
+function pachiStatus(save) {
+const { root } = casinoParts(save);
+const gotReconstructed = !Array.isArray(root.got);
+const gotSet = gotReconstructed ? new Set(reconstructGot(save)) : new Set(root.got);
+const got = Array.from(gotSet).sort(function (a, b) { return a - b; });
+const stageCount = stageCountDisplay(save);
+const remaining = [];
+for (let i = 0; i < stageCount; i++) if (!gotSet.has(i)) remaining.push(i);
+const rawStage = Math.floor(num(root.stage, 0));
+const rawGauge = Math.max(0, num(root.gauge, 0));
+const norm = function (v, n) { return ((v % n) + n) % n; };
+const currentStageIdx = norm(rawStage, stageCount);
+const allDone = remaining.length === 0;
+let targetIdx;
+if (allDone) targetIdx = stageCount - 1;
+else if (remaining.includes(currentStageIdx)) targetIdx = currentStageIdx;
+else {
+const next = remaining.find(function (i) { return i > currentStageIdx; });
+targetIdx = next !== undefined ? next : remaining[0];
+}
+const targetStage = PACHI_GAUGE_STAGES[targetIdx];
+const gauge = allDone ? targetStage.at : (targetIdx === currentStageIdx ? Math.min(rawGauge, targetStage.at) : 0);
+const remainingCoins = allDone ? 0 : Math.max(0, targetStage.at - gauge);
+const remainingBalls = Math.ceil(remainingCoins / PACHI_COST_PER_BALL);
+let minLaunch = null;
+if (!allDone && remainingCoins > 0) {
+const q = PACHI_QUANTITIES.find(function (qty) { return qty * PACHI_COST_PER_BALL >= remainingCoins; });
+if (q != null) minLaunch = { balls: q, cost: q * PACHI_COST_PER_BALL };
+}
+const target = {
+idx: targetIdx,
+at: targetStage.at,
+id: targetStage.id,
+name: targetStage.name,
+gauge: gauge,
+progress: targetStage.at > 0 ? gauge / targetStage.at : 0,
+remainingCoins: remainingCoins,
+remainingBalls: remainingBalls,
+minLaunch: minLaunch,
+done: allDone,
+};
+const stages = PACHI_GAUGE_STAGES.map(function (s) {
+return {
+idx: s.idx, at: s.at, id: s.id, name: s.name,
+obtained: gotSet.has(s.idx),
+available: s.idx < stageCount,
+isTarget: s.idx === targetIdx,
+};
+});
+return {
+ready: hasTrainer(save),
+coins: Math.max(0, Math.floor(num(save && save.items && save.items.coin, 0))),
+money: Math.max(0, Math.floor(num(save && save.money, 0))),
+paid: paidValue(save),
+mys: mysteryCounter(save),
+markers: { zFrom: root.zFrom == null ? null : root.zFrom, mFrom: root.mFrom == null ? null : root.mFrom, kFrom: root.kFrom == null ? null : root.kFrom },
+stageCount: stageCount,
+got: got,
+gotReconstructed: gotReconstructed,
+rawStage: rawStage,
+rawGauge: rawGauge,
+currentStageIdx: currentStageIdx,
+allDone: allDone,
+remaining: remaining,
+target: target,
+stages: stages,
+};
+}
+function pickMysteryBase(roll) {
+let v = roll * 100;
+for (const group of PACHI_MYSTERY_POOL) {
+for (const item of group.items) {
+if ((v -= item[1]) < 0) return item[0];
+}
+}
+return 'exp-candy-s';
+}
+function mysteryAt(save, seq, context) {
+const s = Math.max(0, Math.floor(num(seq, 0)));
+const base = pickMysteryBase(fixedRoll(save, 'mys', s, 0));
+let itemId = base;
+let downgraded = false;
+const ctx = context || {};
+if (base === 'stone') {
+const stones = Array.isArray(ctx.stones) ? ctx.stones : shopStones(save);
+const idx = stones.length ? Math.floor(fixedRoll(save, 'mys', s, 1) * stones.length) : 0;
+itemId = stones[Math.min(stones.length - 1, idx)] || 'fire-stone';
+} else {
+itemId = ctx.downgrade ? ctx.downgrade(base) : downgradeCandy(save, base);
+downgraded = itemId !== base;
+}
+const meta = ITEM_META[itemId] || { name: itemId, desc: '', tier: 0, kind: 'other' };
+return {
+seq: s,
+rolled: base,
+itemId: itemId,
+name: meta.name,
+desc: meta.desc,
+tier: meta.tier,
+kind: meta.kind || 'other',
+isStone: !!meta.isStone,
+downgraded: downgraded,
+};
+}
+function mysterySequence(save, options) {
+const opts = typeof options === 'number' ? { count: options } : normalizeOptions(options);
+const count = clampInt(opts.count, 0, 1000, 100);
+const startSeq = mysteryCounter(save);
+const badges = shopBadges(save);
+const stones = shopStones(save);
+const ctx = {
+stones: stones,
+downgrade: function (id) { return downgradeCandy(save, id); },
+};
+const drops = [];
+const summary = {
+rareCandy: { n: 0, first: -1 },
+xlCandy: { n: 0, first: -1 },
+expCandy: { n: 0, first: -1 },
+stone: { n: 0, first: -1 },
+epicBerry: { n: 0, first: -1 },
+downgraded: 0,
+counts: {},
+};
+for (let i = 0; i < count; i++) {
+const d = mysteryAt(save, startSeq + i, ctx);
+d.step = i + 1;
+drops.push(d);
+summary.counts[d.itemId] = (summary.counts[d.itemId] || 0) + 1;
+if (d.downgraded) summary.downgraded++;
+const first = function (bucket) { if (bucket.first < 0) bucket.first = i + 1; bucket.n++; };
+if (d.itemId === 'rare-candy') first(summary.rareCandy);
+if (d.itemId === 'exp-candy-xl') first(summary.xlCandy);
+if (d.kind === 'exp-candy') first(summary.expCandy);
+if (d.isStone) first(summary.stone);
+if (d.itemId === 'starf-berry' || d.itemId === 'belue-berry') first(summary.epicBerry);
+}
+return {
+ready: hasTrainer(save),
+count: count,
+startSeq: startSeq,
+shopRegion: shopRegion(save),
+badges: badges,
+stones: stones.slice(),
+candyUnlocked: {
+'exp-candy-s': candyUnlocked(save, 'exp-candy-s'),
+'exp-candy-m': candyUnlocked(save, 'exp-candy-m'),
+'exp-candy-xl': candyUnlocked(save, 'exp-candy-xl'),
+},
+drops: drops,
+summary: summary,
+};
+}
+const PUSH_SKY_EVERY = 50;
+const PUSH_SKY_MEGA_AT = 3300;
+const PUSH_SKY_KINDS = Object.freeze([['gem', 0.55], ['stone', 0.3], ['evo', 0.15]]);
+const PUSH_SKY_EVO = Object.freeze(['kings-rock', 'metal-coat', 'dragon-scale', 'prism-scale', 'deep-sea-tooth', 'deep-sea-scale']);
+const PUSH_SKY_GEM_TYPES = Object.freeze(['normal', 'fire', 'water', 'grass', 'electric', 'ice', 'fighting', 'poison', 'ground', 'flying', 'psychic', 'bug', 'rock', 'ghost', 'dragon', 'dark', 'steel', 'fairy']);
+const PUSH_SKY_GEM_TIERS = Object.freeze([0.6, 0.28, 0.1, 0.02]);
+const PUSH_SKY_GEM_ZH = Object.freeze({ normal: '一般', fire: '火', water: '水', grass: '草', electric: '电', ice: '冰', fighting: '格斗', poison: '毒', ground: '地面', flying: '飞行', psychic: '超能力', bug: '虫', rock: '岩石', ghost: '幽灵', dragon: '龙', dark: '恶', steel: '钢', fairy: '妖精' });
+const PUSH_SKY_TIER_ZH = Object.freeze(['普通', '少见', '稀有', '传说']);
+const PUSH_SKY_EVO_ZH = Object.freeze({ 'kings-rock': '王者之证', 'metal-coat': '金属膜', 'dragon-scale': '龙之鳞片', 'prism-scale': '美丽鳞片', 'deep-sea-tooth': '深海之牙', 'deep-sea-scale': '深海鳞片' });
+function pushGemUsableFallback(type, tier) {
+return tier < 4 && !(type === 'poison' && tier === 3);
+}
+function pushSkyForecast(save, count) {
+const n = clampInt(count, 1, 200, 20);
+const root = save && isObject(save.casino) ? save.casino : {};
+const push = isObject(root.push) ? root.push : {};
+const k0 = Math.max(0, Math.floor(num(push.k, 0)));
+const mc = Math.max(0, Math.floor(num(push.mc, 0)));
+const stones = shopStones(save);
+const usable = (type, tier) => pushGemUsableFallback(type, tier);
+const drops = [];
+for (let step = 1; step <= n; step++) {
+const idx = k0 + step - 1;
+const roll = sub => fixedRoll(save, 'pushsky', idx, sub);
+let a = roll(0), kind = 'gem';
+for (const [k, w] of PUSH_SKY_KINDS) { if ((a -= w) < 0) { kind = k; break; } }
+if (kind === 'stone' && stones.length) {
+const item = stones[Math.floor(roll(3) * stones.length)];
+const meta = ITEM_META[item];
+drops.push({ step, idx, coins: step * PUSH_SKY_EVERY, kind: 'stone', item, name: meta ? meta.name : item });
+continue;
+}
+if (kind === 'evo') {
+const item = PUSH_SKY_EVO[Math.floor(roll(3) * PUSH_SKY_EVO.length)];
+drops.push({ step, idx, coins: step * PUSH_SKY_EVERY, kind: 'evo', item, name: PUSH_SKY_EVO_ZH[item] || item });
+continue;
+}
+let g = roll(1), tier = 0;
+while (tier < PUSH_SKY_GEM_TIERS.length - 1 && (g -= PUSH_SKY_GEM_TIERS[tier]) >= 0) tier++;
+let type = PUSH_SKY_GEM_TYPES[Math.floor(roll(2) * PUSH_SKY_GEM_TYPES.length)];
+if (!usable(type, tier)) {
+const pool = PUSH_SKY_GEM_TYPES.filter(t => usable(t, tier));
+if (pool.length) type = pool[Math.floor(roll(4) * pool.length)];
+}
+drops.push({ step, idx, coins: step * PUSH_SKY_EVERY, kind: 'gem', type, tier, name: PUSH_SKY_TIER_ZH[tier] + '·' + (PUSH_SKY_GEM_ZH[type] || type) + '宝石' });
+}
+const hasMega = pushHasMega(save);
+return { k: k0, mc, every: PUSH_SKY_EVERY, megaAt: PUSH_SKY_MEGA_AT, megaRemain: hasMega ? 0 : Math.max(0, PUSH_SKY_MEGA_AT - mc), megaDone: hasMega, drops };
+}
+function pushHasMega(s){const m=s&&s.mega;return !!(m&&m.g&&m.g.alakazite&&m.g.alakazite.slice(0,2).some(v=>+v>0)&&m.s&&m.s.alakazite&&m.s.alakazite.slice(0,2).some(v=>+v>0))}
+const PUSH_DEF=Object.freeze({W:272,D:254,PMIN:12,PMAX:54,PERIOD:2.4,RAIL_MIN:9,RAIL_MAX:263,HOLE_Y0:79,HOLE_Y1:141,POST_X:136,POST_Y:160,POST_R:9,FENCE_Y:204,OFF:36,TOL:22});
+function pushDecodeItem(tag){
+const p=String(tag).split(':'),item=p[1]||'',g=p[2];
+if(item==='mega')return{item,g,name:'胡地进化石',category:'mega',priority:100};
+if(item==='gem'){const gp=String(g||'').split('.'),ti=clampInt(gp[1],0,3,0);return{item,g,name:PUSH_SKY_TIER_ZH[ti]+'·'+(PUSH_SKY_GEM_ZH[gp[0]]||gp[0])+'宝石',category:'gem',priority:20+ti*15}}
+const m=ITEM_META[item];
+if((m&&m.isStone)||/-stone$/.test(item))return{item,g,name:(m&&m.name)||item,category:'stone',priority:70};
+if(PUSH_SKY_EVO_ZH[item])return{item,g,name:PUSH_SKY_EVO_ZH[item],category:'evo',priority:55};
+return{item,g,name:(m&&m.name)||item,category:'other',priority:10};
+}
+function pushTableGuide(save,options){
+const D=PUSH_DEF,o=normalizeOptions(options),push=isObject(save&&save.casino&&save.casino.push)?save.casino.push:{},tb=isObject(push.tb)?push.tb:null;
+const hasTable=!!(tb&&(Array.isArray(tb.c)||Array.isArray(tb.a))),t=num(tb&&tb.t,0),face=D.PMIN+(D.PMAX-D.PMIN)*(.5-.5*Math.cos(2*Math.PI*t/D.PERIOD));
+const mc=Math.max(0,Math.floor(num(push.mc,0))),gg=Math.max(0,Math.floor(num(tb&&tb.gg,0))),megaDone=pushHasMega(save);
+const coins=[],raw=[];let coinCount=0,lTop=0,rTop=0,idx=0,megaOnTable=false;
+const add=(e,inAir)=>{
+if(!Array.isArray(e)||e.length<2)return;
+const x=num(e[0],0)/10,y=num(e[1],0)/10,tag=e[2],z=inAir?0:num(e[3],0);
+if(typeof tag==='string'&&tag.startsWith('it:')){const d=pushDecodeItem(tag);if(d.item==='mega')megaOnTable=true;raw.push(Object.assign({idx,key:String(idx),virtual:false,x,y,z,inAir},d));idx++}
+else{coinCount++;if(!inAir)coins.push([x,y]);if(y<D.POST_Y){if(x<D.POST_X)lTop++;else rTop++}}
+};
+if(tb){for(const e of Array.isArray(tb.a)?tb.a:[])add(e,true);for(const e of Array.isArray(tb.c)?tb.c:[])add(e,false)}
+if(!megaDone&&!megaOnTable)raw.push({idx:-1,key:'virtual-mega',virtual:true,item:'mega',g:'alakazite',name:'胡地进化石（掉落预演）',category:'mega',priority:40,x:D.POST_X,y:D.PMIN,z:0,inAir:true});
+const pct=v=>Math.round(Math.max(0,Math.min(100,(v-D.RAIL_MIN)/(D.RAIL_MAX-D.RAIL_MIN)*100)));
+const items=raw.map(it=>{
+let side=o.side==='left'?-1:o.side==='right'?1:(it.x<130?-1:it.x>142?1:(rTop>=lTop?1:-1)),status,mode,aimX,action;
+if(it.y>=D.FENCE_Y&&((it.x>=24&&it.x<104)||(it.x>=168&&it.x<248))){status='locked_win';mode='any';aimX=it.x;side=it.x<D.POST_X?-1:1;action='已越过隔板进入绿区，必中；正后直推或正常投币即可'}
+else if(it.y>=D.FENCE_Y){status='locked_lost';mode='skip';aimX=it.x;action='已被隔板卡入红区，物理上无法救回，勿再针对投入'}
+else if(!it.inAir&&it.y>50&&it.y<148&&((side<0&&it.x<62)||(side>0&&it.x>210))){status='hole_risk';mode='x1';aimX=side<0?Math.max(14,it.x-D.OFF):Math.min(258,it.x+D.OFF);action='贴近侧边失分洞！切 ×1 瞄准外侧把石头推回绿区中线，切忌自动扫射'}
+else{
+const mid=it.y>50&&it.y<148,lo=mid?(side<0?62:188):(side<0?48:188),hi=mid?(side<0?84:210):(side<0?84:224);
+if(it.x>=lo&&it.x<=hi){status='green_lane';mode=it.y>165?'any':'x1';aimX=it.x;action=it.y>165?'已过中心柱且在绿区通道内，瞄准正后方直推（可用 ×1/×5）':'在绿区通道内，切 ×1 瞄准正后方直推'}
+else{status='steer_needed';mode='x1';const pL=it.x>hi;aimX=pL?Math.min(254,it.x+D.OFF):Math.max(14,it.x-D.OFF);action='切 ×1 瞄准石头'+(pL?'右侧':'左侧')+'偏置点射，推向'+(side<0?'左':'右')+'绿区绕开中心柱/红区'}
+}
+const aimMin=Math.max(D.RAIL_MIN,Math.round(aimX-D.TOL)),aimMax=Math.min(D.RAIL_MAX,Math.round(aimX+D.TOL));
+return Object.assign({},it,{side,status,mode,aimX,aimMin,aimMax,railPct:pct(aimX),railMinPct:pct(aimMin),railMaxPct:pct(aimMax),action});
+});
+items.sort((a,b)=>(a.status==='locked_lost'?1:0)-(b.status==='locked_lost'?1:0)||b.priority-a.priority||b.y-a.y);
+const megaRemain=megaDone?0:Math.max(0,PUSH_SKY_MEGA_AT-mc),megaTotalCoins=megaRemain>0?megaRemain+Math.floor((gg+megaRemain-1)/49):0,skyNextIn=Math.max(1,PUSH_SKY_EVERY-(gg%PUSH_SKY_EVERY));
+return{hasTable,t,face,mc,gg,coinCount,coins,lTop,rTop,megaDone,megaOnTable,megaRemain,megaTotalCoins,skyNextIn,items};
+}
+function analyzePachi(save, options) {
+const opts = typeof options === 'number' ? { count: options } : normalizeOptions(options);
+return {
+progress: pachiStatus(save),
+mystery: mysterySequence(save, { count: opts.count }),
+};
+}
+function casinoReport(save, options) {
+const opts = normalizeOptions(options);
+const slotCount = clampInt(opts.slotCount, 0, 1000, 60);
+const mysteryCount = clampInt(opts.mysteryCount, 0, 1000, 100);
+const slots = analyzeSlots(save, {
+count: slotCount,
+budget: opts.budget,
+floorMoney: opts.floorMoney,
+plan: opts.plan !== false,
+planHorizon: opts.planHorizon != null ? opts.planHorizon : Math.min(400, Math.max(1, slotCount)),
+});
+const pachi = {
+progress: pachiStatus(save),
+mystery: mysterySequence(save, { count: mysteryCount }),
+};
+const pushSkyCount = clampInt(opts.pushSkyCount, 0, 200, 20);
+return {
+ready: hasTrainer(save),
+money: Math.max(0, Math.floor(num(save && save.money, 0))),
+coins: Math.max(0, Math.floor(num(save && save.items && save.items.coin, 0))),
+slots: slots,
+pachi: pachi,
+pushSky: pushSkyCount > 0 ? pushSkyForecast(save, pushSkyCount) : null,
+pushTable: pushTableGuide(save, { side: opts.pushSide }),
+};
+}
+const constants = Object.freeze({
+SLOT_MULTS: SLOT_MULTS,
+SLOT_BASE_BET: SLOT_BASE_BET,
+SLOT_LINE_TIER: SLOT_LINE_TIER,
+SLOT_LINES: SLOT_LINES,
+SLOT_REEL_LEN: SLOT_REEL_LEN,
+SLOT_REELS: SLOT_REELS,
+SLOT_SYMBOLS: SLOT_SYMBOLS,
+SLOT_EXACT_EV: SLOT_EXACT_EV,
+PACHI_MYSTERY_POOL: PACHI_MYSTERY_POOL,
+PACHI_GAUGE_STAGES: PACHI_GAUGE_STAGES,
+PACHI_COST_PER_BALL: PACHI_COST_PER_BALL,
+PACHI_QUANTITIES: PACHI_QUANTITIES,
+PACHI_STONE_ITEMS: PACHI_STONE_ITEMS,
+EXP_CANDIES: EXP_CANDIES,
+ITEM_META: ITEM_META,
+REGION_INFO: REGION_INFO,
+REGION_ORDER: REGION_ORDER,
+BADGE_CHAPTERS: BADGE_CHAPTERS,
+});
+return {
+meta: META,
+constants: constants,
+hasTrainer: hasTrainer,
+slotCounters: slotCounters,
+slotCounter: slotCounter,
+predictSlotSpin: predictSlotSpin,
+analyzeSlots: analyzeSlots,
+planSlots: planSlots,
+pachiStatus: pachiStatus,
+mysterySequence: mysterySequence,
+analyzePachi: analyzePachi,
+pushSkyForecast: pushSkyForecast,
+pushTableGuide: pushTableGuide,
+casinoReport: casinoReport,
+};
 });
 
 /* PokeCatch · 宝可方块 */
@@ -15789,7 +15716,7 @@ function pcToolRefresh(){
 }
 const PC_TOOL_ITEMS={"poke-ball":"精灵球","great-ball":"超级球","ultra-ball":"高级球","master-ball":"大师球","rare-candy":"神奇糖果","fire-stone":"火之石","water-stone":"水之石","thunder-stone":"雷之石","leaf-stone":"叶之石","moon-stone":"月之石","link-cable":"连接线","sun-stone":"日之石","soothe-bell":"安抚之铃","kings-rock":"王者之证","metal-coat":"金属膜","dragon-scale":"龙之鳞片","up-grade":"升级数据","prism-scale":"美丽鳞片","deep-sea-tooth":"深海之牙","deep-sea-scale":"深海鳞片","shed-shell":"美丽空壳","shiny-stone":"光之石","dusk-stone":"暗之石","dawn-stone":"觉醒之石","ice-stone":"冰之石","oval-stone":"浑圆之石","protector":"护具","electirizer":"电力增幅器","magmarizer":"熔岩增幅器","reaper-cloth":"灵界之布","razor-claw":"锐利之爪","razor-fang":"锐利之牙","sachet":"香袋","whipped-dream":"泡沫奶油","venusaurite":"妙蛙花进化石","charizardite-x":"喷火龙进化石Ｘ","charizardite-y":"喷火龙进化石Ｙ","blastoisinite":"水箭龟进化石","beedrillite":"大针蜂进化石","pidgeotite":"大比鸟进化石","alakazite":"胡地进化石","slowbronite":"呆壳兽进化石","gengarite":"耿鬼进化石","kangaskhanite":"袋兽进化石","pinsirite":"凯罗斯进化石","gyaradosite":"暴鲤龙进化石","aerodactylite":"化石翼龙进化石","ampharosite":"电龙进化石","steelixite":"大钢蛇进化石","scizorite":"巨钳螳螂进化石","heracronite":"赫拉克罗斯进化石","houndoominite":"黑鲁加进化石","tyranitarite":"班基拉斯进化石","sceptilite":"蜥蜴王进化石","blazikenite":"火焰鸡进化石","swampertite":"巨沼怪进化石","gardevoirite":"沙奈朵进化石","sablenite":"勾魂眼进化石","mawilite":"大嘴娃进化石","aggronite":"波士可多拉进化石","medichamite":"恰雷姆进化石","manectite":"雷电兽进化石","sharpedonite":"巨牙鲨进化石","cameruptite":"喷火驼进化石","altarianite":"七夕青鸟进化石","banettite":"诅咒娃娃进化石","absolite":"阿勃梭鲁进化石","glalitite":"冰鬼护进化石","salamencite":"暴飞龙进化石","metagrossite":"巨金怪进化石","lopunnite":"长耳兔进化石","garchompite":"烈咬陆鲨进化石","lucarionite":"路卡利欧进化石","abomasite":"暴雪王进化石","galladite":"艾路雷朵进化石","audinite":"差不多娃娃进化石","berry-oran":"橙橙果","berry-pecha":"桃桃果","berry-sitrus":"文柚果","razz-berry":"蔓莓果","golden-razz-berry":"金色蔓莓果","cheri-berry":"樱子果","bluk-berry":"墨莓果","nanab-berry":"蕉香果","enigma-berry":"谜芝果","pinap-berry":"凰梨果","lansat-berry":"兰萨果","starf-berry":"星桃果","rowap-berry":"雾莲果","pomeg-berry":"榴石果","belue-berry":"靛莓果","event-shard":"碎片","coin":"代币","dome-fossil":"甲壳化石","helix-fossil":"贝壳化石","old-amber":"秘密琥珀","silph-scope":"西尔佛检视镜","root-fossil":"根状化石","claw-fossil":"爪子化石","skull-fossil":"头盖化石","armor-fossil":"盾甲化石","cover-fossil":"盖子化石","plume-fossil":"羽毛化石","jaw-fossil":"颚之化石","sail-fossil":"鳍之化石","adamant-orb":"金刚宝珠","lustrous-orb":"白玉宝珠","griseous-orb":"白金宝珠","gracidea":"葛拉西蒂亚花","light-stone":"光明石","dark-stone":"黑暗石","dna-splicers":"基因之楔","reveal-glass":"现形镜","douse-drive":"水流卡带","shock-drive":"闪电卡带","burn-drive":"火焰卡带","chill-drive":"冰冻卡带","axew-fang":"断牙","soul":"粉红","zygarde-cell":"基格尔德细胞","prison-bottle":"惩戒之壶","rotom-oven":"微波炉","rotom-washer":"洗衣机","rotom-fridge":"冰箱","rotom-fan":"电风扇","rotom-mower":"割草机","point-card":"对战点数","auroraticket":"极光船票","nature-capsule":"性格胶囊","exp-candy-s":"经验糖果S","exp-candy-m":"经验糖果M","exp-candy-xl":"经验糖果XL","exp-candy-big":"经验糖果特大","taste-spicy":"红色宝可方块","taste-sour":"黄色宝可方块","taste-dry":"蓝色宝可方块","taste-bitter":"绿色宝可方块","taste-sweet":"粉红色宝可方块","mystery-candy":"彩虹宝可方块"};
 /* ===== 2.15 预测工具渲染 ===== */
-const pcToolUI={pbView:'batch',pbBudget:'stock',pbRainbowCap:2,pbRainbowExact:true,pbBatchTarget:'auto',pbBatchHate:'auto',pbBatchRank:0,pbBatchShiny:false,pbBatchLv100:false,pbBatchRare:false,pbBatchHideMax:true,pbBatchSort:'rainbow',pbBatchQuery:'',pbBatchLimit:60,pbUid:null,pbHate:null,pbTarget:null,pbCount:20,underHorizon:24,underGeoType:'',underOrder:null,underShowAll:false,underSeqFloor:0,underSeqView:'20',nurseryCount:10,nurseryMode:'eggs',nurseryRecMode:'dex',nurseryRecReg:'',nurseryRecKind:'all',nurseryRecShowAll:false,casinoSlotCount:20,casinoMysteryCount:20,wildRegion:'',wildScan:20000,wildCount:10,wildAdvOpen:false,gpSelected:null,gpTab:'plan',gpGoal:'max',gpFuse:'leftover',gpAlloc:'smart',gpFilter:'shiny',gpQuery:'',gpCandOpen:false,gpCheckTarget:5,gpCheckShiny:true,gpCheckLegend:false,gpCheckFav:false,gpCheckOnly:'all',gpCheckQuery:'',gpSourceTier:3,gpSourceType:'water',tradeScope:null,tradeOnlyCan:true,tradeIncludeBreed:false,tradeWishFilter:'',tradeBoardQuery:'',tradeBoardNormal:false,tradeShinyTier:-1,tradeShinySort:'time',tradeShinyOpen:null,tradeRecView:'rec',tradeBoardFromRec:false};
+const pcToolUI={pbView:'batch',pbBudget:'stock',pbRainbowCap:2,pbRainbowExact:true,pbBatchTarget:'auto',pbBatchHate:'auto',pbBatchRank:0,pbBatchShiny:false,pbBatchLv100:false,pbBatchRare:false,pbBatchHideMax:true,pbBatchSort:'rainbow',pbBatchQuery:'',pbBatchLimit:60,pbUid:null,pbHate:null,pbTarget:null,pbCount:20,underHorizon:24,underGeoType:'',underOrder:null,underShowAll:false,underSeqFloor:0,underSeqView:'20',nurseryCount:10,nurseryMode:'eggs',nurseryRecMode:'dex',nurseryRecReg:'',nurseryRecKind:'all',nurseryRecShowAll:false,casinoSlotCount:20,casinoMysteryCount:20,casinoPushTarget:'auto',casinoPushSide:'auto',wildRegion:'',wildScan:20000,wildCount:10,wildAdvOpen:false,gpSelected:null,gpTab:'plan',gpGoal:'max',gpFuse:'leftover',gpAlloc:'smart',gpFilter:'shiny',gpQuery:'',gpCandOpen:false,gpCheckTarget:5,gpCheckShiny:true,gpCheckLegend:false,gpCheckFav:false,gpCheckOnly:'all',gpCheckQuery:'',gpSourceTier:3,gpSourceType:'water',tradeScope:null,tradeOnlyCan:true,tradeIncludeBreed:false,tradeWishFilter:'',tradeBoardQuery:'',tradeBoardNormal:false,tradeShinyTier:-1,tradeShinySort:'time',tradeShinyOpen:null,tradeRecView:'rec',tradeBoardFromRec:false};
 function pcToolItemName(id){return (typeof PC_TOOL_ITEMS!=='undefined'&&PC_TOOL_ITEMS&&PC_TOOL_ITEMS[id])||globalThis.PokeCatchCasino?.constants?.ITEM_META?.[id]?.name||id}
 function pcToolTypeName(t){return globalThis.PokeCatchUnderground?.TYPE_ZH?.[t]||t}
 
@@ -15834,6 +15761,9 @@ function pcToolEmpty(body,text){const c=pcToolCard(body,'', '');c.append(pcToolE
 /* ---------- 宝可方块 ---------- */
 let pcPbStepsCache=null;
 let pcPbMegaSetCache=null;
+let pcPbRoleCache=null;
+let pcPbRoleVer='';
+let pcPbMoveBlocks=null;
 function pcPbPostRainbowSteps(PB){
  if(pcPbStepsCache)return pcPbStepsCache;
  const baseLv=Math.round(PB.BASE*1e6)/1e6;
@@ -15871,7 +15801,82 @@ function pcPbSpeciesInfo(monId){
  const stats=sp.stats||baseSp.stats||{};
  const megaSet=pcPbMegaBaseSet();
  const isRare=!!(sp.legendary||sp.mythical||baseSp.legendary||baseSp.mythical||sp.mega||megaSet.has(+baseId)||megaSet.has(+monId));
- return {baseId,stats,isRare};
+ return {baseId,sp,stats,isRare};
+}
+function pcPbRoleInfo(monId){
+ const ver=data?.battleAudit?.version||'';
+ if(!pcPbRoleCache||pcPbRoleVer!==ver){
+  pcPbRoleCache=new Map();
+  pcPbMoveBlocks=new Set(data?.cfg?.MOVE_BLACKLIST||[]);
+  pcPbRoleVer=ver;
+ }
+ const cached=pcPbRoleCache.get(monId);
+ if(cached)return cached;
+ const info=pcPbSpeciesInfo(monId);
+ const sp=info.sp,st=info.stats;
+ const hp=st.hp||0,atk=st.atk||0,def=st.def||0,spa=st.spa||0,spd=st.spd||0;
+ const types=sp.types||[];
+ const statAtk=2*atk+5,statSpa=2*spa+5;
+ let bestP=0,bestS=0,pureStatus=0;
+ const atkMoves=[];
+ for(const item of (sp.learn||[])){
+  const k=item[1];
+  if(pcPbMoveBlocks.has(k))continue;
+  const m=data?.moves?.[k];
+  if(!m)continue;
+  if(m.p>0){
+   const stab=types.includes(m.type)?1.5:1;
+   const sc=m.p*(m.hit||1)*stab*(m.cat==='phys'?statAtk:statSpa);
+   atkMoves.push({type:m.type,cat:m.cat,sc});
+   if(m.cat==='phys'){if(sc>bestP)bestP=sc}
+   else if(sc>bestS)bestS=sc;
+  }else if(data?.statusMoves?.[k]){
+   pureStatus++;
+  }
+ }
+ const maxOff=Math.max(atk,spa);
+ const avgDef=(def+spd)/2,minDef=Math.min(def,spd),bulk=hp+def+spd;
+ const noDamage=bestP===0&&bestS===0;
+ const lowOffense=maxOff<=45;
+ const defensiveWall=maxOff<=95&&(avgDef>=maxOff+20||(avgDef>=maxOff+16&&minDef>=maxOff));
+ const hpSponge=maxOff<=80&&hp>=maxOff*1.5;
+ const statusSupport=maxOff<=85&&pureStatus>=2&&bulk>=210;
+ let out;
+ if(noDamage||lowOffense||defensiveWall||hpSponge||statusSupport){
+  out={role:'support',label:'辅助',target:null,targets:[],hate:null};
+ }else{
+  const moveMax=Math.max(bestP,bestS);
+  const moveRatio=moveMax>0?Math.min(bestP,bestS)/moveMax:0;
+  const statRatio=Math.min(atk,spa)/Math.max(atk,spa,1);
+  const balancedMixed=statRatio>=0.88&&moveRatio>=0.85;
+  let splitCoverageMixed=false;
+  if(!balancedMixed&&statRatio>=0.80&&moveRatio>=0.78&&data?.chart){
+   let pWins=0,sWins=0;
+   for(const dt of Object.keys(data.chart)){
+    let mp=0,ms=0;
+    for(const mv of atkMoves){
+     const eff=data.chart[mv.type]?.[dt]??1;
+     if(!eff)continue;
+     const sc=mv.sc*eff;
+     if(mv.cat==='phys'){if(sc>mp)mp=sc}
+     else if(sc>ms)ms=sc;
+    }
+    if(mp>ms*1.001)pWins++;
+    else if(ms>mp*1.001)sWins++;
+   }
+   splitCoverageMixed=Math.min(pWins,sWins)>=3;
+  }
+  if(balancedMixed||splitCoverageMixed){
+   const primary=bestS!==bestP?(bestS>bestP?'spa':'atk'):(spa>atk?'spa':'atk');
+   out={role:'mixed',label:'双刀',target:primary,targets:[primary,primary==='spa'?'atk':'spa'],hate:'spe'};
+  }else{
+   const isSpec=bestS!==bestP?bestS>bestP:spa>atk;
+   const t=isSpec?'spa':'atk';
+   out={role:isSpec?'spec':'phys',label:isSpec?'特攻':'物攻',target:t,targets:[t],hate:isSpec?'atk':'spa'};
+  }
+ }
+ pcPbRoleCache.set(monId,out);
+ return out;
 }
 function pcPbScanBox(PB,raw,mons,inv,opts){
  const hasT=PB.hasTrainer(raw);
@@ -15889,22 +15894,9 @@ function pcPbScanBox(PB,raw,mons,inv,opts){
  const sortMode=opts.sort==='bp'?'bp':opts.sort==='rank'?'rank':'rainbow';
  const q=String(opts.query||'').trim().toLowerCase();
  const maxRb=rainbowOnly?Math.min(60,rainbowCap>0?Math.min(availRb,rainbowCap):availRb):Math.min(60,includeBp?availRb+Math.floor(bp/BP_R):availRb);
- const counts={total:mons.length,filtered:0,alreadyMax:0,alreadyRight:0,direct:0};
+ const counts={total:mons.length,filtered:0,alreadyMax:0,alreadyRight:0,skippedSupport:0,direct:0};
  const hits=[];
- const isBetter=(cand,cur)=>{
-  if(!cur)return true;
-  if(sortMode==='rainbow'){
-   if(cand.rainbow!==cur.rainbow)return cand.rainbow<cur.rainbow;
-   if(rainbowOnly&&cand.exact!==cur.exact)return cand.exact;
-   if(cand.needBp!==cur.needBp)return cand.needBp<cur.needBp;
-   if(cand.color!==cur.color)return cand.color<cur.color;
-   return cand.totalBp<cur.totalBp;
-  }
-  if(cand.needBp!==cur.needBp)return cand.needBp<cur.needBp;
-  if(cand.totalBp!==cur.totalBp)return cand.totalBp<cur.totalBp;
-  if(cand.rainbow!==cur.rainbow)return cand.rainbow<cur.rainbow;
-  return cand.color<cur.color;
- };
+ const autoTarget=opts.targetMode==='auto',autoHate=opts.hateMode==='auto';
 
  for(let idx=0;idx<mons.length;idx++){
   const e=mons[idx],mon=e.mon;
@@ -15918,57 +15910,98 @@ function pcPbScanBox(PB,raw,mons,inv,opts){
    const en=(typeof PC_TRADE_SEARCH_NAMES!=='undefined'&&PC_TRADE_SEARCH_NAMES[info.baseId]||'').toLowerCase();
    if(!e.name.toLowerCase().includes(q)&&!String(mon.id).includes(q)&&!String(info.baseId).includes(q)&&!(en&&en.includes(q)))continue;
   }
-  const targetStat=opts.targetMode==='auto'?((info.stats.spa||0)>(info.stats.atk||0)?'spa':'atk'):opts.targetMode;
+  const role=pcPbRoleInfo(mon.id);
+  if(autoTarget&&role.role==='support'){
+   counts.skippedSupport++;
+   continue;
+  }
+  const targetStats=autoTarget
+   ?role.targets.filter(t=>autoHate||opts.hateMode==='any'||t!==opts.hateMode)
+   :[opts.targetMode];
+  if(!targetStats.length)continue;
   let acceptHates;
   if(opts.hateMode==='any')acceptHates=[];
-  else if(opts.hateMode==='auto')acceptHates=targetStat==='atk'?['spa']:targetStat==='spa'?['atk']:((info.stats.spa||0)>(info.stats.atk||0)?['atk']:['spa']);
-  else if(opts.hateMode===targetStat)continue;
+  else if(autoHate){
+   if(autoTarget)acceptHates=[role.hate];
+   else if(role.role==='mixed'&&opts.targetMode!=='spe')acceptHates=['spe'];
+   else if(opts.targetMode==='atk')acceptHates=['spa'];
+   else if(opts.targetMode==='spa')acceptHates=['atk'];
+   else acceptHates=[role.hate&&role.hate!==opts.targetMode?role.hate:((info.stats.spa||0)>(info.stats.atk||0)?'atk':'spa')];
+  }else if(targetStats.length===1&&opts.hateMode===targetStats[0])continue;
   else acceptHates=[opts.hateMode];
-  const hateOk=h=>!!h&&h!==targetStat&&(!acceptHates.length||acceptHates.indexOf(h)>=0);
+  const hateOk=h=>!!h&&(!acceptHates.length||acceptHates.indexOf(h)>=0)&&targetStats.some(t=>t!==h);
   const curTaste=mon.taste&&PB.valid(mon.taste)?mon.taste:null;
   const curLike=curTaste?(PB.ups(curTaste)[0]||null):null;
   const curHateOk=!!(curTaste&&hateOk(curTaste.h));
-  const alreadyMax=!!(curHateOk&&PB.mult(curTaste,targetStat)>=1.2-1e-9);
+  const maxedTarget=curTaste?targetStats.find(t=>PB.mult(curTaste,t)>=1.2-1e-9):null;
+  const alreadyMax=!!(maxedTarget&&((autoTarget&&autoHate)||curHateOk));
   counts.filtered++;
   if(alreadyMax){
    counts.alreadyMax++;
    if(rainbowOnly||opts.hideMax)continue;
-   const like0=curLike||targetStat;
-   const donePlan={kind:'done',step:0,rainbow:0,color:0,totalBp:0,needBp:0,missRainbow:0,missColor:0,inStock:true,like:like0,hate:curTaste.h,nature:(PB.natureOf(curTaste)||{}).name||'',exact:like0===targetStat,startPct:20};
-   hits.push({e,mon,targetStat,hateStat:curTaste.h,plan:donePlan,alreadyMax:true,bagBlocked:PB.bagOk(raw,mon)===false});
+   const like0=curLike||maxedTarget;
+   const donePlan={kind:'done',step:0,rainbow:0,color:0,totalBp:0,needBp:0,missRainbow:0,missColor:0,inStock:true,like:like0,hate:curTaste.h,target:maxedTarget,nature:(PB.natureOf(curTaste)||{}).name||'',exact:like0===maxedTarget,startPct:20};
+   hits.push({e,mon,role,targetStat:maxedTarget,hateStat:curTaste.h,plan:donePlan,alreadyMax:true,bagBlocked:PB.bagOk(raw,mon)===false});
    continue;
   }
-  if(rainbowOnly&&curHateOk&&(!rainbowExact||curLike===targetStat)){
+  if(rainbowOnly&&curHateOk&&(!rainbowExact||targetStats.indexOf(curLike)>=0)){
    counts.alreadyRight++;
    continue;
   }
-  const availColor=(inv.colors&&inv.colors[targetStat])||0;
-  const evalPlan=(rb,col,kind,step,like,hate,exact,startPct)=>{
+  const isBetter=(cand,cur)=>{
+   if(!cur)return true;
+   if(sortMode==='rainbow'){
+    if(cand.rainbow!==cur.rainbow)return cand.rainbow<cur.rainbow;
+    if(rainbowOnly&&cand.exact!==cur.exact)return cand.exact;
+    if(cand.needBp!==cur.needBp)return cand.needBp<cur.needBp;
+    if(cand.color!==cur.color)return cand.color<cur.color;
+    if(cand.totalBp!==cur.totalBp)return cand.totalBp<cur.totalBp;
+    return targetStats.indexOf(cand.target)<targetStats.indexOf(cur.target);
+   }
+   if(cand.needBp!==cur.needBp)return cand.needBp<cur.needBp;
+   if(cand.totalBp!==cur.totalBp)return cand.totalBp<cur.totalBp;
+   if(cand.rainbow!==cur.rainbow)return cand.rainbow<cur.rainbow;
+   if(cand.color!==cur.color)return cand.color<cur.color;
+   return targetStats.indexOf(cand.target)<targetStats.indexOf(cur.target);
+  };
+  const evalPlan=(tStat,rb,col,kind,step,like,hate,exact,startPct)=>{
+   const availColor=(inv.colors&&inv.colors[tStat])||0;
    if(rainbowOnly){
     const missC=col>availColor?col-availColor:0;
     const totalBp=rb*BP_R+col*BP_C;
-    return {kind,step,rainbow:rb,color:col,totalBp,needBp:0,missRainbow:0,missColor:missC,inStock:true,like,hate,nature:(PB.NATURE[like]&&PB.NATURE[like][hate])||'',exact,startPct};
+    return {kind,step,rainbow:rb,color:col,totalBp,needBp:0,missRainbow:0,missColor:missC,inStock:true,like,hate,target:tStat,nature:(PB.NATURE[like]&&PB.NATURE[like][hate])||'',exact,startPct};
    }
    const missR=rb>availRb?rb-availRb:0;
    const missC=col>availColor?col-availColor:0;
    const needBp=missR*BP_R+missC*BP_C;
    if(!includeBp?(missR>0||missC>0):needBp>bp)return null;
    const totalBp=rb*BP_R+col*BP_C;
-   return {kind,step,rainbow:rb,color:col,totalBp,needBp,missRainbow:missR,missColor:missC,inStock:missR===0&&missC===0,like,hate,nature:(PB.NATURE[like]&&PB.NATURE[like][hate])||'',exact,startPct};
+   return {kind,step,rainbow:rb,color:col,totalBp,needBp,missRainbow:missR,missColor:missC,inStock:missR===0&&missC===0,like,hate,target:tStat,nature:(PB.NATURE[like]&&PB.NATURE[like][hate])||'',exact,startPct};
   };
   let best=null;
   if(!rainbowOnly&&curTaste&&curHateOk){
-   const pf=PB.planFeed(curTaste,targetStat);
-   if(pf.ok){
-    const up0=curLike||targetStat;
-    const p=evalPlan(0,pf.steps,'direct',0,up0,curTaste.h,up0===targetStat,pf.startPct);
-    if(p&&isBetter(p,best))best=p;
+   for(const ts of targetStats){
+    if(ts===curTaste.h)continue;
+    const pf=PB.planFeed(curTaste,ts);
+    if(pf.ok){
+     const up0=curLike||ts;
+     const p=evalPlan(ts,0,pf.steps,'direct',0,up0,curTaste.h,up0===ts,pf.startPct);
+     if(p&&isBetter(p,best))best=p;
+    }
    }
   }
   if(hasT&&maxRb>0){
-   const canExact=rainbowOnly?true:(includeBp?(Math.max(0,steps.exact-availColor)*BP_C<=bp):(availColor>=steps.exact&&availRb>=1));
-   const canOther=rainbowOnly?(!rainbowExact):(includeBp?(Math.max(0,steps.other-availColor)*BP_C<=bp):(availColor>=steps.other&&availRb>=1));
-   const skipRainbow=(!canExact&&!canOther)||(!rainbowOnly&&best&&best.kind==='direct'&&best.needBp===0&&(sortMode==='rainbow'||best.color<=steps.exact));
+   const canExactFor=ts=>{
+    const ac=(inv.colors&&inv.colors[ts])||0;
+    return rainbowOnly?true:(includeBp?(Math.max(0,steps.exact-ac)*BP_C<=bp):(ac>=steps.exact&&availRb>=1));
+   };
+   const canOtherFor=ts=>{
+    const ac=(inv.colors&&inv.colors[ts])||0;
+    return rainbowOnly?(!rainbowExact):(includeBp?(Math.max(0,steps.other-ac)*BP_C<=bp):(ac>=steps.other&&availRb>=1));
+   };
+   const anyExact=targetStats.some(canExactFor);
+   const anyOther=targetStats.some(canOtherFor);
+   const skipRainbow=(!anyExact&&!anyOther)||(!rainbowOnly&&best&&best.kind==='direct'&&best.needBp===0&&(sortMode==='rainbow'||best.color<=steps.exact));
    if(!skipRainbow){
     let prevHate=curTaste?curTaste.h:null;
     const td0=mon.td>0?Math.floor(mon.td):0;
@@ -15992,23 +16025,26 @@ function pcPbScanBox(PB,raw,mons,inv,opts){
      for(let k=0;k<5;k++){if(ORDER[k]!==hate){if(c2===lIdx){like=ORDER[k];break}c2++}}
      prevHate=hate;
      if(!hateOk(hate))continue;
-     const isEx=like===targetStat;
-     if(isEx&&canExact){
-      const p=evalPlan(step,steps.exact,'rainbow',step,like,hate,true,10);
+     const isEx=targetStats.indexOf(like)>=0;
+     if(isEx&&canExactFor(like)){
+      const p=evalPlan(like,step,steps.exact,'rainbow',step,like,hate,true,10);
       if(p&&isBetter(p,best))best=p;
-      break;
-     }else if(!isEx&&canOther&&!foundOther){
-      const p=evalPlan(step,steps.other,'rainbow',step,like,hate,false,0);
-      if(p&&isBetter(p,best))best=p;
+      if(rainbowOnly||(best&&best.exact&&best.needBp===0&&best.rainbow===step))break;
+     }else if(!isEx&&anyOther&&!foundOther){
+      for(const ts of targetStats){
+       if(ts===hate||!canOtherFor(ts))continue;
+       const p=evalPlan(ts,step,steps.other,'rainbow',step,like,hate,false,0);
+       if(p&&isBetter(p,best))best=p;
+      }
       foundOther=true;
-      if(!canExact||(sortMode==='rainbow'&&best&&best.rainbow===step&&best.needBp===0))break;
+      if(!anyExact||(sortMode==='rainbow'&&best&&best.rainbow===step&&best.needBp===0))break;
      }
     }
    }
   }
   if(best){
    if(best.kind==='direct')counts.direct++;
-   hits.push({e,mon,targetStat,hateStat:best.hate,plan:best,alreadyMax:false,bagBlocked:PB.bagOk(raw,mon)===false});
+   hits.push({e,mon,role,targetStat:best.target,hateStat:best.hate,plan:best,alreadyMax:false,bagBlocked:PB.bagOk(raw,mon)===false});
   }
  }
  if(sortMode==='rainbow'){
@@ -16072,12 +16108,12 @@ pcToolRenderers.pokeblock=function(body){
   if(isRainbowMode){
    addRow('彩糖',[[1,'≤1 颗'],[2,'≤2 颗'],[3,'≤3 颗'],[0,'全部库存']],v=>Number(pcToolUI.pbRainbowCap)===v,v=>{pcToolUI.pbRainbowCap=v;pcToolUI.pbBatchLimit=60;pcToolRefresh()});
   }
-  addRow('目标',[['auto','自动(攻/特攻)'],['atk','+攻(红)'],['spa','+特攻(蓝)'],['spe','+速(粉)'],['def','+防(黄)'],['spd','+特防(绿)']],v=>pcToolUI.pbBatchTarget===v,v=>{
+  addRow('目标',[['auto','自动(按定位)'],['atk','+攻(红)'],['spa','+特攻(蓝)'],['spe','+速(粉)'],['def','+防(黄)'],['spd','+特防(绿)']],v=>pcToolUI.pbBatchTarget===v,v=>{
    pcToolUI.pbBatchTarget=v;
    if(v!=='auto'&&pcToolUI.pbBatchHate===v)pcToolUI.pbBatchHate='auto';
    pcToolUI.pbBatchLimit=60;pcToolRefresh();
   });
-  addRow('减项',[['auto','自动(避主攻)'],['any','不限'],['atk','-攻'],['spa','-特攻'],['spe','-速'],['def','-防'],['spd','-特防']],v=>pcToolUI.pbBatchHate===v,v=>{
+  addRow('减项',[['auto','自动(按定位)'],['any','不限'],['atk','-攻'],['spa','-特攻'],['spe','-速'],['def','-防'],['spd','-特防']],v=>pcToolUI.pbBatchHate===v,v=>{
    pcToolUI.pbBatchHate=v;
    if(v!=='auto'&&v!=='any'&&pcToolUI.pbBatchTarget===v)pcToolUI.pbBatchTarget='auto';
    pcToolUI.pbBatchLimit=60;pcToolRefresh();
@@ -16123,6 +16159,7 @@ pcToolRenderers.pokeblock=function(body){
    });
    const {hits,counts,steps}=res;
    const subParts=['筛选池 '+counts.filtered+' 只'];
+   if(counts.skippedSupport>0)subParts.push('跳过辅助 '+counts.skippedSupport+' 只');
    if(isRainbowMode){
     const skipped=counts.alreadyMax+counts.alreadyRight;
     if(skipped>0)subParts.push('已跳过对属性/满 '+skipped+' 只');
@@ -16188,9 +16225,10 @@ pcToolRenderers.pokeblock=function(body){
    const limit=Math.max(20,Number(pcToolUI.pbBatchLimit)||60);
    const list=pcToolEl('div','tlist');
    for(const item of hits.slice(0,limit)){
-    const {e,mon,targetStat,hateStat,plan,bagBlocked}=item;
+    const {e,mon,role,targetStat,hateStat,plan,bagBlocked}=item;
     const posMeta=PB.META[targetStat],hateMeta=PB.META[hateStat]||PB.META[plan.hate];
     const cShort=colorShortOf(targetStat);
+    const rolePrefix=role&&role.label?(role.label+' · '):'';
     const el=pcToolEl('div','titem pb-item');
     const top=pcToolEl('div','trow end');
     const left=pcToolEl('div','trow');
@@ -16206,8 +16244,8 @@ pcToolRenderers.pokeblock=function(body){
     else{costTxt='彩虹 ×'+plan.rainbow+' + '+plan.color+' '+cShort+(plan.needBp>0?' · 补 '+plan.needBp+' BP':'');costCls=plan.inStock?'gold':''}
     top.append(left,pcToolPill(costTxt,costCls));
     const sub=isRainbowMode
-     ?pcToolEl('div','hint','+'+posMeta.name+' / -'+(hateMeta?hateMeta.name:hateStat)+' · 第 '+plan.step+' 颗 '+plan.nature+' · 后续补 '+plan.color+' '+cShort+'拉满 · 现：'+PB.formatTaste(mon.taste,true))
-     :pcToolEl('div','hint','+'+posMeta.name+' / -'+(hateMeta?hateMeta.name:hateStat)+' · '+(plan.kind==='done'?'当前已达目标 +20%':(plan.kind==='direct'?'当前已是目标减项':('第 '+plan.step+' 颗 '+plan.nature+(plan.exact?'（精确+10%）':''))))+' · 现：'+PB.formatTaste(mon.taste,true)+' · 总 '+plan.totalBp+' BP');
+     ?pcToolEl('div','hint',rolePrefix+'+'+posMeta.name+' / -'+(hateMeta?hateMeta.name:hateStat)+' · 第 '+plan.step+' 颗 '+plan.nature+' · 后续补 '+plan.color+' '+cShort+'拉满 · 现：'+PB.formatTaste(mon.taste,true))
+     :pcToolEl('div','hint',rolePrefix+'+'+posMeta.name+' / -'+(hateMeta?hateMeta.name:hateStat)+' · '+(plan.kind==='done'?'当前已达目标 +20%':(plan.kind==='direct'?'当前已是目标减项':('第 '+plan.step+' 颗 '+plan.nature+(plan.exact?'（精确+10%）':''))))+' · 现：'+PB.formatTaste(mon.taste,true)+' · 总 '+plan.totalBp+' BP');
     el.append(top,sub);
     el.onclick=()=>{
      pcToolUI.pbUid=e.uid;
@@ -16232,7 +16270,7 @@ pcToolRenderers.pokeblock=function(body){
   pcToolNotes(body,[
    '「刷口味·只看彩糖」忽略单色方块库存，只按现有彩虹方块筛选 1–2 颗（可调上限）就能刷出目标性格/口味的宝可梦；默认跳过已对属性或已拉满。',
    '「拉满·现有」不花 BP；「拉满·含BP」按商店价（彩虹 150 BP / 彩色 20 BP）计算缺口，并严格限制在当前 BP 余额内。',
-   '自动目标按物种物攻/特攻种族值较高者推荐（特攻手 +特攻/-攻击，物攻手 +攻击/-特攻）。',
+   '自动定位结合种族值与 Lv.100 技能池判定：物攻手 +攻击/-特攻，特攻手 +特攻/-攻击，双刀流 -速度（+攻或+特攻），辅助默认跳过；自动模式下已拉满主攻（+20%）个体默认跳过。',
    '模块按 v0.6.354 规则计算；仅本地只读分析，不会喂食、不会修改存档。'
   ],'规则与说明');
   return;
@@ -16241,12 +16279,13 @@ pcToolRenderers.pokeblock=function(body){
  if(!pcToolUI.pbUid||!mons.some(e=>e.uid===pcToolUI.pbUid))pcToolUI.pbUid=mons[0].uid;
  const e=mons.find(x=>x.uid===pcToolUI.pbUid),mon=e.mon;
  const stats=data.species[mon.id]?.stats||{};
- const hateNote={atk:'（特攻手常用）',spa:'（物攻手常用）',def:'',spd:'',spe:''};
- const defaultHate=stats.spa>stats.atk?'atk':'spa';
+ const role=pcPbRoleInfo(mon.id);
+ const hateNote={atk:'（特攻手常用）',spa:'（物攻手常用）',def:'',spd:'',spe:'（双刀流常用）'};
+ const defaultHate=role.hate||((stats.spe||0)<=60?'spe':((stats.spa||0)>(stats.atk||0)?'atk':'spa'));
  const hateTarget=pcToolUI.pbHate&&PB.ORDER.includes(pcToolUI.pbHate)?pcToolUI.pbHate:defaultHate;
  pcToolUI.pbHate=hateTarget;
  const posOptions=PB.ORDER.filter(k=>k!==hateTarget);
- const defaultPos=hateTarget==='atk'?'spa':hateTarget==='spa'?'atk':(stats.spa>stats.atk?'spa':'atk');
+ const defaultPos=(role.target&&role.target!==hateTarget)?role.target:(role.role==='support'?((stats.def||0)>=(stats.spd||0)?'def':'spd'):(hateTarget==='atk'?'spa':hateTarget==='spa'?'atk':((stats.spa||0)>(stats.atk||0)?'spa':'atk')));
  const target=pcToolUI.pbTarget&&posOptions.includes(pcToolUI.pbTarget)?pcToolUI.pbTarget:(posOptions.includes(defaultPos)?defaultPos:posOptions[0]);
  pcToolUI.pbTarget=target;
  const count=Math.max(10,Math.min(100,Number(pcToolUI.pbCount)||20));
@@ -16275,7 +16314,7 @@ pcToolRenderers.pokeblock=function(body){
  for(const k of PB.ORDER)invRow.append(pcToolPill(PB.META[k].block.replace('宝可方块','')+' ×'+(inv.colors[k]||0)));
  invRow.append(pcToolPill('BP '+pcToolFmtNum(inv.bp)));
  info.append(invRow);
- info.append(pcToolEl('div','hint','当前口味：'+(mon.taste?(an.monText||'已开口味'):'尚未吃方块（未开口味）')+'　·　td = '+(an.mon?.td??0)+'　·　目标：刷 -'+hateMeta.name+'，彩色方块拉满 +20% '+posMeta.name));
+ info.append(pcToolEl('div','hint','定位：'+role.label+(role.role==='support'?'（全 Box 自动模式跳过）':'')+'　·　当前口味：'+(mon.taste?(an.monText||'已开口味'):'尚未吃方块（未开口味）')+'　·　td = '+(an.mon?.td??0)+'　·　目标：刷 -'+hateMeta.name+'，彩色方块拉满 +20% '+posMeta.name));
  for(const w of (an.readiness?.warnings||[]))info.append(pcToolEl('div','tloss',w));
  if(an.readiness?.canPredict===false)info.append(pcToolEl('div','hint','缺少训练家种子或宝可梦 uid，无法预测未来彩虹序列；仍会计算当前口味可直接喂的方案。'));
 
@@ -16338,7 +16377,7 @@ pcToolRenderers.pokeblock=function(body){
   if(count>30)seqCard.append(pcToolEl('div','hint','只显示前 30 颗。'))
  }
  pcToolNotes(body,[
-  '本工具按「刷减项（讨厌项）」逻辑推荐：因为正向能力可通过彩色方块喂到 +20%，只需要用彩虹方块刷出理想的减项（如特攻手刷 -攻击、物攻手刷 -特攻）。',
+  '本工具按「刷减项（讨厌项）」逻辑推荐：正向能力可通过彩色方块喂到 +20%，彩虹方块只需刷出理想减项（特攻手 -攻击、物攻手 -特攻、双刀流 -速度）。',
   '口味功能需推进到合众（adv.unlocked ≥ 66）。预测基于存档里的训练家种子与当前方块使用计数；绑定账号或遇到游戏版本变化时以游戏为准。',
   '模块按 v0.6.354 规则计算；仅本地读取，不会喂食、不会修改存档。'
  ],'规则与说明');
@@ -19417,7 +19456,7 @@ function pcCasinoKey(view){
  // Only game-corner inputs; unrelated battle/Box changes do not trigger re-render.
  return JSON.stringify([view.live,s.trainer?.since,s.trainer?.id,s.money,s.items?.coin,
   n.sq,n.spins,n.won,n.spent,n.mys,n.paid,n.balls,n.mid,n.shiny,c.gauge,c.stage,c.got,c.zFrom,c.mFrom,c.kFrom,c.balls,c.free,
-  s.adv?.chapter,s.adv?.unlocked,s.adv?.badges,s.link?.side,s.link?.at,pcToolUI.casinoSlotCount,pcToolUI.casinoMysteryCount]);
+  s.adv?.chapter,s.adv?.unlocked,s.adv?.badges,s.link?.side,s.link?.at,c.push?.k,c.push?.mc,c.push?.tb?.t,c.push?.tb?.gg,c.push?.tb?.c?.length,pcToolUI.casinoSlotCount,pcToolUI.casinoMysteryCount,pcToolUI.casinoPushSkyCount,pcToolUI.casinoPushTarget,pcToolUI.casinoPushSide]);
 }
 function pcCasinoStamp(view){
  const time=+(view.raw?.updatedAt??view.raw?.lastTick??0);
@@ -19457,7 +19496,8 @@ pcToolRenderers.casino=function(body){
  const slotCount=[10,20,50,100,200].includes(+pcToolUI.casinoSlotCount)?+pcToolUI.casinoSlotCount:20;
  const mysteryCount=[10,20,50,100].includes(+pcToolUI.casinoMysteryCount)?+pcToolUI.casinoMysteryCount:20;
  const pushSkyCount=[10,20,50].includes(+pcToolUI.casinoPushSkyCount)?+pcToolUI.casinoPushSkyCount:20;
- let r;try{r=C.casinoReport(raw,{slotCount,mysteryCount,pushSkyCount})}catch(err){pcToolStatusLine(body,'游戏城分析失败：'+(err?.message||err),'tinfo');return}
+ const pushSide=(pcToolUI.casinoPushSide==='left'||pcToolUI.casinoPushSide==='right')?pcToolUI.casinoPushSide:'auto';
+ let r;try{r=C.casinoReport(raw,{slotCount,mysteryCount,pushSkyCount,pushSide})}catch(err){pcToolStatusLine(body,'游戏城分析失败：'+(err?.message||err),'tinfo');return}
  const meta=$('toolMeta');if(meta)meta.textContent=view.live?'游戏城：实时读取本地存档':'游戏城：本地快照';
 
  const slots=r.slots,pr=slots.plan||{},plan=pr.plan;
@@ -19531,6 +19571,48 @@ pcToolRenderers.casino=function(body){
   }
   mCard.append(mt);
  }else pcToolCard(body,'弹珠台道具','读取存档后显示。');
+
+ const pt=r.pushTable;
+ if(pt&&pt.hasTable&&pt.items.length){
+  const ST={locked_win:['必中','green'],green_lane:['绿区直推','green'],steer_needed:['偏置侧推','gold'],hole_risk:['侧洞危险','red'],locked_lost:['已锁红区','muted']};
+  const MD={x1:'×1 单点',any:'直推',skip:'跳过'},COL={mega:'#f472b6',stone:'#fbbf24',evo:'#fb923c',gem:'#38bdf8',other:'#a78bfa'};
+  const sel=pt.items.find(x=>x.key===pcToolUI.casinoPushTarget)||pt.items[0];
+  const card=pcToolCard(body,'推币机 · 台面石头导航','只读分析台面坐标与通道；×1 反向偏置单点瞄准顶部轨道，不自动投币。');
+  const ctrl=pcToolEl('div','trow');
+  ctrl.append(
+   pcToolSelect('目标',pt.items.map(x=>({value:x.key,label:x.name+' ('+Math.round(x.x)+','+Math.round(x.y)+')'})),sel.key,v=>{pcToolUI.casinoPushTarget=v;pcToolRefresh()}).wrap,
+   pcToolSelect('方向',[{value:'auto',label:'自动'},{value:'left',label:'推向左绿区'},{value:'right',label:'推向右绿区'}],pushSide,v=>{pcToolUI.casinoPushSide=v;pcToolRefresh()}).wrap
+  );
+  card.append(ctrl);
+  const st=ST[sel.status]||['',''],sum=pcToolEl('div','trow');
+  sum.append(pcToolPill(st[0],st[1]),pcToolPill(MD[sel.mode]||sel.mode),pcToolEl('span','tinfo',sel.mode==='skip'?'不可救回，勿投入':'轨道 '+sel.railMinPct+'%～'+sel.railMaxPct+'%（中心 '+sel.railPct+'%）'));
+  card.append(sum);
+  if(!pt.megaDone)card.append(pcToolEl('div','tmuted','胡地石还差 '+pt.megaRemain+' 非天降币（实投 '+pt.megaTotalCoins+' 币）· 下次天降 '+pt.skyNextIn+' 币'));
+  card.append(pcToolEl('div','tinfo',sel.action+(sel.item==='mega'?'；实测胡地石自动扫射胜率约 28%，×1 反向偏置单点约 85%～97%':'')));
+  const sv=(t,a)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',t);for(const k in a)e.setAttribute(k,a[k]);return e};
+  const svg=sv('svg',{viewBox:'0 0 272 280',style:'width:100%;max-width:300px;height:auto;display:block;margin:6px auto;border-radius:6px;background:#10182b'}),dy=20;
+  svg.append(sv('rect',{x:9,y:6,width:254,height:4,rx:2,fill:'#334155'}));
+  if(sel.mode!=='skip')svg.append(sv('rect',{x:sel.aimMin,y:4,width:Math.max(4,sel.aimMax-sel.aimMin),height:8,rx:2,fill:'#22c55e',opacity:.85}),sv('line',{x1:sel.aimX,y1:1,x2:sel.aimX,y2:15,stroke:'#fff','stroke-width':2}));
+  svg.append(sv('rect',{x:0,y:dy,width:272,height:pt.face.toFixed(1),fill:'#243356',opacity:.85}),sv('line',{x1:0,y1:(dy+pt.face).toFixed(1),x2:272,y2:(dy+pt.face).toFixed(1),stroke:'#60a5fa','stroke-width':1.5}),sv('rect',{x:0,y:99,width:4,height:62,fill:'#ef4444'}),sv('rect',{x:268,y:99,width:4,height:62,fill:'#ef4444'}),sv('circle',{cx:136,cy:180,r:9,fill:'#f59e0b',stroke:'#fde68a','stroke-width':1.5}));
+  for(const[x1,y1,x2,y2]of[[-6,186,44,138],[278,186,228,138],[24,224,24,274],[104,224,104,274],[168,224,168,274],[248,224,248,274]])svg.append(sv('line',{x1,y1,x2,y2,stroke:'#fbbf24','stroke-width':2.5}));
+  for(const[bx,bw,bc]of[[0,24,'#ef4444'],[24,80,'#22c55e'],[104,64,'#ef4444'],[168,80,'#22c55e'],[248,24,'#ef4444']])svg.append(sv('rect',{x:bx,y:274,width:bw,height:6,fill:bc}));
+  for(const c of pt.coins)svg.append(sv('circle',{cx:c[0],cy:c[1]+dy,r:2.5,fill:'#94a3b8',opacity:.22}));
+  if(sel.mode!=='skip')svg.append(sv('line',{x1:sel.x,y1:sel.y+dy,x2:sel.side<0?64:208,y2:274,stroke:'#22c55e','stroke-width':1.4,'stroke-dasharray':'4 3'}));
+  for(const it of pt.items)svg.append(sv('circle',{cx:it.x,cy:it.y+dy,r:5.5,fill:COL[it.category]||'#a78bfa',opacity:it.virtual?.75:1}));
+  svg.append(sv('circle',{cx:sel.x,cy:sel.y+dy,r:9.5,fill:'none',stroke:'#fff','stroke-width':1.8}));
+  card.append(svg);
+  const tbEl=pcToolEl('table','tbl'),hrEl=pcToolEl('tr');
+  for(const h of['物品','位置','状态','建议轨道'])hrEl.append(pcToolEl('th','',h));
+  tbEl.append(hrEl);
+  for(const it of pt.items){
+   const tr=pcToolEl('tr',it.key===sel.key?'pc-slot-next':''),ist=ST[it.status]||['',''],stTd=pcToolEl('td');
+   tr.style.cursor='pointer';tr.addEventListener('click',()=>{pcToolUI.casinoPushTarget=it.key;pcToolRefresh()});
+   stTd.append(pcToolPill(ist[0],ist[1]));
+   tr.append(pcToolEl('td','',it.name),pcToolEl('td','tnum',Math.round(it.x)+','+Math.round(it.y)),stTd,pcToolEl('td','tnum',it.mode==='skip'?'跳过':MD[it.mode]+' '+it.railMinPct+'%–'+it.railMaxPct+'%'));
+   tbEl.append(tr);
+  }
+  card.append(tbEl);
+ }
 
  const ps=r.pushSky;
  if(ps){
