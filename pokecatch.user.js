@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.27.36
+// @version      2.27.37
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/十二洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -44,7 +44,7 @@ SOFTWARE.
 */
 (function(){
 "use strict";
-const PC_APP_VER='v2.27.36';
+const PC_APP_VER='v2.27.37';
 const online=location.hostname==='pokecatch-online.app';
 /* ---------- v2.26.23 被动观察好友借出精灵（零额外请求，仅限即时战斗） ---------- */
 const pcOffPredPage=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
@@ -6607,13 +6607,13 @@ root.innerHTML=`
 *{box-sizing:border-box} [hidden]{display:none!important}
 main{background:#f7fbfa;box-shadow:0 20px 65px #0f363626;border:1px solid #d2e4de;border-radius:20px;overflow:hidden;isolation:isolate}
 .page{max-width:660px;margin:5vh auto;padding:0}
-.float{pointer-events:auto;position:fixed;top:12px;right:14px;width:min(445px,calc(100vw - 28px));max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain;z-index:2147483647}
+.float{pointer-events:auto;position:fixed;top:12px;right:14px;width:min(445px,calc(100vw - 28px));max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain;z-index:2147483645}
 button,select,textarea{font:inherit;color:inherit;background:white;border:1px solid #c9dcda;border-radius:9px;padding:8px 10px;min-width:0}
 input{font-family:inherit;color:inherit}
 button,summary,select,input{cursor:pointer}button{font-weight:650;line-height:1.5}button:hover{filter:brightness(.95)}
 button:focus-visible,select:focus-visible,summary:focus-visible,textarea:focus-visible{outline:3px solid #ffa943}
 #open,.primary{background:var(--teal);color:white;border:none}
-#open{pointer-events:auto;position:fixed;z-index:2147483646;top:50%;transform:translateY(-50%);right:0;box-shadow:0 4px 18px #001b2688;padding:10px 13px;border-radius:13px 0 0 13px;background:#ffe074;color:#15393b;border:2px solid #164c4e;border-right:none;font-size:16px;font-weight:800}
+#open{pointer-events:auto;position:fixed;z-index:2147483644;top:50%;transform:translateY(-50%);right:0;box-shadow:0 4px 18px #001b2688;padding:10px 13px;border-radius:13px 0 0 13px;background:#ffe074;color:#15393b;border:2px solid #164c4e;border-right:none;font-size:16px;font-weight:800}
 #open small{display:block;font:600 11px/1.3 system-ui;color:#345153}
 header{background:#123e41;color:white;display:flex;align-items:center;gap:12px;padding:17px 19px}
 header b{letter-spacing:.2px;font-size:19px} header small{color:#bdddd6;font-size:12px;display:block;white-space:nowrap}
@@ -6804,7 +6804,7 @@ nav [data-mode=under]{grid-column:1/-1}nav [data-mode=under]:not([aria-pressed=t
 #panel .trade-picker-list button[data-active="true"]{background:#e0f2ed;outline:0}
 #panel .trade-picker-list button:disabled{opacity:.48;cursor:default}
 #panel .trade-picker-empty{padding:12px 10px;color:#577275;font-size:12px}
-#pcPickerModal{position:fixed;inset:0;z-index:2147483647;pointer-events:auto;background:rgba(15,38,40,.42);touch-action:none}
+#pcPickerModal{position:fixed;inset:0;z-index:2147483646;pointer-events:auto;background:rgba(15,38,40,.42);touch-action:none}
 #pcPickerCard{position:fixed;display:flex;flex-direction:column;overflow:hidden;background:#fff;border:1px solid #c9dcda;border-radius:14px;box-shadow:0 14px 40px rgba(10,38,40,.32);touch-action:auto}
 .pc-pm-head{flex:none;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px 6px;background:#f4f9f8;border-bottom:1px solid #e3eeeb}
 .pc-pm-head b{font-size:13.5px;color:#123e41;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -7475,8 +7475,6 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
  #panel .trade-picker-line input::placeholder{font-size:13.5px}
 }
 </style>
-<div id="copyNotice" role="status" aria-live="polite" hidden></div>
-<div id="pcPickerModal" hidden role="dialog" aria-modal="true" aria-labelledby="pcPickerTitle"><div id="pcPickerCard"><div class="pc-pm-head"><b id="pcPickerTitle">选择选项</b><div class="pc-pm-acts"><button type="button" id="pcPickerKbd" class="pc-pm-kbd" hidden>收起键盘</button><button type="button" id="pcPickerClose" class="pc-pm-close" aria-label="关闭选择弹窗">×</button></div></div><div class="pc-pm-search"><input type="text" id="pcPickerInput" autocomplete="off" spellcheck="false" enterkeyhint="search" role="combobox" aria-autocomplete="list" aria-expanded="true" aria-controls="pcPickerList"><button type="button" id="pcPickerClear" class="pc-pm-clear" hidden aria-label="清空搜索">×</button></div><div id="pcPickerCount" aria-live="polite"></div><div id="pcPickerList" role="listbox"></div></div></div>
 <button id="open" hidden title="PokeCatch 工具箱 ${PC_APP_VER} · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具箱"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
 <main id="panel" hidden>
 <div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>工具箱</b><button id="verBtn" class="pc-ver-btn" type="button" aria-expanded="false" title="查看版本与更新"><span id="mobileVer">${PC_APP_VER}</span><small id="caption">${PC_APP_VER}</small></button></div><div class="tools"><button id="read" class="pc-hdr-icon" type="button" title="读取 / 刷新游戏存档" aria-label="读取或刷新游戏存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button id="copySave" class="pc-hdr-icon" type="button" title="复制完整存档 JSON" aria-label="复制完整存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><button id="clearHistory" class="pc-hdr-icon" type="button" hidden title="清空全部历史计算（不影响游戏存档）" aria-label="清空全部历史计算"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 11v6M14 11v6"/></svg></button><button id="mini" hidden title="精简悬浮视图（当前页结果 / 路闪监控）">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="pcUpdateCard" hidden></div><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
@@ -7704,7 +7702,9 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 <p>胜率指打赢战斗的比例，不含遇敌、捕获或解锁概率。未检查挑战资格。排除百变怪和已识别的外派成员。已存队伍若可还原，会单独对照，不受等级筛选限制。</p>
 <p>章节以故事战斗为基准，含回复点，使用近似的野怪池和随机训练家。一次性关底按首次挑战计算，忽略可选特殊遭遇、练级、天气轮换和道具。联盟全程固定同一队，每关开始前回复。若只选一关则单独估算。</p>
 <p>总回合按每次出发计算。章节与联盟的关底回合为每次出发累计均值，其他模式的首领回合仅统计抵达首领的场次。主攻招式按满血无异常时估算。轮换形态和解锁条件请以游戏为准。</p></details></footer>
-</main>`;
+</main>
+<div id="pcPickerModal" hidden role="dialog" aria-modal="true" aria-labelledby="pcPickerTitle"><div id="pcPickerCard"><div class="pc-pm-head"><b id="pcPickerTitle">选择选项</b><div class="pc-pm-acts"><button type="button" id="pcPickerKbd" class="pc-pm-kbd" hidden>收起键盘</button><button type="button" id="pcPickerClose" class="pc-pm-close" aria-label="关闭选择弹窗">×</button></div></div><div class="pc-pm-search"><input type="text" id="pcPickerInput" autocomplete="off" spellcheck="false" enterkeyhint="search" role="combobox" aria-autocomplete="list" aria-expanded="true" aria-controls="pcPickerList"><button type="button" id="pcPickerClear" class="pc-pm-clear" hidden aria-label="清空搜索">×</button></div><div id="pcPickerCount" aria-live="polite"></div><div id="pcPickerList" role="listbox"></div></div></div>
+<div id="copyNotice" role="status" aria-live="polite" hidden></div>`;
 $('panel').className=online?'float pc-online':'page';
 $('panel').hidden=online;$('open').hidden=$('read').hidden=$('close').hidden=!online;
 for(const type of ['keydown','keyup','click','paste'])root.addEventListener(type,e=>e.stopPropagation());

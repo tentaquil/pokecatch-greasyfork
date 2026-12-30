@@ -1,17 +1,15 @@
 {
   "schema": 1,
-  "version": "2.27.36",
-  "tag": "v2.27.36",
-  "releasedAt": "2026-12-30T01:57:37.385Z",
+  "version": "2.27.37",
+  "tag": "v2.27.37",
+  "releasedAt": "2026-12-30T02:43:10.572Z",
   "changelog": [
-    "宝可方块精简模式直接显示筛选结果，点按原地切单只方案并返回列表",
-    "交换推荐、交换检测、宝石缺口、培育屋、游戏城与地下等同步适配",
-    "顶栏新增监控/结果一键切换，存档更新自动刷新且保持滚动位置"
+    "调整弹窗与提示条的节点顺序和层级，确保手机端搜索弹窗始终显示在主窗口最上层"
   ],
   "extensionZip": {
     "path": "dist/pokecatch-extension.zip",
-    "bytes": 1110045,
-    "sha256": "6f2dddd2ec913bf5b4ef3241017f38ad46c852b567692b9e4b8a04ce4161819a"
+    "bytes": 1110080,
+    "sha256": "99302fb39ba5d6093e1cd25595c0491bc956fe46f9ad4b04ef2ef80d14363156"
   },
   "userscript": {
     "path": "pokecatch.user.js"
