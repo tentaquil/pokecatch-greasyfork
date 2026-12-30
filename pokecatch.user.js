@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.27.33
+// @version      2.27.34
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/十二洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -44,7 +44,7 @@ SOFTWARE.
 */
 (function(){
 "use strict";
-const PC_APP_VER='v2.27.33';
+const PC_APP_VER='v2.27.34';
 const online=location.hostname==='pokecatch-online.app';
 /* ---------- v2.26.23 被动观察好友借出精灵（零额外请求，仅限即时战斗） ---------- */
 const pcOffPredPage=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
@@ -16563,7 +16563,7 @@ function pcNurseryShinyRec(raw,N){
   regStats[r.key]={...r,open:openRegs.has(r.key),got,all,step,bonus:step*2,need};
  }
  const baseOf=id=>+(data.forms?.[id]?.base||id);
- const dexExclude=id=>{const sp=data.species[id];return !sp||sp.legendary||sp.mythical||PC_TRADE_QUEST_IDS.has(id)};
+ const dexExclude=id=>{const sp=data.species[id];return !sp||sp.legendary||sp.mythical};
  const teamSet=new Set((raw.team||[]).map(String));
  const penUidSet=new Set((raw.pension?.mons||[]).map(x=>x?.mon?.uid).filter(u=>u!=null).map(String));
  const ownedMap=new Map();
@@ -16648,16 +16648,20 @@ function pcNurseryShinyRec(raw,N){
   return {minEggs:ans.need,paths:ans.paths,totalDirect,directNodes};
  };
  const regMetaOf=ids=>{
-  const byReg={};
-  for(const mid of ids){const rk=pcTradeRecRegOf(mid);if(rk)byReg[rk]=(byReg[rk]||0)+1}
+  const byReg={},bonusByReg={};
+  for(const mid of ids){
+   const rk=pcTradeRecRegOf(mid);if(!rk)continue;
+   byReg[rk]=(byReg[rk]||0)+1;
+   if(!PC_TRADE_QUEST_IDS.has(mid))bonusByReg[rk]=(bonusByReg[rk]||0)+1;
+  }
   const regs=Object.keys(byReg);
   let minRegNeed=999;const tierUpRegs=[];
-  for(const rk of regs){
+  for(const rk of Object.keys(bonusByReg)){
    const st=regStats[rk];if(!st||st.need<=0)continue;
    if(st.need<minRegNeed)minRegNeed=st.need;
-   if(byReg[rk]>=st.need)tierUpRegs.push(rk);
+   if(bonusByReg[rk]>=st.need)tierUpRegs.push(rk);
   }
-  return {byReg,regs,minRegNeed,tierUpRegs};
+  return {byReg,bonusByReg,regs,minRegNeed,tierUpRegs,noBonus:Object.keys(bonusByReg).length===0};
  };
  const breedRecs=[],directRecs=[],livingRecs=[],livingDirectRecs=[];
  const crossHaveNeed=[];
@@ -16671,7 +16675,7 @@ function pcNurseryShinyRec(raw,N){
   const missing=members.filter(id=>!dexExclude(id)&&!pcTradeBaseShinyGot(raw,id));
   if(missing.length){
    const {minEggs,paths,totalDirect,directNodes}=calcCover(eggId,memberSet,missing,0);
-   const {byReg,regs,minRegNeed,tierUpRegs}=regMetaOf(missing);
+   const {byReg,bonusByReg,regs,minRegNeed,tierUpRegs,noBonus}=regMetaOf(missing);
    const rareMissing=(eggTier===0||eggTier===1)?missing.filter(id=>baseTierMap.get(id)===2):[];
    const rareCount=rareMissing.length;
    const isCrossRare=rareCount>0;
@@ -16681,7 +16685,7 @@ function pcNurseryShinyRec(raw,N){
     parents,inPen:fam.inPen,hasBranch,
     minEggs,totalDirect,directNodes,missing,missingCount:missing.length,
     ratio:minEggs>0?missing.length/minEggs:missing.length,
-    paths,byReg,regs,minRegNeed,tierUpRegs
+    paths,byReg,bonusByReg,regs,minRegNeed,tierUpRegs,noBonus
    };
    if(minEggs>0)breedRecs.push(rec);
    else directRecs.push(rec);
@@ -16789,8 +16793,8 @@ function pcNurseryShinyRec(raw,N){
   a.eggId-b.eggId
  );
  const regBreedGain={},regDirectGain={};
- for(const r of breedRecs)for(const [k,v] of Object.entries(r.byReg))regBreedGain[k]=(regBreedGain[k]||0)+v;
- for(const r of directRecs)for(const [k,v] of Object.entries(r.byReg))regDirectGain[k]=(regDirectGain[k]||0)+v;
+ for(const r of breedRecs)for(const [k,v] of Object.entries(r.bonusByReg))regBreedGain[k]=(regBreedGain[k]||0)+v;
+ for(const r of directRecs)for(const [k,v] of Object.entries(r.bonusByReg))regDirectGain[k]=(regDirectGain[k]||0)+v;
  const nearRegions=PC_DEX_REGIONS.map(r=>({
   ...regStats[r.key],
   breedGain:regBreedGain[r.key]||0,
@@ -17206,6 +17210,7 @@ pcToolRenderers.nursery=function(body){
      badges.append(pcToolPill(x.hasBranch?'分支':'补链','muted'));
      if(recMode==='dex'&&x.rareCount>0)badges.append(pcToolPill('省'+x.rareCount+'稀有','red'));
      if(recMode==='dex'&&x.tierUpRegs.length)badges.append(pcToolPill('冲档','gold'));
+     if(recMode==='dex'&&x.noBonus){const nb=pcToolPill('不计加成','');nb.title='任务宝可梦：可补闪光图鉴，但按原版规则不计入地区异色图鉴能力加成';badges.append(nb)}
      c1.append(line1,badges);
      const wt=fmtParentWhere(x.parents);if(wt)c1.append(pcToolEl('div','tmuted',wt));
 
@@ -18825,8 +18830,8 @@ function pcTradeRecCompute(s,opts={}){
   for(let id=r.min;id<=r.max;id++){
    const sp=data.species[id];
    if(!sp)continue;
-   if(shinyMode&&(sp.legendary||sp.mythical||PC_TRADE_QUEST_IDS.has(id)))continue;
-   ids.push(id);
+   if(shinyMode&&(sp.legendary||sp.mythical))continue;
+   if(!shinyMode||!PC_TRADE_QUEST_IDS.has(id))ids.push(id);
    const got=shinyMode?pcTradeBaseShinyGot(s,id):pcTradeBaseNormalGot(s,id);
    if(!got)missing.add(id);
   }
@@ -18882,7 +18887,7 @@ function pcTradeRecCompute(s,opts={}){
     const gain=cand.filter(x=>missing.has(x));
     const byR={};
     let minN=999,maxRC=0;
-    for(const u of gain){const rk=pcTradeRecRegOf(u);if(rk){byR[rk]=(byR[rk]||0)+1;if(byR[rk]>maxRC)maxRC=byR[rk];const n=regStats[rk]?.need||999;if(n>0&&n<minN)minN=n}}
+    for(const u of gain){const rk=pcTradeRecRegOf(u);if(rk){byR[rk]=(byR[rk]||0)+1;if(byR[rk]>maxRC)maxRC=byR[rk];if(!shinyMode||!PC_TRADE_QUEST_IDS.has(u)){const n=regStats[rk]?.need||999;if(n>0&&n<minN)minN=n}}}
     const regG=focusReg?(byR[focusReg]||0):maxRC;
     const key=focusReg?[regG,gain.length,-cand.length]:[gain.length,maxRC,-minN,-cand.length];
     if(!bestKey||cmpScore(key,bestKey)>0){bestKey=key;bestPath=cand}
@@ -18951,18 +18956,27 @@ function pcTradeRecCompute(s,opts={}){
   for(const ob of ownedBases){
    if(canReachAll(ob,unlockedSet)){ownedCanEvo=true;break}
   }
-  const touched=Object.keys(byReg).filter(rk=>regStats[rk]);
+  const bonusByReg={};
+  let bonusGain=0;
+  for(const u of unlocked){
+   if(shinyMode&&PC_TRADE_QUEST_IDS.has(u))continue;
+   bonusGain++;
+   const rk=pcTradeRecRegOf(u);
+   if(rk)bonusByReg[rk]=(bonusByReg[rk]||0)+1;
+  }
+  const noBonus=shinyMode&&bonusGain===0;
+  const touched=Object.keys(bonusByReg).filter(rk=>regStats[rk]);
   const posNeeds=touched.map(rk=>regStats[rk].need).filter(n=>n>0);
   const minNeed=posNeeds.length?Math.min(...posNeeds):999;
-  const urgentGain=touched.reduce((acc,rk)=>acc+(regStats[rk].need===minNeed?byReg[rk]:0),0);
-  const breaksTier=touched.some(rk=>regStats[rk].need>0&&byReg[rk]>=regStats[rk].need);
-  const breakReg=touched.filter(rk=>regStats[rk].need>0&&byReg[rk]>=regStats[rk].need).sort((a,b)=>regStats[a].need-regStats[b].need)[0]||"";
+  const urgentGain=touched.reduce((acc,rk)=>acc+(regStats[rk].need===minNeed?bonusByReg[rk]:0),0);
+  const breaksTier=touched.some(rk=>regStats[rk].need>0&&bonusByReg[rk]>=regStats[rk].need);
+  const breakReg=touched.filter(rk=>regStats[rk].need>0&&bonusByReg[rk]>=regStats[rk].need).sort((a,b)=>regStats[a].need-regStats[b].need)[0]||"";
   const rareGain=(shinyMode&&tier<2)?unlocked.filter(u=>baseTierMap.get(u)===2).length:0;
   const lowToRare=shinyMode&&tier<2&&rareGain>0;
   const branchRareTotal=(shinyMode&&tier<2&&canBreedBase(base))?familyMissingRares(base).length:0;
   rawItems.push({
    id,base,name:data.species[id]?.zh||pcTradeSpeciesName(id),tier,region,
-   path,unlocked,byReg,gain:unlocked.length,ownedCanEvo,
+   path,unlocked,byReg,bonusByReg,bonusGain,noBonus,gain:unlocked.length,ownedCanEvo,
    rareGain,lowToRare,branchRareTotal,
    minNeed,urgentGain,breaksTier,breakReg
   });
@@ -18978,8 +18992,8 @@ function pcTradeRecCompute(s,opts={}){
   return true;
  });
  const cmp=(a,b)=>sortMode==="region"
-  ?(a.minNeed-b.minNeed||(focusReg?(b.byReg[focusReg]||0)-(a.byReg[focusReg]||0):b.urgentGain-a.urgentGain)||b.gain-a.gain||Number(b.lowToRare)-Number(a.lowToRare)||a.tier-b.tier||a.id-b.id)
-  :(b.gain-a.gain||Number(b.breaksTier)-Number(a.breaksTier)||Number(b.lowToRare)-Number(a.lowToRare)||(focusReg?(b.byReg[focusReg]||0)-(a.byReg[focusReg]||0):b.urgentGain-a.urgentGain)||a.minNeed-b.minNeed||a.tier-b.tier||a.id-b.id);
+  ?(a.minNeed-b.minNeed||(focusReg?(b.bonusByReg[focusReg]||0)-(a.bonusByReg[focusReg]||0):b.urgentGain-a.urgentGain)||b.gain-a.gain||Number(a.noBonus)-Number(b.noBonus)||Number(b.lowToRare)-Number(a.lowToRare)||a.tier-b.tier||a.id-b.id)
+  :(b.gain-a.gain||Number(b.breaksTier)-Number(a.breaksTier)||Number(a.noBonus)-Number(b.noBonus)||Number(b.lowToRare)-Number(a.lowToRare)||(focusReg?(b.bonusByReg[focusReg]||0)-(a.bonusByReg[focusReg]||0):b.urgentGain-a.urgentGain)||a.minNeed-b.minNeed||a.tier-b.tier||a.id-b.id);
  items.sort(cmp);
  const regList=PC_DEX_REGIONS.map(r=>regStats[r.key]).sort((a,b)=>Number(b.open)-Number(a.open)||(a.need>0?a.need:999)-(b.need>0?b.need:999)||a.min-b.min);
  return {shinyMode,regStats,regList,items,missingCount:missing.size};
@@ -19340,6 +19354,11 @@ pcToolRenderers.traderec=function(body){
    else if(recPinSet.has(item.base))top.append(pcToolPill("已关注","green"));
    top.append(pcToolPill(pcTradeTierNames[item.tier],tierCls[item.tier]));
    top.append(pcToolPill("+"+item.gain+" 图鉴",item.gain>=3?"green":""));
+   if(item.noBonus){
+    const nb=pcToolPill("不计加成","");
+    nb.title="任务宝可梦：可补闪光图鉴与世界交换，但按原版规则不计入地区异色图鉴能力加成";
+    top.append(nb);
+   }
    if(item.lowToRare)top.append(pcToolPill("省"+item.rareGain+"稀有","red"));
    if(st.mode==="shiny"&&item.tier<2&&item.branchRareTotal>item.rareGain){
     top.append(pcToolPill("育可省"+item.branchRareTotal+"稀有","gold"));
