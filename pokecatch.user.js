@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.27.38
+// @version      2.27.39
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/十二洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -44,7 +44,7 @@ SOFTWARE.
 */
 (function(){
 "use strict";
-const PC_APP_VER='v2.27.38';
+const PC_APP_VER='v2.27.39';
 const online=location.hostname==='pokecatch-online.app';
 /* ---------- v2.26.23 被动观察好友借出精灵（零额外请求，仅限即时战斗） ---------- */
 const pcOffPredPage=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
@@ -7357,6 +7357,14 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 .pc-slim-line2{display:flex;align-items:center;flex-wrap:wrap;gap:0 4px;margin-top:2px;font-size:11.5px;font-weight:600;line-height:1.28;font-variant-numeric:tabular-nums;white-space:nowrap}
 .pc-slim-mega{display:flex;align-items:center;flex-wrap:wrap;gap:0 5px;margin-top:3px;padding-top:3px;border-top:1px dashed #c8ddd7;font-size:11.5px;line-height:1.28;font-variant-numeric:tabular-nums;white-space:nowrap}
 .pc-slim-mega b{color:#173d40;font-weight:700}
+.pc-slim-pin{display:block;white-space:normal}
+.pc-slim-pin-top{display:flex;align-items:center;justify-content:space-between;gap:5px}
+.pc-slim-pin-r{display:inline-flex;align-items:center;gap:4px;flex:none}
+.pc-slim-pin-sub{font-size:11px;color:#2d5854;font-weight:650;margin-top:1px;line-height:1.3}
+.pc-slim-pin-x{height:18px;padding:0 5px;border-radius:4px;border:1px solid #c9ddd8;background:#fff;color:#5a7472;font-size:10.5px;font-weight:700;line-height:1;cursor:pointer}
+.pc-slim-pin-list{display:flex;flex-direction:column;gap:3px;margin-top:4px}
+.pc-slim-pin-opt{display:block;width:100%;text-align:left;font:inherit;padding:3px 6px;border:1px solid #cfe0da;border-radius:6px;background:#fff;cursor:pointer}
+.pc-slim-pin-opt:hover{border-color:#7cbdb0;background:#f3fbf8}
 @media(min-width:701px){
  #panel.float.slim{max-width:460px!important}
  #panel.float.slim:has(#slimTool:not(:empty)){width:min(430px,calc(100vw - 24px))!important;max-width:450px!important;max-height:min(320px,46dvh)!important}
@@ -7455,7 +7463,8 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 #panel.slim #results article.pc-ug-summary,
 #panel.slim #results:has(article.best) article:not(.best),
 #panel.slim #results article .pc-ug-chips,
-#panel.slim #results article .pc-ug-meta,
+#panel.slim #results article .pc-ug-meta:not(.pc-ug-meta-time),
+#panel.slim #results article .pc-ug-meta-time > :not(.pc-ug-time),
 #panel.slim #results article .pc-ug-ctrl,
 #panel.slim #results article .pc-ug-ret,
 #panel.slim #results article .pc-ug-fold,
@@ -7471,6 +7480,7 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 #panel.slim #results article details{display:none!important}
 #panel.slim #results article{padding:5px 8px;margin:3px 0;border-radius:8px;box-shadow:none}
 #panel.slim #results article.pc-ug-card{padding:5px 8px!important;margin:3px 0!important}
+#panel.slim #results article .pc-ug-meta-time{margin:2px 0 0;font-size:11px;color:#4a6765;font-weight:600}
 #panel.slim #results article .pc-ug-team{margin:3px 0 0;border-bottom:0}
 #panel.slim #results article .pc-ug-mon{padding:2.5px 0;font-size:12px}
 #panel.slim #results article .pc-ug-mon.is-loan{padding:2.5px 5px;margin:0 -5px}
@@ -10130,7 +10140,7 @@ if(r.schedule){
 at=Math.max(at,free.get(team.bay)||0);
 if(!o||at>=r.clock.deadline)blocked=true;
 const end=at+Math.round((o?.seconds||0)*1000);
-timeline.get(team.index).textContent=blocked?'超限':(hm(at)+'→'+hm(end)+' · '+pcShortDur(o.seconds));
+timeline.get(team.index).textContent=blocked?'超限':('出发 '+hm(at)+'→'+hm(end)+' · '+pcShortDur(o.seconds));
 if(!blocked){free.set(team.bay,end);finish=Math.max(finish,end)}
 }else{
 timeline.get(team.index).textContent=o?pcShortDur(o.seconds):'未选';
@@ -10193,8 +10203,8 @@ el(h,'b',titlePrefix+headTitle);
 if(team.washBay)el(h,'span','空趟洗洞','pc-ug-wash');
 const ub=el(h,'span','未核验·近似','pc-ug-unver');ub.hidden=true;unverBadges.set(team.index,ub);
 floorBadges.set(team.index,el(h,'span','','pc-ug-floor'));
-const metaRow=el(a,'div','','pc-ug-meta');
-timeline.set(team.index,el(metaRow,'span'));
+const metaRow=el(a,'div','','pc-ug-meta'+(r.schedule?' pc-ug-meta-time':''));
+timeline.set(team.index,el(metaRow,'span','','pc-ug-time'));
 chipHosts.set(team.index,el(metaRow,'div'));
 pcRenderUgTeam(a,team.team,!!team.orderMatters);
 let activeOptions=team.options,activeTheme='';
@@ -21489,7 +21499,7 @@ function speciesTable(parent,rows,q,s,add,c,rare,phase,weather,left,selected,sta
  }
 }
 const exactWildCache=new Map();
-let exactWildReqId=0,activePin=null,pinSeed='',lastTargetExactVer=0,targetExactInFlightKey='';
+let exactWildReqId=0,activePin=null,pinSeed='',targetExactInFlightKey='';
 const pinStorage='pc-route-planner-wild-pin-v1';
 const wfRarityZh={myth:'幻兽',legend:'传说',rare:'稀有',uncommon:'少见',common:'常见'};
 const wfCatchZh={plain:'必抓',gold:'金果必抓',no:'必跑'};
@@ -21515,21 +21525,19 @@ function wfEvalPin(pin,s,now){
  const range=winMin===winMax?String(winMin):winMin+'–'+winMax;
  let state,badge,badgeCls,untilWin=0;
  if(left<=0){state='passed';badge='已过闪点';badgeCls='bad'}
- else if(left<winMin){state='late';badge='已晚于区间';badgeCls='warn'}
- else if(left<=winMax){state='ready';badge='立即重开!';badgeCls='ok'}
+ else if(left<winMin){state='late';badge='已晚于区间 ('+range+')';badgeCls='warn'}
+ else if(left<=winMax){state='ready';badge='立即重开! ('+range+')';badgeCls='ok'}
  else{state='wait';untilWin=left-winMax;badge='剩 '+range+' 次重开';badgeCls='gold'}
  return {rw,left,winMin,winMax,range,state,badge,badgeCls,untilWin,onMap:s.adv?.chapter===pin.ch};
 }
 function wfMakePin(res,h,targetId,s){
- const chObj=allCh.find(x=>x.i===h.ch),chLabel=chObj?(chObj.regionName+' · 第'+pcChapterNum(chObj)+'章 · '+pcChapterLabel(chObj)):pcChapterTag(h.ch);
- const rn=wfExactRouteName(h.ch,h.routeStepIdx,res.phaseKey,h.nodeName);
  let speciesId=h.id0,speciesName='',catchKind=h.catch0;
  if(targetId!=null&&(h.id0===targetId||h.base0===targetId||h.id1===targetId||h.base1===targetId)){
   const u1=!(h.id0===targetId||h.base0===targetId);
   speciesId=u1?h.id1:h.id0;speciesName=u1?wfSpeciesLabel(h.id1,h.base1,h.formLabel1):wfSpeciesLabel(h.id0,h.base0,h.formLabel0);catchKind=u1?h.catch1:h.catch0;
  }else{const sp0=wfSpeciesLabel(h.id0,h.base0,h.formLabel0);speciesName=h.id1!==h.id0?sp0+'/'+wfSpeciesLabel(h.id1,h.base1,h.formLabel1):sp0}
  const rareKey=(res.rareOverride&&res.rareOverride!=='save')?res.rareOverride:(wfBuff(s,'rare',res.atMs||Date.now())?.key||'');
- return {flashN:res.n,speciesId,speciesName,ch:h.ch,chLabel,routeStepIdx:h.routeStepIdx,routeName:rn,minOff:h.minOff,maxOff:h.maxOff,catchKind,needStarf:!!h.needStarf,weather:h.weather||'clear',rareKey,hasDex:!!res.hasDex};
+ return {flashN:res.n,speciesId,speciesName,ch:h.ch,chLabel:pcChapterTag(h.ch),routeStepIdx:h.routeStepIdx,minOff:h.minOff,maxOff:h.maxOff,catchKind,needStarf:!!h.needStarf,weather:h.weather||'clear',rareKey,hasDex:!!res.hasDex};
 }
 function renderPinBar(s,now=Date.now()){
  const bar=el('pin-bar');if(!bar)return;
@@ -21537,7 +21545,7 @@ function renderPinBar(s,now=Date.now()){
  if(!ev){bar.hidden=true;bar.replaceChildren();bar.className='wf-pin-bar';return}
  bar.hidden=false;bar.className='wf-pin-bar'+(ev.state==='ready'?' is-ready':ev.state==='passed'?' is-passed':'');bar.replaceChildren();
  const mk=(p,t,txt,cls)=>{const x=document.createElement(t);if(cls)x.className=cls;if(txt!=null)x.textContent=txt;p.append(x);return x};
- mk(bar,'span',`已选接闪：✨${activePin.speciesName} · ${activePin.chLabel} · ${activePin.routeName} · `+(ev.left>0?`剩 ${ev.left} 次（还差 ${ev.range} 次重开）`:`已过闪点（还差 ${ev.range} 次重开）`),'wf-pin-txt');
+ mk(bar,'span',`已选接闪：✨${activePin.speciesName} · ${pcChapterTag(activePin.ch)} · `+(ev.left>0?`剩 ${ev.left} 次（还差 ${ev.range} 次重开）`:`已过闪点（还差 ${ev.range} 次重开）`),'wf-pin-txt');
  const acts=mk(bar,'span',null,'wf-pin-acts');
  if(online){const sb=mk(acts,'button','精简追踪','wf-pin-slim');sb.type='button';sb.onclick=()=>{if(!$('panel').classList.contains('slim'))$('mini').click()}}
  const cb=mk(acts,'button','取消','wf-pin-cancel');cb.type='button';cb.onclick=()=>wfSetPin(null,s);
@@ -21864,7 +21872,6 @@ function refresh(force=false,sample=null){
    exactWildCache.set(exactCacheKey,res);
    const rList=res?.results||[];
    if(targetId!=null){
-    lastTargetExactVer++;
     if($('panel')?.classList.contains('slim')&&typeof pcSlimRefresh==='function')pcSlimRefresh();
    }
    if(reqId!==exactWildReqId)return;
@@ -21921,7 +21928,6 @@ function ensureTargetExact(s,now=Date.now(),preReq=null){
   if(targetExactInFlightKey===req.key)targetExactInFlightKey='';
   if(exactWildCache.size>=40)exactWildCache.delete(exactWildCache.keys().next().value);
   exactWildCache.set(req.key,res);
-  lastTargetExactVer++;
   if($('panel')?.classList.contains('slim')&&typeof pcSlimRefresh==='function')pcSlimRefresh();
  }).catch(()=>{if(targetExactInFlightKey===req.key)targetExactInFlightKey=''});
  return false;
@@ -21929,45 +21935,32 @@ function ensureTargetExact(s,now=Date.now(),preReq=null){
 function pinnedSummary(s,now=Date.now()){
  wfSyncPinSeed(s);if(!activePin||!s)return null;
  const ev=wfEvalPin(activePin,s,now);if(!ev)return null;
- const chObj=allCh.find(x=>x.i===activePin.ch);
- return {pin:activePin,ev,shortMap:(chObj?('第'+pcChapterNum(chObj)+'章 '):'')+activePin.routeName};
+ const chTag=pcChapterTag(activePin.ch);
+ const rareName=activePin.rareKey?(wfRareShort[activePin.rareKey]||activePin.rareKey):'';
+ const rareOk=!activePin.rareKey||wfBuff(s,'rare',now)?.key===activePin.rareKey;
+ const dexOk=!activePin.hasDex||!!wfBuffUntil(s,'dex','enigma-berry',now);
+ return {pin:activePin,ev,chTag,rareName,rareOk,dexOk};
 }
-function slimDigest(s,now){
+function slimTargetCandidates(s,now=Date.now()){
  wfSyncPinSeed(s);
- const su=wfBuffUntil(s,'shiny','starf-berry',now),gu=wfBuffUntil(s,'capture','golden-razz-berry',now);
- return [s.wildN,rewindOnRestart(s),s.adv?.chapter??'',wfPinKey(activePin),el('target')?.value||'',el('scope')?.value||'',el('count')?.value||'',el('rare')?.value||'',el('dex')?.value||'',el('weather')?.value||'',el('phase')?.value||'',su?Math.max(1,Math.ceil((su-now)/60000)):0,gu?Math.max(1,Math.ceil((gu-now)/60000)):0,wfBuff(s,'rare',now)?.key||'',wfBuff(s,'dex',now)?.key||'',lastTargetExactVer].join('|');
-}
-function slimPlan(s,now=Date.now()){
- wfSyncPinSeed(s);
+ if(activePin)return null;
  const t=resolveWildTarget(el('target')?.value||''),targetId=t.valid&&t.id!=null?t.id:null;
- if(!activePin&&targetId==null)return null;
- if(activePin){
-  const ev=wfEvalPin(activePin,s,now);if(!ev)return null;
-  const w=slimSummary(s),fmtM=m=>m>=60?(Math.floor(m/60)+'h'+(m%60?(m%60+'m'):'')):(m+'m');
-  const stDesc={wait:`（再遇 ${ev.untilWin} 次进重开区间）`,ready:'（已进重开区间，立即重挑战!）',late:'（已晚于首轮重开区间）',passed:'（该闪点已过，可取消）'}[ev.state];
-  const meta=(ev.left>0?`剩 ${ev.left} 次`:'已过闪点')+stDesc+' · '+(ev.onMap?'已在目标图':'需切图');
-  const wZh=activePin.weather?(wfWeatherZh[activePin.weather]||activePin.weather):'';
-  const sub1='重开区间：还差 '+ev.range+' 次 · '+wfPinTags(activePin)+(wZh?' · '+wZh:'');
-  const ns=!!activePin.needStarf,ng=activePin.catchKind==='gold',sOk=!ns||!!w.starfActive,gOk=!ng||!!w.goldActive;
-  const bBadge=!sOk&&!gOk?'缺星桃/金果':!sOk?'缺星桃果!':!gOk?'缺金果!':(ns||ng)?'已就绪':'无需果子';
-  const bp=[w.starfActive?('星桃剩 '+fmtM(w.starfMin)):(ns?'星桃未开（需开）':'星桃未开'),w.goldActive?('金果剩 '+fmtM(w.goldMin)):(ng?'金果未开（需开）':'金果未开')];
-  if(activePin.rareKey){const rn=wfRareShort[activePin.rareKey]||activePin.rareKey;bp.push(wfBuff(s,'rare',now)?.key===activePin.rareKey?(rn+'生效'):('需开'+rn))}
-  if(activePin.hasDex)bp.push(wfBuffUntil(s,'dex','enigma-berry',now)?'谜芝果生效':'需开谜芝果');
-  return {title:'接闪追踪 · ✨'+activePin.speciesName,meta,back:{label:'取消选中',onClick:()=>{wfSetPin(null,s);pcSlimRefresh()}},rows:[{primary:activePin.chLabel+' · '+activePin.routeName,badge:ev.badge,badgeCls:ev.badgeCls,sub:sub1},{primary:'果子状态',badge:bBadge,badgeCls:!sOk?'bad':!gOk?'warn':'ok',sub:bp.join(' · ')}]};
- }
- const spName=fmtSpecies(targetId),back={label:'清除目标',onClick:()=>{clearTarget();pcSlimRefresh()}};
- const req=wfBuildTargetReq(s,now,targetId),cachedRes=req?exactWildCache.get(req.key)?.results:null;
+ if(targetId==null)return null;
+ const spName=fmtSpecies(targetId),req=wfBuildTargetReq(s,now,targetId),cachedRes=req?exactWildCache.get(req.key)?.results:null;
  if(!cachedRes){
   ensureTargetExact(s,now,req);
-  return {title:'接闪目标 · ✨'+spName,meta:'检索前 '+(Number(el('count').value)||20)+' 闪路线',back,rows:[],empty:'正在精准检索 '+spName+' 的必出路线…'};
+  return {spName,loading:true,total:Number(el('count').value)||20,items:[],clear:clearTarget};
  }
- const results=cachedRes,hits=[];
- for(const res of results){if(res.n<s.wildN)continue;for(const h of (res.targetHits||[]))if(wfTargetCatch(h,targetId)!=='no')hits.push({res,h})}
- const rows=hits.slice(0,6).map(({res,h})=>{
-  const pin=wfMakePin(res,h,targetId,s),ev=wfEvalPin(pin,s,now);
-  return {primary:pin.chLabel+' · '+pin.routeName,badge:ev.badge,badgeCls:ev.badgeCls,sub:'剩 '+ev.left+' 次'+(ev.untilWin>0?`（再遇${ev.untilWin}次后重开）`:ev.state==='ready'?'（已进重开区间）':'')+' · '+wfPinTags(pin),onClick:()=>{wfSetPin(pin,s);pcSlimRefresh()}};
- });
- return {title:'接闪目标 · ✨'+spName+(hits.length?' ('+hits.length+')':''),meta:hits.length?'点选一条路线固定追踪':'前 '+results.length+' 闪无命中',back,rows,empty:'前 '+(results.length||Number(el('count').value)||20)+' 闪暂无 '+spName+' 可抓路线（可切蕉香果/谜芝果预演）',moreCount:Math.max(0,hits.length-6)};
+ const items=[];
+ for(const res of cachedRes){
+  if(res.n<s.wildN)continue;
+  for(const h of (res.targetHits||[])){
+   if(wfTargetCatch(h,targetId)==='no')continue;
+   const pin=wfMakePin(res,h,targetId,s),ev=wfEvalPin(pin,s,now);
+   if(ev)items.push({pin,ev,chTag:pcChapterTag(pin.ch),tags:wfPinTags(pin),pick:()=>wfSetPin(pin,s)});
+  }
+ }
+ return {spName,loading:false,total:cachedRes.length,items:items.slice(0,4),more:Math.max(0,items.length-4),clear:clearTarget};
 }
 let slimScanMemo=null;
 function slimSummary(s){
@@ -22005,7 +21998,7 @@ function slimSummary(s){
  const starfActive=starfUntil>now,goldActive=goldUntil>now;
  return {ok:true,left,near:left<=10,status,starfActive,starfMin:starfActive?Math.max(1,Math.ceil((starfUntil-now)/60000)):0,goldActive,goldMin:goldActive?Math.max(1,Math.ceil((goldUntil-now)/60000)):0,needStarf,needGold,needSwitch,switchText,switchTone};
 }
-return {accept,historyPoll,refresh,slimSummary,slimPlan,slimDigest,pinnedSummary,ensureTargetExact,setPin:wfSetPin,clearPin:s=>wfSetPin(null,s),getPin:()=>activePin};
+return {accept,historyPoll,refresh,slimSummary,slimTargetCandidates,pinnedSummary,ensureTargetExact,setPin:wfSetPin,clearPin:s=>wfSetPin(null,s),getPin:()=>activePin};
 }
 function installMergedFarm(){
 const ZH = {
@@ -22376,13 +22369,11 @@ function pcSlimDigest(tab,s,now){
  if(tab==='shinyprep')return base+'#'+(pcTargetLast?.result?.target||'')+'#'+(pcTargetLast?.result?.chosen?.key||'');
  if(tab==='megaguide')return base+'#'+[pcMegaGuideState.cat,pcMegaGuideState.q,pcMegaGuideState.onlyMissing,Object.keys(s.mega?.g||{}).length,Object.keys(s.mega?.s||{}).length,s.under?.opened?.[4]||0,s.casino?.push?.mc||0,s.tower?.top||0].join('|');
  if(tab==='casino')return base+'#'+pcCasinoKey({raw:s,live:online})+'#'+[u.casinoSlotCount,u.casinoPushTarget,u.casinoPushSide].join('|');
- if(tab==='wildplus')return base+'#'+mergedWild.slimDigest(s,now);
- if(tab==='under')return base+'#'+JSON.stringify([u.underHorizon,u.underGeoType,u.underOrder,(s.under?.slots||[]).map(x=>[x.bay,x.end,x.recalled?1:0]),s.under?.opened||[],s.under?.geodes||[],Math.floor(now/60000)]);
+ if(tab==='under')return base+'#'+JSON.stringify([u.underHorizon,u.underGeoType,u.underOrder,(s.under?.slots||[]).map(x=>[x.bay,x.start,x.end,x.recalled?1:0]),s.under?.opened||[],s.under?.geodes||[],Math.floor(now/60000)]);
  return base;
 }
 const PC_SLIM_MAX=24;
 const PC_SLIM_TOOL_PROVIDERS={
- wildplus(s,now){return mergedWild.slimPlan(s,now)},
  pokeblock(s){
   const PB=globalThis.PokeBlock;if(!PB||!s)return null;
   const mons=pcToolOwnedMons(s);if(!mons.length)return {title:'宝可方块',rows:[],empty:'存档里没有可用的宝可梦'};
@@ -22652,12 +22643,16 @@ const PC_SLIM_TOOL_PROVIDERS={
   let ord=Array.isArray(pcToolUI.underOrder)?pcToolUI.underOrder.map(String):null;
   if(ord&&(ord.length!==rawIds.length||!ord.every(id=>rawIds.includes(id))||new Set(ord).size!==rawIds.length))ord=null;
   const b=U.build(s,now,ord?{horizon:gh,order:ord}:{horizon:gh}),rows=[];
-  for(const sl of b.slots||[])rows.push({
-   primary:'第'+((+sl.bay||0)+1)+'洞 · '+U.themeName(sl.theme),
-   badge:sl.recalled||sl.done?(sl.finalFloor+'层 可领'):(sl.current+'/'+sl.finalFloor+'层'),
-   badgeCls:sl.recalled||sl.done?'ok':'',
-   sub:(sl.done||sl.recalled?'可领取':Number.isFinite(sl.end)?('预计 '+pcToolFmtTime(sl.end)+' ('+pcToolFmtMs(Math.max(0,sl.end-now))+')'):'进行中')+(sl.shinyFossilsFinal?.length?' · ✨闪光化石×'+sl.shinyFossilsFinal.length:'')
-  });
+  for(const sl of b.slots||[]){
+   const startTxt=Number.isFinite(sl.start)?('出发 '+pcToolFmtTime(sl.start)+' · '):'';
+   const endTxt=sl.done||sl.recalled?'可领取':Number.isFinite(sl.end)?('预计 '+pcToolFmtTime(sl.end)+' ('+pcToolFmtMs(Math.max(0,sl.end-now))+')'):'进行中';
+   rows.push({
+    primary:'第'+((+sl.bay||0)+1)+'洞 · '+U.themeName(sl.theme),
+    badge:sl.recalled||sl.done?(sl.finalFloor+'层 可领'):(sl.current+'/'+sl.finalFloor+'层'),
+    badgeCls:sl.recalled||sl.done?'ok':'',
+    sub:startTxt+endTxt+(sl.shinyFossilsFinal?.length?' · ✨闪光化石×'+sl.shinyFossilsFinal.length:'')
+   });
+  }
   if(b.fossils?.nextEligible){const ne=b.fossils.nextEligible;rows.push({primary:'✨ 化石下一闪 · 第 '+ne.offset+' 块 (#'+ne.seq+')',badge:ne.inFlight?'在途命中':ne.anyRegion?'任意区':'满图鉴区',badgeCls:ne.inFlight||ne.offset<=10?'ok':'gold',sub:ne.inFlight?'落在当前在途化石区间':('还差 '+(b.fossils.pendingCount>0?ne.afterPending:ne.offset)+' 块')})}
   for(const t of b.geodes?.tiers||[]){
    if(!t.ready)continue;
@@ -22756,21 +22751,56 @@ function pcRenderSlimHud(sample){
   return;
  }
  if(toolHost){toolHost.replaceChildren();pcSlimToolSig=''}
+ const wPin=mergedWild.pinnedSummary(s,now);
  if(w.ok){
   const l2=mk(host,'div','','pc-slim-line2');
   let n2=0;
   const push2=(txt,cls)=>{if(n2++)addSep(l2);mk(l2,'span',txt,'pc-slim-m '+cls)};
-  if(w.needSwitch)push2(w.switchText,'bad');
-  push2(w.starfActive?('星桃 '+fmtMin(w.starfMin)):(w.needStarf?'星桃未开!':'星桃关'),w.starfActive?'ready':w.needStarf?'bad':'muted');
-  push2(w.goldActive?('金果 '+fmtMin(w.goldMin)):(w.needGold?'金果未开!':'金果关'),w.goldActive?'ready':w.needGold?'warn':'muted');
+  if(wPin){
+   push2(wPin.ev.onMap?'已在目标图':'需切图',wPin.ev.onMap?'ready':'bad');
+   const ns=!!wPin.pin.needStarf,ng=wPin.pin.catchKind==='gold';
+   push2(w.starfActive?('星桃 '+fmtMin(w.starfMin)):(ns?'星桃未开!':'星桃关'),w.starfActive?'ready':ns?'bad':'muted');
+   push2(w.goldActive?('金果 '+fmtMin(w.goldMin)):(ng?'金果未开!':'金果关'),w.goldActive?'ready':ng?'warn':'muted');
+   if(wPin.rareName)push2(wPin.rareOk?(wPin.rareName+'生效'):('缺'+wPin.rareName+'!'),wPin.rareOk?'ready':'warn');
+   if(wPin.pin.hasDex)push2(wPin.dexOk?'谜芝果生效':'缺谜芝果!',wPin.dexOk?'ready':'warn');
+  }else{
+   if(w.needSwitch)push2(w.switchText,'bad');
+   push2(w.starfActive?('星桃 '+fmtMin(w.starfMin)):(w.needStarf?'星桃未开!':'星桃关'),w.starfActive?'ready':w.needStarf?'bad':'muted');
+   push2(w.goldActive?('金果 '+fmtMin(w.goldMin)):(w.needGold?'金果未开!':'金果关'),w.goldActive?'ready':w.needGold?'warn':'muted');
+  }
  }
- const wPin=mergedWild.pinnedSummary(s,now);
- if(wPin&&wPin.ev.left>0){
+ if(wPin){
   const prow=mk(host,'div','','pc-slim-mega pc-slim-pin');
-  mk(prow,'b','接闪 ✨'+wPin.pin.speciesName);
-  mk(prow,'span',wPin.shortMap,'pc-slim-m sub');
-  addSep(prow);
-  mk(prow,'span',wPin.ev.badge,'pc-slim-m '+(wPin.ev.badgeCls==='ok'?'ready':wPin.ev.badgeCls==='bad'?'bad':'warn'));
+  const top=mk(prow,'div','','pc-slim-pin-top');
+  mk(top,'b','✨'+wPin.pin.speciesName);
+  const right=mk(top,'span','','pc-slim-pin-r');
+  mk(right,'span',wPin.ev.badge,'pc-slim-tpill'+(wPin.ev.badgeCls?' '+wPin.ev.badgeCls:''));
+  const xb=mk(right,'button','×','pc-slim-pin-x');xb.type='button';xb.title='取消选中';xb.setAttribute('aria-label','取消选中');xb.onclick=()=>mergedWild.clearPin(s);
+  const subParts=[wPin.chTag];
+  if(wPin.ev.left>0&&(!w.ok||wPin.ev.left!==w.left))subParts.push('距目标 '+wPin.ev.left+' 次');
+  if(wPin.ev.untilWin>0)subParts.push('再遇 '+wPin.ev.untilWin+' 次进区间');
+  mk(prow,'div',subParts.join(' · '),'pc-slim-pin-sub');
+ }else if(tab==='wildplus'&&!$('toolbox')?.hidden){
+  const cand=mergedWild.slimTargetCandidates(s,now);
+  if(cand){
+   const prow=mk(host,'div','','pc-slim-mega pc-slim-pin');
+   const top=mk(prow,'div','','pc-slim-pin-top');
+   mk(top,'b','目标 ✨'+cand.spName);
+   const cb=mk(top,'button','清除','pc-slim-pin-x');cb.type='button';cb.onclick=cand.clear;
+   if(cand.loading)mk(prow,'div','正在精准检索 '+cand.spName+' 的必出路线…','pc-slim-pin-sub');
+   else if(!cand.items.length)mk(prow,'div','前 '+cand.total+' 闪暂无 '+cand.spName+' 可抓路线','pc-slim-pin-sub');
+   else{
+    const list=mk(prow,'div','','pc-slim-pin-list');
+    for(const it of cand.items){
+     const row=mk(list,'button','','pc-slim-pin-opt');row.type='button';row.onclick=it.pick;
+     const r1=mk(row,'div','','pc-slim-pin-top');
+     mk(r1,'span',it.chTag,'pc-slim-m sub');
+     mk(r1,'span',it.ev.badge,'pc-slim-tpill'+(it.ev.badgeCls?' '+it.ev.badgeCls:''));
+     mk(row,'div','剩 '+it.ev.left+' 次 · '+it.tags,'pc-slim-pin-sub');
+    }
+    if(cand.more>0)mk(prow,'div','还有 '+cand.more+' 条，展开查看全部','pc-slim-pin-sub');
+   }
+  }
  }
  const stones=mergedFarm.activeStones(s);
  if(stones.length){
