@@ -1,17 +1,16 @@
 {
   "schema": 1,
-  "version": "2.27.41",
-  "tag": "v2.27.41",
-  "releasedAt": "2026-12-30T10:01:14.401Z",
+  "version": "2.27.42",
+  "tag": "v2.27.42",
+  "releasedAt": "2026-12-30T10:24:57.533Z",
   "changelog": [
-    "窄屏筛选改双行等宽并消除标签双倍间距",
-    "共享 24h 公告板缓存、按目标池剪枝路闪并局部刷新",
-    "交换试算与抽屉默认排除已收藏并支持切换"
+    "移除高种族值、Mega、特殊形态与确定物种权重，降权不计加成与有亲本可孵新闪",
+    "高价值已收闪常见筹码独立折叠默认收起，卡片直接显示市场热力"
   ],
   "extensionZip": {
     "path": "dist/pokecatch-extension.zip",
-    "bytes": 1117783,
-    "sha256": "799438efde1996b4012071d1c675992bfbdd12dde71d6761e6434b9571171633"
+    "bytes": 1119536,
+    "sha256": "68bb22eac0fc1052301d59b3bd65c80fcd25f993ca87087082c3e16fc98801e2"
   },
   "userscript": {
     "path": "pokecatch.user.js"

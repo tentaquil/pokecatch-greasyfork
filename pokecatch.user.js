@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.27.41
+// @version      2.27.42
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/十二洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -45,7 +45,7 @@ SOFTWARE.
 */
 (function(){
 "use strict";
-const PC_APP_VER='v2.27.41';
+const PC_APP_VER='v2.27.42';
 const online=location.hostname==='pokecatch-online.app';
 /* ---------- v2.26.23 被动观察好友借出精灵（零额外请求，仅限即时战斗） ---------- */
 const pcOffPredPage=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
@@ -2679,23 +2679,64 @@ const femHere=(id,n)=>{const f=D.female[id];return f&&fixedRoll("female",n,0)<.5
 const clampDex=(id,dx)=>{if(!dx)return id;while((id<dx[0]||id>dx[1])&&D.prevo[id]!=null)id=D.prevo[id];return id};
 const catchInfo=id=>{const cr=D.capRates[id]||[45,0,"",0];const plain=Math.min(D.capMax,cr[1]?D.lgCap/255:cr[0]*D.capBonus/255);return {plain,gold:Math.min(D.capMax*1.5,plain*1.5)}};
 const catchTier=(id,q)=>{const c=catchInfo(id);return q<c.plain?"plain":q<c.gold?"gold":"no"};
-const evoMemo=new Map();
-const unshinyEvoInfo=id=>{
-if(evoMemo.has(id))return evoMemo.get(id);
-const seen=new Set([id]),q=[id];
-while(q.length){const c=q.shift();for(const [to] of D.evos[c]||[])if(to!=null&&!seen.has(to)){seen.add(to);q.push(to)}}
-let unshiny=0,maxBst=0,hasMega=false;
-for(const x of seen){const d=baseDex[x];if(!(Array.isArray(d)?d[3]:d?.shiny))unshiny++;const bst=D.capRates[x]?.[3]||0;if(bst>maxBst)maxBst=bst;if(D.capRates[70000+x*10+1]||D.capRates[70000+x*10+2])hasMega=true}
-const info={total:seen.size,unshiny,maxBst,hasMega};evoMemo.set(id,info);return info;
+const QUEST_SET=new Set([442,479,47901,47902,47903,47904,47905,636,637,610,611,612,17201]);
+const wildBaseOf=id=>{const b=D.formBase?.[id];if(b!=null)return b;if(typeof PC_WT_BASE_MAP!=="undefined"&&PC_WT_BASE_MAP.has(id))return PC_WT_BASE_MAP.get(id);if(id>=20101&&id<=20127)return 201;return id};
+const formsByBase=new Map();
+const addFormMap=(b,f)=>{if(b==null||f==null||b===f)return;let st=formsByBase.get(+b);if(!st){st=new Set();formsByBase.set(+b,st)}st.add(+f)};
+for(const [f,b] of Object.entries(D.formBase||{}))addFormMap(+b,+f);
+if(typeof PC_WT_FORMS_BY_BASE!=="undefined"&&PC_WT_FORMS_BY_BASE){for(const [b,fs] of PC_WT_FORMS_BY_BASE)for(const f of (fs||[]))addFormMap(+b,+f)}
+for(let u=20101;u<=20127;u++)addFormMap(201,u);
+const parentOf=new Map();
+for(const [k,vs] of Object.entries(D.evos||{}))for(const [to] of (vs||[]))if(to!=null&&!parentOf.has(+to))parentOf.set(+to,+k);
+for(const [chId,par] of Object.entries(D.prevo||{}))if(par!=null&&!parentOf.has(+chId))parentOf.set(+chId,+par);
+const famRoot=id=>{let cur=+id;const vis=new Set();while(parentOf.has(cur)&&!vis.has(cur)){vis.add(cur);cur=parentOf.get(cur)}return cur};
+const ownedShinyBases=new Set(),ownedShinyFams=new Set();
+const addOwnedShiny=m=>{
+if(!m)return;
+if(Array.isArray(m)){if(!m[7]?.shiny||m[7]?.lent)return;const uid=m[0];if(uid!=null&&String(uid).startsWith("f:"))return;const b=wildBaseOf(+m[1]);if(b){ownedShinyBases.add(b);ownedShinyFams.add(famRoot(b))}return}
+if(!m.id||!m.shiny||m.lent)return;
+if(m.uid!=null&&String(m.uid).startsWith("f:"))return;
+const b=wildBaseOf(+m.id);if(b){ownedShinyBases.add(b);ownedShinyFams.add(famRoot(b))}
 };
-const tierScore={myth:6,legend:5,rare:4,uncommon:2,common:1};
-const scoreHit=h=>(tierScore[h.rarity]||0)*100+h.evoUnshiny*40+(h.isNewShiny?1000:0)+(h.id0===h.id1?10:0)+(h.maxBst>=530?35:h.maxBst>=500?15:0)+(h.hasMega?30:0)+(h.id0>10000?20:0)+(h.catch0==="plain"?5:0);
+for(const m of (baseSave.mons||baseSave.mz?.m||[]))addOwnedShiny(m);
+for(const p of (baseSave.pension?.mons||[]))addOwnedShiny(p?.mon);
+for(const sl of (baseSave.under?.slots||[]))for(const m of (sl?.mons||[]))addOwnedShiny(m);
+const breedMemo=new Map();
+const canBreedFam=rootId=>{
+if(breedMemo.has(rootId))return breedMemo.get(rootId);
+let ok=true;
+if(typeof globalThis!=="undefined"&&globalThis.PCC_NURSERY&&typeof globalThis.PCC_NURSERY.canLay==="function"){
+try{ok=!!globalThis.PCC_NURSERY.canLay(baseSave,{id:rootId,shiny:true},{isMaker:false,nurseWaiting:false})}catch{ok=true}
+}
+breedMemo.set(rootId,ok);return ok;
+};
+const canReachOwnedEvo=nb=>{
+let cur=parentOf.get(nb);const vis=new Set([nb]);
+while(cur!=null&&!vis.has(cur)){if(ownedShinyBases.has(cur))return true;vis.add(cur);cur=parentOf.get(cur)}
+return false;
+};
+const hasShinyParent=nb=>{
+if(canReachOwnedEvo(nb))return false;
+const fr=famRoot(nb);
+return ownedShinyFams.has(fr)&&canBreedFam(fr);
+};
 const isShinyGot=id=>{const d=baseDex[id];return !!(Array.isArray(d)?d[3]:d?.shiny)};
-const phaseOverride=req.phaseOverride&&req.phaseOverride!=="auto"?req.phaseOverride:null;
-const weatherOverride=req.weatherOverride&&req.weatherOverride!=="auto"?req.weatherOverride:null;
-const rareOverride=req.rareOverride==="nanab-berry"||req.rareOverride==="bluk-berry"||req.rareOverride==="cheri-berry"?req.rareOverride:"";
-const dexOverride=req.dexOverride==="enigma-berry"||req.dexOverride==="off"?req.dexOverride:"";
-const onlyNew=!!req.onlyNew;
+const isBaseShinyGot=nb=>{
+if(isShinyGot(nb))return true;
+const fs=formsByBase.get(nb);
+if(fs)for(const f of fs)if(isShinyGot(f))return true;
+return false;
+};
+const isBonusEligible=(id,nb)=>{
+const r1=D.capRates[id]?.[2],r2=D.capRates[nb]?.[2];
+if(r1==="legend"||r1==="myth"||r2==="legend"||r2==="myth")return false;
+const sp=typeof data!=="undefined"?data?.species?.[nb]:null;
+if(sp?.legendary||sp?.mythical)return false;
+if(QUEST_SET.has(id)||QUEST_SET.has(nb))return false;
+return true;
+};
+const countsForBonusOf=(id,nb)=>isBonusEligible(id,nb)&&!isBaseShinyGot(nb);
+const hasTradeVal=typeof pcTradeRows!=="undefined"&&typeof pcTradeShinyScore==="function"&&typeof PC_TRADE_CATALOG!=="undefined"&&Array.isArray(PC_TRADE_CATALOG?.rows);
 const targetId=req.targetId!=null&&Number.isFinite(+req.targetId)?+req.targetId:null;
 const targetOnly=!!req.targetOnly&&targetId!=null;
 const onlyPoolSet=Array.isArray(req.onlyPools)?new Set(req.onlyPools.map(Number)):null;
@@ -2703,6 +2744,53 @@ const selectedCh=req.selectedCh!=null&&Number.isFinite(+req.selectedCh)?+req.sel
 const actualCh=req.actualCh!=null&&Number.isFinite(+req.actualCh)?+req.actualCh:null;
 const onlyChSet=Array.isArray(req.onlyChapters)&&req.onlyChapters.length?new Set(req.onlyChapters.map(Number)):null;
 const points=Array.isArray(req.points)?req.points.slice(0,onlyChSet?60:25):[];
+const refAtMs=Number.isFinite(+points[0]?.atMs)?+points[0].atMs:Date.now();
+const tierScores=[[],[],[]];
+if(hasTradeVal){
+for(const row of PC_TRADE_CATALOG.rows){
+if(row[0]!==row[1]||row[5]||row[2]<0||row[2]>2)continue;
+tierScores[row[2]].push(pcTradeShinyScore(row[0],refAtMs));
+}
+for(let t=0;t<3;t++)tierScores[t].sort((a,b)=>b-a);
+}
+const pctCut=(arr,q)=>arr.length?arr[Math.min(arr.length-1,Math.floor(arr.length*q))]:Infinity;
+const tierHighCut=[pctCut(tierScores[0],0.20),pctCut(tierScores[1],0.25),pctCut(tierScores[2],0.25)];
+const marketInfo=(id,nb,atMs)=>{
+if(!hasTradeVal)return {tradeTier:-1,marketScore:0,marketPct:null,isHighMarket:false};
+const row=pcTradeRows.get(id)||pcTradeRows.get(nb);
+if(!row||row[5]||row[2]<0||row[2]>2)return {tradeTier:-1,marketScore:0,marketPct:null,isHighMarket:false};
+const tradeTier=row[2];
+const marketScore=+pcTradeShinyScore(id,atMs).toFixed(3);
+const arr=tierScores[tradeTier];
+let idx=arr.length-1;
+for(let i=0;i<arr.length;i++){if(arr[i]<=marketScore+1e-9){idx=i;break}}
+const marketPct=arr.length?Math.max(1,Math.ceil((idx+1)*100/arr.length)):null;
+return {tradeTier,marketScore,marketPct,isHighMarket:marketScore>=tierHighCut[tradeTier]};
+};
+const evoMemo=new Map();
+const unshinyEvoInfo=id=>{
+if(evoMemo.has(id))return evoMemo.get(id);
+const seen=new Set([id]),q=[id];
+while(q.length){const c=q.shift();for(const [to] of D.evos[c]||[])if(to!=null&&!seen.has(to)){seen.add(to);q.push(to)}}
+let unshiny=0,bonusUnshiny=0,maxBst=0,hasMega=false;
+for(const x of seen){
+if(!isShinyGot(x))unshiny++;
+const xb=wildBaseOf(x);
+if(countsForBonusOf(x,xb))bonusUnshiny++;
+const bst=D.capRates[x]?.[3]||0;if(bst>maxBst)maxBst=bst;
+if(D.capRates[70000+x*10+1]||D.capRates[70000+x*10+2])hasMega=true;
+}
+const info={total:seen.size,unshiny,bonusUnshiny,maxBst,hasMega};evoMemo.set(id,info);return info;
+};
+const scoreHit=h=>{
+const tw=h.tradeTier>=0?h.tradeTier:(h.rarity==="rare"?2:h.rarity==="uncommon"?1:0);
+return tw*100+h.marketScore*60+(h.pickBucket===5?h.bonusEvoUnshiny*35:0)+(h.catch0==="plain"?8:0);
+};
+const phaseOverride=req.phaseOverride&&req.phaseOverride!=="auto"?req.phaseOverride:null;
+const weatherOverride=req.weatherOverride&&req.weatherOverride!=="auto"?req.weatherOverride:null;
+const rareOverride=req.rareOverride==="nanab-berry"||req.rareOverride==="bluk-berry"||req.rareOverride==="cheri-berry"?req.rareOverride:"";
+const dexOverride=req.dexOverride==="enigma-berry"||req.dexOverride==="off"?req.dexOverride:"";
+const onlyNew=!!req.onlyNew;
 const results=[];
 for(const p of points){
 const targetN=+p.n,targetV=+p.v,targetQ=+p.q;
@@ -2761,21 +2849,42 @@ if(targetOnly&&id0!==targetId&&base0!==targetId&&id1!==targetId&&base1!==targetI
 const formLabel0=D.formLabel[id0]||"",formLabel1=D.formLabel[id1]||"";
 const catch0=catchTier(id0,targetQ),catch1=catchTier(id1,targetQ);
 const evo=unshinyEvoInfo(id0);
+const isNewShiny=!isShinyGot(id0);
+const normBase0=wildBaseOf(id0);
+const countsForBonus=countsForBonusOf(id0,normBase0);
+const ownedCanEvo=isNewShiny&&countsForBonus&&canReachOwnedEvo(normBase0);
+const hasParent=isNewShiny&&countsForBonus&&!ownedCanEvo&&hasShinyParent(normBase0);
+const mk=marketInfo(id0,normBase0,atMs);
+const pickBucket=isMyth&&isNewShiny?6
+:isNewShiny&&countsForBonus&&!ownedCanEvo&&!hasParent?5
+:!isNewShiny&&mk.tradeTier>=1&&mk.isHighMarket?4
+:isNewShiny&&countsForBonus&&(ownedCanEvo||hasParent)?3
+:isNewShiny&&!countsForBonus?2
+:!isNewShiny&&mk.tradeTier>=1&&!mk.isHighMarket?1
+:0;
 allHits.push({
 ch,reg,routeStepIdx:g.s,minOff:g.a,maxOff:g.b,totalWilds:lay.tw,nodeName:g.nm,
 id0,id1,base0,formLabel0,base1,formLabel1,lv,catch0,catch1,
-isNewShiny:!isShinyGot(id0),isNewShiny1:!isShinyGot(id1),
-rarity:D.capRates[id0]?.[2]||"",evoUnshiny:evo.unshiny,evoTotal:evo.total,
-maxBst:evo.maxBst,hasMega:evo.hasMega,weather:g.ind?"indoor":(wKey||"clear"),indoor:!!g.ind,needStarf
+isNewShiny,isNewShiny1:!isShinyGot(id1),
+rarity:D.capRates[id0]?.[2]||"",evoUnshiny:evo.unshiny,bonusEvoUnshiny:evo.bonusUnshiny,evoTotal:evo.total,
+maxBst:evo.maxBst,hasMega:evo.hasMega,weather:g.ind?"indoor":(wKey||"clear"),indoor:!!g.ind,needStarf,
+isMyth,tradeTier:mk.tradeTier,marketScore:mk.marketScore,marketPct:mk.marketPct,isHighMarket:mk.isHighMarket,
+countsForBonus,ownedCanEvo,hasParent,pickBucket
 });
 }
 }
 const currentRoutes=targetOnly?[]:(actualCh!=null?allHits.filter(h=>h.ch===actualCh):[]);
 const selectedRoutes=targetOnly?[]:(selectedCh!=null&&selectedCh!==actualCh?allHits.filter(h=>h.ch===selectedCh):currentRoutes);
-const topPicks=[];
+const topPicks=[],commonHighPicks=[];
 if(!targetOnly){
-const poolForTop=allHits.filter(h=>h.catch0!=="no"&&(!onlyNew||h.isNewShiny));
-poolForTop.sort((a,b)=>scoreHit(b)-scoreHit(a)||b.maxBst-a.maxBst||a.ch-b.ch);
+const rawCommonHigh=allHits.filter(h=>h.catch0!=="no"&&!h.isNewShiny&&h.tradeTier===0&&h.isHighMarket);
+rawCommonHigh.sort((a,b)=>(b.marketScore-a.marketScore)||(Number(b.catch0==="plain")-Number(a.catch0==="plain"))||a.ch-b.ch||a.minOff-b.minOff);
+const seenCH=new Set();
+for(const h of rawCommonHigh){if(seenCH.has(h.id0))continue;seenCH.add(h.id0);commonHighPicks.push(h);if(commonHighPicks.length>=6)break}
+const rawTop=allHits.filter(h=>h.catch0!=="no"&&(!onlyNew||h.isNewShiny));
+const nonCommonHigh=onlyNew?rawTop:rawTop.filter(h=>!(!h.isNewShiny&&h.tradeTier===0&&h.isHighMarket));
+const poolForTop=nonCommonHigh.some(h=>h.pickBucket>=1)?nonCommonHigh:rawTop;
+poolForTop.sort((a,b)=>(b.pickBucket-a.pickBucket)||(scoreHit(b)-scoreHit(a))||(b.marketScore-a.marketScore)||a.ch-b.ch||a.minOff-b.minOff);
 const seenTop=new Set();
 for(const h of poolForTop){if(seenTop.has(h.id0))continue;seenTop.add(h.id0);topPicks.push(h);if(topPicks.length>=6)break}
 }
@@ -2787,7 +2896,7 @@ targetHits=allHits.filter(h=>h.id0===targetId||h.base0===targetId||h.id1===targe
 }
 results.push({
 n:targetN,atMs,phaseKey,weatherOverride:weatherOverride||"auto",weatherSlotEnd,safariType:null,rareOverride:rareOverride||"save",dexOverride:dexOverride||"save",hasDex,
-currentRoutes,selectedRoutes,topPicks,targetHits,totalRoutes:allHits.length
+currentRoutes,selectedRoutes,topPicks,commonHighPicks,targetHits,totalRoutes:allHits.length
 });
 }
 return {version:data.battleAudit?.version||"0.6.354",results,localExact:true};
@@ -7253,6 +7362,8 @@ nav [data-mode=under]{grid-column:1/-1}nav [data-mode=under]:not([aria-pressed=t
 .wf-exact-tag.gold{background:#ffedd5;color:#9a3412}
 .wf-exact-tag.no{background:#fee2e2;color:#991b1b}
 .wf-exact-tag.ready{background:#0f766e;color:#fff}
+.wf-exact-tag.hot{background:#e0f2fe;color:#075985}
+.wf-exact-tag.muted{background:#edf2f2;color:#5b7275}
 .wf-exact-btn{flex:none;padding:4px 8px;border:1px solid #82b9ac;border-radius:7px;background:#fff;color:#0b5f56;font-size:11.5px;font-weight:700;cursor:pointer;white-space:nowrap}
 .wf-exact-btn:hover{background:#e3f3ee}
 .wf-target-banner{margin:0 0 8px;padding:8px 10px;border:1.5px solid #0f766e;border-radius:10px;background:#e9f7f3;font-size:12px;color:#134e4a;line-height:1.45}
@@ -22067,9 +22178,13 @@ function wfExactReq(s,now,c,actualChapter,points,pace,targetId){
  const n=s.wildN,evalPoints=points.slice(0,Math.min(points.length,targetId!=null?20:3)).map(p=>{const l=p.n-n+1;return {n:p.n,v:p.v,q:p.q,atMs:pace>0?now+l*pace*1000:now}});
  if(!evalPoints.length)return null;
  const rareKey=wfBuff(s,'rare',now)?.key||'',dexKey=wfBuff(s,'dex',now)?.key||'',phase=selectedPhase(now),weatherRaw=el('weather').value,rareOverride=el('rare').value,dexOverride=el('dex').value,onlyNew=el('priority').value==='new';
- let regDexSig=0,shinyDexCount=0;
+ let regDexSig=0,shinyDexCount=0,ownedShinySig=0;
+ const accOwn=m=>{if(!m)return;if(Array.isArray(m)){if(m[7]?.shiny&&!m[7]?.lent&&!String(m[0]??'').startsWith('f:'))ownedShinySig=(ownedShinySig*31+(+m[1]||0))>>>0;return}if(m.shiny&&!m.lent&&!String(m.uid??'').startsWith('f:'))ownedShinySig=(ownedShinySig*31+(+m.id||0))>>>0};
+ for(const m of (s.mons||s.mz?.m||[]))accOwn(m);
+ for(const p of (s.pension?.mons||[]))accOwn(p?.mon);
+ for(const sl of (s.under?.slots||[]))for(const m of (sl?.mons||[]))accOwn(m);
  for(const e of Object.values(s.dex||{})){if(Array.isArray(e)?e[3]:e?.shiny)shinyDexCount++;regDexSig+=Array.isArray(e)?(Number.isInteger(e[2])?e[2]:0):Object.keys(e?.regs||{}).length}
- const key=JSON.stringify([seedOf(s),evalPoints.map(x=>x.n+':'+Math.floor(x.atMs/3600000)).join(','),unlocked(s),phase,el('phase').value,weatherRaw,rareKey,dexKey,rareOverride,dexOverride,regDexSig,onlyNew,targetId,c.i,actualChapter?.i??-1,shinyDexCount]);
+ const key=JSON.stringify([seedOf(s),evalPoints.map(x=>x.n+':'+Math.floor(x.atMs/3600000)).join(','),unlocked(s),phase,el('phase').value,weatherRaw,rareKey,dexKey,rareOverride,dexOverride,regDexSig,onlyNew,targetId,c.i,actualChapter?.i??-1,shinyDexCount,ownedShinySig]);
  const msg={type:'wildsp',raw:JSON.stringify(s),points:evalPoints,phaseOverride:el('phase').value,weatherOverride:weatherRaw,rareOverride,dexOverride,onlyNew,targetId,selectedCh:c.i,actualCh:actualChapter?.i??null};
  return {key,msg,rareOverride,dexOverride,weatherRaw};
 }
@@ -22115,33 +22230,49 @@ function renderExactBox(box,res,s,n,c,actualChapter,cardStatus,add,chooseCh){
   el('dex').value=dexNowOn?(saveHasDex?'off':'save'):(saveHasDex?'save':'enigma-berry');
   refresh(true);
  };
+ const renderPick=(dest,h)=>{
+  const chObj=allCh.find(x=>x.i===h.ch);
+  const pin=wfMakePin(res,h,null,s),pinned=wfPinKey(activePin)===wfPinKey(pin);
+  const row=add(dest,'div','','wf-exact-row'+(pinned?' is-pinned':''));
+  const info=add(row,'div','','wf-exact-info');
+  const nameLine=add(info,'div','','wf-exact-name');
+  const sp0=wfSpeciesLabel(h.id0,h.base0,h.formLabel0);
+  add(nameLine,'span',h.id1!==h.id0?sp0+'/'+wfSpeciesLabel(h.id1,h.base1,h.formLabel1):sp0);
+  if(h.rarity==='rare'||h.rarity==='myth'||h.rarity==='legend')add(nameLine,'span',wfRarityZh[h.rarity]||h.rarity,'wf-exact-tag rare');
+  else if(h.rarity==='uncommon')add(nameLine,'span','少见','wf-exact-tag');
+  else if(h.tradeTier===0&&!h.isNewShiny)add(nameLine,'span','常见','wf-exact-tag');
+  if(h.isNewShiny){
+   if(h.countsForBonus!==false&&!h.ownedCanEvo&&!h.hasParent)add(nameLine,'span',`新闪 链${h.bonusEvoUnshiny||h.evoUnshiny}/${h.evoTotal}`,'wf-exact-tag new');
+   else if(h.ownedCanEvo)add(nameLine,'span','新闪·可进化','wf-exact-tag muted');
+   else if(h.hasParent)add(nameLine,'span','新闪·有亲本','wf-exact-tag muted');
+   else add(nameLine,'span','新闪·不计加成','wf-exact-tag muted');
+  }
+  if(h.marketScore>0){
+   const mkTag=add(nameLine,'span',`热力 ${h.marketScore.toFixed(2)}`,'wf-exact-tag '+(h.isHighMarket?'hot':'muted'));
+   if(h.marketPct)mkTag.title=`同档热力前 ${h.marketPct}%`;
+  }
+  add(nameLine,'span',wfCatchZh[h.catch0]||h.catch0,'wf-exact-tag '+h.catch0);
+  const a=Math.max(1,h.minOff-rw),b=Math.max(a,h.maxOff-rw);
+  if(left>=a&&left<=b)add(nameLine,'span','在区间','wf-exact-tag ready');
+  const chLabel=chObj?(chObj.regionName+' · 第'+pcChapterNum(chObj)+'章 · '+pcChapterLabel(chObj)):pcChapterTag(h.ch);
+  const rn=wfExactRouteName(h.ch,h.routeStepIdx,res.phaseKey,h.nodeName);
+  const wLabel=wfWeatherZh[h.weather]||h.weather;
+  const metaParts=[chLabel,rn,`还差 ${wfRangeText(h.minOff,h.maxOff,rw)} 次时重挑战`,wLabel];
+  if(h.needStarf&&cardStatus!=='需星桃果')metaParts.push('需星桃果');
+  add(info,'div',metaParts.join(' · '),'wf-exact-meta');
+  wfAddPinBtn(add,row,pin,s);
+ };
  if(!res.topPicks||!res.topPicks.length){
   add(box,'div','该闪点暂无满足筛选的可抓必出物种（可调低优先级或尝试蕉香果/谜芝果预演）','wf-exact-meta');
  }else{
-  const renderPick=(dest,h)=>{
-   const chObj=allCh.find(x=>x.i===h.ch);
-   const pin=wfMakePin(res,h,null,s),pinned=wfPinKey(activePin)===wfPinKey(pin);
-   const row=add(dest,'div','','wf-exact-row'+(pinned?' is-pinned':''));
-   const info=add(row,'div','','wf-exact-info');
-   const nameLine=add(info,'div','','wf-exact-name');
-   const sp0=wfSpeciesLabel(h.id0,h.base0,h.formLabel0);
-   add(nameLine,'span',h.id1!==h.id0?sp0+'/'+wfSpeciesLabel(h.id1,h.base1,h.formLabel1):sp0);
-   if(h.rarity==='rare'||h.rarity==='myth'||h.rarity==='legend')add(nameLine,'span',wfRarityZh[h.rarity]||h.rarity,'wf-exact-tag rare');
-   else if(h.rarity==='uncommon')add(nameLine,'span','少见','wf-exact-tag');
-   if(h.isNewShiny)add(nameLine,'span',`新闪 链${h.evoUnshiny}/${h.evoTotal}`,'wf-exact-tag new');
-   add(nameLine,'span',wfCatchZh[h.catch0]||h.catch0,'wf-exact-tag '+h.catch0);
-   const a=Math.max(1,h.minOff-rw),b=Math.max(a,h.maxOff-rw);
-   if(left>=a&&left<=b)add(nameLine,'span','在区间','wf-exact-tag ready');
-   const chLabel=chObj?(chObj.regionName+' · 第'+pcChapterNum(chObj)+'章 · '+pcChapterLabel(chObj)):pcChapterTag(h.ch);
-   const rn=wfExactRouteName(h.ch,h.routeStepIdx,res.phaseKey,h.nodeName);
-   const wLabel=wfWeatherZh[h.weather]||h.weather;
-   const metaParts=[chLabel,rn,`还差 ${wfRangeText(h.minOff,h.maxOff,rw)} 次时重挑战`,wLabel];
-   if(h.needStarf&&cardStatus!=='需星桃果')metaParts.push('需星桃果');
-   if(h.hasMega)metaParts.push('含Mega');
-   add(info,'div',metaParts.join(' · '),'wf-exact-meta');
-   wfAddPinBtn(add,row,pin,s);
-  };
   res.topPicks.forEach(h=>renderPick(box,h));
+ }
+ if(res.commonHighPicks?.length){
+  const chFold=add(box,'details','','wf-exact-cur-fold');
+  chFold.dataset.wfCommonHigh='1';
+  add(chFold,'summary',`高价值常见闪筹码（已收闪 · ${res.commonHighPicks.length} 只 · 最高热力 ${res.commonHighPicks[0].marketScore.toFixed(2)}）`);
+  const chBox=add(chFold,'div','','wf-exact-cur');
+  res.commonHighPicks.forEach(h=>renderPick(chBox,h));
  }
  const renderRoutesFold=(chObj,rows,label)=>{
   if(!rows||!rows.length||!chObj)return;
