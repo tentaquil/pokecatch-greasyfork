@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.27.42
+// @version      2.27.43
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/十二洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -45,7 +45,7 @@ SOFTWARE.
 */
 (function(){
 "use strict";
-const PC_APP_VER='v2.27.42';
+const PC_APP_VER='v2.27.43';
 const online=location.hostname==='pokecatch-online.app';
 /* ---------- v2.26.23 被动观察好友借出精灵（零额外请求，仅限即时战斗） ---------- */
 const pcOffPredPage=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
@@ -22201,6 +22201,25 @@ const wfExactRouteName=(ch,stepIdx,phaseKey,fallbackName)=>{
  }
  return fallbackName||('第'+(stepIdx+1)+'关');
 };
+let wfFoldSeed='';
+const wfOpenFolds=new Set();
+const wfPruneFolds=s=>{
+ const sd=seedOf(s)||'';
+ if(sd!==wfFoldSeed){wfFoldSeed=sd;wfOpenFolds.clear();return}
+ const curN=Number(s?.wildN)||0;
+ for(const k of wfOpenFolds){
+  const m=/^(?:common|cur|sel):(\d+)$/.exec(k);
+  if(m&&Number(m[1])<curN)wfOpenFolds.delete(k);
+ }
+};
+const wfBindFold=(det,key)=>{
+ if(!det||!key)return;
+ det.dataset.wfFold=key;
+ if(wfOpenFolds.has(key))det.open=true;
+ const sync=()=>{if(det.open)wfOpenFolds.add(key);else wfOpenFolds.delete(key)};
+ if(typeof det.addEventListener==='function')det.addEventListener('toggle',sync);
+ else det.ontoggle=sync;
+};
 function renderExactBox(box,res,s,n,c,actualChapter,cardStatus,add,chooseCh){
  box.replaceChildren();
  const rw=rewindOnRestart(s),left=res.n-n+1;
@@ -22270,13 +22289,15 @@ function renderExactBox(box,res,s,n,c,actualChapter,cardStatus,add,chooseCh){
  if(res.commonHighPicks?.length){
   const chFold=add(box,'details','','wf-exact-cur-fold');
   chFold.dataset.wfCommonHigh='1';
+  if(typeof wfBindFold==='function')wfBindFold(chFold,'common:'+res.n);
   add(chFold,'summary',`高价值常见闪筹码（已收闪 · ${res.commonHighPicks.length} 只 · 最高热力 ${res.commonHighPicks[0].marketScore.toFixed(2)}）`);
   const chBox=add(chFold,'div','','wf-exact-cur');
   res.commonHighPicks.forEach(h=>renderPick(chBox,h));
  }
- const renderRoutesFold=(chObj,rows,label)=>{
+ const renderRoutesFold=(chObj,rows,label,foldKey)=>{
   if(!rows||!rows.length||!chObj)return;
   const curFold=add(box,'details','','wf-exact-cur-fold');
+  if(foldKey&&typeof wfBindFold==='function')wfBindFold(curFold,foldKey);
   add(curFold,'summary',label);
   const curBox=add(curFold,'div','','wf-exact-cur');
   for(const h of rows){
@@ -22297,9 +22318,9 @@ function renderExactBox(box,res,s,n,c,actualChapter,cardStatus,add,chooseCh){
  };
  const curCh=actualChapter||c;
  const curRows=(actualChapter?res.currentRoutes:res.selectedRoutes)||[];
- renderRoutesFold(curCh,curRows,`不换图？查看${actualChapter?'当前挂图':'所选图'}（${pcChapterLabel(curCh)} · ${curRows.length} 关各必出什么）`);
+ renderRoutesFold(curCh,curRows,`不换图？查看${actualChapter?'当前挂图':'所选图'}（${pcChapterLabel(curCh)} · ${curRows.length} 关各必出什么）`,'cur:'+res.n);
  if(actualChapter&&c&&c.i!==actualChapter.i&&res.selectedRoutes?.length){
-  renderRoutesFold(c,res.selectedRoutes,`所选预览图（${pcChapterLabel(c)} · ${res.selectedRoutes.length} 关各必出什么）`);
+  renderRoutesFold(c,res.selectedRoutes,`所选预览图（${pcChapterLabel(c)} · ${res.selectedRoutes.length} 关各必出什么）`,'sel:'+res.n);
  }
 }
 const wfTargetCatch=(h,targetId)=>h.id0===targetId||h.base0===targetId?h.catch0:h.catch1;
@@ -22333,6 +22354,7 @@ function renderTargetBanner(banner,exactResults,s,n,targetId,add,pinCtrl=null){
  const renderFleeFold=parent=>{
   if(!fleeOnly.length)return;
   const fold=add(parent,'details','','pc-ug-fold');
+  if(typeof wfBindFold==='function')wfBindFold(fold,'flee:'+targetId);
   add(fold,'summary',`展开 ${fleeOnly.length} 处必出但必跑路线${fleeOnly.length>8?'（仅显示前 8 条）':''}`);
   for(const {res,h} of fleeOnly.slice(0,8))renderHitRow(fold,res,h);
  };
@@ -22383,6 +22405,7 @@ function refresh(force=false,sample=null){
  if(online&&(live||!snapshot)){try{const x=(sample||pcLiveRead()).save;if(seedOf(x)&&Number.isSafeInteger(x.wildN)&&x.wildN>=0&&x.wildN<=Number.MAX_SAFE_INTEGER-30000){snapshot=x;live=true}}catch{}}
  const s=snapshot;if(!s){el('status').textContent='未找到有效存档，请点顶部刷新图标重试。';return}
  wfSyncPinSeed(s);
+ wfPruneFolds(s);
  const clearBtn=el('target-clear');if(clearBtn)clearBtn.hidden=!el('target').value;
  syncMaps(s);const rates=rateMap(s),c=allCh.find(c=>c.i===Number(el('chapter').value));if(!c)return;const actualChapter=allCh.find(ch=>ch.i===s.adv?.chapter);
  el('selected-map').textContent=c.regionName+' · '+mapName(c);
