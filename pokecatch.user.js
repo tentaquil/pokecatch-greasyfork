@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.27.34
+// @version      2.27.35
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/十二洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -44,7 +44,7 @@ SOFTWARE.
 */
 (function(){
 "use strict";
-const PC_APP_VER='v2.27.34';
+const PC_APP_VER='v2.27.35';
 const online=location.hostname==='pokecatch-online.app';
 /* ---------- v2.26.23 被动观察好友借出精灵（零额外请求，仅限即时战斗） ---------- */
 const pcOffPredPage=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
@@ -2045,16 +2045,9 @@ const towerStartFloor=S.adv?.tower?(S.adv.tower.kind==='candy'?(S.candy?.run?.fl
 const teamBefore=(typeof Game.teamMons==='function'?Game.teamMons():[]).map(m=>({uid:String(m.uid),id:+m.id,base:baseOf(m.id),shiny:!!m.shiny,level:+m.level||1}));
 const adv=G.Adventure.offline(durationMs);
 const events=[],recentCaps=[];
-let prevCap=0,prevGem=0,prevFled=0,prevFull=0,towerEndAt=null,towerAt200=null,early=false,loops=0;
-const tStart=RealDate.now();
-let lastPost=tStart;
-const snapEvents=()=>events.slice();
-host.postMessage({type:'progress',token:req.token,progress:0,steps:0,battles:0,captures:0,wallMs:0,events:[]});
-while(!adv.done&&loops<250000){
-adv.run(sandbox.performance.now()+chunkMs);
-loops++;
-const sum=adv.sum||{};
-const at=Math.round(durationMs*adv.progress);
+let prevCap=0,prevGem=0,prevFled=0,prevFull=0,raidCaughtLogged=false,legendCaughtLogged=false,towerEndAt=null,towerAt200=null,early=false,loops=0;
+const syncProgress=()=>{
+const sum=adv.sum||{},at=Math.round(durationMs*adv.progress);
 if(sum.tower){
 const tCurCleared=sum.tower.week?Math.max(0,(sum.tower.floor||1)-1):(sum.tower.ended?(sum.tower.floor||0):Math.max(0,(towerStartFloor>0?towerStartFloor-1:0)+(sum.tower.floors||0)));
 if(sum.tower.kind!=='candy'&&towerAt200===null&&tCurCleared>=200)towerAt200=at;
@@ -2065,13 +2058,31 @@ if(cp.length>prevCap){
 for(let i=prevCap;i<cp.length;i++){
 const c=cp[i]||{};
 const id=+c.id,where=String(c.where||'');
-const isLegend=isLg(id),isRaid=/raid|boss/i.test(where),isMega=id>=70000;
+const isLegend=isLg(id),isRaid=/raid|boss/i.test(where)||(!!sum.raid&&id===+sum.raid.id&&!!sum.raid.caught&&!raidCaughtLogged),isMega=id>=70000;
 const tag=isLegend?'legend':isRaid?'raid':isMega?'mega':(c.shiny?'shiny':'normal');
 const rec={kind:'cap',at,id,base:baseOf(id),formLabel:formLabel(id),shiny:!!c.shiny,isNew:!!c.isNew,level:c.level??null,where,ch:c.ch??null,isLegend,isRaid,isMega,tag};
 if(recentCaps.length<30)recentCaps.push(rec);
 if(c.shiny||isLegend||isRaid||isMega)events.push(rec);
+if(isRaid&&sum.raid&&id===+sum.raid.id)raidCaughtLogged=true;
+if(sum.legend&&id===+sum.legend.id)legendCaughtLogged=true;
 }
 prevCap=cp.length;
+}
+if(sum.raid&&sum.raid.caught&&sum.raid.level!=null&&!raidCaughtLogged){
+raidCaughtLogged=true;
+const rid=+sum.raid.id;
+if(!events.some(e=>e.kind==='cap'&&e.id===rid&&e.isRaid)){
+const isLegend=isLg(rid),isMega=rid>=70000;
+events.push({kind:'cap',at,id:rid,base:baseOf(rid),formLabel:formLabel(rid),shiny:sum.raid.shiny!==false,isNew:false,level:sum.raid.level,where:'Raid',ch:null,isLegend,isRaid:true,isMega,dupCandy:true,tag:'raid'});
+}
+}
+if(sum.legend&&sum.legend.caught&&!sum.legend.mch&&sum.legend.level!=null&&!legendCaughtLogged){
+legendCaughtLogged=true;
+const lid=+sum.legend.id;
+if(!events.some(e=>e.kind==='cap'&&e.id===lid)){
+const isMega=lid>=70000;
+events.push({kind:'cap',at,id:lid,base:baseOf(lid),formLabel:formLabel(lid),shiny:!!sum.legend.shiny,isNew:false,level:sum.legend.level,where:'Zone',ch:null,isLegend:true,isRaid:false,isMega,dupCandy:true,tag:'legend'});
+}
 }
 const gms=sum.gems||[];
 if(gms.length>prevGem){
@@ -2085,6 +2096,17 @@ const fled=+(sum.shinyFled||0);
 if(fled>prevFled){events.push({kind:'shinyFled',at,count:fled-prevFled,tag:'warn'});prevFled=fled}
 const full=+(sum.shinyFull||0);
 if(full>prevFull){events.push({kind:'shinyFull',at,count:full-prevFull,tag:'warn'});prevFull=full}
+};
+adv.onPrize=syncProgress;
+const tStart=RealDate.now();
+let lastPost=tStart;
+const snapEvents=()=>events.slice();
+host.postMessage({type:'progress',token:req.token,progress:0,steps:0,battles:0,captures:0,wallMs:0,events:[]});
+while(!adv.done&&loops<250000){
+adv.run(sandbox.performance.now()+chunkMs);
+loops++;
+syncProgress();
+const sum=adv.sum||{};
 if(stopMode==='any'&&events.some(e=>e.kind==='gem'||(e.kind==='cap'&&(e.shiny||e.isLegend||e.isRaid||e.isMega)))){early=!adv.done;break}
 if(stopMode==='legend'&&events.some(e=>e.kind==='gem'||(e.kind==='cap'&&(e.isLegend||e.isRaid||e.isMega)))){early=!adv.done;break}
 const nowMs=RealDate.now();
@@ -3648,13 +3670,8 @@ const towerStartFloor=S.adv?.tower?(S.adv.tower.kind==='candy'?(S.candy?.run?.fl
 const teamBefore=(typeof Game.teamMons==='function'?Game.teamMons():[]).map(m=>({uid:String(m.uid),id:+m.id,base:baseOf(m.id),shiny:!!m.shiny,level:+m.level||1}));
 const adv=G.Adventure.offline(durationMs);
 const events=[],recentCaps=[];
-let prevCap=0,prevGem=0,prevFled=0,prevFull=0,towerEndAt=null,towerAt200=null,early=false,loops=0;
-const tStart=Date.now();let lastPost=tStart;
-onProgress?.({progress:0,steps:0,battles:0,captures:0,wallMs:0,events:[]});
-while(!adv.done&&loops<250000){
-if(cancelled)return;
-adv.run(env.nowPerf()+chunkMs);
-loops++;
+let prevCap=0,prevGem=0,prevFled=0,prevFull=0,raidCaughtLogged=false,legendCaughtLogged=false,towerEndAt=null,towerAt200=null,early=false,loops=0;
+const syncProgress=()=>{
 const sum=adv.sum||{},at=Math.round(durationMs*adv.progress);
 if(sum.tower){
 const tCurCleared=sum.tower.week?Math.max(0,(sum.tower.floor||1)-1):(sum.tower.ended?(sum.tower.floor||0):Math.max(0,(towerStartFloor>0?towerStartFloor-1:0)+(sum.tower.floors||0)));
@@ -3665,13 +3682,31 @@ const cp=sum.captures||[];
 if(cp.length>prevCap){
 for(let i=prevCap;i<cp.length;i++){
 const c=cp[i]||{},id=+c.id,where=String(c.where||'');
-const isLegend=isLg(id),isRaid=/raid|boss/i.test(where),isMega=id>=70000;
+const isLegend=isLg(id),isRaid=/raid|boss/i.test(where)||(!!sum.raid&&id===+sum.raid.id&&!!sum.raid.caught&&!raidCaughtLogged),isMega=id>=70000;
 const tag=isLegend?'legend':isRaid?'raid':isMega?'mega':(c.shiny?'shiny':'normal');
 const rec={kind:'cap',at,id,base:baseOf(id),formLabel:formLabel(id),shiny:!!c.shiny,isNew:!!c.isNew,level:c.level??null,where,ch:c.ch??null,isLegend,isRaid,isMega,tag};
 if(recentCaps.length<30)recentCaps.push(rec);
 if(c.shiny||isLegend||isRaid||isMega)events.push(rec);
+if(isRaid&&sum.raid&&id===+sum.raid.id)raidCaughtLogged=true;
+if(sum.legend&&id===+sum.legend.id)legendCaughtLogged=true;
 }
 prevCap=cp.length;
+}
+if(sum.raid&&sum.raid.caught&&sum.raid.level!=null&&!raidCaughtLogged){
+raidCaughtLogged=true;
+const rid=+sum.raid.id;
+if(!events.some(e=>e.kind==='cap'&&e.id===rid&&e.isRaid)){
+const isLegend=isLg(rid),isMega=rid>=70000;
+events.push({kind:'cap',at,id:rid,base:baseOf(rid),formLabel:formLabel(rid),shiny:sum.raid.shiny!==false,isNew:false,level:sum.raid.level,where:'Raid',ch:null,isLegend,isRaid:true,isMega,dupCandy:true,tag:'raid'});
+}
+}
+if(sum.legend&&sum.legend.caught&&!sum.legend.mch&&sum.legend.level!=null&&!legendCaughtLogged){
+legendCaughtLogged=true;
+const lid=+sum.legend.id;
+if(!events.some(e=>e.kind==='cap'&&e.id===lid)){
+const isMega=lid>=70000;
+events.push({kind:'cap',at,id:lid,base:baseOf(lid),formLabel:formLabel(lid),shiny:!!sum.legend.shiny,isNew:false,level:sum.legend.level,where:'Zone',ch:null,isLegend:true,isRaid:false,isMega,dupCandy:true,tag:'legend'});
+}
 }
 const gms=sum.gems||[];
 if(gms.length>prevGem){
@@ -3683,6 +3718,16 @@ prevGem=gms.length;
 }
 const fled=+(sum.shinyFled||0);if(fled>prevFled){events.push({kind:'shinyFled',at,count:fled-prevFled,tag:'warn'});prevFled=fled}
 const full=+(sum.shinyFull||0);if(full>prevFull){events.push({kind:'shinyFull',at,count:full-prevFull,tag:'warn'});prevFull=full}
+};
+adv.onPrize=syncProgress;
+const tStart=Date.now();let lastPost=tStart;
+onProgress?.({progress:0,steps:0,battles:0,captures:0,wallMs:0,events:[]});
+while(!adv.done&&loops<250000){
+if(cancelled)return;
+adv.run(env.nowPerf()+chunkMs);
+loops++;
+syncProgress();
+const sum=adv.sum||{};
 if(stopMode==='any'&&events.some(e=>e.kind==='gem'||(e.kind==='cap'&&(e.shiny||e.isLegend||e.isRaid||e.isMega)))){early=!adv.done;break}
 if(stopMode==='legend'&&events.some(e=>e.kind==='gem'||(e.kind==='cap'&&(e.isLegend||e.isRaid||e.isMega)))){early=!adv.done;break}
 const nowMs=Date.now();
@@ -22524,11 +22569,13 @@ function pcOfflineAnchorOf(s){
 }
 function pcOfflineEventMeta(e){
  if(e.kind==='gem')return {tag:'超级进化石',name:pcOfflineGemName(e.key,e.id)+(e.shiny?'（闪光）':''),cls:'is-gem'};
- if(e.kind==='cap'&&e.shiny&&(e.isLegend||e.isRaid))return {tag:'异色神兽',name:pcOfflineMonName(e.id,e.base),cls:'is-shiny-legend'};
- if(e.kind==='cap'&&(e.isLegend||e.isRaid))return {tag:'普通神兽',name:pcOfflineMonName(e.id,e.base),cls:''};
- if(e.kind==='cap'&&e.shiny)return {tag:'异色宝可梦',name:pcOfflineMonName(e.id,e.base),cls:'is-shiny'};
- if(e.kind==='cap'&&e.isMega)return {tag:'超级形态',name:pcOfflineMonName(e.id,e.base),cls:'is-gem'};
- return {tag:'捕获',name:pcOfflineMonName(e.id,e.base),cls:''};
+ const suf=e.dupCandy?'（重复转糖）':'';
+ if(e.kind==='cap'&&e.isRaid&&!e.isLegend)return {tag:e.shiny?'异色团体战':'团体战',name:pcOfflineMonName(e.id,e.base)+suf,cls:e.shiny?'is-shiny-legend':''};
+ if(e.kind==='cap'&&e.shiny&&e.isLegend)return {tag:'异色神兽',name:pcOfflineMonName(e.id,e.base)+suf,cls:'is-shiny-legend'};
+ if(e.kind==='cap'&&e.isLegend)return {tag:'普通神兽',name:pcOfflineMonName(e.id,e.base)+suf,cls:''};
+ if(e.kind==='cap'&&e.shiny)return {tag:'异色宝可梦',name:pcOfflineMonName(e.id,e.base)+suf,cls:'is-shiny'};
+ if(e.kind==='cap'&&e.isMega)return {tag:'超级形态',name:pcOfflineMonName(e.id,e.base)+suf,cls:'is-gem'};
+ return {tag:'捕获',name:pcOfflineMonName(e.id,e.base)+suf,cls:''};
 }
 function pcOfflineEventLabel(e){
  if(e.kind==='shinyFled')return '⚠ 异色逃跑 ×'+(e.count||1);
@@ -22690,8 +22737,9 @@ function pcOfflineRenderResult(out,r,opts){
   }
  }
  if(sum.raid){
-  const rCap=!!(sum.raid.caught||ev.some(e=>e.kind==='cap'&&e.id===sum.raid.id&&e.isRaid));
-  pcToolRow(core,'进行中团体战 · '+pcOfflineMonName(sum.raid.id),rCap?'已捕获'+(sum.raid.level?' '+sum.raid.level+' 级':''):'未捕获');
+  const rEv=ev.find(e=>e.kind==='cap'&&e.id===sum.raid.id&&e.isRaid);
+  const rCap=!!(sum.raid.caught||rEv);
+  pcToolRow(core,'进行中团体战 · '+pcOfflineMonName(sum.raid.id),rCap?('已捕获'+(sum.raid.level?' '+sum.raid.level+' 级':'')+(rEv?.dupCandy?' · 重复转糖':'')):'未捕获');
  }
  if(sum.legend){
   const lCap=!!(sum.legend.caught||ev.some(e=>e.kind==='cap'&&e.id===sum.legend.id));
@@ -22869,12 +22917,12 @@ function pcMountStandaloneOfflinePage(){
  const readCache=(tick,dur,stop)=>{
   try{
    const c=JSON.parse(localStorage.getItem(CACHE_KEY)||'null');
-   if(c&&c.anchorTick===tick&&c.durationMs===dur&&c.stopMode===stop&&c.res)return c;
+   if(c&&c.v===2&&c.anchorTick===tick&&c.durationMs===dur&&c.stopMode===stop&&c.res)return c;
   }catch{}
   return null;
  };
  const saveCache=(tick,dur,stop,isForced,res)=>{
-  try{localStorage.setItem(CACHE_KEY,JSON.stringify({anchorTick:tick,durationMs:dur,stopMode:stop,forced:!!isForced,savedAt:Date.now(),res}))}catch{}
+  try{localStorage.setItem(CACHE_KEY,JSON.stringify({v:2,anchorTick:tick,durationMs:dur,stopMode:stop,forced:!!isForced,savedAt:Date.now(),res}))}catch{}
  };
  const ctrlCard=pcToolEl('div','tcard');
  ctrlCard.append(pcOfflineSegmented('模拟时长',PC_OFFLINE_DUR_OPTS,selDur,v=>{
