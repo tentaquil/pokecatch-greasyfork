@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.28.5
+// @version      2.28.6
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/十二洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -45,7 +45,7 @@ SOFTWARE.
 */
 (function(){
 "use strict";
-const PC_APP_VER='v2.28.5';
+const PC_APP_VER='v2.28.6';
 const online=location.hostname==='pokecatch-online.app';
 /* ---------- v2.26.23 被动观察好友借出精灵（零额外请求，仅限即时战斗） ---------- */
 const pcOffPredPage=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
@@ -26137,7 +26137,7 @@ mk(row,'span','闪 '+sTxt,'pc-slim-m '+sCls);
 }
 }
 }
-if(online&&!pcOffPredPage){let timer=0,lastFarm=0,lastBossN=null,scEl=null,scObs=null,scSig='',scQueued=false;function pcOnSideChap(){scQueued=false;if(document.hidden)return;const d=pcReadSideChap(scEl);if(!d||d.sig===scSig)return;scSig=d.sig;const sample=pcLiveRead();if(!sample?.save)return;if($('panel').hidden){try{mergedWild?.checkAutoJump?.(sample.save)}catch{}return}if($('panel').classList.contains('slim')){try{pcRenderSlimHud(sample)}catch{}try{mergedWild?.checkAutoJump?.(sample.save)}catch{}return}if(pcVisible('wf-workspace')){try{mergedWild.refresh(false,sample)}catch{}return}try{mergedWild?.checkAutoJump?.(sample.save)}catch{}}function pcAttachSideChap(){const el=document.querySelector('#side-chapter');if(!el||el===scEl)return;scObs?.disconnect?.();scEl=el;scSig=pcReadSideChap(el)?.sig||'';if(typeof MutationObserver==='function'){scObs=new MutationObserver(()=>{if(!scQueued&&!document.hidden){scQueued=true;if(typeof requestAnimationFrame==='function')requestAnimationFrame(pcOnSideChap);else setTimeout(pcOnSideChap,0)}});scObs.observe(el,{childList:true,subtree:true,characterData:true})}}function tick(fromSave=false,rawOverride=null){clearTimeout(timer);timer=0;if(document.hidden)return;pcAttachSideChap();if($('panel').hidden){try{mergedWild?.checkAutoJump?.(rawOverride)}catch{}try{pcBossPadCheck(rawOverride)}catch{}if(!pcSaveHookInstalled&&(mergedWild?.getPin?.()||pcBossPadState.on))timer=setTimeout(()=>tick(false,null),pcMobile?3000:2000);return}let wild=false,farm=false,nursery=false,slim=false;try{const sample=pcLiveRead(rawOverride);mergedSpeed.poll(sample);mergedWild.historyPoll(sample);pcBossPadCheck(sample.save||sample.raw);
+if(online&&!pcOffPredPage){let timer=0,lastFarm=0,lastBossN=null,scEl=null,scObs=null,scSig='',scQueued=false;function pcOnSideChap(){scQueued=false;if(document.hidden)return;const d=pcReadSideChap(scEl);if(!d||d.sig===scSig)return;scSig=d.sig;const sample=pcLiveRead();if(!sample?.save)return;if($('panel').hidden){try{mergedWild?.checkAutoJump?.(sample.save)}catch{}return}if($('panel').classList.contains('slim')){try{pcRenderSlimHud(sample)}catch{}try{mergedWild?.checkAutoJump?.(sample.save)}catch{}return}if(pcVisible('wf-workspace')){try{mergedWild.refresh(false,sample)}catch{}return}try{mergedWild?.checkAutoJump?.(sample.save)}catch{}}function pcAttachSideChap(){const el=document.querySelector('#side-chapter');if(!el||el===scEl)return;scObs?.disconnect?.();scEl=el;scSig=pcReadSideChap(el)?.sig||'';if(typeof MutationObserver==='function'){scObs=new MutationObserver(()=>{if(!scQueued&&!document.hidden){scQueued=true;if(typeof requestAnimationFrame==='function')requestAnimationFrame(pcOnSideChap);else setTimeout(pcOnSideChap,0)}});scObs.observe(el,{childList:true,subtree:true,characterData:true})}}function tick(fromSave=false,rawOverride=null){clearTimeout(timer);timer=0;if(document.hidden)return;pcAttachSideChap();if(typeof pcQueuePageOverlays==='function')pcQueuePageOverlays(rawOverride,fromSave);if($('panel').hidden){try{mergedWild?.checkAutoJump?.(rawOverride)}catch{}try{pcBossPadCheck(rawOverride)}catch{}if(!pcSaveHookInstalled&&(mergedWild?.getPin?.()||pcBossPadState.on))timer=setTimeout(()=>tick(false,null),pcMobile?3000:2000);return}let wild=false,farm=false,nursery=false,slim=false;try{const sample=pcLiveRead(rawOverride);mergedSpeed.poll(sample);mergedWild.historyPoll(sample);pcBossPadCheck(sample.save||sample.raw);
 slim=$('panel').classList.contains('slim');
 if(sample.save&&Number.isFinite(+sample.save.bossN)){const curBN=+sample.save.bossN;if(lastBossN!=null&&curBN!==lastBossN){lastBossN=curBN;if(!slim)pcBossPadSyncUI()}else lastBossN=curBN}
 wild=pcVisible('wf-workspace');farm=pcVisible('mf-workspace');nursery=pcToolState.tab==='nursery'&&pcVisible('toolBody');
@@ -26192,7 +26192,7 @@ const nameOf=opts?.nameOf??(typeof pcToolName==='function'?pcToolName:undefined)
 const a=N.analyze(save,tNow,{count:1,scan:50,typesOf,nameOf});
 if(!a||a.ok===false)return null;
 const nr=a.forecast?.rows?.[0]||null;
-const nextEgg=nr?.parent?{k:nr.k,parentUid:nr.parent.uid!=null?String(nr.parent.uid):null,parentName:nr.parent.name||'',parentShiny:!!nr.parent.shiny,eggName:nr.spiky?'⚡刺耳皮丘':(nr.eggName||''),shiny:!!(nr.shiny?.stored||nr.twin?.shiny?.stored),feedable:!!(nr.shiny?.feedable||nr.twin?.shiny?.feedable),twin:!!nr.twin}:null;
+const nextEgg=a.hasDitto&&nr?.parent?{k:nr.k,parentUid:nr.parent.uid!=null?String(nr.parent.uid):null,parentName:nr.parent.name||'',parentShiny:!!nr.parent.shiny,eggName:nr.spiky?'⚡刺耳皮丘':(nr.eggName||''),shiny:!!(nr.shiny?.stored||nr.twin?.shiny?.stored),feedable:!!(nr.shiny?.feedable||nr.twin?.shiny?.feedable),twin:!!nr.twin}:null;
 const residents=new Map(),eggs=new Map(),eggList=[];
 for(const r of a.residents||[]){
 if(r?.uid==null)continue;
@@ -26290,25 +26290,28 @@ if(pcOvSync(doc,host,'.pc-pen-tag.next-p','pc-pen-tag next-p',txt,ttl))mut=true;
 return mut;
 }
 /* ---------- END 游戏页卡片与培育屋标注 ---------- */
+var pcQueuePageOverlays=null;
 if(online&&!pcOffPredPage){
-let pcOvQ=false,pcOvC=null,pcOvRaw=null;
+let pcOvQ=false,pcOvC=null,pcOvRaw=null,pcPenScr=null,pcPenObs=null;
+function pcHasPenActive(){const s=document.getElementById('screen-pension');return (!s||s.classList.contains('active'))&&!!(document.getElementById('pen-res')||document.getElementById('pen-eggs'))}
+function pcAttachPenScr(){const s=document.getElementById('screen-pension');if(!s||s===pcPenScr)return;pcPenObs?.disconnect?.();pcPenScr=s;if(typeof MutationObserver==='function'){pcPenObs=new MutationObserver(()=>pcQueuePageOverlays());pcPenObs.observe(s,{attributes:true,attributeFilter:['class']})}}
 function pcPaintPageOverlays(){
 pcOvQ=false;const raw=pcOvRaw;pcOvRaw=null;if(document.hidden)return;
-const hasW=!!document.querySelector('.wish-sec'),hasP=!!(document.getElementById('pen-res')||document.getElementById('pen-eggs'));
+const hasW=!!document.querySelector('.wish-sec'),hasP=pcHasPenActive();
 if(!hasW&&!hasP)return;
 const save=pcLiveRead(raw)?.save;if(!save)return;
 if(hasW){try{pcPaintWishCard(document,save)}catch{}}
 if(hasP){try{const now=Date.now(),sig=pcNurserySig(save)+':'+Math.floor(now/15000);if(!pcOvC||pcOvC.sig!==sig)pcOvC={sig,ov:pcResolvePensionOverlay(save,now)};pcPaintPensionPage(document,save,now,{overlay:pcOvC.ov})}catch{}}
 }
-function pcQueuePageOverlays(raw=null,drop=false){
+pcQueuePageOverlays=(raw=null,drop=false)=>{
 if(drop)pcOvC=null;if(raw!=null)pcOvRaw=raw;if(pcOvQ||document.hidden)return;
-if(!document.getElementById('pen-res')&&!document.getElementById('pen-eggs')&&!document.querySelector('.wish-sec'))return;
+if(!pcHasPenActive()&&!document.querySelector('.wish-sec'))return;
 pcOvQ=true;if(typeof requestAnimationFrame==='function')requestAnimationFrame(pcPaintPageOverlays);else setTimeout(pcPaintPageOverlays,0);
-}
-if(typeof MutationObserver==='function'&&document.body)new MutationObserver(()=>pcQueuePageOverlays()).observe(document.body,{childList:true,subtree:true});
+};
+const pcOvRoot=document.documentElement||document.body;
+if(typeof MutationObserver==='function'&&pcOvRoot)new MutationObserver(()=>{pcAttachPenScr();pcQueuePageOverlays()}).observe(pcOvRoot,{childList:true,subtree:true});
+pcAttachPenScr();
 pcOnSaveWrite(raw=>pcQueuePageOverlays(raw,true));
-window.addEventListener('storage',ev=>{if(ev.key==='gachamon-save-v1')pcQueuePageOverlays(ev.newValue,true)});
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)pcQueuePageOverlays()});
 pcQueuePageOverlays();
 }
 
