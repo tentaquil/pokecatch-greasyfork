@@ -1,16 +1,15 @@
 {
   "schema": 1,
-  "version": "2.27.53",
-  "tag": "v2.27.53",
-  "releasedAt": "2026-12-31T04:04:16.372Z",
+  "version": "2.27.54",
+  "tag": "v2.27.54",
+  "releasedAt": "2026-12-31T04:32:20.341Z",
   "changelog": [
-    "未来蛋预测新增普通至满星配比克提尼 8 档百蛋闪数与最早闪对照，按绿黄灰直观区分当前、配比克提尼与需升阶状态",
-    "新增升阶可撬闪临界蛋清单（自动记忆折叠）并同步接入确定性节点与精简模式"
+    "改为按蛋为行、普通至满星配比克提尼为列的紧凑矩阵，仅显示随星阶变化的闪亲通用序号，直出闪、喂果闪与百蛋总数一屏看完"
   ],
   "extensionZip": {
     "path": "dist/pokecatch-extension.zip",
-    "bytes": 1175261,
-    "sha256": "8b73a8d188ea11cc2a6cc0cf7ae8c05a0572e52c1af93133e5fb79268b4f7d9c"
+    "bytes": 1174766,
+    "sha256": "c757f95a77434b08a42600a8bdcb749502b01b0318bde05b9d1d5617410337b7"
   },
   "userscript": {
     "path": "pokecatch.user.js"

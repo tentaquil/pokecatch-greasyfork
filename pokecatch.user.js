@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.27.53
+// @version      2.27.54
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/十二洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -45,7 +45,7 @@ SOFTWARE.
 */
 (function(){
 "use strict";
-const PC_APP_VER='v2.27.53';
+const PC_APP_VER='v2.27.54';
 const online=location.hostname==='pokecatch-online.app';
 /* ---------- v2.26.23 被动观察好友借出精灵（零额外请求，仅限即时战斗） ---------- */
 const pcOffPredPage=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
@@ -7590,6 +7590,9 @@ nav [data-mode=under]{grid-column:1/-1}nav [data-mode=under]:not([aria-pressed=t
 #panel #toolBody table.pc-wish-matrix th.pc-wish-lift{background:#f6ebd0;color:#7a5200}
 #panel #toolBody table.pc-wish-matrix td.pc-wish-egg{background:#e7f7ef;color:#08634f;font-weight:700;white-space:normal}
 #panel #toolBody table.pc-wish-matrix .pc-wish-egg-sub{display:block;font-size:11px;font-weight:600;color:#0c7a62}
+#panel #toolBody table.pc-ditto-matrix{--pc-table-min:300px}
+#panel #toolBody table.pc-ditto-matrix th:not(:first-child),#panel #toolBody table.pc-ditto-matrix td:not(:first-child){text-align:center;padding:5px 3px}
+#panel #toolBody table.pc-ditto-matrix tr.pc-ditto-sum td{border-top:1px solid #d7e5e3;font-weight:650}
 #panel .pc-table-hint{font-size:11px;color:#526970;margin:3px 0;display:none}#panel .pc-table-hint.show{display:block}
 /* Route flash: single column so the catch table gets the full viewport, no clipped sidebar. */
 #panel .wf-layout{display:block;min-width:0}#panel .wf-controls{margin-bottom:12px}#panel .wf-controls .grid{grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -15332,12 +15335,9 @@ const trainerSeedReady = !!(s.trainer && s.trainer.since != null && s.trainer.id
 const cloud = a ? !!a.cloud : (o.cloud != null ? !!o.cloud : inferCloud(s));
 const openRegions = a ? a.flags.openRegions : openRegionsOf(s, o);
 const nameOf = typeof o.nameOf === 'function' ? o.nameOf : id => DATA.info(id)?.name || ('#' + id);
-let layers, nextK, stack, feedBudget, twinRate, curDitto, curSd;
+let nextK, twinRate, curDitto, curSd;
 if (a) {
-layers = a.layers || [];
 nextK = a.forecast?.nextK ?? 0;
-stack = a.bx?.stack ?? 0;
-feedBudget = a.bx?.feedBudget ?? stack;
 twinRate = a.supportBuffs?.twinRate ?? 0;
 curDitto = (a.supports || []).find(x => x.id === RULES.DITTO) || null;
 curSd = a.supportBuffs?.sdMult ?? 1;
@@ -15345,13 +15345,8 @@ curSd = a.supportBuffs?.sdMult ?? 1;
 const ctx = { save: s, now: nowMs, opts: o, cloud, pen, openRegions, kalosDone: kalosDone(s, o), nameOf };
 const split = splitPensionMons(s, pen, o);
 const sb = evalSupports(s, split.activeSupports, nowMs, ctx);
-ctx.supportBuffs = sb;
-const built = buildResidents(s, ctx, split.rawGuests);
-layers = built.layers;
 const rawEggs = arr(pen.eggs);
 nextK = Number.isFinite(pen.laid) ? Math.max(0, Math.floor(pen.laid)) : Math.max(0, int(s.stats?.hatched, 0) + rawEggs.length);
-stack = clamp(Math.floor(num(pen.bx, 0)), 0, RULES.SHINY_BERRY_MAX);
-feedBudget = stack + Math.max(0, Math.floor(num(s.items?.[RULES.SHINY_BERRY], 0)));
 twinRate = sb.twinRate || 0;
 curDitto = sb.slots.find(x => x.id === RULES.DITTO) || null;
 curSd = sb.sdMult || 1;
@@ -15378,45 +15373,39 @@ plainHits: 0, berryHits: 0, extraPlain: 0, extraBerry: 0,
 firstPlain: null, firstFeed: null
 }));
 const flips = [];
-const hasLayers = layers.length > 0;
 const maxSd = RULES.SUPPORTS.eggs.v[6];
+const b0 = rateOf(2, 0, 1), b1 = rateOf(2, 1, 1);
 if (trainerSeedReady) {
-let curK = nextK, remS = stack, remF = feedBudget;
-const evalOne = (n, k, isTwin, par, bxS, bxF) => {
+let curK = nextK;
+const evalOne = (n, k, isTwin) => {
 const roll = eggRoll(s, k, 0);
-const sp = par ? (par.shiny ? 2 : 0) : 2;
-const eggId = par ? par.eggId : null;
-const eggName = par ? par.eggName : '闪亲';
-const parentName = par ? par.name : null;
-const b0 = rateOf(sp, bxS, 1), bF = rateOf(sp, bxF, 1), b1 = rateOf(sp, 1, 1);
 for (let ti = 0; ti < tiers.length; ti++) {
-const td = tiers[ti], r0 = b0 * td.sd, rF = bF * td.sd, r1 = b1 * td.sd;
+const td = tiers[ti], r0 = b0 * td.sd, r1 = b1 * td.sd;
 if (roll < r0) {
 td.plainHits++;
-if (!td.firstPlain) td.firstPlain = { n, k, eggId, eggName, isTwin };
+if (!td.firstPlain) td.firstPlain = { n, k, isTwin };
 }
-if (roll < r1) td.berryHits++;
-if (!td.firstFeed && (roll < r0 || roll < rF)) td.firstFeed = { n, k, eggId, eggName, isTwin };
+if (roll < r1) {
+td.berryHits++;
+if (!td.firstFeed) td.firstFeed = { n, k, isTwin };
+}
 }
 if (roll >= b0 && roll < b0 * maxSd) {
 const hitT = tiers.find(t => t.rank != null && roll < b0 * t.sd);
-if (hitT) flips.push({ n, k, isTwin, eggId, eggName, parentName, mode: 'plain', minRank: hitT.rank, minLabel: hitT.label, minSd: hitT.sd, alreadyReached: curSd >= hitT.sd, liftReached: liftSd >= hitT.sd });
-} else if (bxS === 0 && roll >= b1 && roll < b1 * maxSd) {
+const states = tiers.map(t => roll < b0 * t.sd ? 'plain' : (roll < b1 * t.sd ? 'berry' : 'none'));
+if (hitT) flips.push({ n, k, isTwin, mode: 'plain', minRank: hitT.rank, minLabel: hitT.label, minSd: hitT.sd, alreadyReached: curSd >= hitT.sd, liftReached: liftSd >= hitT.sd, states });
+} else if (roll >= b1 && roll < b1 * maxSd) {
 const hitT = tiers.find(t => t.rank != null && roll < b1 * t.sd);
-if (hitT) flips.push({ n, k, isTwin, eggId, eggName, parentName, mode: 'berry', minRank: hitT.rank, minLabel: hitT.label, minSd: hitT.sd, alreadyReached: curSd >= hitT.sd, liftReached: liftSd >= hitT.sd });
+const states = tiers.map(t => roll < b0 * t.sd ? 'plain' : (roll < b1 * t.sd ? 'berry' : 'none'));
+if (hitT) flips.push({ n, k, isTwin, mode: 'berry', minRank: hitT.rank, minLabel: hitT.label, minSd: hitT.sd, alreadyReached: curSd >= hitT.sd, liftReached: liftSd >= hitT.sd, states });
 }
 };
 for (let i = 0; i < scanCount; i++) {
 const k = curK++;
-const par = hasLayers ? layers[Math.min(layers.length - 1, Math.floor(eggRoll(s, k, 1) * layers.length))] : null;
-const bxS = remS > 0 ? 1 : 0, bxF = remF > 0 ? 1 : 0;
-if (remS > 0) remS--; if (remF > 0) remF--;
-evalOne(i + 1, k, false, par, bxS, bxF);
+evalOne(i + 1, k, false);
 if (twinRate > 0 && fixedRoll(s, 'two', k, 0) * 100 < twinRate) {
 const k2 = curK++;
-const bx2S = remS > 0 ? 1 : 0, bx2F = remF > 0 ? 1 : 0;
-if (remS > 0) remS--; if (remF > 0) remF--;
-evalOne(i + 1, k2, true, par, bx2S, bx2F);
+evalOne(i + 1, k2, true);
 }
 }
 const baseTier = tiers[0];
@@ -15426,7 +15415,7 @@ td.extraBerry = td.berryHits - baseTier.berryHits;
 }
 }
 return {
-ok: true, predictable: trainerSeedReady, nextK, scanCount, hasLayers, cloud,
+ok: true, predictable: trainerSeedReady, nextK, scanCount, cloud,
 current: {
 hasDitto: !!curDitto, shiny: curShiny, rank: curRawRank, effRank: curEffRank, sd: curSd,
 bestOwnedShinyRank: bestOwnedShinyRank >= 0 ? bestOwnedShinyRank : null,
@@ -18387,6 +18376,52 @@ pcToolRenderers.nursery=function(body){
  }
  headCard.append(nav);
 
+ const renderDittoMatrix=(host,dc)=>{
+  if(!dc||!dc.ok||!dc.predictable)return;
+  const tiers=dc.tiers||[],flips=dc.flips||[];
+  const scroll=pcToolEl('div','pc-table-scroll');
+  const tbl=pcToolEl('table','tbl pc-wish-matrix pc-ditto-matrix');
+  const hr=pcToolEl('tr');
+  hr.append(pcToolEl('th','','序号/k'));
+  for(const t of tiers){
+   const base=t.rank==null?'普':('★'+t.rank);
+   const lbl=base+(t.isCurrent?'·现':t.isLiftNext?'·+比':'');
+   const th=pcToolEl('th',t.isCurrent?'pc-wish-cur':t.isLiftNext?'pc-wish-lift':'',lbl);
+   th.title=t.label+' ×'+t.sd;
+   hr.append(th);
+  }
+  tbl.append(hr);
+  if(flips.length){
+   for(const f of flips.slice(0,20)){
+    const tr=pcToolEl('tr');
+    tr.append(pcToolEl('td','tnum','#'+f.n+'/'+f.k+(f.isTwin?'双':'')));
+    const stArr=f.states||[];
+    for(let ti=0;ti<tiers.length;ti++){
+     const t=tiers[ti],st=stArr[ti]||'none';
+     const colCls=t.isCurrent?'pc-wish-cur':t.isLiftNext?'pc-wish-lift':'';
+     if(st==='plain')tr.append(pcToolEl('td',colCls?('pc-wish-egg '+colCls):'pc-wish-egg','✨'));
+     else if(st==='berry')tr.append(pcToolEl('td','pc-egg-feed','果✨'));
+     else tr.append(pcToolEl('td',colCls?(colCls+' tmuted'):'tmuted','—'));
+    }
+    tbl.append(tr);
+   }
+  }else{
+   const tr=pcToolEl('tr');
+   const td=pcToolEl('td','tmuted','未来 '+dc.scanCount+' 蛋内各星阶结果相同');
+   td.colSpan=tiers.length+1;
+   tr.append(td);tbl.append(tr);
+  }
+  for(const [lbl,key] of [['百蛋直出','plainHits'],['百蛋+果','berryHits']]){
+   const tr=pcToolEl('tr','pc-ditto-sum');
+   tr.append(pcToolEl('td','',lbl));
+   for(const t of tiers){
+    const colCls=t.isCurrent?'pc-wish-cur':t.isLiftNext?'pc-wish-lift':'';
+    tr.append(pcToolEl('td',colCls,String(t[key]??0)));
+   }
+   tbl.append(tr);
+  }
+  scroll.append(tbl);host.append(scroll);
+ };
  const mkPillRow=(host,lbl,items,cur,onPick)=>{
   const row=pcToolEl('div','pc-ug-prow');row.append(pcToolEl('span','pc-ug-plbl',lbl));
   const wrap=pcToolEl('div','pc-ug-pills');wrap.style.flexWrap='wrap';
@@ -18558,36 +18593,10 @@ pcToolRenderers.nursery=function(body){
 
   const dc=N.compareDittoRanks?N.compareDittoRanks(raw,nurseryNow,{analysis:a,scanCount:100,typesOf}):null;
   if(dc&&dc.ok&&dc.predictable){
-   const curD=dc.current||{};
-   const dSub='未来 '+dc.scanCount+' 颗蛋'+(dc.hasLayers?'':'（按闪亲通用 k）')+' · 绿=当前/已达 · 黄=+比克提尼 · 灰=需升阶';
-   const dCard=pcToolCard(body,'百变怪升阶 · 闪蛋序列对比',dSub);
-   const fmtHit=h=>h?('#'+h.n+'/'+h.k+(h.isTwin?'双':'')+(dc.hasLayers?' '+h.eggName:'')):'—';
-   const dtbl=pcToolEl('table','tbl');const dhr=pcToolEl('tr');for(const h of ['档位','最早直出闪','+果最早闪','百蛋闪(直/+果)'])dhr.append(pcToolEl('th','',h));dtbl.append(dhr);
-   for(const t of dc.tiers||[]){
-    const tr=pcToolEl('tr');
-    const c1Cls=t.isCurrent?'tgain':t.isLiftNext?'pc-egg-feed':'';
-    const c4=t.plainHits+' / '+t.berryHits+(t.extraPlain>0||t.extraBerry>0?(' (+'+t.extraPlain+'/+'+t.extraBerry+')'):'');
-    tr.append(pcToolEl('td',c1Cls,t.label+' ×'+t.sd),pcToolEl('td',t.isCurrent?'tgain':'',fmtHit(t.firstPlain)),pcToolEl('td','',fmtHit(t.firstFeed)),pcToolEl('td',t.extraPlain>0||t.extraBerry>0?'tgain':'',c4));
-    dtbl.append(tr);
-   }
-   dCard.append(dtbl);
-   if(dc.flips?.length){
-    const unreached=dc.flips.filter(f=>!f.alreadyReached);
-    const fHead='未来 '+dc.scanCount+' 蛋内共 '+dc.flips.length+' 颗升阶可撬闪节点'+(unreached.length?('（其中 '+unreached.length+' 颗需更高星阶）'):'（当前档位已全覆盖）');
-    const fFold=pcToolEl('details','pc-ug-fold');fFold.style.marginTop='6px';fFold.open=dc.flips.length<=10;
-    if(typeof pcBindFold==='function')pcBindFold(fFold,'nursery:future:ditto-flips');
-    fFold.append(pcToolEl('summary','',fHead));
-    const flTbl=pcToolEl('table','tbl');const flHr=pcToolEl('tr');for(const h of ['序号/k','蛋种','条件','最低需百变怪'])flHr.append(pcToolEl('th','',h));flTbl.append(flHr);
-    for(const f of dc.flips.slice(0,20)){
-     const tr=pcToolEl('tr');
-     const c4Cls=f.alreadyReached?'tgain':f.liftReached?'pc-egg-feed':'tmuted';
-     tr.append(pcToolEl('td','tnum','#'+f.n+'/'+f.k+(f.isTwin?'双':'')),pcToolEl('td','',f.eggName),pcToolEl('td','',f.mode==='plain'?'直出':'+靛莓果'),pcToolEl('td',c4Cls,f.minLabel+' ×'+f.minSd));
-     flTbl.append(tr);
-    }
-    fFold.append(flTbl);dCard.append(fFold);
-   }else{
-    dCard.append(pcToolEl('div','hint','未来 '+dc.scanCount+' 颗蛋内暂无因百变怪升阶改写结果的临界蛋。'));
-   }
+   const unreached=(dc.flips||[]).filter(f=>!f.alreadyReached).length;
+   const dSub='未来 '+dc.scanCount+' 蛋（闪亲通用，仅显示随星阶变化的蛋 · 共 '+(dc.flips?.length||0)+' 颗'+(unreached?'，'+unreached+' 颗需升阶':'')+'）· ✨直出 · 果✨喂果 · —不闪';
+   const dCard=pcToolCard(body,'百变怪升阶 · 闪蛋对照',dSub);
+   renderDittoMatrix(dCard,dc);
   }
 
   const inPen=(a.bySpecies||[]).filter(x=>x.inPen);
@@ -18718,30 +18727,9 @@ pcToolRenderers.nursery=function(body){
    const dc=dt.dittoCompare;
    if(dc&&dc.ok&&dc.predictable){
     const curD=dc.current||{};
-    const tCur=dc.tiers?.find(t=>t.isCurrent)||dc.tiers?.[0];
-    const tLift=curD.liftRank!=null?dc.tiers?.find(t=>t.rank===curD.liftRank):null;
-    const t5=dc.tiers?.find(t=>t.rank===5);
-    const dTitle='异色百变怪 · 升阶撬闪预览（未来 '+dc.scanCount+' 蛋 · 当前 '+(curD.shiny?('✨★'+curD.effRank+' ×'+curD.sd):'普通 ×1')+'）';
-    const dInfo=pcToolEl('div','tinfo',dTitle);dInfo.style.marginTop='8px';sCard.append(dInfo);
-    const sumBits=[];
-    if(tCur)sumBits.push('当前 '+tCur.plainHits+'/'+tCur.berryHits+'闪');
-    if(tLift&&tLift!==tCur)sumBits.push('+比克提尼('+tLift.label+') '+tLift.plainHits+'/'+tLift.berryHits+'闪');
-    if(t5&&t5!==tCur&&t5!==tLift)sumBits.push('✨★5 '+t5.plainHits+'/'+t5.berryHits+'闪');
-    if(sumBits.length)sCard.append(pcToolEl('div','hint','百蛋闪(直/+果)：'+sumBits.join(' ｜ ')+' · 绿=已达 · 黄=+比克提尼 · 灰=需升阶'));
-    const showFlips=(dc.flips||[]).filter(f=>!f.alreadyReached).slice(0,5);
-    const listF=showFlips.length?showFlips:(dc.flips||[]).slice(0,5);
-    if(listF.length){
-     const dtbl=pcToolEl('table','tbl');const dhr=pcToolEl('tr');for(const h of ['序号/k','蛋种','条件','最低档位'])dhr.append(pcToolEl('th','',h));dtbl.append(dhr);
-     for(const f of listF){
-      const tr=pcToolEl('tr');
-      const c4Cls=f.alreadyReached?'tgain':f.liftReached?'pc-egg-feed':'tmuted';
-      tr.append(pcToolEl('td','tnum','#'+f.n+'/'+f.k+(f.isTwin?'双':'')),pcToolEl('td','',f.eggName),pcToolEl('td','',f.mode==='plain'?'直出':'+靛莓果'),pcToolEl('td',c4Cls,f.minLabel+' ×'+f.minSd));
-      dtbl.append(tr);
-     }
-     sCard.append(dtbl);
-    }else{
-     sCard.append(pcToolEl('div','hint','未来 '+dc.scanCount+' 颗蛋内暂无百变怪升阶可撬闪节点。'));
-    }
+    const dInfo=pcToolEl('div','tinfo','百变怪升阶 · 闪蛋对照（未来 '+dc.scanCount+' 蛋 · 当前 '+(curD.shiny?('✨★'+curD.effRank+' ×'+curD.sd):'普通 ×1')+' · ✨直出 / 果✨喂果 / —不闪）');
+    dInfo.style.marginTop='8px';sCard.append(dInfo);
+    renderDittoMatrix(sCard,dc);
    }
   }else{
    const list=goal==='shiny'?rec.scenarios.shiny:goal==='xp'?rec.scenarios.xp[String(awayKey)]:goal==='resource'?rec.scenarios.resource[resKey]:rec.scenarios.level;
@@ -24907,7 +24895,7 @@ const PC_SLIM_TOOL_PROVIDERS={
     if(dt.finds?.nextBelue)rows.push({primary:'寻果下颗靛莓果',badge:'第'+dt.finds.nextBelue.n+'次',badgeCls:'ok',sub:'约 '+pcToolFmtMs(dt.finds.nextBelue.etaMin*60000)});
     if(dt.geodes?.nextT3)rows.push({primary:'晶洞下颗T3+',badge:'第'+dt.geodes.nextT3.n+'颗 T'+dt.geodes.nextT3.tier,badgeCls:'gold'});
     const nextFlip=(dt.dittoCompare?.flips||[]).find(f=>!f.alreadyReached);
-    if(nextFlip)rows.push({primary:'百变怪撬闪 #'+nextFlip.n+' · '+nextFlip.eggName,badge:'需'+nextFlip.minLabel+(nextFlip.mode==='berry'?'(+果)':''),badgeCls:nextFlip.liftReached?'ok':'gold',sub:'k='+nextFlip.k+(nextFlip.liftReached?' · 配比克提尼可撬':'')});
+    if(nextFlip)rows.push({primary:'百变怪撬闪 #'+nextFlip.n+'/'+nextFlip.k,badge:'需'+nextFlip.minLabel+(nextFlip.mode==='berry'?'(+果)':''),badgeCls:nextFlip.liftReached?'ok':'gold',sub:nextFlip.liftReached?'配比克提尼可撬':'闪亲通用序列'});
     return {title:'培育屋 · 辅助推荐 (确定性)',meta:'已开 '+rec.openSupport+' 槽 · Lv.'+rec.level.lv+'/8',rows,empty:'暂无节点预览'};
    }
    const list=g==='shiny'?rec.scenarios.shiny:g==='xp'?rec.scenarios.xp[String(aw)]:g==='resource'?rec.scenarios.resource[rk]:rec.scenarios.level;
