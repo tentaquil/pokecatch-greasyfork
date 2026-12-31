@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.28.0
+// @version      2.28.1
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/十二洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -45,7 +45,7 @@ SOFTWARE.
 */
 (function(){
 "use strict";
-const PC_APP_VER='v2.28.0';
+const PC_APP_VER='v2.28.1';
 const online=location.hostname==='pokecatch-online.app';
 /* ---------- v2.26.23 被动观察好友借出精灵（零额外请求，仅限即时战斗） ---------- */
 const pcOffPredPage=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
@@ -7704,7 +7704,6 @@ nav [data-mode=under]{grid-column:1/-1}nav [data-mode=under]:not([aria-pressed=t
 #pcUpdateCard .pc-upd-actions a{color:#006c62;border:1px solid #c9dcda;background:#fff;font-weight:650}
 #pcUpdateCard .pc-upd-x{flex:none;min-width:26px;min-height:26px;display:inline-flex;align-items:center;justify-content:center;border:0;background:transparent;color:#577275;font-size:16px;padding:0;line-height:1}
 @media(max-width:700px){#pcUpdateCard{padding:8px 10px}.pc-ver-btn.is-new{padding:1px 6px}}
-@media(max-width:425px){#panel.float #grip{padding:7px 8px;gap:4px}#panel.float #grip .tools{gap:3px}#grip .tools .pc-hdr-icon{width:26px;height:26px}#panel.float:not(.wide) #grip .tools button:not(.pc-hdr-icon):not(#close){padding:4px 5px;font-size:11.5px}}
 #open #badge{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #open:hover{background:#eaf4f0;filter:none}
 @media(max-width:700px){#panel.float,#panel.float.wide{width:calc(100vw - 16px);max-width:calc(100vw - 16px);right:8px;top:8px;max-height:70dvh}#panel.float.wide{max-height:86dvh}#panel.float #grip{padding:7px 9px;gap:5px}#open,#open.moved{right:10px;bottom:10px}#open.moved{bottom:auto}}
@@ -8003,9 +8002,27 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 .pc-dr-reg-head span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #panel.float,#panel.float.slim,#panel.slim #battleWorkspace{scrollbar-width:none;-ms-overflow-style:none}
 #panel.float::-webkit-scrollbar,#panel.float.slim::-webkit-scrollbar,#panel.slim #battleWorkspace::-webkit-scrollbar{display:none}
-#panel.float:not(.wide) #grip{padding:8px 10px;gap:6px}
-#panel.float:not(.wide) #grip .tools{gap:4px}
-#panel.float:not(.wide) #grip .tools button:not(.pc-hdr-icon):not(#close){padding:4px 7px;font-size:12px}
+#grip>div:first-of-type b{display:block;white-space:nowrap}
+@media(min-width:426px){
+ #panel.float:not(.wide) #grip{padding:8px 10px;gap:6px}
+ #panel.float:not(.wide) #grip .tools{gap:4px}
+ #panel.float:not(.wide) #grip .tools button:not(.pc-hdr-icon):not(#close){padding:4px 7px;font-size:12px}
+}
+@media(max-width:425px){
+ #panel.float #grip{padding:7px 8px;gap:4px;flex-wrap:wrap}
+ #panel.float #grip>div:first-of-type{flex:1 1 52px;min-width:52px}
+ #panel.float #grip>div:first-of-type b{font-size:15px;line-height:1.2}
+ #panel.float #grip .tools{gap:3px;max-width:100%}
+ #panel.float #grip .tools .pc-hdr-icon{width:24px;height:24px}
+ #panel.float #grip .tools .pc-hdr-icon svg{width:14px;height:14px}
+ #panel.float #grip #resizeView svg{display:none}
+ #panel.float #grip .tools button:not(.pc-hdr-icon):not(#close){padding:3px 5px;font-size:11px;line-height:1.35}
+ #panel.float #grip #close{min-width:24px;min-height:24px;padding:0 3px;font-size:20px}
+}
+@media(max-width:360px){
+ #panel.float #workspaceNav button{padding:5px 1px;font-size:11px;white-space:nowrap}
+ #panel.float #workspaceSub[data-count]:not([data-count="5"]) button{font-size:11px;padding:5px 1px}
+}
 #uInfo{margin:0 0 6px;padding:3px 8px;border-radius:7px;background:#edf5f3;color:#416361;font-size:11.5px;line-height:1.35;font-variant-numeric:tabular-nums}
 .pc-ug-cfg{background:#fff;border:1px solid #d5e6e1;border-radius:10px;padding:7px 8px;margin:0 0 6px;display:flex;flex-direction:column;gap:5px}
 .pc-ug-prow{display:flex;align-items:center;gap:5px;min-width:0}
