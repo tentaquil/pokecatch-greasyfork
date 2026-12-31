@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.27.48
+// @version      2.27.49
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/十二洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -45,7 +45,7 @@ SOFTWARE.
 */
 (function(){
 "use strict";
-const PC_APP_VER='v2.27.48';
+const PC_APP_VER='v2.27.49';
 const online=location.hostname==='pokecatch-online.app';
 /* ---------- v2.26.23 被动观察好友借出精灵（零额外请求，仅限即时战斗） ---------- */
 const pcOffPredPage=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
@@ -7022,7 +7022,7 @@ function pcChapterLabel(c){return pcBadgeNames[c.i]||c.name}
 const pcChapterMeta=new Map(data.maps.flatMap(m=>m.chapters.map(c=>[c.i,{num:c.num,regionName:m.name,name:pcBadgeNames[c.i]||c.name}])));
 function pcChapterNum(ch){const idx=typeof ch==='object'&&ch?ch.i:+ch;return (typeof ch==='object'&&ch?.num!=null?ch.num:pcChapterMeta.get(idx)?.num)??(idx+1)}
 function pcChapterTag(ch){const idx=typeof ch==='object'&&ch?ch.i:+ch,m=pcChapterMeta.get(idx);return m?m.regionName+' · 第'+m.num+'章 · '+m.name:'第'+(idx+1)+'章'}
-let pcLiveRaw=null,pcLiveParsed=null,pcResumeLivePoll=null;
+let pcLiveRaw=null,pcLiveParsed=null,pcResumeLivePoll=null,pcToolRaw=null;
 function pcLiveRead(rawOverride){try{const raw=typeof rawOverride==='string'?rawOverride:localStorage.getItem('gachamon-save-v1');if(raw!==pcLiveRaw){pcLiveRaw=raw;pcLiveParsed=raw?pcToolUnwrapRaw(raw):null}return {raw,save:pcLiveParsed}}catch{return {raw:null,save:null}}}
 function pcLiveSig(raw,s){return raw?(raw.length+':'+(s?.updatedAt||s?.lastTick||0)+':'+(s?.wildN||0)):''}
 let pcLastNurserySig='';
@@ -16951,7 +16951,6 @@ const pcToolTabs=[['casino','游戏城'],['pokeblock','宝可方块'],['nursery'
 const pcToolState={tab:'offline'};
 const pcToolRenderers=Object.create(null);
 let pcToolScroll=0;
-let pcToolRaw=null;
 let pcToolRefreshTimer=0;
 function pcToolEl(tag,cls='',text=''){const n=document.createElement(tag);if(cls)n.className=cls;if(text!=='')n.textContent=text;return n}
 function pcToolBtn(label,fn,cls=''){const b=pcToolEl('button',cls,label);b.type='button';b.onclick=fn;return b}

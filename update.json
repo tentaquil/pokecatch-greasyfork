@@ -1,16 +1,15 @@
 {
   "schema": 1,
-  "version": "2.27.48",
-  "tag": "v2.27.48",
-  "releasedAt": "2026-12-31T01:35:31.871Z",
+  "version": "2.27.49",
+  "tag": "v2.27.49",
+  "releasedAt": "2026-12-31T01:45:28.858Z",
   "changelog": [
-    "在神兽捕捉、异色传说、周二超级战、每日闪光团战与离线预测页接入全局必抓序列（在线与离线共用，显示无果/吃果第几胜必抓与保底）",
-    "修复离线提前停表时培育屋追赶时长未按停表时刻截断的问题"
+    "修复脚本启动阶段在神兽必抓序列初始化时因存档变量尚未声明导致的启动报错，恢复点击按钮正常展开"
   ],
   "extensionZip": {
     "path": "dist/pokecatch-extension.zip",
-    "bytes": 1166730,
-    "sha256": "c8fdf2ea3fb10444bfecb30d243ed276bb4addf8d622b8c4060b77fe0bd65b6f"
+    "bytes": 1166729,
+    "sha256": "dd530d90e46021b9fdc6a32c14fbfd42ced903b7c2e45b83886ce86265829d1b"
   },
   "userscript": {
     "path": "pokecatch.user.js"
