@@ -1,16 +1,16 @@
 {
   "schema": 1,
-  "version": "2.28.7",
-  "tag": "v2.28.7",
-  "releasedAt": "2026-12-31T19:45:02.003Z",
+  "version": "2.28.8",
+  "tag": "v2.28.8",
+  "releasedAt": "2026-12-31T20:04:31.154Z",
   "changelog": [
-    "基拉祈心愿框去掉附加文字标签，仅保留金色高亮框与悬停提示",
-    "培育屋满级时间、下蛋亲本与蛋闪光预测标签改为深底高对比亮色，并修复蛋位标签被拉宽问题"
+    "下一颗蛋直出或喂靛莓果可闪时，亲本标签直接升级显示闪光提示",
+    "最早闪光蛋在第 2 颗及以后时，在对应住客卡片标出金色第 N 颗闪光胶囊，悬停可见蛋种"
   ],
   "extensionZip": {
     "path": "dist/pokecatch-extension.zip",
-    "bytes": 1197906,
-    "sha256": "2c712e89daf290f65b2762fa54efcfe99ad4e15dc835643a5220ac2a0d0ba704"
+    "bytes": 1198305,
+    "sha256": "04ad81a5f5ce0d7263371653bbdd5dc548999d6d75ed02011faff63ee973cfc1"
   },
   "userscript": {
     "path": "pokecatch.user.js"
