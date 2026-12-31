@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.27.47
+// @version      2.27.48
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/十二洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -45,7 +45,7 @@ SOFTWARE.
 */
 (function(){
 "use strict";
-const PC_APP_VER='v2.27.47';
+const PC_APP_VER='v2.27.48';
 const online=location.hostname==='pokecatch-online.app';
 /* ---------- v2.26.23 被动观察好友借出精灵（零额外请求，仅限即时战斗） ---------- */
 const pcOffPredPage=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
@@ -420,6 +420,94 @@ const n=text.charCodeAt(i);a=Math.imul(a^n,2654435761);b=Math.imul(b^n,159733467
 a=Math.imul(a^(a>>>16),2246822507)^Math.imul(b^(b>>>13),3266489909);
 b=Math.imul(b^(b>>>16),2246822507)^Math.imul(a^(a>>>13),3266489909);
 return ((b&2097151)*4294967296+(a>>>0))/9007199254740992
+}
+const PC_BOSS_CATCH_SPECS={
+legend:{label:'普通传说',base:3/255,berry:true,pityFrom:250,pityStep:0.001,tries:(raw,o)=>Math.max(0,Math.floor(+raw?.legTries?.[o?.id]||0))},
+chroma:{label:'异色传说',base:0.01,berry:false},
+megaCap:{label:'周二超级捕获',base:0.01,berry:false,pityFrom:250,pityStep:0.001,tries:(raw,o)=>Math.max(0,Math.floor(+raw?.elite?.[o?.id]?.mc?.tries||0))},
+megaChroma:{label:'周二超级闪光',base:0.01,berry:false,pityFrom:250,pityStep:0.001,tries:(raw,o)=>Math.max(0,Math.floor(+raw?.elite?.[o?.id]?.cx?.tries||0))},
+dailyRaid:{label:'每日闪光团战',base:0.01,berry:true,hardPity:150,tries:(raw,o)=>{
+const rec=raw?.raids?.pity?.[o?.reg];
+if(!rec||typeof rec!=='object')return 0;
+const d=o?.date||pcParisDay();
+return rec.date===d?Math.max(0,Math.floor(+rec.n||0)):0;
+}},
+worldBoss:{label:'世界首领',base:0.01,berry:false},
+roam:{label:'游走神兽',base:0.04,berry:true}
+};
+function pcBossCatchProb(spec,tries,mult){
+const m=spec.berry?Math.max(1,+mult||1):1;
+const pity=spec.pityFrom?Math.max(0,tries-spec.pityFrom+1)*spec.pityStep:0;
+const base=spec.base+pity;
+return spec.berry?Math.min(0.6*m,base*m):Math.min(1,base);
+}
+function pcBossCatchScan(raw,kind,opts={}){
+const spec=PC_BOSS_CATCH_SPECS[kind],t=raw?.trainer;
+if(!spec||![t?.since,t?.id].every(v=>typeof v==='string'?v.trim().length>0:Number.isFinite(v)))return null;
+const seed=t.since+':'+t.id+'|bosscatch|';
+const startN=Math.max(0,Math.floor(+raw?.bossN||0));
+const startTries=spec.tries?spec.tries(raw,opts):0;
+const mult=spec.berry?Math.max(1,+opts.mult||1):1;
+const count=Math.max(1,Math.min(10,Math.floor(+opts.count||3)));
+const maxScan=Math.max(50,Math.min(3000,Math.floor(+opts.maxScan||1500)));
+const hits=[];
+let tries=startTries;
+for(let d=1;d<=maxScan&&hits.length<count;d++){
+const n=startN+d;
+if(spec.hardPity&&tries+1>=spec.hardPity){
+hits.push({throws:d,bossN:n,prob:1,byPity:true});
+tries=0;
+continue;
+}
+const prob=pcBossCatchProb(spec,tries,mult);
+const oa=Math.pow(prob,0.25);
+let ok=true;
+for(let s=0;s<4;s++){
+if(stoneRoll(seed+n+'|'+s)>=oa){ok=false;break}
+}
+if(ok){
+hits.push({throws:d,bossN:n,prob,byPity:false});
+tries=0;
+}else{
+tries++;
+}
+}
+return {kind,label:spec.label,berry:!!spec.berry,mult,bossN:startN,startTries,hardPity:spec.hardPity||0,curProb:pcBossCatchProb(spec,startTries,mult),hits};
+}
+function pcBossCatchFormatHits(res){
+if(!res||!res.hits.length)return '1500 胜内未命中';
+return res.hits.map(h=>'第 '+h.throws+' 胜'+(h.byPity?'（保底）':'')).join(' / ');
+}
+function pcBossCatchLine(raw,kind,opts={}){
+const base=pcBossCatchScan(raw,kind,{...opts,mult:1});
+if(!base)return null;
+const spec=PC_BOSS_CATCH_SPECS[kind],pct=p=>Number((p*100).toFixed(2))+'%';
+const parts=['当前 bossN='+base.bossN];
+if(spec.berry){
+const gold=pcBossCatchScan(raw,kind,{...opts,mult:1.5});
+parts.push('无果('+pct(base.curProb)+') '+pcBossCatchFormatHits(base));
+if(kind==='dailyRaid'){
+const razz=pcBossCatchScan(raw,kind,{...opts,mult:1.25});
+if(razz)parts.push('蔓莓('+pct(razz.curProb)+') '+pcBossCatchFormatHits(razz));
+}
+if(gold)parts.push('金蔓莓('+pct(gold.curProb)+') '+pcBossCatchFormatHits(gold));
+if(base.hardPity>0)parts.push('保底 '+base.startTries+'/'+base.hardPity);
+else if(base.startTries>0)parts.push('已空 '+base.startTries+' 胜');
+return {base,gold,text:parts.join(' · ')};
+}
+parts.push(spec.label+'('+pct(base.curProb)+' · 不吃果) '+pcBossCatchFormatHits(base));
+if(base.startTries>0)parts.push('已空 '+base.startTries+' 胜');
+return {base,gold:null,text:parts.join(' · ')};
+}
+function pcBossCatchOverview(raw){
+const c1=pcBossCatchScan(raw,'chroma',{count:3});
+if(!c1)return null;
+const lg=pcBossCatchScan(raw,'legend',{count:3,mult:1});
+const lgG=pcBossCatchScan(raw,'legend',{count:3,mult:1.5});
+return {
+bossN:c1.bossN,
+text:'全局 bossN='+c1.bossN+'（在线/离线通用）· 1% 异色/周二超级/团战无果：'+pcBossCatchFormatHits(c1)+' · 1.18% 普通传说无果：'+pcBossCatchFormatHits(lg)+' · 1.76% 普通传说金蔓莓：'+pcBossCatchFormatHits(lgG)
+};
 }
 function stoneForecast(s){
 const m=s?.mega,t=s?.trainer;
@@ -2202,7 +2290,8 @@ const finalSum=adv.sum||{};
 const elapsedMs=Math.round(durationMs*adv.progress);
 const penCapHours=Math.round(((G.CONFIG?.PENSION?.OFFLINE_MS||28800000)+(+S.pension?.prep?.away||0))/3600000*10)/10;
 const penBeforeLv=+(Game.penLevel?.()?.lv||0);
-virtualDateNow=anchorTick+elapsedMs;
+const penShift=Math.max(0,durationMs-elapsedMs);
+if(penShift>0&&S.pension&&Number.isFinite(+S.pension.tick))S.pension.tick+=penShift;
 let penEv=[];
 try{if(typeof Game.pensionTick==='function')penEv=Game.pensionTick()||[]}catch{}
 const pension=summarizePension(penEv,+(Game.penLevel?.()?.lv||penBeforeLv),penCapHours,penBeforeLv);
@@ -3989,7 +4078,8 @@ const finalSum=adv.sum||{};
 const elapsedMs=Math.round(durationMs*adv.progress);
 const penCapHours=Math.round(((G.CONFIG?.PENSION?.OFFLINE_MS||28800000)+(+S.pension?.prep?.away||0))/3600000*10)/10;
 const penBeforeLv=+(Game.penLevel?.()?.lv||0);
-env.setDateNow(anchorTick+elapsedMs);
+const penShift=Math.max(0,durationMs-elapsedMs);
+if(penShift>0&&S.pension&&Number.isFinite(+S.pension.tick))S.pension.tick+=penShift;
 let penEv=[];
 try{if(typeof Game.pensionTick==='function')penEv=Game.pensionTick()||[]}catch{}
 const pension=pcSummarizePension(penEv,+(Game.penLevel?.()?.lv||penBeforeLv),penCapHours,penBeforeLv);
@@ -8112,6 +8202,7 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 <div id="rankBox"><div class="split"><b>挑战难度</b><small id="area"></small></div><div id="ranks" role="group" aria-label="挑战难度"></div></div>
 <div id="challengeAccess" class="tinfo" hidden></div>
 <div id="megaTarget" hidden></div>
+<div id="bossCatchTip" class="tinfo" hidden></div>
 <label id="friendBox" class="pc-friend-card"><span class="pc-friend-copy"><span class="pc-friend-title">允许借用好友精灵<span class="pc-friend-cap">每队限 1 只</span></span><span id="friendHint" class="pc-friend-sub" hidden></span></span><input type="checkbox" id="useFriend" class="pc-sw"></label>
 <details id="basicAdv" class="pc-adv-fold"><summary id="basicAdvSum">高级设置</summary>
 <div class="grid">
@@ -8948,6 +9039,27 @@ const el=$('stoneTip'),r=z.mega&&save?.stones?.find(x=>x.id===z.id);
 el.hidden=!r;
 el.textContent=r?stoneLine(r)+'。'+stoneDetail(r)+'。预测不改模拟设置。':''
 }
+function bossCatchTarget(opt,z){
+const el=$('bossCatchTip');
+if(!el)return;
+const raw=(online&&source==='游戏存档'?pcLiveRead()?.save:null)||pcToolRaw;
+if(!raw){el.hidden=true;return}
+let kind=null;
+if(mode==='raid'&&z.special){
+if(opt.tier===0)kind='megaCap';
+else if(opt.tier===6)kind='megaChroma';
+}else if(mode==='catch'){
+if(!(z.mega&&!z.special)){
+if(opt.tier===6)kind='chroma';
+else if(opt.tier===0)kind=z.worldBoss?'worldBoss':z.roam?'roam':'legend';
+}
+}
+if(!kind){el.hidden=true;el.textContent='';return}
+const line=pcBossCatchLine(raw,kind,{id:opt.id,reg:z.reg,count:3});
+if(!line){el.hidden=true;el.textContent='';return}
+el.hidden=false;
+el.textContent='必抓序列（在线/离线通用）：'+line.text+(line.base.hits[0]?.throws>1?' · 所有静态神兽/团战共用 bossN，可先打易赢首领垫球':'');
+}
 
 
 // History constants must exist before the initial switchMode()/ui.restore() call.
@@ -9217,7 +9329,7 @@ syncControls();ui.restore()
 function syncControls(){
 renderRaidTimes();
 const hideMeta=id=>{const el=$(id);if(el)el.hidden=true};
-for(const id of ['raidInfo','route','tierHint','stoneTip','enemies','wbHint','cHint','towerInfo','blocTip','pHint','pLocks','pushNotes','uDailyFold','uRulesFold'])hideMeta(id);
+for(const id of ['raidInfo','bossCatchTip','route','tierHint','stoneTip','enemies','wbHint','cHint','towerInfo','blocTip','pHint','pLocks','pushNotes','uDailyFold','uRulesFold'])hideMeta(id);
 if($('directStars')&&!['league','elite','catch','raid'].includes(mode)){$('directStars').replaceChildren();$('directStars').hidden=true}
 if(mode==='world'){if($('wbHint'))$('wbHint').hidden=false;refreshWorld();return}
 if(mode==='under'){for(const id of ['uDailyFold','uRulesFold'])if($(id))$(id).hidden=false;refreshUnder();return}
@@ -9226,7 +9338,7 @@ if(mode==='tower'||mode==='bloc'||mode==='candy'){const mId=mode==='tower'?'towe
 if($('route'))$('route').hidden=false;
 const empty=['catch','elite'].includes(mode)&&!$('target').options.length;
 $('run').disabled=empty;
-if(empty){$('challengeAccess').hidden=false;$('challengeAccess').textContent='当前地区没有符合筛选条件的已解锁目标。';$('rankBox').hidden=true;$('next').hidden=true;$('tierHint').textContent='';$('route').textContent='';$('enemies').hidden=true;$('megaTarget').hidden=true;$('stoneTip').hidden=true;$('directStars').replaceChildren();if($('friendBox'))$('friendBox').hidden=true;if($('friendHint'))$('friendHint').hidden=true;return;}
+if(empty){$('challengeAccess').hidden=false;$('challengeAccess').textContent='当前地区没有符合筛选条件的已解锁目标。';$('rankBox').hidden=true;$('next').hidden=true;$('tierHint').textContent='';$('route').textContent='';$('enemies').hidden=true;$('megaTarget').hidden=true;$('stoneTip').hidden=true;if($('bossCatchTip'))$('bossCatchTip').hidden=true;$('directStars').replaceChildren();if($('friendBox'))$('friendBox').hidden=true;if($('friendHint'))$('friendHint').hidden=true;return;}
 if(['catch','elite'].includes(mode))$('rankBox').hidden=false;
 const opt=config(),reg=region(),tier=opt.tier;
 const z=resolveRoute(save||{},opt);
@@ -9262,7 +9374,7 @@ $('road').options[0].textContent=z.sections?'含前置战斗':'全程含野怪';
 $('road').options[1].textContent=z.sections?'只算关底对手':'满血打首领';
 $('shinyBox').hidden=!z.mega;$('shiny').disabled=!!z.shiny;
 if(z.mega&&z.shiny)$('shiny').checked=true;
-stoneTarget(z);directStars(config(),z);
+stoneTarget(z);bossCatchTarget(opt,z);directStars(config(),z);
 $('current').disabled=save?.chapter==null;
 const target=canTier(opt.id),staged=mode==='league'||mode==='elite'||mode==='raid'||mode==='catch'&&!!target;
 for(const b of $('ranks').children)b.setAttribute('aria-pressed',String(+b.dataset.rank===tier));
@@ -21160,7 +21272,7 @@ function pcDailyRaidReport(raw,now=Date.now()){
  return {today,unlocked,hasDayFile:!!dfRaids,hasSeed:!!seed,initReg,curReg,nextReg,abandonedReg,rerolled,doneToday,triedToday,regions,cur:regByKey.get(curReg)||null,next:regByKey.get(nextReg)||null,abandoned:regByKey.get(abandonedReg)||null};
 }
 pcToolRenderers.dailyraid=function(body){
- const raw=pcToolSave();
+ const raw=(online&&source==='游戏存档'?pcLiveRead()?.save:null)||pcToolSave();
  if(!raw){pcToolStatusLine(body,'请先读取游戏存档。','tinfo');return}
  const rep=pcDailyRaidReport(raw,online&&source==='游戏存档'?Date.now():(Number(raw.updatedAt)||Date.now()));
  if(!rep.unlocked){
@@ -21227,6 +21339,13 @@ pcToolRenderers.dailyraid=function(body){
    }
   }
   hero.append(pcToolEl('div','pc-dr-verdict'+(ok?' ok':''),verdict));
+ }
+ if(!rep.doneToday&&rep.curReg){
+  const bc=pcBossCatchLine(raw,'dailyRaid',{reg:rep.curReg,date:rep.today,count:3});
+  if(bc){
+   const extraNext=!rep.rerolled&&rep.nextReg&&rep.nextReg!==rep.curReg&&(rep.next?.pity||0)!==(rep.cur?.pity||0)?(' · 重抽区保底 '+rep.next.pity+'/150'):'';
+   pcToolStatusLine(hero,'必抓序列（在线/离线通用）：'+bc.text+extraNext,'tinfo');
+  }
  }
  body.append(hero);
 
@@ -25570,6 +25689,24 @@ pcToolRenderers.offline=function(body){
    pills.append(pcToolPill(zLabel,eliteActive?'gold':'green'));
   }
   if(!kalos&&!rd.active)pcToolStatusLine(roamHint,'当前无卡洛斯群战与游走换图分支，同一种子下模拟与截短重进完全一致。');
+  if(curSave){
+   let bcTxt=null;
+   if(curSave.adv?.event?.raid){
+    const l=pcBossCatchLine(curSave,'dailyRaid',{reg:curSave.adv.event.reg,date:curSave.adv.event.date,count:3});
+    if(l)bcTxt='当前团战必抓序列（在线/离线通用，不随存档时间变动）：'+l.text;
+   }else if(curSave.adv?.zone&&!curSave.adv.zone.mch){
+    const zn=curSave.adv.zone,isMega=raidIds.includes(+zn.id);
+    const kind=zn.mcap?'megaCap':zn.chroma>=1?(isMega?'megaChroma':'chroma'):(!zn.elite?'legend':null);
+    if(kind){
+     const l=pcBossCatchLine(curSave,kind,{id:zn.id,count:3});
+     if(l)bcTxt='当前神兽必抓序列（在线/离线通用，不随存档时间变动）：'+l.text;
+    }
+   }else{
+    const ov=pcBossCatchOverview(curSave);
+    if(ov)bcTxt=ov.text;
+   }
+   if(bcTxt)pcToolStatusLine(roamHint,bcTxt,'tinfo');
+  }
  }
  refreshPills();
  const progCard=pcToolCard(body,'模拟进度','');
