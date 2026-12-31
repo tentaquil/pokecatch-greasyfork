@@ -1,16 +1,16 @@
 {
   "schema": 1,
-  "version": "2.28.8",
-  "tag": "v2.28.8",
-  "releasedAt": "2026-12-31T20:04:31.154Z",
+  "version": "2.28.9",
+  "tag": "v2.28.9",
+  "releasedAt": "2026-12-31T20:13:10.485Z",
   "changelog": [
-    "下一颗蛋直出或喂靛莓果可闪时，亲本标签直接升级显示闪光提示",
-    "最早闪光蛋在第 2 颗及以后时，在对应住客卡片标出金色第 N 颗闪光胶囊，悬停可见蛋种"
+    "四个寄放位直接按顺序标出接下来的出蛋轮次与是否直出闪或吃果闪，去掉远期节点干扰",
+    "满级时间改用紧凑小时分钟格式，保持单行不撑高卡片"
   ],
   "extensionZip": {
     "path": "dist/pokecatch-extension.zip",
-    "bytes": 1198305,
-    "sha256": "04ad81a5f5ce0d7263371653bbdd5dc548999d6d75ed02011faff63ee973cfc1"
+    "bytes": 1198365,
+    "sha256": "16bcd1ed1f6e0751d62a40ded7b2aedd88634514fb53f99b40abbaab2f62b9c9"
   },
   "userscript": {
     "path": "pokecatch.user.js"

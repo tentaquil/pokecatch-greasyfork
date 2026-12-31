@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.28.8
+// @version      2.28.9
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/十二洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -45,7 +45,7 @@ SOFTWARE.
 */
 (function(){
 "use strict";
-const PC_APP_VER='v2.28.8';
+const PC_APP_VER='v2.28.9';
 const online=location.hostname==='pokecatch-online.app';
 /* ---------- v2.26.23 被动观察好友借出精灵（零额外请求，仅限即时战斗） ---------- */
 const pcOffPredPage=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
@@ -26189,20 +26189,37 @@ if(!N||!save||typeof N.analyze!=='function')return null;
 const tNow=Number.isFinite(now)?now:Date.now();
 const typesOf=opts?.typesOf??(typeof pcNurseryTypesOf==='function'?pcNurseryTypesOf:undefined);
 const nameOf=opts?.nameOf??(typeof pcToolName==='function'?pcToolName:undefined);
-const a=N.analyze(save,tNow,{count:1,scan:200,typesOf,nameOf});
+const a=N.analyze(save,tNow,{count:20,scan:20,typesOf,nameOf});
 if(!a||a.ok===false)return null;
-const nr=a.forecast?.rows?.[0]||null;
-const nextEgg=a.hasDitto&&nr?.parent?{k:nr.k,parentUid:nr.parent.uid!=null?String(nr.parent.uid):null,parentName:nr.parent.name||'',parentShiny:!!nr.parent.shiny,eggName:nr.spiky?'⚡刺耳皮丘':(nr.eggName||''),shiny:!!(nr.shiny?.stored||nr.twin?.shiny?.stored),feedable:!!(nr.shiny?.feedable||nr.twin?.shiny?.feedable),twin:!!nr.twin}:null;
-const ns=a.hasDitto?a.forecast?.nextShiny:null;
-const mkHit=h=>h?.parent?.uid!=null?{n:h.n,k:h.k,uid:String(h.parent.uid),eggName:h.spiky?'⚡刺耳皮丘':(h.eggName||''),twin:!!h.isTwin}:null;
-const stHit=mkHit(ns?.stored),fd0=mkHit(ns?.feedable),fdHit=fd0&&(!stHit||(fd0.k!==stHit.k&&fd0.n<stHit.n))?fd0:null;
+const rows=a.hasDitto?(a.forecast?.rows||[]):[],nr=rows[0]||null;
+const nextEgg=nr?.parent?{k:nr.k,parentUid:nr.parent.uid!=null?String(nr.parent.uid):null,parentName:nr.parent.name||'',parentShiny:!!nr.parent.shiny,eggName:nr.spiky?'⚡刺耳皮丘':(nr.eggName||''),shiny:!!(nr.shiny?.stored||nr.twin?.shiny?.stored),feedable:!!(nr.shiny?.feedable||nr.twin?.shiny?.feedable),twin:!!nr.twin}:null;
+const byUid=new Map();
+for(const row of rows.slice(0,4)){
+const pUid=row?.parent?.uid!=null?String(row.parent.uid):null;if(!pUid)continue;
+if(!byUid.has(pUid))byUid.set(pUid,[]);
+byUid.get(pUid).push(row);
+}
+for(const row of rows.slice(4)){
+const pUid=row?.parent?.uid!=null?String(row.parent.uid):null;if(!pUid||byUid.has(pUid))continue;
+byUid.set(pUid,[row]);
+}
 const residents=new Map(),eggs=new Map(),eggList=[];
 for(const r of a.residents||[]){
 if(r?.uid==null)continue;
 const uid=String(r.uid),le=r.levelEta||{},isNextParent=!!(nextEgg&&nextEgg.parentUid===uid);
-const shinyHit=stHit&&stHit.uid===uid&&!(isNextParent&&stHit.n===1)?stHit:null;
-const feedHit=fdHit&&fdHit.uid===uid&&!(isNextParent&&fdHit.n===1)?fdHit:null;
-residents.set(uid,{maxed:!!le.maxed,remainMs:Number.isFinite(le.remainMs)?le.remainMs:null,maxAt:Number.isFinite(le.maxAt)?le.maxAt:null,cap:le.cap??100,isNextParent,nextEgg:isNextParent?nextEgg:null,shinyHit,feedHit});
+const list=byUid.get(uid)||[],layTags=[];
+if(list.length){
+const sh=[],fd=[],nm=[];
+for(const row of list){
+const isSh=!!(row.shiny?.stored||row.twin?.shiny?.stored),isFd=!isSh&&row.n<=4&&!!(row.shiny?.feedable||row.twin?.shiny?.feedable);
+(isSh?sh:isFd?fd:nm).push(row);
+}
+const fmtTip=(arr,st)=>arr.map(x=>'第'+x.n+'颗(#'+x.k+(x.spiky?' ⚡刺耳皮丘':x.eggName?' '+x.eggName:'')+(x.twin?' ×2':'')+')').join('、')+' · '+st;
+if(nm.length)layTags.push({slot:'nm',cls:'pc-pen-tag lay-nm '+(nm.some(x=>x.n===1)?'parent':'norm'),txt:'第'+nm.map(x=>x.n).join('、')+'蛋',title:fmtTip(nm,'普通')});
+if(sh.length)layTags.push({slot:'sh',cls:'pc-pen-tag lay-sh shiny',txt:'第'+sh.map(x=>x.n).join('、')+'蛋 ✨闪',title:fmtTip(sh,'闪光')});
+if(fd.length)layTags.push({slot:'fd',cls:'pc-pen-tag lay-fd parent',txt:'第'+fd.map(x=>x.n).join('、')+'蛋 吃果✨',title:fmtTip(fd,'吃靛莓果出闪')});
+}
+residents.set(uid,{maxed:!!le.maxed,remainMs:Number.isFinite(le.remainMs)?le.remainMs:null,maxAt:Number.isFinite(le.maxAt)?le.maxAt:null,cap:le.cap??100,isNextParent,nextEgg:isNextParent?nextEgg:null,layTags});
 }
 for(const e of a.eggs||[]){
 const s1=e.shiny===true,two=e.two&&typeof e.two==='object'?e.two:null,s2=!!(two&&two.shiny===true);
@@ -26257,23 +26274,23 @@ const resRoot=doc?.querySelector?.('#pen-res'),eggRoot=doc?.querySelector?.('#pe
 if(!resRoot&&!eggRoot)return false;
 const ov=opts?.overlay!==undefined?opts.overlay:pcResolvePensionOverlay(save,now,opts);
 let mut=ov?pcEnsurePageOverlayStyle(doc):false;
-const fmtMs=opts?.fmtMs??(typeof pcToolFmtMs==='function'?pcToolFmtMs:(ms=>{if(!Number.isFinite(ms))return '—';if(ms<=0)return '现在';const m=Math.floor(ms/6e4),h=Math.floor(m/60);return h?h+' 小时 '+(m%60)+' 分':(m?m+' 分':'不到 1 分')}));
+const fmtEta=opts?.fmtMs??(ms=>{if(!Number.isFinite(ms))return '—';if(ms<=0)return '现在';const m=Math.floor(ms/6e4),h=Math.floor(m/60),r=m%60;return h?h+'h'+(r<10?'0':'')+r+'m':(m?m+'m':'<1m')});
 const fmtTime=opts?.fmtTime??(typeof pcToolFmtTime==='function'?pcToolFmtTime:(t=>Number.isFinite(+t)&&+t>0?new Date(+t).toISOString().slice(5,16).replace('T',' '):''));
 if(resRoot){
 for(const el of resRoot.querySelectorAll('.pen-guest[data-uid]')){
 const uid=el.dataset?.uid??el.getAttribute?.('data-uid')??'',r=ov?.residents?.get(String(uid))||null,host=el.querySelector('.pen-who')||el;
-const hasEta=!!(r&&(r.maxed||r.remainMs!=null)),hasPar=!!(r&&r.isNextParent),sh=r?.shinyHit||null,fd=r?.feedHit||null;
-if(!hasEta&&!hasPar&&!sh&&!fd){if(pcOvRm(host,'.pc-pen-meta'))mut=true;continue}
+const hasEta=!!(r&&(r.maxed||r.remainMs!=null)),layTags=r?.layTags||[];
+if(!hasEta&&!layTags.length){if(pcOvRm(host,'.pc-pen-meta'))mut=true;continue}
 let meta=host.querySelector('.pc-pen-meta');
 if(!meta){meta=doc.createElement('div');meta.className='pc-pen-meta';host.append(meta);mut=true}
-if(hasEta){if(pcOvSync(doc,meta,'.pc-pen-tag.eta,.pc-pen-tag.done','pc-pen-tag '+(r.maxed?'done':'eta'),r.maxed?'已满级':'满级 '+fmtMs(r.remainMs),r.maxed?'已达 Lv.'+r.cap:'预计 '+fmtTime(r.maxAt)+' 达 Lv.'+r.cap))mut=true}
+if(hasEta){if(pcOvSync(doc,meta,'.pc-pen-tag.eta,.pc-pen-tag.done','pc-pen-tag '+(r.maxed?'done':'eta'),r.maxed?'已满级':'满级 '+fmtEta(r.remainMs),r.maxed?'已达 Lv.'+r.cap:'预计 '+fmtTime(r.maxAt)+' 达 Lv.'+r.cap))mut=true}
 else if(pcOvRm(meta,'.pc-pen-tag.eta,.pc-pen-tag.done'))mut=true;
-if(hasPar){const ne=r.nextEgg,pCls=ne?.shiny?'pc-pen-tag parent shiny':'pc-pen-tag parent',pTxt='下蛋亲本'+(ne?.shiny?' ✨闪':ne?.feedable?' +果闪':'');if(pcOvSync(doc,meta,'.pc-pen-tag.parent',''+pCls,pTxt,'下一颗蛋 #'+(ne?.k??'?')+(ne?.eggName?' → '+ne.eggName:'')+(ne?.shiny?' · 预计闪光':ne?.feedable?' · 喂靛莓果可闪':'')+' 的亲本'))mut=true}
-else if(pcOvRm(meta,'.pc-pen-tag.parent'))mut=true;
-if(sh){if(pcOvSync(doc,meta,'.pc-pen-tag.sh-hit','pc-pen-tag sh-hit shiny','第'+sh.n+'颗 ✨闪','最早闪光：第 '+sh.n+' 颗 (#'+sh.k+')'+(sh.eggName?' → '+sh.eggName:'')+(sh.twin?' · 双黄':'')))mut=true}
-else if(pcOvRm(meta,'.pc-pen-tag.sh-hit'))mut=true;
-if(fd){if(pcOvSync(doc,meta,'.pc-pen-tag.fd-hit','pc-pen-tag fd-hit parent','第'+fd.n+'颗 +果闪','喂靛莓果最早闪：第 '+fd.n+' 颗 (#'+fd.k+')'+(fd.eggName?' → '+fd.eggName:'')+(fd.twin?' · 双黄':'')))mut=true}
-else if(pcOvRm(meta,'.pc-pen-tag.fd-hit'))mut=true;
+for(const s of ['nm','sh','fd']){
+const tg=layTags.find(x=>x.slot===s);
+if(tg){if(pcOvSync(doc,meta,'.pc-pen-tag.lay-'+s,tg.cls,tg.txt,tg.title))mut=true}
+else if(pcOvRm(meta,'.pc-pen-tag.lay-'+s))mut=true;
+}
+if(pcOvRm(meta,'.pc-pen-tag.parent:not(.lay-nm):not(.lay-fd),.pc-pen-tag.sh-hit,.pc-pen-tag.fd-hit'))mut=true;
 }
 }
 if(eggRoot){
@@ -26287,7 +26304,7 @@ else if(pcOvRm(host,'.pc-pen-tag.shiny,.pc-pen-tag.norm'))mut=true;
 for(const el of eggRoot.querySelectorAll('.pen-nest.next')){
 const host=el.querySelector('.pen-tx')||el,ne=ov?.nextEgg||null;
 if(ne){
-const p=(ne.parentShiny?'✨':'')+ne.parentName,txt='亲本:'+p+(ne.eggName?'→'+ne.eggName:'')+(ne.shiny?' ✨闪':ne.feedable?' +果闪':'')+(ne.twin?' ×2':'');
+const p=(ne.parentShiny?'✨':'')+ne.parentName,txt='亲本:'+p+(ne.eggName?'→'+ne.eggName:'')+(ne.shiny?' 必闪✨':ne.feedable?' 吃果✨':'')+(ne.twin?' ×2':'');
 const ttl='下一颗蛋 #'+ne.k+' · 亲本 '+p+(ne.eggName?' → '+ne.eggName:'')+(ne.shiny?' · 预计闪光':ne.feedable?' · 喂靛莓果可闪':' · 普通')+(ne.twin?' · 双黄蛋 ×2':'');
 if(pcOvSync(doc,host,'.pc-pen-tag.next-p','pc-pen-tag next-p',txt,ttl))mut=true;
 }else if(pcOvRm(host,'.pc-pen-tag.next-p'))mut=true;
