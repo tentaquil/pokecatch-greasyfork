@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.27.45
+// @version      2.27.46
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/十二洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -45,7 +45,7 @@ SOFTWARE.
 */
 (function(){
 "use strict";
-const PC_APP_VER='v2.27.45';
+const PC_APP_VER='v2.27.46';
 const online=location.hostname==='pokecatch-online.app';
 /* ---------- v2.26.23 被动观察好友借出精灵（零额外请求，仅限即时战斗） ---------- */
 const pcOffPredPage=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
@@ -4199,7 +4199,7 @@ let cancelled=false,settled=false,curJob=null,rejectRef=null;
 const t0=Date.now();
 const promise=new Promise((resolve,reject)=>{
 rejectRef=reject;
-(async()=>{
+Promise.resolve().then(async()=>{
 const runs=[];
 for(let i=0;i<samples;i++){
 if(cancelled)return;
@@ -4228,7 +4228,7 @@ if(!settled&&!cancelled){
 settled=true;
 resolve(pcAggregateOfflineMulti(runs,durationMs));
 }
-})().catch(err=>{
+}).catch(err=>{
 curJob=null;
 if(settled||cancelled)return;
 settled=true;
@@ -24779,6 +24779,8 @@ function pcMountStandaloneOfflinePage(){
   goBtn.textContent='停止';
   statusText.textContent=(forced?'当前存档估算中…':(selMode==='multi'?'多样本概率估算中…':'正式离线预测中…'))+'（'+pcOfflineClock(tick)+'）';
   const simRunner=selMode==='multi'?pcRunOfflineMultiSim:pcRunOfflineSim;
+  const job={anchorTick:tick,cancel:()=>{}};
+  activeJob=job;
   const task=simRunner(raw,{durationMs:selDur,stopMode:selMode==='multi'?'full':selStop,chunkMs:15},m=>{
    if(activeJob!==job)return;
    lastProgAt=Date.now();
@@ -24793,8 +24795,7 @@ function pcMountStandaloneOfflinePage(){
    lastProgAt=Date.now();
    progText.textContent=msg+' · '+((Date.now()-t0)/1000).toFixed(1)+' 秒';
   });
-  const job={anchorTick:tick,cancel:task.cancel};
-  activeJob=job;
+  job.cancel=task.cancel;
   task.promise.then(res=>{
    if(activeJob!==job)return;
    activeJob=null;
@@ -24958,6 +24959,8 @@ pcToolRenderers.offline=function(body){
   const t0=Date.now();
   const isMulti=pcOfflinePrefs.simMode==='multi';
   const simRunner=isMulti?pcRunOfflineMultiSim:pcRunOfflineSim;
+  const job={anchorTick:snapTick,cancel:()=>{}};
+  pcOfflineJob=job;
   const task=simRunner(curRaw,{durationMs:pcOfflinePrefs.durationMs,stopMode:isMulti?'full':pcOfflinePrefs.stopMode,chunkMs:15},m=>{
    if(pcOfflineJob!==job)return;
    pcOfflineLiveEvents=m.events||[];
@@ -24966,8 +24969,7 @@ pcToolRenderers.offline=function(body){
    if(pcOfflineJob!==job)return;
    if(progText.isConnected)progText.textContent=msg+' · '+((Date.now()-t0)/1000).toFixed(1)+' 秒';
   });
-  const job={anchorTick:snapTick,cancel:task.cancel};
-  pcOfflineJob=job;
+  job.cancel=task.cancel;
   task.promise.then(res=>{
    if(pcOfflineJob!==job)return;
    pcOfflineJob=null;pcOfflineLast={result:res};
