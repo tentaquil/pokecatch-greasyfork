@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.27.44
+// @version      2.27.45
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/十二洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -45,7 +45,7 @@ SOFTWARE.
 */
 (function(){
 "use strict";
-const PC_APP_VER='v2.27.44';
+const PC_APP_VER='v2.27.45';
 const online=location.hostname==='pokecatch-online.app';
 /* ---------- v2.26.23 被动观察好友借出精灵（零额外请求，仅限即时战斗） ---------- */
 const pcOffPredPage=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
@@ -129,7 +129,7 @@ localStorage.setItem(PC_LOANS_STORAGE,JSON.stringify({v:2,owner:pcLoans.owner||n
 }catch{}
 }
 function pcLoadLoansCache(){
-if(!online||pcOffPredPage)return false;
+if(!online)return false;
 try{
 const raw=localStorage.getItem(PC_LOANS_STORAGE);if(!raw)return false;
 const d=JSON.parse(raw),today=pcLoansDay();
@@ -159,7 +159,7 @@ pcSaveLoansCache();
 if(changed){pcLoans.revision++;try{pcOnLoansUpdated?.()}catch{}}
 }
 function pcSyncSessionFriends(fallbackOwner=null){
-if(!online||pcOffPredPage)return false;
+if(!online)return false;
 const today=pcLoansDay();
 let synced=false;
 for(const [src,read] of [['local',()=>localStorage.getItem(PC_CLOUD_FRIENDS_KEY)],['session',()=>sessionStorage.getItem(PC_CLOUD_KEPT_KEY)]]){
@@ -2007,6 +2007,37 @@ out.zones=[...(G.LegendZones?.ZONES||[]),...(G.LegendZones?.MEGA_ZONES||[])].map
 const ec=G.CONFIG.ELITE;out.eliteRules={adj:G.LegendZones.ELITE_ADJ,chroma:G.LegendZones.ELITE_CHROMA,chromaStat:ec.CHROMA?.STAT,over:ec.OVER,hurts:ec.HURT,resist:ec.RESIST,limit:ec.LEGENDS,hp:ec.BASE.hp,power:ec.BASE.power,league:ec.LEAGUE?.POWER};
 return out;
 }
+function summarizePension(evs,lv,capHours,beforeLv){
+const out={xp:0,levels:0,candies:0,eggs:0,shinyEggs:0,eggList:[],money:0,berries:[],sweets:[],geodes:[0,0,0,0,0],fed:[],capHours,beforeLv:+(beforeLv||0),lv:+(lv||beforeLv||0)};
+if(!Array.isArray(evs)||!evs.length)return out;
+const bMap=new Map(),sMap=new Map(),fMap=new Map();
+for(const e of evs){
+if(!e)continue;
+if(e.type==='candy'){
+out.candies+=(+e.n||0);
+for(const f of e.fed||[]){out.xp+=(+f.amount||0);out.levels+=(+f.levels||0)}
+}else if(e.type==='egg'){
+const c=e.egg?.two?2:1;
+out.eggs+=c;if(e.egg?.shiny)out.shinyEggs+=c;
+if(e.egg&&out.eggList.length<12)out.eggList.push({id:+e.egg.id,shiny:!!e.egg.shiny,n:c});
+}else if(e.type==='money'){
+out.money+=(+e.n||0);
+}else if(e.type==='berry'&&e.key){
+bMap.set(e.key,(bMap.get(e.key)||0)+1);
+}else if(e.type==='sweet'&&e.key){
+sMap.set(e.key,(sMap.get(e.key)||0)+(+e.n||1));
+}else if(e.type==='geode'){
+const t=Math.max(0,Math.min(4,Math.floor(+e.t||0)));
+out.geodes[t]+=(+e.n||1);
+}else if(e.type==='fed'&&e.key){
+fMap.set(e.key,(fMap.get(e.key)||0)+(+e.n||1));
+}
+}
+out.berries=[...bMap.entries()];
+out.sweets=[...sMap.entries()];
+out.fed=[...fMap.entries()];
+return out;
+}
 async function measureOffline(req){
 const rawStr=typeof req.raw==='string'?req.raw:JSON.stringify(req.raw);
 const saveObj=JSON.parse(rawStr);
@@ -2094,9 +2125,10 @@ const towerStartFloor=S.adv?.tower?(S.adv.tower.kind==='candy'?(S.candy?.run?.fl
 const teamBefore=(typeof Game.teamMons==='function'?Game.teamMons():[]).map(m=>({uid:String(m.uid),id:+m.id,base:baseOf(m.id),shiny:!!m.shiny,level:+m.level||1}));
 const adv=G.Adventure.offline(durationMs);
 const events=[],recentCaps=[];
-let prevCap=0,prevGem=0,prevFled=0,prevFull=0,raidCaughtLogged=false,legendCaughtLogged=false,towerEndAt=null,towerAt200=null,early=false,loops=0;
+let prevCap=0,prevGem=0,prevFled=0,prevFull=0,raidCaughtLogged=false,legendCaughtLogged=false,towerEndAt=null,towerAt200=null,doorAt=null,early=false,loops=0;
 const syncProgress=()=>{
 const sum=adv.sum||{},at=Math.round(durationMs*adv.progress);
+if(sum.door&&doorAt===null)doorAt=at;
 if(sum.tower){
 const tCurCleared=sum.tower.week?Math.max(0,(sum.tower.floor||1)-1):(sum.tower.ended?(sum.tower.floor||0):Math.max(0,(towerStartFloor>0?towerStartFloor-1:0)+(sum.tower.floors||0)));
 if(sum.tower.kind!=='candy'&&towerAt200===null&&tCurCleared>=200)towerAt200=at;
@@ -2167,6 +2199,13 @@ await yieldTick();
 }
 }
 const finalSum=adv.sum||{};
+const elapsedMs=Math.round(durationMs*adv.progress);
+const penCapHours=Math.round(((G.CONFIG?.PENSION?.OFFLINE_MS||28800000)+(+S.pension?.prep?.away||0))/3600000*10)/10;
+const penBeforeLv=+(Game.penLevel?.()?.lv||0);
+virtualDateNow=anchorTick+elapsedMs;
+let penEv=[];
+try{if(typeof Game.pensionTick==='function')penEv=Game.pensionTick()||[]}catch{}
+const pension=summarizePension(penEv,+(Game.penLevel?.()?.lv||penBeforeLv),penCapHours,penBeforeLv);
 const teamLevels=teamBefore.map(b=>{
 const after=typeof Game.getMon==='function'?Game.getMon(b.uid):(S.mons||[]).find(x=>String(x.uid)===b.uid);
 const aLv=after?(+after.level||b.level):b.level,aId=after?(+after.id||b.id):b.id;
@@ -2179,7 +2218,7 @@ return {
 version:originalVersion,
 anchorTick,
 durationMs,
-elapsedMs:Math.round(durationMs*adv.progress),
+elapsedMs,
 done:!!adv.done,
 early,
 stopMode,
@@ -2203,6 +2242,8 @@ gems:Array.isArray(finalSum.gems)?finalSum.gems:[],
 raid:finalSum.raid||null,
 legend:finalSum.legend||null,
 tower:finalSum.tower?{...finalSum.tower,startFloor:towerStartFloor||1,cleared:finalSum.tower.week?Math.max(0,(finalSum.tower.floor||1)-1):(finalSum.tower.ended?(finalSum.tower.floor||0):Math.max(0,(finalSum.tower.floor||1)-1)),endAt:towerEndAt,at200:towerAt200}:null,
+door:finalSum.door?{key:String(finalSum.door),at:doorAt!=null?doorAt:elapsedMs}:null,
+pension,
 farmed:!!finalSum.farmed,
 rotated:!!finalSum.rotated,
 giftWait:!!finalSum.giftWait,
@@ -3760,6 +3801,37 @@ while(!done){if(performance.now()-start>600000){pcExactClose();throw Error('地�
 if(error)throw error;return value
 }
 // Isolated inline realm for offline prediction under strict CSP (no Worker, no host Date/Math mutation).
+function pcSummarizePension(evs,lv,capHours,beforeLv){
+const out={xp:0,levels:0,candies:0,eggs:0,shinyEggs:0,eggList:[],money:0,berries:[],sweets:[],geodes:[0,0,0,0,0],fed:[],capHours,beforeLv:+(beforeLv||0),lv:+(lv||beforeLv||0)};
+if(!Array.isArray(evs)||!evs.length)return out;
+const bMap=new Map(),sMap=new Map(),fMap=new Map();
+for(const e of evs){
+if(!e)continue;
+if(e.type==='candy'){
+out.candies+=(+e.n||0);
+for(const f of e.fed||[]){out.xp+=(+f.amount||0);out.levels+=(+f.levels||0)}
+}else if(e.type==='egg'){
+const c=e.egg?.two?2:1;
+out.eggs+=c;if(e.egg?.shiny)out.shinyEggs+=c;
+if(e.egg&&out.eggList.length<12)out.eggList.push({id:+e.egg.id,shiny:!!e.egg.shiny,n:c});
+}else if(e.type==='money'){
+out.money+=(+e.n||0);
+}else if(e.type==='berry'&&e.key){
+bMap.set(e.key,(bMap.get(e.key)||0)+1);
+}else if(e.type==='sweet'&&e.key){
+sMap.set(e.key,(sMap.get(e.key)||0)+(+e.n||1));
+}else if(e.type==='geode'){
+const t=Math.max(0,Math.min(4,Math.floor(+e.t||0)));
+out.geodes[t]+=(+e.n||1);
+}else if(e.type==='fed'&&e.key){
+fMap.set(e.key,(fMap.get(e.key)||0)+(+e.n||1));
+}
+}
+out.berries=[...bMap.entries()];
+out.sweets=[...sMap.entries()];
+out.fed=[...fMap.entries()];
+return out;
+}
 function pcRunInlineOfflineSim(raw,opts,onProgress,onStage){
 let cancelled=false,settled=false,rejectRef=null,rtEnv=null;
 const promise=new Promise((resolve,reject)=>{
@@ -3843,9 +3915,10 @@ const towerStartFloor=S.adv?.tower?(S.adv.tower.kind==='candy'?(S.candy?.run?.fl
 const teamBefore=(typeof Game.teamMons==='function'?Game.teamMons():[]).map(m=>({uid:String(m.uid),id:+m.id,base:baseOf(m.id),shiny:!!m.shiny,level:+m.level||1}));
 const adv=G.Adventure.offline(durationMs);
 const events=[],recentCaps=[];
-let prevCap=0,prevGem=0,prevFled=0,prevFull=0,raidCaughtLogged=false,legendCaughtLogged=false,towerEndAt=null,towerAt200=null,early=false,loops=0;
+let prevCap=0,prevGem=0,prevFled=0,prevFull=0,raidCaughtLogged=false,legendCaughtLogged=false,towerEndAt=null,towerAt200=null,doorAt=null,early=false,loops=0;
 const syncProgress=()=>{
 const sum=adv.sum||{},at=Math.round(durationMs*adv.progress);
+if(sum.door&&doorAt===null)doorAt=at;
 if(sum.tower){
 const tCurCleared=sum.tower.week?Math.max(0,(sum.tower.floor||1)-1):(sum.tower.ended?(sum.tower.floor||0):Math.max(0,(towerStartFloor>0?towerStartFloor-1:0)+(sum.tower.floors||0)));
 if(sum.tower.kind!=='candy'&&towerAt200===null&&tCurCleared>=200)towerAt200=at;
@@ -3913,6 +3986,13 @@ await new Promise(r=>setTimeout(r,0));
 }
 if(cancelled)return;
 const finalSum=adv.sum||{};
+const elapsedMs=Math.round(durationMs*adv.progress);
+const penCapHours=Math.round(((G.CONFIG?.PENSION?.OFFLINE_MS||28800000)+(+S.pension?.prep?.away||0))/3600000*10)/10;
+const penBeforeLv=+(Game.penLevel?.()?.lv||0);
+env.setDateNow(anchorTick+elapsedMs);
+let penEv=[];
+try{if(typeof Game.pensionTick==='function')penEv=Game.pensionTick()||[]}catch{}
+const pension=pcSummarizePension(penEv,+(Game.penLevel?.()?.lv||penBeforeLv),penCapHours,penBeforeLv);
 const teamLevels=teamBefore.map(b=>{
 const after=typeof Game.getMon==='function'?Game.getMon(b.uid):(S.mons||[]).find(x=>String(x.uid)===b.uid);
 const aLv=after?(+after.level||b.level):b.level,aId=after?(+after.id||b.id):b.id;
@@ -3924,7 +4004,7 @@ return {uid:b.uid,id:b.id,base:b.base,shiny:b.shiny,afterId:aId,afterBase:baseOf
 if(!settled){
 settled=true;
 resolve({
-version:rt.version,anchorTick,durationMs,elapsedMs:Math.round(durationMs*adv.progress),
+version:rt.version,anchorTick,durationMs,elapsedMs,
 done:!!adv.done,early,stopMode,kalosUnlocked,roamDrift,eliteFreezeMs,active,teamLevels,
 sum:{
 steps:finalSum.steps||0,battles:finalSum.battles||0,captures:(finalSum.captures||[]).length,
@@ -3932,6 +4012,8 @@ money:finalSum.money||0,items:finalSum.items||0,itemList:Array.isArray(finalSum.
 chapters:finalSum.chapters||0,defeats:finalSum.defeats||0,shinyFled:finalSum.shinyFled||0,shinyFull:finalSum.shinyFull||0,
 gems:Array.isArray(finalSum.gems)?finalSum.gems:[],raid:finalSum.raid||null,legend:finalSum.legend||null,
 tower:finalSum.tower?{...finalSum.tower,startFloor:towerStartFloor||1,cleared:finalSum.tower.week?Math.max(0,(finalSum.tower.floor||1)-1):(finalSum.tower.ended?(finalSum.tower.floor||0):Math.max(0,(finalSum.tower.floor||1)-1)),endAt:towerEndAt,at200:towerAt200}:null,
+door:finalSum.door?{key:String(finalSum.door),at:doorAt!=null?doorAt:elapsedMs}:null,
+pension,
 farmed:!!finalSum.farmed,rotated:!!finalSum.rotated,giftWait:!!finalSum.giftWait,leader:finalSum.leader||null
 },
 events,recentCaps,wallMs:Date.now()-tStart
@@ -3989,6 +4071,177 @@ promise,
 cancel(){
 if(settled||cancelled)return;
 cancelled=true;settled=true;cleanup();
+rejectRef?.(Error('已停止计算'));
+}
+};
+}
+function pcAggregateOfflineMulti(runs,durationMs){
+const list=Array.isArray(runs)?runs.filter(Boolean):[];
+if(!list.length)throw Error('多样本模拟无有效结果');
+const n=list.length,r0=list[0];
+const avg={steps:0,battles:0,captures:0,money:0,items:0,defeats:0,shinyFled:0,shinyFull:0};
+let anyPrizeRuns=0,shinyRuns=0,legendRuns=0,gemRuns=0,fledRuns=0,fullRuns=0,doorRuns=0,shinyEggRuns=0,wallMs=0;
+const prizeMap=new Map(),doorMap=new Map(),towerRuns=[];
+for(const r of list){
+const s=r.sum||{};
+avg.steps+=(s.steps||0);avg.battles+=(s.battles||0);avg.captures+=(s.captures||0);
+avg.money+=(s.money||0);avg.items+=(s.items||0);avg.defeats+=(s.defeats||0);
+avg.shinyFled+=(s.shinyFled||0);avg.shinyFull+=(s.shinyFull||0);
+wallMs+=(r.wallMs||0);
+if((s.shinyFled||0)>0)fledRuns++;
+if((s.shinyFull||0)>0)fullRuns++;
+if((s.pension?.shinyEggs||0)>0)shinyEggRuns++;
+if(s.door?.key){
+doorRuns++;
+const dk=String(s.door.key),dat=+(s.door.at||0);
+const cur=doorMap.get(dk);
+if(!cur)doorMap.set(dk,{key:dk,hitRuns:1,minAt:dat,maxAt:dat});
+else{cur.hitRuns++;if(dat<cur.minAt)cur.minAt=dat;if(dat>cur.maxAt)cur.maxAt=dat}
+}
+if(s.tower)towerRuns.push(s.tower);
+const evs=Array.isArray(r.events)?r.events:[];
+let hasAny=false,hasShiny=false,hasLegend=false,hasGem=false;
+const seenKeys=new Set();
+for(const e of evs){
+if(!e||(e.kind!=='cap'&&e.kind!=='gem'))continue;
+hasAny=true;
+if(e.kind==='gem')hasGem=true;
+if(e.kind==='cap'&&e.shiny)hasShiny=true;
+if(e.kind==='cap'&&(e.isLegend||e.isRaid||e.isMega))hasLegend=true;
+const pk=e.kind==='gem'?('gem:'+String(e.key||'')+':'+(e.shiny?1:0)):('cap:'+(+e.id||0)+':'+(e.shiny?1:0)+':'+(e.isLegend?1:0)+':'+(e.isRaid?1:0)+':'+(e.isMega?1:0));
+const at=+(e.at||0);
+let rec=prizeMap.get(pk);
+if(!rec){
+rec={kind:e.kind,key:e.key||'',id:+e.id||0,base:+e.base||+e.id||0,shiny:!!e.shiny,isLegend:!!e.isLegend,isRaid:!!e.isRaid,isMega:!!e.isMega,hitRuns:0,totalCount:0,minAt:at,maxAt:at,sumAt:0};
+prizeMap.set(pk,rec);
+}
+rec.totalCount++;rec.sumAt+=at;
+if(at<rec.minAt)rec.minAt=at;
+if(at>rec.maxAt)rec.maxAt=at;
+if(!seenKeys.has(pk)){seenKeys.add(pk);rec.hitRuns++}
+}
+if(hasAny)anyPrizeRuns++;
+if(hasShiny)shinyRuns++;
+if(hasLegend)legendRuns++;
+if(hasGem)gemRuns++;
+}
+for(const k of Object.keys(avg))avg[k]/=n;
+const prio=p=>p.kind==='gem'||p.isLegend||p.isRaid||p.isMega?2:(p.shiny?1:0);
+const prizes=[...prizeMap.values()].map(p=>({...p,avgAt:Math.round(p.sumAt/Math.max(1,p.totalCount))})).sort((a,b)=>b.hitRuns-a.hitRuns||prio(b)-prio(a)||a.avgAt-b.avgAt);
+const doors=[...doorMap.values()].sort((a,b)=>b.hitRuns-a.hitRuns||a.minAt-b.minAt);
+let tower=null;
+if(towerRuns.length){
+const kind=towerRuns[0].kind||'tower';
+const clearedList=towerRuns.map(t=>t.cleared!=null?t.cleared:(t.week?Math.max(0,(t.floor||1)-1):(t.ended?(t.floor||0):Math.max(0,(t.floor||1)-1))));
+const sumCl=clearedList.reduce((a,b)=>a+b,0);
+tower={
+kind,
+minCleared:Math.min(...clearedList),
+maxCleared:Math.max(...clearedList),
+avgCleared:sumCl/clearedList.length,
+pass200Runs:kind==='candy'?0:clearedList.filter(c=>c>=200).length,
+endedRuns:towerRuns.filter(t=>t.ended).length
+};
+}
+return {
+version:r0.version,
+anchorTick:r0.anchorTick,
+durationMs:durationMs||r0.durationMs,
+elapsedMs:durationMs||r0.durationMs,
+done:true,
+early:false,
+stopMode:'full',
+simMode:'multi',
+kalosUnlocked:!!r0.kalosUnlocked,
+roamDrift:r0.roamDrift||null,
+eliteFreezeMs:r0.eliteFreezeMs||900000,
+active:r0.active||null,
+sum:{
+steps:Math.round(avg.steps),
+battles:Math.round(avg.battles),
+captures:Math.round(avg.captures),
+money:Math.round(avg.money),
+items:Math.round(avg.items),
+defeats:Math.round(avg.defeats),
+shinyFled:Math.round(avg.shinyFled*10)/10,
+shinyFull:Math.round(avg.shinyFull*10)/10,
+door:doors[0]?{key:doors[0].key,at:doors[0].minAt}:null,
+pension:r0.sum?.pension||null,
+tower:r0.sum?.tower||null
+},
+multi:{
+samples:n,
+avg,
+rates:{
+anyPrize:anyPrizeRuns/n,
+shiny:shinyRuns/n,
+legend:legendRuns/n,
+gem:gemRuns/n,
+shinyFled:fledRuns/n,
+shinyFull:fullRuns/n,
+door:doorRuns/n,
+shinyEgg:shinyEggRuns/n
+},
+prizes,
+doors,
+tower
+},
+events:[],
+recentCaps:[],
+wallMs
+};
+}
+function pcRunOfflineMultiSim(raw,opts,onProgress,onStage){
+const durationMs=Math.max(60000,Math.min(8*3600*1000,Math.round(+opts?.durationMs||8*3600*1000)));
+const samples=Math.max(2,Math.min(20,Math.round(+opts?.samples||(durationMs<=2*3600*1000?10:6))));
+const runner=typeof opts?.runner==='function'?opts.runner:pcRunOfflineSim;
+let cancelled=false,settled=false,curJob=null,rejectRef=null;
+const t0=Date.now();
+const promise=new Promise((resolve,reject)=>{
+rejectRef=reject;
+(async()=>{
+const runs=[];
+for(let i=0;i<samples;i++){
+if(cancelled)return;
+onStage?.('多样本模拟 · 第 '+(i+1)+'/'+samples+' 组…');
+const job=runner(raw,{durationMs,stopMode:'full',chunkMs:opts?.chunkMs||15},m=>{
+if(cancelled)return;
+onProgress?.({
+progress:(i+(m.progress||0))/samples,
+sampleIdx:i+1,
+sampleTotal:samples,
+steps:m.steps||0,
+battles:m.battles||0,
+captures:m.captures||0,
+wallMs:Date.now()-t0,
+events:m.events||[],
+tower:m.tower||null
+});
+},msg=>{if(!cancelled)onStage?.('第 '+(i+1)+'/'+samples+' 组 · '+msg)});
+curJob=job;
+const res=await job.promise;
+if(cancelled)return;
+curJob=null;
+runs.push(res);
+}
+if(!settled&&!cancelled){
+settled=true;
+resolve(pcAggregateOfflineMulti(runs,durationMs));
+}
+})().catch(err=>{
+curJob=null;
+if(settled||cancelled)return;
+settled=true;
+reject(err);
+});
+});
+return {
+promise,
+cancel(){
+if(settled||cancelled)return;
+cancelled=true;settled=true;
+try{curJob?.cancel?.()}catch{}
+curJob=null;
 rejectRef?.(Error('已停止计算'));
 }
 };
@@ -4690,7 +4943,7 @@ if(!fr||!raw?.trainer?.id||raw?.trainer?.since==null)return {ready:false,why:'�
 const u=raw.under||{},baseN=Number.isSafeInteger(u.n)&&u.n>=0?u.n:0;
 const best=Math.max(+u.top||0,+u.best||0,+(s?.under?.best||0));
 const starts=caveStarts.filter(f=>f<=Math.max(1,best));
-const maxFloor=Math.max(150,Math.min(500,+opt.maxFloor||350));
+const maxFloor=Math.max(150,Math.min(1000,+opt.maxFloor||400));
 const count=Math.max(8,Math.min(40,+opt.count||20));
 const bought=Math.min(3,Math.max(0,+u.extra||0)),limit=8+Math.min(2,bought),day=blocDay();
 const todayLeft=Math.max(0,limit-(u.day===day?Math.max(0,+u.sent||0):0));
@@ -4707,8 +4960,8 @@ const ex=caveExactGeodes(raw,s,maxFloor,from,runN,ctx);
 const supBest=ex.sups,leg0=ex.leg,supThemeDiff=false;
 let supDeep=[];
 if(supBest.length>maxSup)maxSup=supBest.length;
-if(!supBest.length&&maxFloor<400&&from>=75){
-const exDeep=caveExactGeodes(raw,s,Math.min(400,maxFloor+50),from,runN,ctx);
+if(!supBest.length&&maxFloor<1000&&from>=75){
+const exDeep=caveExactGeodes(raw,s,Math.min(1000,maxFloor+50),from,runN,ctx);
 supDeep=exDeep.sups.filter(f=>f>maxFloor);
 }
 byStart.push({from,sups:supBest,leg:leg0,themeDiff:supThemeDiff,supDeep});
@@ -4844,7 +5097,7 @@ return slots
 }
 function pcMineSeedIntel(raw,s,base,count,starts,allKeys,opt){
 if(!opt.fixedSeed||!raw?.trainer?.id||raw?.trainer?.since==null||!globalThis.PokeCatchUnderground?.fixedRoll)return null;
-const scanCap=Math.min(420,Math.max(360,(+s.under?.best||0)+35));
+const scanCap=Math.min(1000,Math.max(400,(+s.under?.best||0)+35));
 const ctx=caveExactCtx(raw,s);
 const out=[];
 for(let i=0;i<count;i++){
@@ -5520,7 +5773,7 @@ return {winner,visited,limited};
 }
 
 function pcDayTargets(raw,s,opt,keys,starts,n){
-const cap=Math.min(1000,Math.max(360,s.under.best+35)),ctx=opt.fixedSeed?caveExactCtx(raw,s):null,topStart=starts.at(-1);
+const cap=Math.min(1000,Math.max(400,s.under.best+35)),ctx=opt.fixedSeed?caveExactCtx(raw,s):null,topStart=starts.at(-1);
 return Array.from({length:n},(_,i)=>{
 const run=s.under.runN+i,gates=starts.map(from=>{
 const ex=opt.fixedSeed?caveExactGeodes(raw,s,cap,from,run,ctx):null,sup=ex?ex.sups:[];
@@ -20732,8 +20985,8 @@ pcToolRenderers.under=function(body){
 
  // Future expedition geode sequence (SOLO deterministic fixedRoll).
  const uBest=Math.max(+(raw.under?.top||0),+(raw.under?.best||0));
- const autoFloor=[250,300,350,400].find(f=>f>=Math.max(250,uBest))||400;
- const seqFloor=[250,300,350,400].includes(+pcToolUI.underSeqFloor)?+pcToolUI.underSeqFloor:autoFloor;
+ const rawSeqFloor=Math.round(+pcToolUI.underSeqFloor||0);
+ const seqFloor=rawSeqFloor>=150&&rawSeqFloor<=1000?rawSeqFloor:400;
  const seqView=['20','30','sup'].includes(pcToolUI.underSeqView)?pcToolUI.underSeqView:'20';
  const seqCount=seqView==='20'?20:30;
  const seq=pcUnderRunSeq(raw,save,{maxFloor:seqFloor,count:seqCount});
@@ -20758,7 +21011,13 @@ pcToolRenderers.under=function(body){
    for(const [k,t] of items){const b=pcToolEl('button','pc-ug-pill',t);b.type='button';b.setAttribute('aria-pressed',String(cur===k));b.onclick=()=>{onPick(k);pcToolRefresh()};ws.append(b)}
    sCtrl.append(r);
   };
-  mkSeqRow('层数',[250,300,350,400].map(f=>[f,f+'层']),seqFloor,f=>{pcToolUI.underSeqFloor=f});
+  mkSeqRow('层数',[300,400,500,600,800,1000].map(f=>[f,f+'层']),seqFloor,f=>{pcToolUI.underSeqFloor=f});
+  const floorRow=sCtrl.lastElementChild||sCtrl.children[sCtrl.children.length-1];
+  const floorInp=pcToolEl('input','');floorInp.type='number';floorInp.min='150';floorInp.max='1000';floorInp.step='50';floorInp.value=String(seqFloor);
+  floorInp.title='自定义上限（150～1000 层）';floorInp.setAttribute('aria-label','自定义层数上限');
+  floorInp.style.cssText='width:58px;padding:2px 5px;font-size:11.5px;border:1px solid #c9dcd7;border-radius:999px;text-align:center;flex:none;background:#fff;color:#173e40';
+  floorInp.onchange=()=>{pcToolUI.underSeqFloor=Math.max(150,Math.min(1000,Math.round(+floorInp.value)||400));pcToolRefresh()};
+  if(floorRow)floorRow.append(floorInp);
   mkSeqRow('显示',[['20','未来20趟'],['30','未来30趟'],['sup','仅看至尊']],seqView,v=>{pcToolUI.underSeqView=v});
   seqCard.append(sCtrl);
   const shownRows=seqView==='sup'?seq.rows.filter(r=>r.maxSup>0):seq.rows;
@@ -23866,6 +24125,10 @@ const PC_OFFLINE_STOP_OPTS=[
  {value:'any',label:'遇闪/神/石停',sub:'闪光·神兽·石'},
  {value:'legend',label:'仅神兽/石停',sub:'忽略普通闪'}
 ];
+const PC_OFFLINE_MODE_OPTS=[
+ {value:'single',label:'单次预测',sub:'精确/定闹钟'},
+ {value:'multi',label:'多样本概率',sub:'卡洛斯野外'}
+];
 const PC_OFFLINE_ROAM_BY_REG={
  johto:{unlock:'Maître Johto',ids:[243,244,245]},
  hoenn:{unlock:'Maître Hoenn',ids:[380,381]},
@@ -23875,12 +24138,13 @@ const PC_OFFLINE_ROAM_BY_REG={
 const PC_OFFLINE_PREFS_KEY='pc-route-planner-offline-prefs-v1';
 function pcLoadOfflinePrefs(){
  const durOpts=PC_OFFLINE_DUR_OPTS.map(o=>o.value);
- const out={durationMs:30*60*1000,stopMode:'full'};
+ const out={durationMs:30*60*1000,stopMode:'full',simMode:'single'};
  try{
   const raw=JSON.parse(localStorage.getItem(PC_OFFLINE_PREFS_KEY)||'null');
   if(raw&&typeof raw==='object'){
    if(durOpts.includes(+raw.durationMs))out.durationMs=+raw.durationMs;
    if(raw.stopMode==='full'||raw.stopMode==='any'||raw.stopMode==='legend')out.stopMode=raw.stopMode;
+   if(raw.simMode==='single'||raw.simMode==='multi')out.simMode=raw.simMode;
   }
  }catch{}
  return out;
@@ -23889,7 +24153,8 @@ function pcSaveOfflinePrefs(patch){
  const durOpts=PC_OFFLINE_DUR_OPTS.map(o=>o.value);
  if(patch&&durOpts.includes(+patch.durationMs))pcOfflinePrefs.durationMs=+patch.durationMs;
  if(patch&&(patch.stopMode==='full'||patch.stopMode==='any'||patch.stopMode==='legend'))pcOfflinePrefs.stopMode=patch.stopMode;
- try{localStorage.setItem(PC_OFFLINE_PREFS_KEY,JSON.stringify({durationMs:pcOfflinePrefs.durationMs,stopMode:pcOfflinePrefs.stopMode}))}catch{}
+ if(patch&&(patch.simMode==='single'||patch.simMode==='multi'))pcOfflinePrefs.simMode=patch.simMode;
+ try{localStorage.setItem(PC_OFFLINE_PREFS_KEY,JSON.stringify({durationMs:pcOfflinePrefs.durationMs,stopMode:pcOfflinePrefs.stopMode,simMode:pcOfflinePrefs.simMode}))}catch{}
 }
 const pcOfflinePrefs=pcLoadOfflinePrefs();
 function pcOfflineSegmented(title,opts,value,onChange){
@@ -23989,12 +24254,13 @@ function pcOfflineStandaloneUrl(mode){
  const m=mode==='tab'?'tab':'solo';
  const dur=Number(pcOfflinePrefs.durationMs)||30*60*1000;
  const stop=pcOfflinePrefs.stopMode==='any'||pcOfflinePrefs.stopMode==='legend'?pcOfflinePrefs.stopMode:'full';
+ const sm=pcOfflinePrefs.simMode==='multi'?'multi':'single';
  let appParam='';
  try{
   const first=pcCurrentAppUrls()[0];
   if(first)appParam='&app='+encodeURIComponent(new URL(first,location.href).pathname);
  }catch{}
- return location.origin+'/privacy#pc-offpred='+m+'&dur='+dur+'&stop='+encodeURIComponent(stop)+appParam;
+ return location.origin+'/privacy#pc-offpred='+m+'&dur='+dur+'&stop='+encodeURIComponent(stop)+'&sm='+encodeURIComponent(sm)+appParam;
 }
 function pcOpenOfflineStandalone(mode){
  if(!online){alert('独立离线预测页仅在游戏网页在线版可用。');return}
@@ -24011,6 +24277,41 @@ function pcOfflineRenderResult(out,r,opts){
  const extra=opts?.detailsContainer||out;
  if(extra!==out)extra.replaceChildren();
  if(!r)return;
+ const doorNames={regirock:'雷吉洛克神殿',regice:'雷吉艾斯神殿',registeel:'雷吉斯奇鲁神殿',regigigas:'雷吉奇卡斯神殿',keldeo:'凯路迪欧神殿',landorus:'土地云神殿'};
+ const geodeNames=['普通晶洞','少见晶洞','稀有晶洞','传说晶洞','至尊晶洞'];
+ const pcOfflineDoorLabel=key=>doorNames[key]||String(key||'');
+ const pcOfflineRenderPension=(target,pen,multiInfo)=>{
+  if(!pen)return;
+  const hasGeode=Array.isArray(pen.geodes)&&pen.geodes.some(n=>n>0);
+  const active=pen.candies>0||pen.xp>0||pen.levels>0||pen.eggs>0||pen.money>0||pen.berries?.length||pen.sweets?.length||hasGeode||pen.fed?.length||(pen.lv>pen.beforeLv);
+  if(!active)return;
+  const subParts=[];
+  if(pen.lv>0)subParts.push('Lv.'+pen.lv+(pen.lv>pen.beforeLv?'（+'+(pen.lv-pen.beforeLv)+' 级）':''));
+  if(pen.capHours>8)subParts.push('时拉比上限 '+pen.capHours+'h');
+  const card=pcToolCard(target,'培育屋离线收获',subParts.join(' · '));
+  if(pen.xp>0||pen.candies>0){
+   const v=pcToolFmtNum(pen.xp)+' XP'+(pen.levels?'（+'+pen.levels+' 级）':'')+(pen.candies?' · '+pen.candies+' 颗糖果':'');
+   const row=pcToolRow(card,'糖果喂养经验',v);
+   if(pen.levels>0&&row.lastChild)row.lastChild.classList.add('tgain');
+  }
+  if(pen.eggs>0){
+   const eggNames=(pen.eggList||[]).slice(0,4).map(e=>(e.shiny?'✨':'')+pcOfflineMonName(e.id)+(e.n>1?'×'+e.n:'')).join('、');
+   const v=pen.eggs+' 枚'+(pen.shinyEggs?'（含 '+pen.shinyEggs+' 枚异色蛋）':'')+(eggNames?' · '+eggNames:'');
+   const row=pcToolRow(card,'产蛋',v);
+   if(pen.shinyEggs>0&&row.lastChild)row.lastChild.classList.add('tgain');
+  }
+  if(multiInfo&&multiInfo.shinyEggRuns>0){
+   pcToolRow(card,'异色蛋样本命中',multiInfo.shinyEggRuns+'/'+multiInfo.samples+'（'+Math.round(multiInfo.shinyEggRuns/multiInfo.samples*100)+'%）');
+  }
+  if(pen.money>0)pcToolRow(card,'助手金币',pcToolFmtNum(pen.money));
+  if(hasGeode){
+   const gs=pen.geodes.map((n,i)=>n>0?(geodeNames[i]||('T'+i))+'×'+n:null).filter(Boolean).join('、');
+   pcToolRow(card,'助手晶洞',gs);
+  }
+  if(pen.sweets?.length)pcToolRow(card,'助手糖果',pen.sweets.map(([k,n])=>(PC_TOOL_ITEMS[k]||k)+'×'+n).join('、'));
+  if(pen.berries?.length)pcToolRow(card,'助手树果',pen.berries.map(([k,n])=>(PC_TOOL_ITEMS[k]||k)+'×'+n).join('、'));
+  if(pen.fed?.length)pcToolRow(card,'自动喂果',pen.fed.map(([k,n])=>(PC_TOOL_ITEMS[k]||k)+'×'+n).join('、'));
+ };
  const sum=r.sum||{},ev=r.events||[],tick=r.anchorTick;
  const tag=opts?.label?('（'+opts.label+'）'):'';
  const rd=r.roamDrift||{};
@@ -24022,7 +24323,8 @@ function pcOfflineRenderResult(out,r,opts){
  ];
  const core=pcToolCard(out,'','');
  const headRow=pcToolEl('div','pc-off-head');
- headRow.append(pcToolEl('h3','','核心收获'),pcToolEl('span','pc-off-meta','存档 '+pcOfflineClock(tick)+tag+' · '+pcOfflineDur(r.durationMs)));
+ const isMulti=!!r.multi;
+ headRow.append(pcToolEl('h3','',isMulti?('多样本概率评估（'+r.multi.samples+' 组）'):'核心收获'),pcToolEl('span','pc-off-meta','存档 '+pcOfflineClock(tick)+tag+' · '+pcOfflineDur(r.durationMs)));
  core.append(headRow);
  const staleWarn=pcToolEl('div','tinfo','');
  staleWarn.style.cssText='margin:4px 0 6px;padding:7px 9px;font-size:12px;background:#fde3df;color:#8a231d;';
@@ -24030,6 +24332,7 @@ function pcOfflineRenderResult(out,r,opts){
  core.append(staleWarn);
  const pills=pcToolEl('div','pc-off-pills');
  const towerOnly=!!(sum.tower&&!sum.tower.ended);
+ if(isMulti)pills.append(pcToolPill('多样本统计 · '+r.multi.samples+' 组','green'));
  if(r.kalosUnlocked&&!towerOnly)pills.append(pcToolPill('含卡洛斯群战漂移','gold'));
  if(roamIds.length){
   const rNames=roamIds.map(id=>pcOfflineMonName(id)).join('、');
@@ -24042,6 +24345,82 @@ function pcOfflineRenderResult(out,r,opts){
  if(pills.childNodes.length)core.append(pills);
  if(r.active&&(r.active.league||(r.active.zone&&r.active.zone.elite&&r.active.zone.chroma<1&&!r.active.zone.mcap))){
   bottomNotes.push('精英/联盟规则：离线不超过 '+Math.round((r.eliteFreezeMs||900000)/60000)+' 分钟不结算；超过后自动退出转野外挂机。');
+ }
+ if(isMulti){
+  const m=r.multi,rt=m.rates||{},pct=v=>Math.round((v||0)*100)+'%';
+  const mNotes=[
+   '原版引擎 '+(r.version||'?')+' · '+m.samples+' 组独立样本 · 每组 '+pcOfflineDur(r.durationMs)+' · 总耗时 '+((r.wallMs||0)/1000).toFixed(1)+' 秒',
+   (r.kalosUnlocked&&!towerOnly)||roamIds.length
+    ?'卡洛斯野外 2.5% 群战与游走换图由原生随机驱动，多样本用于估计命中概率与时间区间；精准接闪请使用「路闪 · 接闪」模块。'
+    :'当前无随机漂移分支，多样本与单次预测结果一致，可切回「单次预测」定闹钟。'
+  ];
+  pcToolRow(core,'重点收获命中率（闪 / 神 / 石）',pct(rt.anyPrize)+'（闪 '+pct(rt.shiny)+' · 神/团 '+pct(rt.legend)+' · 石 '+pct(rt.gem)+'）');
+  if(rt.shinyFled>0||rt.shinyFull>0){
+   pcToolRow(core,'⚠ 错失风险','异色逃跑 '+pct(rt.shinyFled)+(rt.shinyFull>0?' · 满盒跳过 '+pct(rt.shinyFull):''));
+  }
+  if(m.tower){
+   const t=m.tower,tLbl=t.kind==='candy'?'糖果工厂':'每周对战塔';
+   pcToolRow(core,tLbl+'成绩分布','均过 '+t.avgCleared.toFixed(1)+' 层（'+t.minCleared+'～'+t.maxCleared+' 层）'+(t.kind!=='candy'?' · 过 200 层 '+t.pass200Runs+'/'+m.samples:''));
+  }
+  for(const d of m.doors||[]){
+   const win=d.minAt===d.maxAt?pcOfflineDur(d.minAt):(pcOfflineDur(d.minAt)+'～'+pcOfflineDur(d.maxAt));
+   pcToolRow(core,'谜题神殿 · '+pcOfflineDoorLabel(d.key),'开门 '+d.hitRuns+'/'+m.samples+'（'+Math.round(d.hitRuns/m.samples*100)+'% · 离线 '+win+'）');
+  }
+  if(m.prizes?.length){
+   const list=pcToolEl('div','pc-off-list');
+   for(const p of m.prizes.slice(0,12)){
+    const meta=pcOfflineEventMeta(p);
+    const rateTxt=p.hitRuns+'/'+m.samples+'（'+Math.round(p.hitRuns/m.samples*100)+'%）';
+    const winTxt=p.minAt===p.maxAt?('离线 '+pcOfflineDur(p.minAt)):('离线 '+pcOfflineDur(p.minAt)+'～'+pcOfflineDur(p.maxAt));
+    const cardEl=pcToolEl('div','pc-off-card'+(meta.cls?' '+meta.cls:''));
+    const topEl=pcToolEl('div','pc-off-top');
+    const titleEl=pcToolEl('div','pc-off-title');
+    titleEl.append(pcToolEl('span','pc-off-tag',meta.tag),pcToolEl('b','pc-off-name',meta.name));
+    topEl.append(titleEl,pcToolEl('span','pc-off-state '+(p.hitRuns===m.samples?'ready':'wait'),rateTxt));
+    const timesEl=pcToolEl('div','pc-off-times');
+    const rowEl=pcToolEl('div','pc-off-row');
+    rowEl.append(pcToolEl('span','','出现时间区间'),pcToolEl('b','',winTxt+(p.totalCount>p.hitRuns?' · 累计 '+p.totalCount+' 次':'')));
+    timesEl.append(rowEl);
+    cardEl.append(topEl,timesEl);
+    list.append(cardEl);
+   }
+   core.append(list);
+  }else{
+   core.append(pcToolEl('div','pc-off-empty','本次 '+m.samples+' 组 '+pcOfflineDur(r.durationMs)+' 样本均未出现异色 / 神兽 / 超级进化石（均胜 '+Math.round(m.avg.battles)+' 场 · 均抓 '+Math.round(m.avg.captures)+' 只）。'));
+  }
+  if(typeof opts?.onBack==='function'){
+   const actWrap=pcToolEl('div','pc-off-empty-act');
+   actWrap.append(pcToolBtn('返回游戏',opts.onBack,'pc-off-back-inline'));
+   core.append(actWrap);
+  }
+  pcOfflineRenderPension(out,sum.pension,{samples:m.samples,shinyEggRuns:Math.round((rt.shinyEgg||0)*m.samples)});
+  const det=pcToolEl('details');det.style.marginTop='8px';
+  det.append(pcToolEl('summary','','多样本均值总览'));
+  const dc=pcToolCard(det,'','');
+  pcToolRow(dc,'平均步数',pcToolFmtNum(Math.round(m.avg.steps)));
+  pcToolRow(dc,'平均胜场',pcToolFmtNum(Math.round(m.avg.battles)));
+  pcToolRow(dc,'平均捕获',pcToolFmtNum(Math.round(m.avg.captures)));
+  pcToolRow(dc,'平均金币',pcToolFmtNum(Math.round(m.avg.money)));
+  pcToolRow(dc,'平均道具',pcToolFmtNum(Math.round(m.avg.items))+' 件');
+  if(m.avg.defeats>0)pcToolRow(dc,'平均战败 / 逃跑',m.avg.defeats.toFixed(1));
+  extra.append(det);
+  const notesBox=pcToolEl('div','pc-off-notes');
+  for(const line of mNotes)notesBox.append(pcToolEl('div','',line));
+  extra.append(notesBox);
+  out._pcOfflineTick=(skipLiveRead=false)=>{
+   if(!skipLiveRead){
+    const liveTick=online&&(opts?.checkLive||source==='游戏存档')?pcLiveTickFast():0;
+    if(liveTick>tick+2000){
+     staleWarn.textContent='⚠ 存档已更新到 '+pcOfflineClock(liveTick)+'，离线种子已变化，本结果已失效，请重新计算。';
+     staleWarn.hidden=false;
+    }else staleWarn.hidden=true;
+   }
+  };
+  out._pcOfflineTick();
+  return;
+ }
+ if((r.kalosUnlocked&&!towerOnly)||roamIds.length){
+  bottomNotes.push('提示：当前场景含非确定性漂移，可切换到「多样本概率」评估期望命中率，精准接闪请用「路闪 · 接闪」。');
  }
  const tw=sum.tower||null;
  const twCandy=!!(tw&&tw.kind==='candy');
@@ -24091,6 +24470,22 @@ function pcOfflineRenderResult(out,r,opts){
   twCard.append(twTop,twTimes);
   core.append(twCard);
  }
+ if(sum.door?.key){
+  const dAt=+(sum.door.at||0),dGo=pcOfflineSafeGoAt(tick,dAt);
+  const dCard=pcToolEl('div','pc-off-card is-gem');
+  const dTop=pcToolEl('div','pc-off-top');
+  const dTitle=pcToolEl('div','pc-off-title');
+  dTitle.append(pcToolEl('span','pc-off-tag','谜题神殿'),pcToolEl('b','pc-off-name',pcOfflineDoorLabel(sum.door.key)+' · 已开门'));
+  dTop.append(dTitle,pcToolEl('span','pc-off-state ready','已解锁'));
+  const dTimes=pcToolEl('div','pc-off-times');
+  const dRow=pcToolEl('div','pc-off-row');
+  dRow.append(pcToolEl('span','','开门时刻'),pcToolEl('b','','离线 '+pcOfflineDur(dAt)+'（'+pcOfflineClock(tick+dAt)+'）'));
+  const dGoRow=pcToolEl('div','pc-off-go');
+  dGoRow.append(pcToolEl('span','','建议上线'),pcToolEl('strong','',pcOfflineClockHM(dGo,tick)+' 之后（+3 分钟缓冲）'));
+  dTimes.append(dRow,dGoRow);
+  dCard.append(dTop,dTimes);
+  core.append(dCard);
+ }
  const highlights=ev.filter(e=>e.kind==='cap'||e.kind==='gem').slice().sort((a,b)=>(+a.at||0)-(+b.at||0));
  const rewardItems=[];let countdownEl=null;
  if(highlights.length){
@@ -24117,10 +24512,10 @@ function pcOfflineRenderResult(out,r,opts){
   }
   core.append(list);
   countdownEl=pcToolStatusLine(core,'','tinfo');
- }else if(tw){
+ }else if(tw||sum.door?.key){
   if(typeof opts?.onBack==='function'){
    const actWrap=pcToolEl('div','pc-off-empty-act');
-   actWrap.append(pcToolBtn(!twCandy&&tw.ended&&!twPass200?'未过 200 层 · 返回重打':'返回游戏',opts.onBack,'pc-off-back-inline'));
+   actWrap.append(pcToolBtn(tw&&!twCandy&&tw.ended&&!twPass200?'未过 200 层 · 返回重打':'返回游戏',opts.onBack,'pc-off-back-inline'));
    core.append(actWrap);
   }
  }else{
@@ -24167,6 +24562,7 @@ function pcOfflineRenderResult(out,r,opts){
    if(m.delta>0&&row.lastChild)row.lastChild.classList.add('tgain');
   }
  }
+ pcOfflineRenderPension(out,sum.pension);
  if(sum.shinyFled>0||sum.shinyFull>0){
   const w=pcToolCard(out,'⚠ 错失预警',sum.shinyFull>0&&sum.shinyFled>0?'离线期间预计有异色捕获失败或盒子已满跳过。':sum.shinyFull>0?'离线期间盒子已满将跳过异色，请提前留出空位。':'离线期间预计有野生异色捕获失败（逃跑）。');
   if(sum.shinyFled>0){
@@ -24265,6 +24661,8 @@ function pcMountStandaloneOfflinePage(){
  $('open').hidden=true;
  $('panel').hidden=true;
  pcProbeBlobWorker();
+ pcLoadLoansCache();
+ pcSyncSessionFriends();
  const params=new URLSearchParams(location.hash.replace(/^#/,''));
  const mode=params.get('pc-offpred')==='tab'?'tab':'solo';
  const rawDur=+params.get('dur');
@@ -24272,10 +24670,12 @@ function pcMountStandaloneOfflinePage(){
  let selDur=durOpts.includes(rawDur)?rawDur:pcOfflinePrefs.durationMs;
  const rawStop=params.get('stop');
  let selStop=rawStop==='full'||rawStop==='any'||rawStop==='legend'?rawStop:pcOfflinePrefs.stopMode;
+ const rawSm=params.get('sm');
+ let selMode=rawSm==='multi'||rawSm==='single'?rawSm:pcOfflinePrefs.simMode;
  const syncHashPrefs=()=>{
   try{
    const next=new URLSearchParams(location.hash.replace(/^#/,''));
-   next.set('dur',String(selDur));next.set('stop',selStop);
+   next.set('dur',String(selDur));next.set('stop',selStop);next.set('sm',selMode);
    history.replaceState(null,'','#'+next.toString());
   }catch{}
  };
@@ -24316,27 +24716,37 @@ function pcMountStandaloneOfflinePage(){
  const progList=pcToolEl('div');progCard.append(progList);
  const out=pcToolEl('div');
  const CACHE_KEY='pc_offpred_cache_v1';
- const readCache=(tick,dur,stop)=>{
+ const readCache=(tick,dur,stop,sm)=>{
   try{
    const c=JSON.parse(localStorage.getItem(CACHE_KEY)||'null');
-   if(c&&c.v===2&&c.anchorTick===tick&&c.durationMs===dur&&c.stopMode===stop&&c.res)return c;
+   const effStop=sm==='multi'?'full':stop;
+   if(c&&c.v===3&&c.anchorTick===tick&&c.durationMs===dur&&c.stopMode===effStop&&(c.simMode||'single')===sm&&c.res)return c;
   }catch{}
   return null;
  };
- const saveCache=(tick,dur,stop,isForced,res)=>{
-  try{localStorage.setItem(CACHE_KEY,JSON.stringify({v:2,anchorTick:tick,durationMs:dur,stopMode:stop,forced:!!isForced,savedAt:Date.now(),res}))}catch{}
+ const saveCache=(tick,dur,stop,sm,isForced,res)=>{
+  const effStop=sm==='multi'?'full':stop;
+  try{localStorage.setItem(CACHE_KEY,JSON.stringify({v:3,anchorTick:tick,durationMs:dur,stopMode:effStop,simMode:sm,forced:!!isForced,savedAt:Date.now(),res}))}catch{}
  };
  const ctrlCard=pcToolEl('div','tcard');
+ ctrlCard.append(pcOfflineSegmented('模拟模式',PC_OFFLINE_MODE_OPTS,selMode,v=>{
+  if(selMode===v)return;
+  selMode=v;pcSaveOfflinePrefs({simMode:selMode});syncHashPrefs();
+  stopCtrl.hidden=selMode==='multi';
+  if(phase==='done'||phase==='running'){const live=pcLiveRead();const tk=pcOfflineAnchorOf(live?.save)||lastTick;if(live?.raw&&tk)startSim(tk,live.raw,forced,true)}
+ }));
  ctrlCard.append(pcOfflineSegmented('模拟时长',PC_OFFLINE_DUR_OPTS,selDur,v=>{
   if(selDur===v)return;
   selDur=v;pcSaveOfflinePrefs({durationMs:selDur});syncHashPrefs();
   if(phase==='done'||phase==='running'){const live=pcLiveRead();const tk=pcOfflineAnchorOf(live?.save)||lastTick;if(live?.raw&&tk)startSim(tk,live.raw,forced,true)}
  }));
- ctrlCard.append(pcOfflineSegmented('停止策略',PC_OFFLINE_STOP_OPTS,selStop,v=>{
+ const stopCtrl=pcOfflineSegmented('停止策略',PC_OFFLINE_STOP_OPTS,selStop,v=>{
   if(selStop===v)return;
   selStop=v;pcSaveOfflinePrefs({stopMode:selStop});syncHashPrefs();
   if(phase==='done'||phase==='running'){const live=pcLiveRead();const tk=pcOfflineAnchorOf(live?.save)||lastTick;if(live?.raw&&tk)startSim(tk,live.raw,forced,true)}
- }));
+ });
+ stopCtrl.hidden=selMode==='multi';
+ ctrlCard.append(stopCtrl);
  const extraOut=pcToolEl('div');
  const footNotes=pcToolEl('div','pc-off-notes');
  footNotes.append(pcToolEl('div','','种子 = 关掉所有游戏页后定格的存档时间。同一种子会自动复用上次预测结果，避免切后台重开导致群战随机漂移；到点请直接点右上角「返回游戏」，避免浏览器后退。'));
@@ -24358,7 +24768,7 @@ function pcMountStandaloneOfflinePage(){
   stopActive();
   stopSettle();
   if(!skipCache){
-   const hit=readCache(tick,selDur,selStop);
+   const hit=readCache(tick,selDur,selStop,selMode);
    if(hit){applyResult(hit.res,isForced);return}
   }
   forced=!!isForced;phase='running';lastTick=tick;errMsg='';lastProgAt=Date.now();backWarned=false;
@@ -24367,11 +24777,13 @@ function pcMountStandaloneOfflinePage(){
   progText.textContent='准备读取引擎缓存…';
   progList.replaceChildren();
   goBtn.textContent='停止';
-  statusText.textContent=(forced?'当前存档估算中…':'正式离线预测中…')+'（'+pcOfflineClock(tick)+'）';
-  const task=pcRunOfflineSim(raw,{durationMs:selDur,stopMode:selStop,chunkMs:15},m=>{
+  statusText.textContent=(forced?'当前存档估算中…':(selMode==='multi'?'多样本概率估算中…':'正式离线预测中…'))+'（'+pcOfflineClock(tick)+'）';
+  const simRunner=selMode==='multi'?pcRunOfflineMultiSim:pcRunOfflineSim;
+  const task=simRunner(raw,{durationMs:selDur,stopMode:selMode==='multi'?'full':selStop,chunkMs:15},m=>{
    if(activeJob!==job)return;
    lastProgAt=Date.now();
-   progText.textContent='计算中 · '+Math.round((m.progress||0)*100)+'% · '+pcToolFmtNum(m.steps||0)+' 步 · '+pcToolFmtNum(m.battles||0)+' 场战斗 · 已捕获 '+(m.captures||0)+' 只'+(m.tower?' · '+(m.tower.kind==='candy'?'工厂':'塔')+'第 '+(m.tower.floor||0)+' 层'+(m.tower.ended?'（已结束）':''):'')+' · '+((m.wallMs||0)/1000).toFixed(1)+' 秒';
+   const sPre=m.sampleIdx?('第 '+m.sampleIdx+'/'+m.sampleTotal+' 组 · '):'';
+   progText.textContent='计算中 · '+sPre+Math.round((m.progress||0)*100)+'% · '+pcToolFmtNum(m.steps||0)+' 步 · '+pcToolFmtNum(m.battles||0)+' 场战斗 · 已捕获 '+(m.captures||0)+' 只'+(m.tower?' · '+(m.tower.kind==='candy'?'工厂':'塔')+'第 '+(m.tower.floor||0)+' 层'+(m.tower.ended?'（已结束）':''):'')+' · '+((m.wallMs||0)/1000).toFixed(1)+' 秒';
    progList.replaceChildren();
    for(const e of (m.events||[]).slice(-6)){
     pcToolRow(progList,pcOfflineEventLabel(e),'离线 '+pcOfflineDur(e.at)+'（'+pcOfflineClock(tick+e.at)+'）');
@@ -24386,7 +24798,7 @@ function pcMountStandaloneOfflinePage(){
   task.promise.then(res=>{
    if(activeJob!==job)return;
    activeJob=null;
-   saveCache(res.anchorTick,selDur,selStop,forced,res);
+   saveCache(res.anchorTick,selDur,selStop,selMode,forced,res);
    applyResult(res,forced);
   }).catch(err=>{
    if(activeJob!==job)return;
@@ -24431,7 +24843,7 @@ function pcMountStandaloneOfflinePage(){
    startSettle();
    return;
   }
-  const hit=readCache(tick,selDur,selStop);
+  const hit=readCache(tick,selDur,selStop,selMode);
   if(hit){applyResult(hit.res,!!hit.forced);return}
   if(tick!==seenTick){
    const wasSeen=seenTick>0;
@@ -24488,8 +24900,11 @@ pcToolRenderers.offline=function(body){
   runBtn=pcToolBtn(pcOfflineJob?'停止计算':'开始预测（按当前存档）',onRunClick,'starbutton boxtrain pc-off-primary');
   row.append(runBtn);
  }
+ ctrl.append(pcOfflineSegmented('模拟模式',PC_OFFLINE_MODE_OPTS,pcOfflinePrefs.simMode,v=>{pcSaveOfflinePrefs({simMode:v});stopCtrl.hidden=v==='multi';refreshPills()}));
  ctrl.append(pcOfflineSegmented('模拟时长',PC_OFFLINE_DUR_OPTS,pcOfflinePrefs.durationMs,v=>{pcSaveOfflinePrefs({durationMs:v});refreshPills()}));
- ctrl.append(pcOfflineSegmented('停止策略',PC_OFFLINE_STOP_OPTS,pcOfflinePrefs.stopMode,v=>{pcSaveOfflinePrefs({stopMode:v})}));
+ const stopCtrl=pcOfflineSegmented('停止策略',PC_OFFLINE_STOP_OPTS,pcOfflinePrefs.stopMode,v=>{pcSaveOfflinePrefs({stopMode:v})});
+ stopCtrl.hidden=pcOfflinePrefs.simMode==='multi';
+ ctrl.append(stopCtrl);
  const pills=pcToolEl('div','row');pills.style.marginTop='6px';
  ctrl.append(pills);
  const roamHint=pcToolEl('div','');
@@ -24524,7 +24939,8 @@ pcToolRenderers.offline=function(body){
  const out=pcToolEl('div');body.append(out);
  function renderProgress(m){
   if(!m){progText.textContent='正在读取同源原版游戏引擎并启动隔离线程…';progList.replaceChildren();return}
-  progText.textContent='计算中 · '+Math.round((m.progress||0)*100)+'% · '+pcToolFmtNum(m.steps||0)+' 步 · '+pcToolFmtNum(m.battles||0)+' 场战斗 · 已捕获 '+(m.captures||0)+' 只'+(m.tower?' · '+(m.tower.kind==='candy'?'工厂':'塔')+'第 '+(m.tower.floor||0)+' 层'+(m.tower.ended?'（已结束）':''):'')+' · '+((m.wallMs||0)/1000).toFixed(1)+' 秒';
+  const sPre=m.sampleIdx?('第 '+m.sampleIdx+'/'+m.sampleTotal+' 组 · '):'';
+  progText.textContent='计算中 · '+sPre+Math.round((m.progress||0)*100)+'% · '+pcToolFmtNum(m.steps||0)+' 步 · '+pcToolFmtNum(m.battles||0)+' 场战斗 · 已捕获 '+(m.captures||0)+' 只'+(m.tower?' · '+(m.tower.kind==='candy'?'工厂':'塔')+'第 '+(m.tower.floor||0)+' 层'+(m.tower.ended?'（已结束）':''):'')+' · '+((m.wallMs||0)/1000).toFixed(1)+' 秒';
   progList.replaceChildren();
   for(const e of (m.events||[]).slice(-6)){
    pcToolRow(progList,pcOfflineEventLabel(e),'离线 '+pcOfflineDur(e.at)+'（'+pcOfflineClock((pcOfflineJob?.anchorTick||anchorTick)+e.at)+'）');
@@ -24540,7 +24956,9 @@ pcToolRenderers.offline=function(body){
   if(!snapTick){progCard.hidden=false;progText.textContent='存档缺少保存时间，无法生成离线种子。';return}
   out.replaceChildren();progCard.hidden=false;renderProgress(null);runBtn.textContent='停止计算';
   const t0=Date.now();
-  const task=pcRunOfflineSim(curRaw,{durationMs:pcOfflinePrefs.durationMs,stopMode:pcOfflinePrefs.stopMode,chunkMs:15},m=>{
+  const isMulti=pcOfflinePrefs.simMode==='multi';
+  const simRunner=isMulti?pcRunOfflineMultiSim:pcRunOfflineSim;
+  const task=simRunner(curRaw,{durationMs:pcOfflinePrefs.durationMs,stopMode:isMulti?'full':pcOfflinePrefs.stopMode,chunkMs:15},m=>{
    if(pcOfflineJob!==job)return;
    pcOfflineLiveEvents=m.events||[];
    if(progCard.isConnected)renderProgress(m);
