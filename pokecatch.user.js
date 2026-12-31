@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.28.6
+// @version      2.28.7
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/十二洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -45,7 +45,7 @@ SOFTWARE.
 */
 (function(){
 "use strict";
-const PC_APP_VER='v2.28.6';
+const PC_APP_VER='v2.28.7';
 const online=location.hostname==='pokecatch-online.app';
 /* ---------- v2.26.23 被动观察好友借出精灵（零额外请求，仅限即时战斗） ---------- */
 const pcOffPredPage=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
@@ -26217,7 +26217,7 @@ function pcEnsurePageOverlayStyle(doc){
 if(!doc||(doc.getElementById&&doc.getElementById('pc-page-ov-css'))||doc.querySelector?.('#pc-page-ov-css'))return false;
 const host=doc.head||doc.documentElement;if(!host)return false;
 const st=doc.createElement('style');st.id='pc-page-ov-css';
-st.textContent='.wish-sec .ach-row.pc-wish-next{border:1.5px solid #e0a800!important;background:rgba(245,197,24,.14)!important;box-shadow:0 0 0 1px rgba(224,168,0,.22),inset 0 0 10px rgba(245,197,24,.12);border-radius:8px}.pc-wish-tag,.pc-wish-sum{display:inline-flex;align-items:center;margin-left:6px;padding:1px 6px;border-radius:999px;font-size:11px;font-weight:700;line-height:1.35;white-space:nowrap;background:rgba(245,197,24,.22);color:#925800;border:1px solid rgba(224,168,0,.6);vertical-align:middle}.pen-nest.pc-egg-shiny{border-color:#e0a800!important;box-shadow:0 0 0 1.5px rgba(224,168,0,.55),0 0 12px rgba(245,197,24,.28)!important}.pc-pen-meta{display:inline-flex;flex-wrap:wrap;gap:4px;margin-top:3px;align-items:center}.pc-pen-tag{display:inline-flex;align-items:center;padding:1px 6px;border-radius:999px;font-size:11px;font-weight:700;line-height:1.35;white-space:nowrap;border:1px solid transparent}.pc-pen-tag.eta{background:rgba(15,118,110,.16);color:#0f766e;border-color:rgba(15,118,110,.35)}.pc-pen-tag.done{background:rgba(22,163,74,.16);color:#15803d;border-color:rgba(22,163,74,.38)}.pc-pen-tag.parent,.pc-pen-tag.next-p{background:rgba(217,119,6,.18);color:#9a3412;border-color:rgba(217,119,6,.45)}.pc-pen-tag.shiny{background:rgba(245,197,24,.24);color:#854d0e;border-color:rgba(224,168,0,.65)}.pc-pen-tag.norm{background:rgba(100,116,139,.14);color:#475569;border-color:rgba(100,116,139,.3)}.pen-tx .pc-pen-tag{margin-top:3px}@media(prefers-color-scheme:dark){.pc-wish-tag,.pc-wish-sum,.pc-pen-tag.shiny{color:#fde047;background:rgba(245,197,24,.2)}.pc-pen-tag.eta{color:#5eead4}.pc-pen-tag.done{color:#86efac}.pc-pen-tag.parent,.pc-pen-tag.next-p{color:#fdba74}.pc-pen-tag.norm{color:#cbd5e1}}:is([data-theme="dark"],.dark) :is(.pc-wish-tag,.pc-wish-sum,.pc-pen-tag.shiny){color:#fde047;background:rgba(245,197,24,.2)}:is([data-theme="dark"],.dark) .pc-pen-tag.eta{color:#5eead4}:is([data-theme="dark"],.dark) .pc-pen-tag.done{color:#86efac}:is([data-theme="dark"],.dark) :is(.pc-pen-tag.parent,.pc-pen-tag.next-p){color:#fdba74}:is([data-theme="dark"],.dark) .pc-pen-tag.norm{color:#cbd5e1}';
+st.textContent='.wish-sec .ach-row.pc-wish-next{border:2px solid #ffd43b!important;background:rgba(255,212,59,.16)!important;box-shadow:0 0 0 1px rgba(255,212,59,.35),0 0 14px rgba(255,212,59,.22),inset 0 0 10px rgba(255,212,59,.12);border-radius:8px}.pen-nest.pc-egg-shiny{border-color:#ffd43b!important;box-shadow:0 0 0 1.5px rgba(255,212,59,.65),0 0 14px rgba(255,212,59,.3)!important}.pc-pen-meta{display:inline-flex;flex-wrap:wrap;gap:4px;margin-top:4px;align-items:center}.pc-pen-tag{display:inline-flex;align-items:center;width:fit-content;padding:1px 7px;border-radius:999px;font-size:12px;font-weight:700;line-height:1.4;white-space:nowrap;border:1px solid transparent;letter-spacing:.01em}.pc-pen-tag.eta{background:rgba(45,212,191,.2);color:#7ef9e5;border-color:rgba(94,234,212,.55)}.pc-pen-tag.done{background:rgba(34,197,94,.24);color:#86efac;border-color:rgba(134,239,172,.58)}.pc-pen-tag.parent,.pc-pen-tag.next-p{background:rgba(249,115,22,.26);color:#fed7aa;border-color:rgba(251,146,60,.68)}.pc-pen-tag.shiny{background:rgba(250,204,21,.28);color:#fef08a;border-color:rgba(250,204,21,.8);text-shadow:0 1px 2px rgba(0,0,0,.45)}.pc-pen-tag.norm{background:rgba(148,163,184,.22);color:#e2e8f0;border-color:rgba(148,163,184,.52)}.pen-tx .pc-pen-tag{margin-top:4px;align-self:flex-start}';
 host.append(st);return true;
 }
 function pcOvRm(p,sel){let m=false;for(const el of p.querySelectorAll(sel)){if(typeof el.remove==='function')el.remove();else if(el.parentElement){const i=el.parentElement.children.indexOf(el);if(i>=0)el.parentElement.children.splice(i,1);el.parentElement=el.parentNode=null}m=true}return m}
@@ -26239,14 +26239,11 @@ const ok=!!(info&&rows.length===info.poolLen&&info.hitIndex>=0&&info.hitIndex<ro
 for(const row of sec.querySelectorAll('.ach-row')){
 const on=row===hit;
 if(row.classList.contains('pc-wish-next')!==on){row.classList.toggle('pc-wish-next',on);mut=true}
-if(on){if(pcOvSync(doc,row.querySelector('.ach-t')||row,'.pc-wish-tag','pc-wish-tag','下次 #'+info.nextIdx+(info.eggName?' · ✨'+info.eggName:''),'基拉祈 ★'+info.rank+' 下次心愿 #'+info.nextIdx+'：'+info.label+(info.eggName?'（'+info.eggName+'）':'')))mut=true}
-else if(pcOvRm(row,'.pc-wish-tag'))mut=true;
+const ttl=on?('基拉祈 ★'+info.rank+' 下次心愿 #'+info.nextIdx+'：'+info.label+(info.eggName?'（'+info.eggName+'）':'')):'';
+if((row.title||'')!==ttl){row.title=ttl;mut=true}
+if(pcOvRm(row,'.pc-wish-tag'))mut=true;
 }
-const tot=sec.querySelector('details.dc-fold > summary .dc-tot')||sec.querySelector('summary .dc-tot');
-if(tot){
-if(ok){const b=hit.querySelector('b')?.textContent?.trim()||info.label,d=info.eggName?b+' · ✨'+info.eggName:b;if(pcOvSync(doc,tot,'.pc-wish-sum','pc-wish-sum','下次 #'+info.nextIdx+' · '+d,'基拉祈 ★'+info.rank+' 下次心愿 #'+info.nextIdx+'：'+d))mut=true}
-else if(pcOvRm(tot,'.pc-wish-sum'))mut=true;
-}
+if(pcOvRm(sec,'.pc-wish-sum'))mut=true;
 }
 return mut;
 }
