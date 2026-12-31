@@ -1,15 +1,16 @@
 {
   "schema": 1,
-  "version": "2.27.52",
-  "tag": "v2.27.52",
-  "releasedAt": "2026-12-31T03:46:30.681Z",
+  "version": "2.27.53",
+  "tag": "v2.27.53",
+  "releasedAt": "2026-12-31T04:04:16.372Z",
   "changelog": [
-    "折叠面板默认展示前 5 次必抓，支持一键切换 5 / 10 / 20 / 30 次与无果/吃果视图，并标出间隔 ≤ 5 胜的连出点位"
+    "未来蛋预测新增普通至满星配比克提尼 8 档百蛋闪数与最早闪对照，按绿黄灰直观区分当前、配比克提尼与需升阶状态",
+    "新增升阶可撬闪临界蛋清单（自动记忆折叠）并同步接入确定性节点与精简模式"
   ],
   "extensionZip": {
     "path": "dist/pokecatch-extension.zip",
-    "bytes": 1172209,
-    "sha256": "3c8f43f4b3a5465608f76ab60205f5db98b1e0ac0cc0fc54722cb13bd26eb738"
+    "bytes": 1175261,
+    "sha256": "8b73a8d188ea11cc2a6cc0cf7ae8c05a0572e52c1af93133e5fb79268b4f7d9c"
   },
   "userscript": {
     "path": "pokecatch.user.js"
