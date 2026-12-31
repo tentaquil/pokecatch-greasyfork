@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.28.2
+// @version      2.28.3
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/十二洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -16,7 +16,7 @@
 // @connect      fastly.jsdelivr.net
 // @connect      gcore.jsdelivr.net
 // @require      https://fastly.jsdelivr.net/gh/tentaquil/pokecatch-greasyfork@18e2d29e7185433b1c1eb3a572ebb08ada34bd9d/engine/pokecatch-engine-0.6.401.js
-// @require      https://fastly.jsdelivr.net/gh/tentaquil/pokecatch-greasyfork@9c2e84ed9f0a5fa19af21c42b23cfbc8493b277c/engine/pokecatch-wilddata-0.6.354.js
+// @require      https://fastly.jsdelivr.net/gh/tentaquil/pokecatch-greasyfork@e890a89a97f4e0792742b519bde8ac8f38328e84/engine/pokecatch-wilddata-0.6.401.js
 // @noframes
 // ==/UserScript==
 /*
@@ -45,7 +45,7 @@ SOFTWARE.
 */
 (function(){
 "use strict";
-const PC_APP_VER='v2.28.2';
+const PC_APP_VER='v2.28.3';
 const online=location.hostname==='pokecatch-online.app';
 /* ---------- v2.26.23 被动观察好友借出精灵（零额外请求，仅限即时战斗） ---------- */
 const pcOffPredPage=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
@@ -2754,6 +2754,25 @@ return (h>>>0)/4294967296;
 };
 const PH=["morning","day","night"];
 const phaseIdxAt=ms=>{const h=new Date(ms).getHours();return h>=20||h<8?2:h>=10?1:0};
+const parisFmt=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Paris",year:"numeric",month:"2-digit",day:"2-digit"});
+const parisDayAt=ms=>{const p=Object.fromEntries(parisFmt.formatToParts(ms).map(h=>[h.type,h.value]));return Date.UTC(+p.year,p.month-1,+p.day)/864e5};
+const spotRng=n=>(n=Math.imul(n^n>>>16,2146121005),n=Math.imul(n^n>>>15,2221713035),((n^n>>>16)>>>0)/4294967296);
+const spotMemo=new Map();
+const spotZoneAt=(R,K)=>{
+const nt=R.rare&&Math.floor(Date.parse(R.from)/864e5);
+if(!R.rare||K<nt)return R.zones[(Math.imul(K,2654435761)>>>0)%R.zones.length];
+let H=spotMemo.get(R);
+if(!H){const[lo,hi]=R.gap;spotMemo.set(R,H={days:[],lo,hi,common:R.zones.filter(z=>!R.rare.some(r=>r.includes(z))),round:[],seen:0,at:R.rare.map(()=>0),next:R.rare.map((_,i)=>nt+2+i*3)})}
+for(;H.days.length<=K-nt;){
+const d=nt+H.days.length,i=H.next.indexOf(d);
+if(i>=0){const g=R.rare[i],o=H.at[i]++;H.days.push(g[o%g.length]);let v=d+H.lo+Math.floor(spotRng(i*7919+o*104729+1)*(H.hi-H.lo+1));if(H.next.includes(v))v+=v-d<H.hi?1:-1;H.next[i]=v}
+else{if(!H.round.length){const rd=Math.floor(H.seen/H.common.length),arr=[...H.common];for(let v=arr.length-1;v>0;v--){const c=Math.floor(spotRng(rd*31337+v*7+2)*(v+1));[arr[v],arr[c]]=[arr[c],arr[v]]}if(arr[0]===H.days.at(-1))[arr[0],arr[1]]=[arr[1],arr[0]];H.round=arr}H.seen++;H.days.push(H.round.shift())}
+}
+return H.days[K-nt];
+};
+const SEASONS=["spring","summer","autumn","winter"];
+const seasonAt=ms=>{const d=new Date(ms);return SEASONS[Math.floor(Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/864e5)/3)%4]};
+const matchSpot=(z,wk)=>z===wk||wk.startsWith(z+"|");
 const nodeClimate=(g,reg)=>{
 const rawC=(typeof g.cl==="string"?W.CLIMATES[g.cl]:g.cl)||W.CLIMATES[g.bg];
 if(!rawC)return null;
@@ -3001,6 +3020,11 @@ const rareBuf=baseSave.buffs?.rare;
 const activeRareKey=rareOverride||((rareBuf?.until>atMs&&!(rareBuf.side==="from"&&baseSave.link?.side==="to"))?rareBuf.key:"");
 const dexBuf=baseSave.buffs?.dex;
 const hasDex=dexOverride==="enigma-berry"?true:dexOverride==="off"?false:!!(dexBuf?.key==="enigma-berry"&&dexBuf.until>atMs&&!(dexBuf.side==="from"&&baseSave.link?.side==="to"));
+const pDay=parisDayAt(atMs);
+const activeSpots=(D.dailySpots||[]).map(sp=>spotZoneAt(sp,pDay));
+const safariType=D.safariDays?.length?D.safariDays[(pDay%D.safariDays.length+D.safariDays.length)%D.safariDays.length]:null;
+const seasonKey=seasonAt(atMs);
+const gifts=baseSave.adv?.gifts||{};
 const allHits=[];
 for(let ch=0;ch<=unlocked;ch++){
 if(onlyChSet&&!onlyChSet.has(ch))continue;
@@ -3014,9 +3038,10 @@ const myth=regMap[reg]?.myth;
 const isTargetMyth=!!(myth&&myth.id===targetId);
 const wLock=ci.wLock?(Array.isArray(ci.wLock)?ci.wLock[slot%ci.wLock.length]:ci.wLock):null;
 for(const g of lay.g){
+const pm=(g.wk&&g.dp&&activeSpots.some(z=>matchSpot(z,g.wk)))?g.dp:(g.sf&&safariType&&g.sf[safariType])?g.sf[safariType]:(g.sn&&g.sn[seasonKey])?g.sn[seasonKey]:g.p;
 if(targetOnly&&onlyPoolSet&&!isTargetMyth){
 let anyP=false;
-for(const pk in g.p){if(onlyPoolSet.has(+g.p[pk])){anyP=true;break}}
+for(const pk in pm){if(onlyPoolSet.has(+pm[pk])){anyP=true;break}}
 if(!anyP)continue;
 }
 let wKey=null;
@@ -3024,9 +3049,10 @@ if(g.nw!==undefined)wKey=g.nw;
 else if(g.ind)wKey=null;
 else if(weatherOverride)wKey=weatherOverride==="clear"?null:weatherOverride;
 else wKey=wLock||megaWeatherAt(g,ch,slot,isNight)||megaCalm(g,ch,rollWeather(g,ch,reg,slot,isNight));
-const poolIdx=(wKey&&g.p[wKey]!=null)?g.p[wKey]:g.p.clear;
+const poolIdx=(wKey&&pm[wKey]!=null)?pm[wKey]:pm.clear;
 if(targetOnly&&onlyPoolSet&&!isTargetMyth&&!onlyPoolSet.has(poolIdx))continue;
-const rawPool=D.pools[poolIdx];if(!rawPool?.length)continue;
+let rawPool=D.pools[poolIdx];if(!rawPool?.length)continue;
+if(g.ql){rawPool=rawPool.filter(r=>!g.ql[r[0]]||gifts[g.ql[r[0]]]);if(!rawPool.length)continue}
 let sub=0;const gs=()=>fixedRoll("wildsp",targetN,sub++);
 let id0,id1,lv,isMyth=false;
 if(myth&&gs()<D.mewChance){
@@ -3092,7 +3118,7 @@ targetHits=allHits.filter(h=>h.id0===targetId||h.base0===targetId||h.id1===targe
 .sort((a,b)=>(cOrd[tc(a)]-cOrd[tc(b)])||a.ch-b.ch||a.minOff-b.minOff).slice(0,12);
 }
 results.push({
-n:targetN,atMs,phaseKey,weatherOverride:weatherOverride||"auto",weatherSlotEnd,safariType:null,rareOverride:rareOverride||"save",dexOverride:dexOverride||"save",hasDex,
+n:targetN,atMs,phaseKey,weatherOverride:weatherOverride||"auto",weatherSlotEnd,safariType,rareOverride:rareOverride||"save",dexOverride:dexOverride||"save",hasDex,
 currentRoutes,selectedRoutes,topPicks,commonHighPicks,targetHits,totalRoutes:allHits.length
 });
 }
@@ -6199,6 +6225,7 @@ const mutRoster=pcMutualRosters(pool,n,keys,fitTable,closeUsed);
 if(mutRoster.length===n)rosters.push(mutRoster);
 const caveFitCache=new Map();
 const powArr=pool.map(power);
+const isMob=pcIsMobile(),compactBudget=isMob||!!pcExactSession?.live;
 const fitTriosFor=k=>{
 if(caveFitCache.has(k))return caveFitCache.get(k);
 const ft=fitTable.get(k),fs=ft?.scores||[],es=ft?.edges||[];
@@ -6260,7 +6287,6 @@ queue.get(hash).outputs.push(rows);
 return action;
 }
 try{
-const isMob=pcIsMobile(),compactBudget=isMob||!!pcExactSession?.live;
 const unknownKeys=keys.filter(k=>!known.includes(k)).sort((a,b)=>(fitTable.get(a)?.top6||0)-(fitTable.get(b)?.top6||0));
 const pickStratified=(arr,cnt)=>{
 if(arr.length<=cnt)return arr.slice();
@@ -24952,7 +24978,8 @@ const ci=D.ch?.[ch];if(!ci||!ci.lay)continue;
 const seenPools=new Set();
 for(const lay of Object.values(ci.lay)){
 for(const g of (lay?.g||[])){
-for(const pi of Object.values(g?.p||{})){
+const pms=[g?.p,g?.dp,...Object.values(g?.sn||{}),...Object.values(g?.sf||{})];
+for(const pm of pms)for(const pi of Object.values(pm||{})){
 if(pi==null||seenPools.has(pi))continue;
 seenPools.add(pi);
 const pool=D.pools?.[pi];if(!Array.isArray(pool))continue;
