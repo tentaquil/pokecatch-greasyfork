@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.27.49
+// @version      2.27.50
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/十二洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -45,7 +45,7 @@ SOFTWARE.
 */
 (function(){
 "use strict";
-const PC_APP_VER='v2.27.49';
+const PC_APP_VER='v2.27.50';
 const online=location.hostname==='pokecatch-online.app';
 /* ---------- v2.26.23 被动观察好友借出精灵（零额外请求，仅限即时战斗） ---------- */
 const pcOffPredPage=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
@@ -476,37 +476,73 @@ return {kind,label:spec.label,berry:!!spec.berry,mult,bossN:startN,startTries,ha
 }
 function pcBossCatchFormatHits(res){
 if(!res||!res.hits.length)return '1500 胜内未命中';
-return res.hits.map(h=>'第 '+h.throws+' 胜'+(h.byPity?'（保底）':'')).join(' / ');
+return res.hits.map(h=>'第 '+h.throws+' 胜'+(h.byPity?'（硬保底）':'')).join(' / ');
+}
+function pcBossCatchHitHead(h){
+if(!h)return '1500 胜内未命中';
+const tag=h.byPity?'（硬保底）':'';
+return h.throws===1?'下 1 胜必抓'+tag:'还剩 '+h.throws+' 胜必抓'+tag;
+}
+function pcBossCatchStepLines(res){
+if(!res||!res.hits.length)return ['1500 胜内未命中'];
+return res.hits.map((h,i)=>{
+const base=h.throws===1?'下 1 胜必抓':'还剩 '+h.throws+' 胜';
+const gap=i>0?'，抓完第 '+i+' 只后再赢 '+(h.throws-res.hits[i-1].throws)+' 胜':'';
+const pity=h.byPity?'，硬保底':'';
+return '第 '+(i+1)+' 次：'+base+'（序列 #'+h.bossN+gap+pity+'）';
+});
 }
 function pcBossCatchLine(raw,kind,opts={}){
 const base=pcBossCatchScan(raw,kind,{...opts,mult:1});
 if(!base)return null;
 const spec=PC_BOSS_CATCH_SPECS[kind],pct=p=>Number((p*100).toFixed(2))+'%';
-const parts=['当前 bossN='+base.bossN];
+const b0=base.hits[0]||null,head=pcBossCatchHitHead(b0);
+let razz=null,gold=null,sub='',berryNote='';
 if(spec.berry){
-const gold=pcBossCatchScan(raw,kind,{...opts,mult:1.5});
-parts.push('无果('+pct(base.curProb)+') '+pcBossCatchFormatHits(base));
-if(kind==='dailyRaid'){
-const razz=pcBossCatchScan(raw,kind,{...opts,mult:1.25});
-if(razz)parts.push('蔓莓('+pct(razz.curProb)+') '+pcBossCatchFormatHits(razz));
+gold=pcBossCatchScan(raw,kind,{...opts,mult:1.5});
+if(kind==='dailyRaid')razz=pcBossCatchScan(raw,kind,{...opts,mult:1.25});
+const bT=b0?.throws||0,rT=razz?.hits[0]?.throws||0,gT=gold?.hits[0]?.throws||0;
+const faster=[];
+if(rT&&(!bT||rT<bT))faster.push('蔓莓 '+rT+' 胜');
+if(gT&&(!bT||gT<Math.min(bT,rT||Infinity)))faster.push('金蔓莓 '+gT+' 胜');
+if(faster.length)sub=' · '+faster.join(' · ');
+else if(bT===1)sub='（不用吃果）';
+else if(bT>1)sub='（吃果不提前）';
+const sig=x=>x?x.hits.map(h=>h.throws).join(','):'';
+const bParts=[];
+if(razz&&sig(razz)!==sig(base))bParts.push('蔓莓('+pct(razz.curProb)+') '+pcBossCatchFormatHits(razz));
+if(gold&&sig(gold)!==sig(base)&&(!razz||sig(gold)!==sig(razz)))bParts.push('金蔓莓('+pct(gold.curProb)+') '+pcBossCatchFormatHits(gold));
+if(bParts.length)berryNote='吃果前 3 次：'+bParts.join(' · ');
 }
-if(gold)parts.push('金蔓莓('+pct(gold.curProb)+') '+pcBossCatchFormatHits(gold));
-if(base.hardPity>0)parts.push('保底 '+base.startTries+'/'+base.hardPity);
-else if(base.startTries>0)parts.push('已空 '+base.startTries+' 胜');
-return {base,gold,text:parts.join(' · ')};
-}
-parts.push(spec.label+'('+pct(base.curProb)+' · 不吃果) '+pcBossCatchFormatHits(base));
-if(base.startTries>0)parts.push('已空 '+base.startTries+' 胜');
-return {base,gold:null,text:parts.join(' · ')};
+const pityNote=base.hardPity>0
+?('今日该区硬保底：已空 '+base.startTries+' / '+base.hardPity+'（满 '+base.hardPity+' 球大师球必抓）')
+:spec.pityFrom
+?('单只软保底：已空 '+base.startTries+' / '+spec.pityFrom+'（连空 '+spec.pityFrom+' 球后第 '+(spec.pityFrom+1)+' 球起每球 +0.1%）')
+:('当前玩法无保底（固定 '+pct(base.curProb)+'）');
+const summary=head+sub;
+return {kind,label:spec.label,bossN:base.bossN,base,razz,gold,head,sub,summary,text:summary,steps:pcBossCatchStepLines(base),berryNote,pityNote};
 }
 function pcBossCatchOverview(raw){
 const c1=pcBossCatchScan(raw,'chroma',{count:3});
 if(!c1)return null;
 const lg=pcBossCatchScan(raw,'legend',{count:3,mult:1});
 const lgG=pcBossCatchScan(raw,'legend',{count:3,mult:1.5});
+const cT=c1.hits[0]?.throws||0,lT=lg?.hits[0]?.throws||0,gT=lgG?.hits[0]?.throws||0;
+const head='神兽 / 团战：'+pcBossCatchHitHead(c1.hits[0]||null);
+let sub='';
+if(lT&&lT!==cT&&gT&&gT<lT)sub=' · 普通传说 '+lT+' 胜（金蔓莓 '+gT+' 胜）';
+else if(gT&&gT!==cT)sub=' · 普通传说金蔓莓 '+gT+' 胜';
+else if(lT&&lT!==cT)sub=' · 普通传说 '+lT+' 胜';
+else if(cT)sub='（1% 与普通传说一致）';
+const sig=x=>x?x.hits.map(h=>h.throws).join(','):'';
+const berryNote=sig(lg)!==sig(c1)||sig(lgG)!==sig(c1)
+?('普通传说无果：'+pcBossCatchFormatHits(lg)+' · 金蔓莓：'+pcBossCatchFormatHits(lgG))
+:'';
+const summary=head+sub;
 return {
-bossN:c1.bossN,
-text:'全局 bossN='+c1.bossN+'（在线/离线通用）· 1% 异色/周二超级/团战无果：'+pcBossCatchFormatHits(c1)+' · 1.18% 普通传说无果：'+pcBossCatchFormatHits(lg)+' · 1.76% 普通传说金蔓莓：'+pcBossCatchFormatHits(lgG)
+bossN:c1.bossN,base:c1,head,sub,summary,text:summary,
+steps:pcBossCatchStepLines(c1),berryNote,
+pityNote:'所有传说捕获、异色传说、周二超级、每日团战、世界首领共用同一套计数（当前序列 #'+c1.bossN+'）'
 };
 }
 function stoneForecast(s){
@@ -7565,6 +7601,12 @@ nav [data-mode=under]{grid-column:1/-1}nav [data-mode=under]:not([aria-pressed=t
 .pc-notes-fold{margin:10px 0 2px;padding:7px 10px;border:1px solid #d8e6e3;border-radius:10px;background:#f3f8f6;font-size:12px;color:#526970}
 .pc-notes-fold>summary{font-weight:600;color:#2f5956;font-size:12px;cursor:pointer}
 .pc-notes-fold .hint,.pc-notes-fold p{margin:5px 0 0;line-height:1.5;font-size:12px;color:#577275}
+.pc-bc-head{font-size:12.5px;line-height:1.45;color:#18453f}
+.pc-bc-head b{color:#0b5d50}
+.pc-bc-sub{color:#4d6b66;font-size:12px}
+.pc-bc-fold{margin:6px 0 0;padding:5px 9px;background:#f7fbfa}
+.pc-bc-fold>summary{font-size:11.5px}
+.pc-bc-fold .hint{margin:4px 0 0;font-size:11.5px;line-height:1.5}
 .pc-adv-fold{margin:7px 0;padding:6px 9px;border:1px solid #dce8e6;border-radius:9px;background:#f7fbfa}
 .pc-adv-fold>summary{font-size:12px;font-weight:600;color:#2f5956;cursor:pointer}
 .pc-friend-tag{display:inline-block;margin-left:5px;padding:1px 6px;border-radius:999px;font-size:11px;font-weight:700;background:#e5f3ee;color:#0b6859;border:1px solid #b8dcd2;vertical-align:middle}
@@ -9039,6 +9081,32 @@ const el=$('stoneTip'),r=z.mega&&save?.stones?.find(x=>x.id===z.id);
 el.hidden=!r;
 el.textContent=r?stoneLine(r)+'。'+stoneDetail(r)+'。预测不改模拟设置。':''
 }
+function pcRenderBossCatchBox(el,info,opts={}){
+if(!el||!info)return;
+const wasOpen=!!el.querySelector?.('details')?.open;
+el.replaceChildren();
+const head=document.createElement('div');head.className='pc-bc-head';
+if(opts.prefix){
+const pre=document.createElement('span');pre.className='pc-bc-sub';pre.textContent=opts.prefix;head.append(pre);
+}
+const strong=document.createElement('b');strong.textContent=info.head;head.append(strong);
+if(info.sub){
+const sub=document.createElement('span');sub.className='pc-bc-sub';sub.textContent=info.sub;head.append(sub);
+}
+el.append(head);
+const fold=document.createElement('details');fold.className='pc-notes-fold pc-bc-fold';fold.open=wasOpen;
+const sum=document.createElement('summary');sum.textContent='后续点位与垫刀说明';fold.append(sum);
+const addLine=t=>{if(!t)return;const d=document.createElement('div');d.className='hint';d.textContent=t;fold.append(d)};
+addLine('接下来 3 次必抓（在线/离线通用，当前序列 #'+info.bossN+'）：');
+for(const s of info.steps||[])addLine(s);
+addLine(info.berryNote);
+addLine(info.pityNote);
+addLine(opts.extraNote);
+addLine('怎么垫刀：传说捕获、异色传说、周二超级、每日团战、世界首领共用计数，跨天和重开不重置；战败、精英 1~5 阶、普通野怪、章节 Mega 团战不消耗。可先打每日团战（不吃果）或关都第 4 章卡比兽（盒内不留普通卡比兽，闪光不影响）垫到「下 1 胜必抓」，再切目标神兽一球抓走。');
+addLine('低胜率凹法：垫到「下 1 胜必抓」后切进低胜率神兽，关页用离线预测刷新种子凹出 1 场胜利即可直接抓到，战败不扣次数。');
+addLine('软保底与硬保底：序列决定每球固定分数，捕获率决定及格线。普通传说和周二超级单只连空 250 球后，第 251 球起每球 +0.1% 放宽及格线；每日团战满 150 球触发硬保底大师球必抓（也会消耗 1 次序列，尽量避开临近必抓位）。');
+el.append(fold);
+}
 function bossCatchTarget(opt,z){
 const el=$('bossCatchTip');
 if(!el)return;
@@ -9054,11 +9122,11 @@ if(opt.tier===6)kind='chroma';
 else if(opt.tier===0)kind=z.worldBoss?'worldBoss':z.roam?'roam':'legend';
 }
 }
-if(!kind){el.hidden=true;el.textContent='';return}
+if(!kind){el.hidden=true;el.replaceChildren();return}
 const line=pcBossCatchLine(raw,kind,{id:opt.id,reg:z.reg,count:3});
-if(!line){el.hidden=true;el.textContent='';return}
+if(!line){el.hidden=true;el.replaceChildren();return}
 el.hidden=false;
-el.textContent='必抓序列（在线/离线通用）：'+line.text+(line.base.hits[0]?.throws>1?' · 所有静态神兽/团战共用 bossN，可先打易赢首领垫球':'');
+pcRenderBossCatchBox(el,line);
 }
 
 
@@ -21342,8 +21410,10 @@ pcToolRenderers.dailyraid=function(body){
  if(!rep.doneToday&&rep.curReg){
   const bc=pcBossCatchLine(raw,'dailyRaid',{reg:rep.curReg,date:rep.today,count:3});
   if(bc){
-   const extraNext=!rep.rerolled&&rep.nextReg&&rep.nextReg!==rep.curReg&&(rep.next?.pity||0)!==(rep.cur?.pity||0)?(' · 重抽区保底 '+rep.next.pity+'/150'):'';
-   pcToolStatusLine(hero,'必抓序列（在线/离线通用）：'+bc.text+extraNext,'tinfo');
+   const extraNote=!rep.rerolled&&rep.nextReg&&rep.nextReg!==rep.curReg&&(rep.next?.pity||0)!==(rep.cur?.pity||0)?('重抽区硬保底：已空 '+rep.next.pity+' / 150'):'';
+   const box=pcToolEl('div','tinfo');
+   pcRenderBossCatchBox(box,bc,{prefix:'今日团战 · ',extraNote});
+   hero.append(box);
   }
  }
  body.append(hero);
@@ -25689,22 +25759,25 @@ pcToolRenderers.offline=function(body){
   }
   if(!kalos&&!rd.active)pcToolStatusLine(roamHint,'当前无卡洛斯群战与游走换图分支，同一种子下模拟与截短重进完全一致。');
   if(curSave){
-   let bcTxt=null;
+   let bcInfo=null,bcPrefix='';
    if(curSave.adv?.event?.raid){
-    const l=pcBossCatchLine(curSave,'dailyRaid',{reg:curSave.adv.event.reg,date:curSave.adv.event.date,count:3});
-    if(l)bcTxt='当前团战必抓序列（在线/离线通用，不随存档时间变动）：'+l.text;
+    bcInfo=pcBossCatchLine(curSave,'dailyRaid',{reg:curSave.adv.event.reg,date:curSave.adv.event.date,count:3});
+    bcPrefix='当前团战 · ';
    }else if(curSave.adv?.zone&&!curSave.adv.zone.mch){
     const zn=curSave.adv.zone,isMega=raidIds.includes(+zn.id);
     const kind=zn.mcap?'megaCap':zn.chroma>=1?(isMega?'megaChroma':'chroma'):(!zn.elite?'legend':null);
     if(kind){
-     const l=pcBossCatchLine(curSave,kind,{id:zn.id,count:3});
-     if(l)bcTxt='当前神兽必抓序列（在线/离线通用，不随存档时间变动）：'+l.text;
+     bcInfo=pcBossCatchLine(curSave,kind,{id:zn.id,count:3});
+     bcPrefix='当前神兽 · ';
     }
    }else{
-    const ov=pcBossCatchOverview(curSave);
-    if(ov)bcTxt=ov.text;
+    bcInfo=pcBossCatchOverview(curSave);
    }
-   if(bcTxt)pcToolStatusLine(roamHint,bcTxt,'tinfo');
+   if(bcInfo){
+    const box=pcToolEl('div','tinfo');
+    pcRenderBossCatchBox(box,bcInfo,{prefix:bcPrefix});
+    roamHint.append(box);
+   }
   }
  }
  refreshPills();
