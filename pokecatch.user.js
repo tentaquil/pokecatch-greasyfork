@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.27.50
+// @version      2.27.51
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/十二洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -45,7 +45,7 @@ SOFTWARE.
 */
 (function(){
 "use strict";
-const PC_APP_VER='v2.27.50';
+const PC_APP_VER='v2.27.51';
 const online=location.hostname==='pokecatch-online.app';
 /* ---------- v2.26.23 被动观察好友借出精灵（零额外请求，仅限即时战斗） ---------- */
 const pcOffPredPage=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
@@ -7071,7 +7071,8 @@ const bx=p.bx?.n??p.bx??0;
 const berry=s.items?.['belue-berry']??0;
 let shDex=0;if(s.dex)for(const k in s.dex)if(s.dex[k]?.shiny)shDex++;
 const shOwn=(s.mons||[]).reduce((n,m)=>n+(m?.shiny?1:0),0);
-return [p.open?1:0,p.pts??'',p.laid??'',p.egg??'',p.eggGoal??'',bx,berry,shDex,shOwn,pSig,mons,eggs].join('|');
+const eggMin=p.egg!=null&&Number.isFinite(+p.egg)?Math.floor(+p.egg/60000):'';
+return [p.open?1:0,p.pts??'',p.laid??'',eggMin,p.eggGoal??'',bx,berry,shDex,shOwn,pSig,mons,eggs].join('|');
 }
 function pcReleaseLiveCache(){pcLiveRaw=null;pcLiveParsed=null}
 function pcLiveTickFast(){try{const raw=localStorage.getItem('gachamon-save-v1');if(!raw)return 0;const m=raw.match(/"lastTick"\s*:\s*(\d+(?:\.\d+)?)/)||raw.match(/"updatedAt"\s*:\s*(\d+(?:\.\d+)?)/);return m?Math.round(+m[1]):pcOfflineAnchorOf(pcLiveRead()?.save)}catch{return 0}}
@@ -7201,6 +7202,10 @@ nav [data-mode]{grid-column:span 2}
 #raidInfo{line-height:1.65;background:#e6f2ee;color:#265654;border-radius:10px;padding:10px 12px;margin-bottom:12px}
 #raidInfo b{color:#006c62;font-size:14px}
 .slim #raidInfo{display:none}
+.pc-raid-combo{display:flex;flex-wrap:wrap;gap:5px;margin:7px 0 4px}
+.pc-raid-combo button{padding:5px 10px;font-size:12.5px;border-radius:8px;background:#fff;border:1px solid #b5d5ce;color:#124a45;font-weight:600}
+.pc-raid-combo button[aria-pressed=true]{background:#006c62;border-color:#006c62;color:#fff}
+.pc-raid-combo:empty{display:none}
 @media(max-width:345px){nav [data-mode]{grid-column:span 3}}
 #extras input[type=number],#extras input[type=date]{display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box;min-height:36px;line-height:1.25;background:white;border:1px solid #c9dcda;border-radius:9px;padding:8px;color:inherit;font:inherit;margin-top:4px}
 #extras input[type=date]{-webkit-appearance:none;appearance:none}
@@ -7542,6 +7547,16 @@ nav [data-mode=under]{grid-column:1/-1}nav [data-mode=under]:not([aria-pressed=t
 #panel .pc-table-scroll,#panel .wf-table-wrap{display:block;max-width:100%;min-width:0;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:auto;padding-bottom:5px}
 #panel .pc-table-scroll table{width:100%;min-width:var(--pc-table-min,420px);table-layout:auto}
 #panel .pc-table-scroll th,#panel .pc-table-scroll td{overflow-wrap:anywhere;word-break:normal;white-space:normal;vertical-align:top;line-height:1.5}
+#panel #toolBody table.pc-wish-matrix{--pc-table-min:620px;font-size:11.5px}
+#panel #toolBody table.pc-wish-matrix th,#panel #toolBody table.pc-wish-matrix td{padding:5px 5px;line-height:1.35;white-space:nowrap}
+#panel #toolBody table.pc-wish-matrix th:first-child,#panel #toolBody table.pc-wish-matrix td:first-child{position:sticky;left:0;z-index:1;background:#fff;border-right:1px solid #dce8e6;font-weight:650}
+#panel #toolBody table.pc-wish-matrix th:first-child{background:#eef4f2;z-index:2}
+#panel #toolBody table.pc-wish-matrix th.pc-wish-cur,#panel #toolBody table.pc-wish-matrix td.pc-wish-cur{background:#f2faf7}
+#panel #toolBody table.pc-wish-matrix th.pc-wish-cur{background:#dff2ec;color:#0b5d50}
+#panel #toolBody table.pc-wish-matrix th.pc-wish-lift,#panel #toolBody table.pc-wish-matrix td.pc-wish-lift{background:#fdfaf0}
+#panel #toolBody table.pc-wish-matrix th.pc-wish-lift{background:#f6ebd0;color:#7a5200}
+#panel #toolBody table.pc-wish-matrix td.pc-wish-egg{background:#e7f7ef;color:#08634f;font-weight:700;white-space:normal}
+#panel #toolBody table.pc-wish-matrix .pc-wish-egg-sub{display:block;font-size:11px;font-weight:600;color:#0c7a62}
 #panel .pc-table-hint{font-size:11px;color:#526970;margin:3px 0;display:none}#panel .pc-table-hint.show{display:block}
 /* Route flash: single column so the catch table gets the full viewport, no clipped sidebar. */
 #panel .wf-layout{display:block;min-width:0}#panel .wf-controls{margin-bottom:12px}#panel .wf-controls .grid{grid-template-columns:repeat(4,minmax(0,1fr))}
@@ -8234,6 +8249,9 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 </div>
 </div>
 <div id="basic">
+<div id="raidInfo" class="hint" hidden><b>每周二 · 传说 Mega 团体战</b><div id="raidDate"></div><div id="raidBossBtns" class="pc-raid-combo" role="group" aria-label="当周组合首领"></div>
+<details class="pc-ug-fold"><summary>资格与奖励规则</summary><div id="raidDetails"></div>
+<div>先普通捕获，再打精英 Ⅰ～Ⅴ，最后闪光捕获。Ⅰ、Ⅱ、Ⅳ、Ⅴ 奖励至尊宝石，Ⅲ 奖励头像框。捕获阶段每胜一球，每球 1%。</div></details></div>
 <div class="grid">
 <label id="regionBox">地区地图<select id="region"></select></label>
 <label id="tierBox">难度进阶<select id="tier"><option value="0">普通剧情</option><option value="1">进阶 1</option><option value="2">进阶 2</option><option value="3">进阶 3</option><option value="4">进阶 4</option><option value="5">进阶 5</option><option value="6">闪光挑战 · ★5</option></select></label>
@@ -8261,9 +8279,6 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 <div id="work" hidden><div class="split"><span id="stage"></span><b id="pct"></b></div><progress id="progress" max="100"></progress></div>
 <div id="msg" role="alert"></div><div id="cached" class="hint" hidden></div><div id="results" aria-live="polite"></div>
 <div id="battleMeta">
-<div id="raidInfo" class="hint" hidden><b>每周二 · 传说 Mega 团体战</b><div id="raidDate"></div>
-<details class="pc-ug-fold"><summary>资格与奖励规则</summary><div id="raidDetails"></div>
-<div>先普通捕获，再打精英 Ⅰ～Ⅴ，最后闪光捕获。Ⅰ、Ⅱ、Ⅳ、Ⅴ 奖励至尊宝石，Ⅲ 奖励头像框。捕获阶段每胜一球，每球 1%。</div></details></div>
 <div class="hint" id="route"></div>
 <div class="hint" id="tierHint"></div>
 <div id="stoneTip" class="hint" hidden></div>
@@ -9094,7 +9109,11 @@ if(info.sub){
 const sub=document.createElement('span');sub.className='pc-bc-sub';sub.textContent=info.sub;head.append(sub);
 }
 el.append(head);
+if(opts.pityLine){
+const pEl=document.createElement('div');pEl.className='hint';pEl.textContent=opts.pityLine;el.append(pEl);
+}
 const fold=document.createElement('details');fold.className='pc-notes-fold pc-bc-fold';fold.open=wasOpen;
+if(opts.foldKey&&typeof pcBindFold==='function')pcBindFold(fold,opts.foldKey);
 const sum=document.createElement('summary');sum.textContent='后续点位与垫刀说明';fold.append(sum);
 const addLine=t=>{if(!t)return;const d=document.createElement('div');d.className='hint';d.textContent=t;fold.append(d)};
 addLine('接下来 3 次必抓（在线/离线通用，当前序列 #'+info.bossN+'）：');
@@ -9179,7 +9198,16 @@ $('rankBox').hidden=!catching&&!elite&&!raid;
 $('targetLabel').textContent=raid?'实际首领（可改）':map?'地图章节':league?'联盟赛程':elite?'精英对手':'神兽 / 精英与团体战';
 $('current').hidden=!map;
 if(raid){
-for(const boss of raidIds)addOption(select,canTier(boss).name,boss)
+const w=weeklyRaid(),curGroup=(w.bosses&&w.bosses.length?w.bosses:[w.id]);
+const curSet=new Set(curGroup);
+const gNow=document.createElement('optgroup');gNow.label='当周组合';
+for(const boss of curGroup)addOption(gNow,canTier(boss).name,boss);
+select.append(gNow);
+const gOther=document.createElement('optgroup');gOther.label='其他周二轮换';
+for(const grp of raidGroups){
+for(const boss of grp)if(!curSet.has(boss))addOption(gOther,canTier(boss).name,boss);
+}
+if(gOther.children.length)select.append(gOther);
 }else if(catching){
 for(const m of data.maps){
 if(val('region')!=='all'&&val('region')!==m.reg)continue;
@@ -9274,6 +9302,27 @@ const open=now>=w.from&&now<w.to;
 return (open?'开启中 · 剩余 '+leftTime(w.to-now):'下次开启')+(save?.megaTime&&!save.megaTime.weekly?' · 存档未解锁':'')
 }
 let scheduleMark='',megaHideDone=true;
+function renderRaidComboBtns(w){
+const wrap=$('raidBossBtns');if(!wrap||!w)return;
+const bosses=(w.bosses&&w.bosses.length?w.bosses:[w.id]);
+const sig=bosses.join(','),cur=mode==='raid'?+val('target'):0;
+if(wrap.dataset.comboSig!==sig){
+wrap.dataset.comboSig=sig;
+wrap.replaceChildren();
+for(const id of bosses){
+const b=document.createElement('button');b.type='button';
+b.textContent=canTier(id).name;b.dataset.bossId=String(id);
+b.onclick=()=>{
+if(mode!=='raid')return;
+raidManualPick=true;
+$('target').value=String(id);
+setTarget();update();
+};
+wrap.append(b);
+}
+}
+for(const b of wrap.children)b.setAttribute('aria-pressed',String(+b.dataset.bossId===cur));
+}
 function renderRaidTimes(now=Date.now(),force=false){
 const rows=megaSchedule(save?.megaTime,now),w=weeklyRaid(now),weekLive=now>=w.from&&now<w.to;
 const raidStones=(save?.stones||[]).filter(r=>r.mode==='raid');
@@ -9287,6 +9336,7 @@ const bossNames=(w.bosses&&w.bosses.length>1?w.bosses:[w.id]).map(id=>canTier(id
 const bossLabel=w.source==='live'?('当周首领：'+bossNames):w.source==='tease'?('游戏已预告：'+bossNames):('本地轮换推测 '+bossNames+'（未读到游戏预告，以游戏为准）');
 $('megaPeriod').textContent=bjStamp(w.from)+' 至 '+bjStamp(w.to)+' · '+bossLabel+'。';
 $('raidDate').textContent=weekStatus(w,now)+' · '+w.start+' – '+w.end+' · '+bossLabel;
+renderRaidComboBtns(w);
 const doneCnt=raidStones.length?raidStones.filter(r=>r.shiny===0).length:rows.filter(r=>r.state==='done').length;
 const totalCnt=raidStones.length||rows.length;
 if($('megaStoneCount'))$('megaStoneCount').textContent=`闪光石 ${doneCnt} / ${totalCnt}${live.length?' · 开启中 '+live.length+' 场':''}`;
@@ -15139,6 +15189,20 @@ return out;
 const xp={};for(const aw of ['online',8,12,16])xp[String(aw)]=pickTop(m=>m.xpAvgMult*(aw==='online'?24:Math.min(aw,8+m.awayCapHours))).map(x=>{const eh=aw==='online'?24:Math.min(aw,8+x.awayCapHours);return {...x,effHours:eh,effXpHours:x.xpAvgMult*eh};});
 const best=Object.create(null);for(const c of allCands)if(!best[c.key]||c.rank>best[c.key].rank)best[c.key]=c;
 const jRank=best.wish?best.wish.rank:0,hasDiancie=!!best.polish;
+const ownedJirachiRanks=allCands.filter(c=>c.key==='wish').map(c=>c.rank).sort((a,b)=>a-b);
+const wishCnt=clamp(int(o.wishCount,20),1,50);
+const wishRanks=[0,1,2,3,4,5,6];
+const wishesByRank=wishRanks.map(r=>predictWishes(s,r,wishCnt,o));
+const wishEggHits=[];
+for(let i=0;i<wishCnt;i++){
+const hitRanks=[];let eggId=null,eggName=null,idx=null;
+for(let r=0;r<wishRanks.length;r++){
+const row=wishesByRank[r]?.rows?.[i];
+if(row&&idx===null)idx=row.idx;
+if(row&&row.key==='egg'){hitRanks.push(wishRanks[r]);if(eggId===null){eggId=row.eggId;eggName=row.eggName;}}
+}
+if(hitRanks.length)wishEggHits.push({n:i+1,idx:idx??(i+1),ranks:hitRanks,eggId,eggName});
+}
 return {
 ok:true,openSupport,level,candidateCount:allCands.length,comboCount:combos.length,
 scenarios:{
@@ -15147,8 +15211,9 @@ xp,
 resource:{belue:pickTop(m=>m.belueDay),geode_t2:pickTop(m=>m.geodeT2Day),geode_t3:pickTop(m=>m.geodeT3Day),rare_candy:pickTop(m=>m.rareCandyDay),exp_candy:pickTop(m=>m.expXpDay),money:pickTop(m=>m.moneyDay),seek:pickTop(m=>m.seekScore)},
 level:pickTop(m=>m.lvPts.total),
 det:{
-hasJirachi:!!best.wish,jirachiRank:jRank,hasVictini:!!best.lift,hasDiancie,
-wishesNow:predictWishes(s,jRank,3,o),wishesLift:predictWishes(s,Math.min(6,jRank+1),3,o),
+hasJirachi:!!best.wish,jirachiRank:jRank,ownedJirachiRanks,hasVictini:!!best.lift,hasDiancie,
+wishCount:wishCnt,wishRanks,wishesByRank,wishEggHits,
+wishesNow:wishesByRank[jRank],wishesLift:wishesByRank[Math.min(6,jRank+1)],
 findRank:best.find?best.find.rank:null,finds:best.find?predictFinds(s,best.find.rank,10,o):null,findsLift:best.find?predictFinds(s,Math.min(6,best.find.rank+1),10,o):null,
 geodeRank:best.geode?best.geode.rank:null,geodes:best.geode?predictGeodes(s,best.geode.rank,hasDiancie,mt,10,o):null,geodesLift:best.geode?predictGeodes(s,Math.min(6,best.geode.rank+1),false,mt,10,o):null
 }
@@ -17065,7 +17130,17 @@ function pcToolRefresh(){
 }
 const PC_TOOL_ITEMS={"poke-ball":"精灵球","great-ball":"超级球","ultra-ball":"高级球","master-ball":"大师球","rare-candy":"神奇糖果","fire-stone":"火之石","water-stone":"水之石","thunder-stone":"雷之石","leaf-stone":"叶之石","moon-stone":"月之石","link-cable":"连接线","sun-stone":"日之石","soothe-bell":"安抚之铃","kings-rock":"王者之证","metal-coat":"金属膜","dragon-scale":"龙之鳞片","up-grade":"升级数据","prism-scale":"美丽鳞片","deep-sea-tooth":"深海之牙","deep-sea-scale":"深海鳞片","shed-shell":"美丽空壳","shiny-stone":"光之石","dusk-stone":"暗之石","dawn-stone":"觉醒之石","ice-stone":"冰之石","oval-stone":"浑圆之石","protector":"护具","electirizer":"电力增幅器","magmarizer":"熔岩增幅器","reaper-cloth":"灵界之布","razor-claw":"锐利之爪","razor-fang":"锐利之牙","sachet":"香袋","whipped-dream":"泡沫奶油","venusaurite":"妙蛙花进化石","charizardite-x":"喷火龙进化石Ｘ","charizardite-y":"喷火龙进化石Ｙ","blastoisinite":"水箭龟进化石","beedrillite":"大针蜂进化石","pidgeotite":"大比鸟进化石","alakazite":"胡地进化石","slowbronite":"呆壳兽进化石","gengarite":"耿鬼进化石","kangaskhanite":"袋兽进化石","pinsirite":"凯罗斯进化石","gyaradosite":"暴鲤龙进化石","aerodactylite":"化石翼龙进化石","ampharosite":"电龙进化石","steelixite":"大钢蛇进化石","scizorite":"巨钳螳螂进化石","heracronite":"赫拉克罗斯进化石","houndoominite":"黑鲁加进化石","tyranitarite":"班基拉斯进化石","sceptilite":"蜥蜴王进化石","blazikenite":"火焰鸡进化石","swampertite":"巨沼怪进化石","gardevoirite":"沙奈朵进化石","sablenite":"勾魂眼进化石","mawilite":"大嘴娃进化石","aggronite":"波士可多拉进化石","medichamite":"恰雷姆进化石","manectite":"雷电兽进化石","sharpedonite":"巨牙鲨进化石","cameruptite":"喷火驼进化石","altarianite":"七夕青鸟进化石","banettite":"诅咒娃娃进化石","absolite":"阿勃梭鲁进化石","glalitite":"冰鬼护进化石","salamencite":"暴飞龙进化石","metagrossite":"巨金怪进化石","lopunnite":"长耳兔进化石","garchompite":"烈咬陆鲨进化石","lucarionite":"路卡利欧进化石","abomasite":"暴雪王进化石","galladite":"艾路雷朵进化石","audinite":"差不多娃娃进化石","berry-oran":"橙橙果","berry-pecha":"桃桃果","berry-sitrus":"文柚果","razz-berry":"蔓莓果","golden-razz-berry":"金色蔓莓果","cheri-berry":"樱子果","bluk-berry":"墨莓果","nanab-berry":"蕉香果","enigma-berry":"谜芝果","pinap-berry":"凰梨果","lansat-berry":"兰萨果","starf-berry":"星桃果","rowap-berry":"雾莲果","pomeg-berry":"榴石果","belue-berry":"靛莓果","event-shard":"碎片","coin":"代币","dome-fossil":"甲壳化石","helix-fossil":"贝壳化石","old-amber":"秘密琥珀","silph-scope":"西尔佛检视镜","root-fossil":"根状化石","claw-fossil":"爪子化石","skull-fossil":"头盖化石","armor-fossil":"盾甲化石","cover-fossil":"盖子化石","plume-fossil":"羽毛化石","jaw-fossil":"颚之化石","sail-fossil":"鳍之化石","adamant-orb":"金刚宝珠","lustrous-orb":"白玉宝珠","griseous-orb":"白金宝珠","gracidea":"葛拉西蒂亚花","light-stone":"光明石","dark-stone":"黑暗石","dna-splicers":"基因之楔","reveal-glass":"现形镜","douse-drive":"水流卡带","shock-drive":"闪电卡带","burn-drive":"火焰卡带","chill-drive":"冰冻卡带","axew-fang":"断牙","soul":"粉红","zygarde-cell":"基格尔德细胞","prison-bottle":"惩戒之壶","rotom-oven":"微波炉","rotom-washer":"洗衣机","rotom-fridge":"冰箱","rotom-fan":"电风扇","rotom-mower":"割草机","point-card":"对战点数","auroraticket":"极光船票","nature-capsule":"性格胶囊","exp-candy-s":"经验糖果S","exp-candy-m":"经验糖果M","exp-candy-xl":"经验糖果XL","exp-candy-big":"经验糖果特大","taste-spicy":"红色宝可方块","taste-sour":"黄色宝可方块","taste-dry":"蓝色宝可方块","taste-bitter":"绿色宝可方块","taste-sweet":"粉红色宝可方块","mystery-candy":"彩虹宝可方块"};
 /* ===== 2.15 预测工具渲染 ===== */
-const pcToolUI={pbView:'batch',pbBudget:'stock',pbRainbowCap:2,pbRainbowExact:true,pbBatchTarget:'auto',pbBatchHate:'auto',pbBatchRank:0,pbBatchShiny:false,pbBatchLv100:false,pbBatchRare:false,pbBatchHideMax:true,pbBatchSort:'rainbow',pbBatchQuery:'',pbBatchLimit:60,pbUid:null,pbHate:null,pbTarget:null,pbCount:20,underHorizon:24,underGeoType:'',underOrder:null,underShowAll:false,underSeqFloor:0,underSeqView:'20',nurseryCount:10,nurseryView:'now',nurserySupGoal:'auto',nurserySupRes:'belue',nurserySupAway:12,nurserySimMode:'live',nurseryRecMode:'dex',nurseryRecReg:'',nurseryRecKind:'all',nurseryRecShowAll:false,casinoSlotCount:20,casinoMysteryCount:20,casinoPushTarget:'auto',casinoPushSide:'auto',wildRegion:'',wildScan:20000,wildCount:10,wildAdvOpen:false,gpSelected:null,gpTab:'plan',gpGoal:'max',gpFuse:'leftover',gpAlloc:'smart',gpFilter:'shiny',gpQuery:'',gpCandOpen:false,gpCheckTarget:5,gpCheckShiny:true,gpCheckLegend:false,gpCheckFav:false,gpCheckOnly:'all',gpCheckQuery:'',gpSourceTier:3,gpSourceType:'water',tradeScope:null,tradeOnlyCan:true,tradeIncludeBreed:false,tradeWishFilter:'',tradeBoardQuery:'',tradeBoardNormal:false,tradeShinyTier:-1,tradeShinySort:'time',tradeShinyOpen:null,tradeRecView:'rec',tradeBoardFromRec:false,tradeRecOpenId:null,tradeRecHorizon:'24h',tradeRecHideFav:true,tradeRecWildRare:'save',tradeRecWildDex:'save'};
+const pcToolUI={pbView:'batch',pbBudget:'stock',pbRainbowCap:2,pbRainbowExact:true,pbBatchTarget:'auto',pbBatchHate:'auto',pbBatchRank:0,pbBatchShiny:false,pbBatchLv100:false,pbBatchRare:false,pbBatchHideMax:true,pbBatchSort:'rainbow',pbBatchQuery:'',pbBatchLimit:60,pbUid:null,pbHate:null,pbTarget:null,pbCount:20,underHorizon:24,underGeoType:'',underOrder:null,underShowAll:false,underSeqFloor:0,underSeqView:'20',nurseryCount:10,nurseryView:'now',nurserySupGoal:'auto',nurserySupRes:'belue',nurserySupAway:12,nurseryWishCount:20,nurserySimMode:'live',nurseryRecMode:'dex',nurseryRecReg:'',nurseryRecKind:'all',nurseryRecShowAll:false,casinoSlotCount:20,casinoMysteryCount:20,casinoPushTarget:'auto',casinoPushSide:'auto',wildRegion:'',wildScan:20000,wildCount:10,wildAdvOpen:false,gpSelected:null,gpTab:'plan',gpGoal:'max',gpFuse:'leftover',gpAlloc:'smart',gpFilter:'shiny',gpQuery:'',gpCandOpen:false,gpCheckTarget:5,gpCheckShiny:true,gpCheckLegend:false,gpCheckFav:false,gpCheckOnly:'all',gpCheckQuery:'',gpSourceTier:3,gpSourceType:'water',tradeScope:null,tradeOnlyCan:true,tradeIncludeBreed:false,tradeWishFilter:'',tradeBoardQuery:'',tradeBoardNormal:false,tradeShinyTier:-1,tradeShinySort:'time',tradeShinyOpen:null,tradeRecView:'rec',tradeBoardFromRec:false,tradeRecOpenId:null,tradeRecHorizon:'24h',tradeRecHideFav:true,tradeRecWildRare:'save',tradeRecWildDex:'save'};
+const pcToolOpenFolds=Object.create(null);
+function pcBindFold(det,key){
+ if(!det||!key)return det;
+ if(det.dataset)det.dataset.pcFold=key;
+ if(pcToolOpenFolds[key])det.open=true;
+ const sync=()=>{pcToolOpenFolds[key]=!!det.open};
+ if(typeof det.addEventListener==='function')det.addEventListener('toggle',sync);
+ else det.ontoggle=sync;
+ return det;
+}
 function pcToolItemName(id){return (typeof PC_TOOL_ITEMS!=='undefined'&&PC_TOOL_ITEMS&&PC_TOOL_ITEMS[id])||globalThis.PokeCatchCasino?.constants?.ITEM_META?.[id]?.name||id}
 function pcToolTypeName(t){return globalThis.PokeCatchUnderground?.TYPE_ZH?.[t]||t}
 
@@ -18284,7 +18359,7 @@ pcToolRenderers.nursery=function(body){
   const sp=a.spiky;
   if(sp&&sp.ready){
    const spHost=sp.ownedShiny?pcToolEl('details','pc-ug-fold'):pcToolCard(body,'','');
-   if(sp.ownedShiny){spHost.append(pcToolEl('summary','','刺耳皮丘节点（已拥异色）'));body.append(spHost);}
+   if(sp.ownedShiny){pcBindFold(spHost,'nursery:future:spiky-owned');spHost.append(pcToolEl('summary','','刺耳皮丘节点（已拥异色）'));body.append(spHost);}
    if(!sp.ownedShiny){
     const sHead=pcToolEl('div','pc-ug-card-head');
     sHead.append(pcToolEl('b','','刺耳皮丘 · 孵蛋预测'),pcToolPill(sp.ownedNormal?'已拥普通':'未拥有',sp.ownedNormal?'muted':'gold'));
@@ -18296,7 +18371,7 @@ pcToolRenderers.nursery=function(body){
    else if(sp.nextAny)spHost.append(pcToolEl('div','hint','最早必出节点：第 '+sp.nextAny.n+' 颗（k='+sp.nextAny.k+'）· 单放皮卡丘/雷丘 + 百变怪必出'));
    if(sp.nextShinyAny)spHost.append(pcToolEl('div','hint','闪光刺耳节点：第 '+sp.nextShinyAny.n+' 颗（k='+sp.nextShinyAny.k+' · 闪亲'+(sp.nextShinyAny.shiny.shinyParent?'直出':'需靛莓果')+'）'));
    if(sp.rows?.length){
-    const det=pcToolEl('details','pc-ug-fold');det.append(pcToolEl('summary','','展开未来 '+sp.rows.length+' 个刺耳皮丘节点'));
+    const det=pcToolEl('details','pc-ug-fold');pcBindFold(det,'nursery:future:spiky-rows');det.append(pcToolEl('summary','','展开未来 '+sp.rows.length+' 个刺耳皮丘节点'));
     const stbl=pcToolEl('table','tbl pc-geo-table');const shr=pcToolEl('tr');for(const h of ['蛋序号','放位','闪光'])shr.append(pcToolEl('th','',h));stbl.append(shr);
     for(const r of sp.rows){
      const tr=pcToolEl('tr'),c2=r.willTrigger?('命中 '+r.parent?.name):r.layerCount>1?('第 '+r.pick+' 位'):'单放皮卡丘/雷丘';
@@ -18309,7 +18384,8 @@ pcToolRenderers.nursery=function(body){
  }
 
  if(view==='sup'){
-  const rec=N.recommendSupports(raw,nurseryNow,{typesOf,towerEggList});
+  const wishCount=[10,20,30,50].includes(Number(pcToolUI.nurseryWishCount))?Number(pcToolUI.nurseryWishCount):20;
+  const rec=N.recommendSupports(raw,nurseryNow,{typesOf,towerEggList,wishCount,nameOf:pcToolName});
   const goalIn=['auto','shiny','xp','resource','level','det'].includes(pcToolUI.nurserySupGoal)?pcToolUI.nurserySupGoal:'auto';
   const goal=goalIn==='auto'?(!lv.maxed?'level':a.hasDitto?'shiny':'xp'):goalIn;
   const resKey=['belue','geode_t2','geode_t3','rare_candy','exp_candy','money','seek'].includes(pcToolUI.nurserySupRes)?pcToolUI.nurserySupRes:'belue';
@@ -18319,18 +18395,76 @@ pcToolRenderers.nursery=function(body){
   mkPillRow(cfg,'场景',[['auto','自动'],['shiny','孵闪效率'],['xp','挂机练级'],['resource','挂机刷资源'],['level','冲8级'],['det','确定性节点']],goalIn,v=>{pcToolUI.nurserySupGoal=v});
   if(goal==='xp')mkPillRow(cfg,'离线',[['online','在线24h'],[8,'离线8h'],[12,'离线12h'],[16,'离线16h']],awayKey,v=>{pcToolUI.nurserySupAway=v});
   if(goal==='resource')mkPillRow(cfg,'资源',[['belue','靛莓果'],['geode_t2','晶洞T2+'],['geode_t3','晶洞T3+'],['rare_candy','神奇糖'],['exp_candy','经验糖'],['money','金币'],['seek','定向树果']],resKey,v=>{pcToolUI.nurserySupRes=v});
+  if(goal==='det')mkPillRow(cfg,'次数',[[10,'10次'],[20,'20次'],[30,'30次'],[50,'50次']],wishCount,v=>{pcToolUI.nurseryWishCount=+v});
   sCard.append(cfg);
 
   if(goal==='det'){
    const dt=rec.scenarios.det||{};
-   const fmtW=r=>r.key==='geode'?('T'+r.t+' 晶洞'):r.key==='egg'?('✨塔蛋'+(r.eggName?'·'+r.eggName:'')):(r.label+(r.nQty>1?' ×'+r.nQty:''));
-   sCard.append(pcToolEl('div','tinfo','基拉祈下 3 次许愿预览（当前 ★'+dt.jirachiRank+(dt.hasJirachi?'':' · 未拥有按★0演示')+(dt.hasVictini?' · 已有比克提尼':'')+'）'));
-   const wtbl=pcToolEl('table','tbl');const whr=pcToolEl('tr');for(const h of ['次序','当前 ★'+dt.jirachiRank,'+比克提尼 ★'+Math.min(6,dt.jirachiRank+1)])whr.append(pcToolEl('th','',h));wtbl.append(whr);
-   for(let i=0;i<3;i++){
-    const a0=dt.wishesNow?.rows?.[i],b0=dt.wishesLift?.rows?.[i];
-    const tr=pcToolEl('tr');tr.append(pcToolEl('td','tnum','#'+(a0?.idx??(i+1))),pcToolEl('td',a0?.key==='egg'?'tgain':'',a0?fmtW(a0):'—'),pcToolEl('td',b0?.key==='egg'?'tgain':'',b0?fmtW(b0):'—'));wtbl.append(tr);
+   const wishRanks=Array.isArray(dt.wishRanks)&&dt.wishRanks.length?dt.wishRanks:[0,1,2,3,4,5,6];
+   const byRank=Array.isArray(dt.wishesByRank)&&dt.wishesByRank.length?dt.wishesByRank:wishRanks.map(r=>r===dt.jirachiRank?dt.wishesNow:r===Math.min(6,dt.jirachiRank+1)?dt.wishesLift:null);
+   const fmtRanks=ranks=>{
+    if(!Array.isArray(ranks)||!ranks.length)return '';
+    const out=[];let i=0;
+    while(i<ranks.length){let j=i;while(j+1<ranks.length&&ranks[j+1]===ranks[j]+1)j++;out.push(j>i?'★'+ranks[i]+'~★'+ranks[j]:'★'+ranks[i]);i=j+1;}
+    return out.join('/');
+   };
+   const shortMap={'berry-sitrus':'文柚','golden-razz-berry':'金蔓','belue-berry':'靛莓','starf-berry':'星桃','exp-candy-big':'大糖','rare-candy':'神奇糖'};
+   const eggOdds={4:3,5:5,6:6};
+   const liftRank=Math.min(6,(dt.jirachiRank||0)+1);
+   sCard.append(pcToolEl('div','tinfo','基拉祈下 '+wishCount+' 次许愿预览（全阶 ★0~★6 · 当前 ★'+dt.jirachiRank+(dt.hasJirachi?'':' 未拥有')+(dt.hasVictini?' · 已有比克提尼':'')+'）'));
+   if(dt.wishEggHits?.length){
+    sCard.append(pcToolEl('div','tinfo tgain','✨ 异色蛋节点：'+dt.wishEggHits.map(h=>'#'+h.idx+'('+fmtRanks(h.ranks)+')'+(h.eggName?' '+h.eggName:'')).join(' · ')));
+    sCard.append(pcToolEl('div','hint','异色蛋从 ★4 起解锁（3%/5%/6%），蛋种按当前候选池计算；前序新增异色家族后后续蛋种会随池重算。'));
+   }else{
+    sCard.append(pcToolEl('div','hint','未来 '+wishCount+' 次内暂无异色蛋（★4 起解锁，可切 30/50 次查看）。'));
    }
-   sCard.append(wtbl);
+   const scroll=pcToolEl('div','pc-table-scroll');
+   const wtbl=pcToolEl('table','tbl pc-wish-matrix');
+   const whr=pcToolEl('tr');
+   whr.append(pcToolEl('th','','次序'));
+   for(const r of wishRanks){
+    const isCur=!!dt.hasJirachi&&r===dt.jirachiRank;
+    const isLift=!!dt.hasVictini&&r===liftRank&&r!==dt.jirachiRank;
+    const lbl='★'+r+(isCur?'·现':isLift?'·+比':'');
+    const th=pcToolEl('th',isCur?'pc-wish-cur':isLift?'pc-wish-lift':'',lbl);
+    if(eggOdds[r])th.title='★'+r+' 异色蛋概率 '+eggOdds[r]+'%';
+    whr.append(th);
+   }
+   wtbl.append(whr);
+   const baseRows=byRank[dt.jirachiRank]?.rows||dt.wishesNow?.rows||byRank.find(Boolean)?.rows||[];
+   const rowCnt=Number.isInteger(dt.wishCount)?dt.wishCount:wishCount;
+   for(let i=0;i<rowCnt;i++){
+    const tr=pcToolEl('tr');
+    tr.append(pcToolEl('td','tnum','#'+(baseRows[i]?.idx??(i+1))));
+    for(const r of wishRanks){
+     const row=byRank[r]?.rows?.[i];
+     const isCur=!!dt.hasJirachi&&r===dt.jirachiRank;
+     const isLift=!!dt.hasVictini&&r===liftRank&&r!==dt.jirachiRank;
+     const baseCls=isCur?'pc-wish-cur':isLift?'pc-wish-lift':'';
+     if(!row){tr.append(pcToolEl('td',baseCls,'—'));continue;}
+     if(row.key==='egg'){
+      const td=pcToolEl('td',baseCls?('pc-wish-egg '+baseCls):'pc-wish-egg');
+      td.append(pcToolEl('span','','✨异色蛋'));
+      if(row.eggName)td.append(pcToolEl('span','pc-wish-egg-sub',row.eggName));
+      td.title='✨异色蛋'+(row.eggName?' · '+row.eggName:'');
+      tr.append(td);
+      continue;
+     }
+     let txt,tip='';
+     if(row.key==='geode'){txt='T'+row.t+'晶洞';tip=txt;}
+     else if(row.key==='hatch'){txt='立刻全孵';tip=txt;}
+     else if(row.key==='levels'){txt='升级+'+row.nQty;tip='住客升级 +'+row.nQty;}
+     else if(row.key==='money'){txt=(row.nQty>=1e4?(row.nQty/1e4)+'万':row.nQty)+'₽';tip='金币 ×'+row.nQty;}
+     else if(shortMap[row.key]){txt=shortMap[row.key]+'×'+row.nQty;tip=row.label+' ×'+row.nQty;}
+     else{txt=row.label+(row.nQty>1?'×'+row.nQty:'');tip=txt;}
+     const td=pcToolEl('td',baseCls,txt);
+     if(tip)td.title=tip;
+     tr.append(td);
+    }
+    wtbl.append(tr);
+   }
+   scroll.append(wtbl);
+   sCard.append(scroll);
    const notes=[];
    if(dt.finds)notes.push('寻果(★'+dt.findRank+')：下颗靛莓果 '+(dt.finds.nextBelue?('第 '+dt.finds.nextBelue.n+' 次 · 约 '+pcToolFmtMs(dt.finds.nextBelue.etaMin*60000)):'★3起解锁'));
    if(dt.findsLift&&dt.findsLift.nextBelue&&dt.findRank<5)notes.push('+比克提尼寻果：第 '+dt.findsLift.nextBelue.n+' 次（约 '+pcToolFmtMs(dt.findsLift.nextBelue.etaMin*60000)+'）');
@@ -18379,6 +18513,7 @@ pcToolRenderers.nursery=function(body){
   }
 
   const upFold=pcToolEl('details','pc-ug-fold');upFold.style.marginTop='6px';
+  pcBindFold(upFold,'nursery:sup:upgrades');
   upFold.append(pcToolEl('summary','','最值得升阶的辅助（质变节点）'));
   const utbl=pcToolEl('table','tbl');const uhr=pcToolEl('tr');for(const h of ['目标','持有','质变收益'])uhr.append(pcToolEl('th','',h));utbl.append(uhr);
   for(const u of rec.upgrades||[]){
@@ -18555,6 +18690,7 @@ pcToolRenderers.nursery=function(body){
    if(fodderFiltered.length){
     const fFold=pcToolEl('details','pc-ug-fold');
     fFold.style.marginTop='6px';
+    pcBindFold(fFold,'nursery:rec:fodder');
     fFold.append(pcToolEl('summary','','稀有已齐 · 可批量孵出换其他稀有（'+fodderFiltered.length+' 家族）'));
     for(const f of fodderFiltered){
      const row=pcToolEl('div','hint');
@@ -18630,6 +18766,7 @@ pcToolRenderers.nursery=function(body){
    if(recMode==='dex'&&sr.directRecs.length){
     const dFold=pcToolEl('details','pc-ug-fold');
     dFold.style.marginTop='6px';
+    pcBindFold(dFold,'nursery:rec:direct');
     dFold.append(pcToolEl('summary','','无需孵蛋：已有 '+sr.directRecs.length+' 组闪光可直接进化补 '+sr.directDexGain+' 图鉴'));
     for(const d of sr.directRecs){
      const regTxt=Object.entries(d.byReg).map(([rk,n])=>(regZhMap[rk]||rk)+' +'+n+(d.tierUpRegs.includes(rk)?' 升档!':'')).join(' / ');
@@ -18642,6 +18779,7 @@ pcToolRenderers.nursery=function(body){
    if(recMode==='living'&&sr.livingDirectRecs.length){
     const lFold=pcToolEl('details','pc-ug-fold');
     lFold.style.marginTop='6px';
+    pcBindFold(lFold,'nursery:rec:living-direct');
     lFold.append(pcToolEl('summary','','数量已够：'+sr.livingDirectRecs.length+' 个家族可直接进化补齐'));
     for(const d of sr.livingDirectRecs){
      lFold.append(pcToolEl('div','hint',fmtParents(d.parents)+'（'+d.totalOwnedShinies+'/'+d.totalMembers+'）→ 可进化补 '+d.missingPhysical.map(pcToolName).join(' / ')));
@@ -21332,7 +21470,8 @@ function pcDailyRaidReport(raw,now=Date.now()){
  const regions=PC_RAID_REGS.map(([key,name])=>{
   const bossId=bossOf(key);
   const dex=bossId?pcRaidDexInfo(s,bossId):null;
-  const pity=Math.max(0,Number(pityMap[key]?.n)||0);
+  const pRec=pityMap[key];
+  const pity=(pRec&&typeof pRec==='object'&&pRec.date===today)?Math.max(0,Number(pRec.n)||0):0;
   return {key,name,unlocked:unlockedRegs.includes(key),bossId,dex,pity,done:!!doneMap[key+'|'+today]};
  });
  const regByKey=new Map(regions.map(r=>[r.key,r]));
@@ -21371,22 +21510,22 @@ pcToolRenderers.dailyraid=function(body){
   left.append(pcToolEl('div','pc-dr-boss',(rep.abandoned?.name||'—')+(rep.abandoned?.dex?' · '+rep.abandoned.dex.name:'')));
   if(rep.abandoned?.dex)left.append(pill(rep.abandoned.dex.pillText,rep.abandoned.dex.pillTone));
   const right=pcToolEl('div','pc-dr-slot next');
-  const rTop=pcToolEl('div','pc-dr-top');rTop.append(pcToolEl('b','','今日目标'),pcToolEl('span','','保'+(rep.cur?.pity||0)));
+  const rTop=pcToolEl('div','pc-dr-top');rTop.append(pcToolEl('b','','今日目标'),pcToolEl('span','','保底 '+(rep.cur?.pity||0)+'/150'));
   right.append(rTop,pcToolEl('div','pc-dr-boss',(rep.cur?.name||'—')+(rep.cur?.dex?' · '+rep.cur.dex.name:(rep.hasDayFile?' · 未读取到首领':' · 待同步排期'))));
   if(rep.cur?.dex)right.append(pill(rep.cur.dex.pillText,rep.cur.dex.pillTone));
   pair.append(left,right);
   hero.append(pair);
   const en=evoNote(rep.cur?.dex);
-  hero.append(pcToolEl('div','pc-dr-verdict ok','已用完今日重抽'+(en?' · '+en:'')+' · 保底 '+(rep.cur?.pity||0)));
+  hero.append(pcToolEl('div','pc-dr-verdict ok','已用完今日重抽'+(en?' · '+en:'')+' · 保底 '+(rep.cur?.pity||0)+'/150'));
  }else{
   const pair=pcToolEl('div','pc-dr-pair');
   const left=pcToolEl('div','pc-dr-slot cur');
-  const lTop=pcToolEl('div','pc-dr-top');lTop.append(pcToolEl('b','','当前抽中'),pcToolEl('span','','保'+(rep.cur?.pity||0)));
+  const lTop=pcToolEl('div','pc-dr-top');lTop.append(pcToolEl('b','','当前抽中'),pcToolEl('span','','保底 '+(rep.cur?.pity||0)+'/150'));
   left.append(lTop,pcToolEl('div','pc-dr-boss',(rep.cur?.name||'待确认')+(rep.cur?.dex?' · '+rep.cur.dex.name:'')));
   if(rep.cur?.dex)left.append(pill(rep.cur.dex.pillText,rep.cur.dex.pillTone));
   else left.append(pill(rep.hasDayFile?'暂无首领':'待读排期','muted'));
   const right=pcToolEl('div','pc-dr-slot next');
-  const rTop=pcToolEl('div','pc-dr-top');rTop.append(pcToolEl('b','','重抽必得'),pcToolEl('span','','保'+(rep.next?.pity||0)));
+  const rTop=pcToolEl('div','pc-dr-top');rTop.append(pcToolEl('b','','重抽必得'),pcToolEl('span','','保底 '+(rep.next?.pity||0)+'/150'));
   right.append(rTop,pcToolEl('div','pc-dr-boss',(rep.next?.name||'需排期种子')+(rep.next?.dex?' · '+rep.next.dex.name:'')));
   if(rep.next?.dex)right.append(pill(rep.next.dex.pillText,rep.next.dex.pillTone));
   else right.append(pill(rep.hasSeed?'单地区':'缺 dayfile','muted'));
@@ -21399,22 +21538,26 @@ pcToolRenderers.dailyraid=function(body){
    const better=nn>cn||(nn===cn&&ns>cs)||(nn===cn&&ns===cs&&rep.next.pity>rep.cur.pity);
    const en=evoNote(better?rep.next.dex:rep.cur.dex);
    if(better){
-    verdict='建议重抽 → '+rep.next.name+' · '+rep.next.dex.name+'（'+rep.next.dex.pillText+(en?'，'+en:'')+'，保底 '+rep.next.pity+'）';
+    verdict='建议重抽 → '+rep.next.name+' · '+rep.next.dex.name+'（'+rep.next.dex.pillText+(en?'，'+en:'')+'，保底 '+rep.next.pity+'/150）';
    }else{
     ok=true;
-    verdict='建议保留当前 → '+rep.cur.name+' · '+rep.cur.dex.name+'（'+rep.cur.dex.pillText+(en?'，'+en:'')+'，保底 '+rep.cur.pity+'）';
+    verdict='建议保留当前 → '+rep.cur.name+' · '+rep.cur.dex.name+'（'+rep.cur.dex.pillText+(en?'，'+en:'')+'，保底 '+rep.cur.pity+'/150）';
    }
   }
   hero.append(pcToolEl('div','pc-dr-verdict'+(ok?' ok':''),verdict));
  }
- if(!rep.doneToday&&rep.curReg){
-  const bc=pcBossCatchLine(raw,'dailyRaid',{reg:rep.curReg,date:rep.today,count:3});
-  if(bc){
-   const extraNote=!rep.rerolled&&rep.nextReg&&rep.nextReg!==rep.curReg&&(rep.next?.pity||0)!==(rep.cur?.pity||0)?('重抽区硬保底：已空 '+rep.next.pity+' / 150'):'';
-   const box=pcToolEl('div','tinfo');
-   pcRenderBossCatchBox(box,bc,{prefix:'今日团战 · ',extraNote});
-   hero.append(box);
-  }
+ const bcReg=rep.doneToday?'':(rep.curReg||'');
+ const bc=pcBossCatchLine(raw,'dailyRaid',{reg:bcReg,date:rep.today,count:3});
+ if(bc){
+  const curPity=rep.doneToday?0:(rep.cur?.pity||0);
+  const pityLine=rep.doneToday
+   ?'硬保底：每日每区满 150 球大师球必抓（今日已完成，下次从 0/150 起算）'
+   :('今日该区硬保底：已空 '+curPity+' / 150（满 150 球大师球必抓，每日重置）');
+  const extraNote=!rep.doneToday&&!rep.rerolled&&rep.nextReg&&rep.nextReg!==rep.curReg&&(rep.next?.pity||0)!==curPity
+   ?('重抽区硬保底：已空 '+rep.next.pity+' / 150'):'';
+  const box=pcToolEl('div','tinfo');
+  pcRenderBossCatchBox(box,bc,{prefix:rep.doneToday?'下次团战 · ':'今日团战 · ',pityLine,extraNote,foldKey:'dailyraid:bosscatch'});
+  hero.append(box);
  }
  body.append(hero);
 
@@ -24249,7 +24392,7 @@ function pcSlimDigest(tab,s,now){
  if(tab==='traderec')return base+'#'+JSON.stringify([pcTradeRecState.mode,pcTradeRecState.reg,pcTradeRecState.tier,pcTradeRecState.sort,pcTradeRecState.hideOwned,pcTradeRecState.lowToRare,u.tradeRecView,u.tradeScope,u.tradeOnlyCan,u.tradeIncludeBreed,u.tradeBoardQuery,u.tradeBoardNormal,u.tradeWishFilter,u.tradeShinyTier,u.tradeShinySort,(s.tradeWish||[]).length,pcTradePinsRead().length,u.tradeRecView==='board'?Math.floor(now/60000):0]);
  if(tab==='trade')return base+'#'+pcTradeDigest({raw:s,live:online},now)+'#'+[pcTradeSimMode,pcTradeOnlyShiny,pcTradePickUid,pcTradePickTarget,pcTradeSimOnlyUnowned,pcTradeSimHideFav,pcTradeSimOnlyDup,pcTradeSimHideZero].join('|');
  if(tab==='gemplan')return base+'#'+JSON.stringify([u.gpTab,u.gpSelected,u.gpGoal,u.gpFuse,u.gpAlloc,u.gpCheckTarget,u.gpCheckOnly,u.gpCheckShiny,u.gpCheckLegend,u.gpCheckFav,u.gpCheckQuery,u.gpSourceTier,u.gpSourceType,s.under?.gems||{},s.under?.shards||0,s.under?.offer?.ids||[]]);
- if(tab==='nursery')return base+'#'+pcNurserySig(s)+'#'+[u.nurseryView,u.nurseryCount,u.nurserySupGoal,u.nurserySupRes,u.nurserySupAway,u.nurserySimMode,u.nurseryRecMode,u.nurseryRecReg,u.nurseryRecKind,Math.floor(now/60000)].join('|');
+ if(tab==='nursery')return base+'#'+pcNurserySig(s)+'#'+[u.nurseryView,u.nurseryCount,u.nurserySupGoal,u.nurserySupRes,u.nurserySupAway,u.nurseryWishCount,u.nurserySimMode,u.nurseryRecMode,u.nurseryRecReg,u.nurseryRecKind,Math.floor(now/60000)].join('|');
  if(tab==='shinyprep')return base+'#'+(pcTargetLast?.result?.target||'')+'#'+(pcTargetLast?.result?.chosen?.key||'');
  if(tab==='megaguide')return base+'#'+[pcMegaGuideState.cat,pcMegaGuideState.q,pcMegaGuideState.onlyMissing,Object.keys(s.mega?.g||{}).length,Object.keys(s.mega?.s||{}).length,s.under?.opened?.[4]||0,s.casino?.push?.mc||0,s.tower?.top||0].join('|');
  if(tab==='casino')return base+'#'+pcCasinoKey({raw:s,live:online})+'#'+[u.casinoSlotCount,u.casinoPushTarget,u.casinoPushSide].join('|');
@@ -24471,7 +24614,8 @@ const PC_SLIM_TOOL_PROVIDERS={
    return {title:'培育推荐 · '+(rm==='dex'?'补图鉴':'留存')+' ('+(list.length+dirs.length)+')',meta:'可孵补 +'+sr.totalDexGain+(sr.directDexGain?' · 直进 +'+sr.directDexGain:''),rows,empty:'当前筛选无推荐',moreCount:Math.max(0,list.length-cap)};
   }
   if(view==='sup'){
-   const rec=N.recommendSupports(s,now,{typesOf,towerEggList});if(!rec?.ok)return null;
+   const wishCount=[10,20,30,50].includes(Number(pcToolUI.nurseryWishCount))?Number(pcToolUI.nurseryWishCount):20;
+   const rec=N.recommendSupports(s,now,{typesOf,towerEggList,wishCount,nameOf:pcToolName});if(!rec?.ok)return null;
    const gIn=['auto','shiny','xp','resource','level','det'].includes(pcToolUI.nurserySupGoal)?pcToolUI.nurserySupGoal:'auto';
    const g=gIn==='auto'?(!rec.level.maxed?'level':'shiny'):gIn;
    const rk=['belue','geode_t2','geode_t3','rare_candy','exp_candy','money','seek'].includes(pcToolUI.nurserySupRes)?pcToolUI.nurserySupRes:'belue';
@@ -24479,7 +24623,14 @@ const PC_SLIM_TOOL_PROVIDERS={
    const rows=[];
    if(g==='det'){
     const dt=rec.scenarios.det||{};
-    for(const r of dt.wishesNow?.rows||[])rows.push({primary:'许愿 #'+r.idx+' · '+(r.key==='geode'?'T'+r.t+'晶洞':r.key==='egg'?'✨塔蛋'+(r.eggName?'·'+r.eggName:''):r.label+(r.nQty>1?'×'+r.nQty:'')),badge:'★'+dt.jirachiRank,badgeCls:r.key==='egg'?'ok':'gold'});
+    const fmtRanks=ranks=>{
+     if(!Array.isArray(ranks)||!ranks.length)return '';
+     const out=[];let i=0;
+     while(i<ranks.length){let j=i;while(j+1<ranks.length&&ranks[j+1]===ranks[j]+1)j++;out.push(j>i?'★'+ranks[i]+'~★'+ranks[j]:'★'+ranks[i]);i=j+1;}
+     return out.join('/');
+    };
+    for(const r of (dt.wishesNow?.rows||[]).slice(0,3))rows.push({primary:'许愿 #'+r.idx+' · '+(r.key==='geode'?'T'+r.t+'晶洞':r.key==='egg'?'✨异色蛋'+(r.eggName?'·'+r.eggName:''):r.label+(r.nQty>1?'×'+r.nQty:'')),badge:'★'+dt.jirachiRank,badgeCls:r.key==='egg'?'ok':'gold'});
+    for(const h of (dt.wishEggHits||[]).slice(0,3))rows.push({primary:'✨异色蛋 #'+h.idx+(h.eggName?' · '+h.eggName:''),badge:fmtRanks(h.ranks),badgeCls:'ok'});
     if(dt.finds?.nextBelue)rows.push({primary:'寻果下颗靛莓果',badge:'第'+dt.finds.nextBelue.n+'次',badgeCls:'ok',sub:'约 '+pcToolFmtMs(dt.finds.nextBelue.etaMin*60000)});
     if(dt.geodes?.nextT3)rows.push({primary:'晶洞下颗T3+',badge:'第'+dt.geodes.nextT3.n+'颗 T'+dt.geodes.nextT3.tier,badgeCls:'gold'});
     return {title:'培育屋 · 辅助推荐 (确定性)',meta:'已开 '+rec.openSupport+' 槽 · Lv.'+rec.level.lv+'/8',rows,empty:'暂无节点预览'};
