@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.27.46
+// @version      2.27.47
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/十二洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -45,7 +45,7 @@ SOFTWARE.
 */
 (function(){
 "use strict";
-const PC_APP_VER='v2.27.46';
+const PC_APP_VER='v2.27.47';
 const online=location.hostname==='pokecatch-online.app';
 /* ---------- v2.26.23 被动观察好友借出精灵（零额外请求，仅限即时战斗） ---------- */
 const pcOffPredPage=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
@@ -6938,13 +6938,14 @@ function pcLiveSig(raw,s){return raw?(raw.length+':'+(s?.updatedAt||s?.lastTick|
 let pcLastNurserySig='';
 function pcNurserySig(s){
 const p=s?.pension;if(!p)return '';
-const mons=(p.mons||[]).map(x=>x?(x.mon?.uid??x.uid??'')+':'+(x.mon?.id??x.id??'')+':'+(x.slot??''):'').join(',');
-const eggs=(p.eggs||[]).map(e=>e?(e.uid??e.k??'')+':'+(e.id??'')+':'+(e.sp??e.slot??'')+':'+(e.so??'')+':'+(e.bx??'')+':'+(e.hatchAt??''):'').join(',');
+const mons=(p.mons||[]).map(x=>x?(x.mon?.uid??x.uid??'')+':'+(x.mon?.id??x.id??'')+':'+(x.sup?1:0)+':'+(x.at??'')+':'+(x.slot??''):'').join(',');
+const eggs=(p.eggs||[]).map(e=>e?(e.uid??e.k??'')+':'+(e.id??'')+':'+(e.sp??e.slot??'')+':'+(e.so??'')+':'+(e.bx??'')+':'+(e.sd??'')+':'+(e.hl??'')+':'+(e.two?.k??'')+':'+(e.hatchAt??''):'').join(',');
+const pr=p.prep||{},pSig=[pr.wishes??'',pr.found??'',pr.geodes??'',pr.away??'',pr.juice??'',pr.feed??''].join(',');
 const bx=p.bx?.n??p.bx??0;
 const berry=s.items?.['belue-berry']??0;
 let shDex=0;if(s.dex)for(const k in s.dex)if(s.dex[k]?.shiny)shDex++;
 const shOwn=(s.mons||[]).reduce((n,m)=>n+(m?.shiny?1:0),0);
-return [p.open?1:0,p.laid??'',p.egg??'',p.eggGoal??'',bx,berry,shDex,shOwn,mons,eggs].join('|');
+return [p.open?1:0,p.pts??'',p.laid??'',p.egg??'',p.eggGoal??'',bx,berry,shDex,shOwn,pSig,mons,eggs].join('|');
 }
 function pcReleaseLiveCache(){pcLiveRaw=null;pcLiveParsed=null}
 function pcLiveTickFast(){try{const raw=localStorage.getItem('gachamon-save-v1');if(!raw)return 0;const m=raw.match(/"lastTick"\s*:\s*(\d+(?:\.\d+)?)/)||raw.match(/"updatedAt"\s*:\s*(\d+(?:\.\d+)?)/);return m?Math.round(+m[1]):pcOfflineAnchorOf(pcLiveRead()?.save)}catch{return 0}}
@@ -13257,15 +13258,35 @@ if (typeof module === 'object' && module.exports) module.exports = api;
 else root.PCC_NURSERY = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
 'use strict';
-var VERSION = '1.0.0';
-var SOURCE = 'v0.6.247 / app.f62bce8f30.js';
-var CHECKED_AT = '2026-12-15';
-var FAMILY_DATA_SOURCE = '家族/蛋种表：v0.6.01 快照（preEvo/tier/forms.egg）+ 2.14 中文名与 v0.6.1 新增雌性形态；规则按 v0.6.247 重新核对';
+var VERSION = '2.0.0';
+var SOURCE = 'v0.6.40 / app.89f6c77a6f.js';
+var CHECKED_AT = '2026-12-31';
+var FAMILY_DATA_SOURCE = '家族/蛋种表：v0.6.01 快照（preEvo/tier/forms.egg）+ 2.14 中文名与 v0.6.1 新增雌性形态；规则按 v0.6.40 重新核对';
 var RULES = {
 source: SOURCE,
 checkedAt: CHECKED_AT,
 SLOTS: 4,
 INCUBATOR: 4,
+SUPPORT: 2,
+SUPPORT_HOLD_MS: 6 * 3600 * 1000,
+POINTS: {"xp":1,"berry":4,"egg":250,"past":500},
+LEVELS: [[60,"slots"],[800,"eggs"],[2500,"support"],[6000,"slots"],[13000,"eggs"],[25000,"slots"],[44000,"eggs"]],
+SUPPORTS: {"eggs":{"mons":[132],"v":[1.03,1.05,1.08,1.12,1.18,1.25,1.3]},"hatch":{"mons":[113,440,242],"v":[265,260,250,240,230,210,210],"two":[5,7,10,13,16,20,25]},"level":{"mons":[241,115,517,765],"v":[10,15,20,30,40,60,70]},"juice":{"mons":[357,420,669,213],"v":[0.15,0.3,0.5,0.75,1.1,1.75,2.25],"every":20,"max":48},"find":{"each":1,"mons":[263,446],"v":[60,50,40,30,20,15,12],"odds":[[62,28,10],[58,30,12],[54,31,15],[50,32,18],[45,33,22],[38,34,28],[30,35,35]],"shiny":[0,0,0,1,1.5,2,2.5]},"seek":{"each":1,"mons":[399,163,417,504,216,43,19,272,167,276,190,177,161,120,278,396],"of":{"19":"cheri-berry","43":"belue-berry","120":"starf-berry","161":"lansat-berry","163":"berry-oran","167":"golden-razz-berry","177":"enigma-berry","190":"nanab-berry","216":"berry-sitrus","272":"pinap-berry","276":"bluk-berry","278":"rowap-berry","396":"pomeg-berry","399":"berry-oran","417":"berry-pecha","504":"berry-sitrus"},"v":{"berry-oran":[30,24,18,12,8,5,4],"berry-pecha":[90,70,50,35,22,15,12],"berry-sitrus":[180,140,105,75,48,30,24],"belue-berry":[4320,2880,2160,1440,720,480,360],"cheri-berry":[360,300,240,195,150,120,90],"pinap-berry":[360,300,240,195,150,120,90],"golden-razz-berry":[480,420,360,300,240,180,135],"bluk-berry":[480,420,360,300,240,180,135],"nanab-berry":[480,420,360,300,240,180,135],"enigma-berry":[480,420,360,300,240,180,135],"lansat-berry":[480,420,360,300,240,180,135],"rowap-berry":[1080,840,600,420,300,180,135],"pomeg-berry":[1080,840,600,420,300,180,135],"starf-berry":[5760,4320,2880,2160,1440,720,540]}},"xp":{"add":1,"mons":[531],"v":[0.05,0.1,0.15,0.25,0.35,0.5,0.65]},"typexp":{"add":1,"mons":[682,307,36,226,322,200],"v":[0.08,0.16,0.25,0.4,0.55,0.8,1],"of":{"36":["fairy","normal","dragon"],"200":["ghost","dark","electric"],"226":["water","ice","flying"],"307":["fighting","psychic","steel"],"322":["fire","rock","ground"],"682":["grass","bug","poison"]}},"money":{"each":1,"mons":[325,366,52,198,509,707],"v":[2000,4000,7000,11000,17000,30000,40000],"every":15},"sweet":{"each":1,"mons":[108,316],"v":[36,30,24,16,9,4,3]},"candy":{"each":1,"mons":[684,582,415],"v":[30,180,60,20,40,18,14],"size":["m","xl","xl","xl","big","big","big"]},"geode":{"each":1,"mons":[50,74,299,659,95,524,302],"v":[20,16,12,8,6,3.5,3],"up":[0.05,0.1,0.15,0.2,0.3,0.45,0.5],"top":[0.2,0.35],"badge":"Forêt"},"copy":{"myth":1,"mons":[151],"v":1},"away":{"myth":1,"mons":[251],"v":8,"fill":12},"wish":{"myth":1,"mons":[385],"v":24,"rare":["egg","geode"],"gifts":{"berry-sitrus":{"n":[20,25,35,50,75,120,150],"w":[20,19,17,16,15,13,12]},"golden-razz-berry":{"n":[8,9,10,12,15,20,26],"w":[17,16,14,12,13,12,12]},"exp-candy-big":{"n":[6,10,15,28,40,80,100],"w":[21,20,18,17,16,16,15]},"money":{"n":[150000,250000,400000,700000,1000000,2000000,2500000],"w":[19,18,16,15,15,15,14]},"rare-candy":{"n":[2,3,5,8,12,20,20],"w":[0,0,11,10,10,11,11]},"geode":{"n":[0,0,1,2,3,4,4],"w":[0,5,5,5,5,5,5]},"hatch":{"n":[1,1,1,1,1,1,1],"w":[0,0,0,8,7,6,7]},"belue-berry":{"n":[1,2,3,4,5,8,10],"w":[9,9,7,6,6,7,7]},"starf-berry":{"n":[1,2,2,3,4,5,7],"w":[6,6,5,5,5,6,6]},"levels":{"n":[20,30,40,50,70,100,100],"w":[8,7,7,6,5,4,5]},"egg":{"n":[1,1,1,1,1,1,1],"w":[0,0,0,0,3,5,6]}}},"spare":{"myth":1,"mons":[492],"v":[10,9,8,7,6,5,4],"gives":[1,1,2,3,3,4,4]},"lift":{"myth":1,"mons":[494],"v":1},"polish":{"myth":1,"mons":[719],"v":1,"badge":"Forêt"}},
+EXP_CANDY_BASE_XP: { m: 15000, xl: 250000, big: 1000000 },
+SUPPORT_UPGRADES:[
+{key:'find',mons:[263,446],atRank:3,noEvo:true,label:'蛇纹熊/小卡比兽 ★3',why:'解锁靛莓果(1%→★5 2%→+比克提尼2.5%)'},
+{key:'candy',mons:[684,582,415],atRank:4,noEvo:true,label:'绵绵泡芙/迷你冰/三蜜蜂 ★4',why:'升级大经验糖(big)，单日XP暴涨'},
+{key:'eggs',mons:[132],atRank:1,shinyOnly:true,noEvo:false,label:'闪光百变怪 ★1~★5',why:'闪蛋倍率×1.05→★5 ×1.25→+比克提尼×1.30'},
+{key:'hatch',mons:[113,440,242],atRank:3,noEvo:false,label:'小福蛋/吉利蛋/幸福蛋 ★3~★5',why:'缩孵240→210分+双黄13%→20%→25%'},
+{key:'wish',mons:[385],atRank:2,noEvo:false,label:'基拉祈 ★2/★3/★4',why:'★2神奇糖/T1晶洞，★3全孵，★4必闪塔蛋'},
+{key:'spare',mons:[492],atRank:5,noEvo:false,label:'谢米 ★5',why:'每5分自动喂果(含靛莓果)'},
+{key:'seek',mons:[43],atRank:4,noEvo:true,label:'走路草 ★4~★5',why:'定点采靛莓果12h→8h→+比克提尼6h'}
+],
+SUPPORT_LABELS:{eggs:'配对孵蛋',hatch:'双黄缩孵',level:'出生等级',juice:'树果汁',find:'寻果',seek:'采果',xp:'全员经验',typexp:'属性经验',money:'金币',sweet:'神奇糖果',candy:'经验糖果',geode:'晶洞',copy:'复制辅助',away:'离线+8h',wish:'每日许愿',spare:'自动喂果',lift:'辅助+1阶',polish:'晶洞抛光'},
+BERRY_LABELS:{'berry-oran':'橙橙果','berry-pecha':'桃桃果','berry-sitrus':'文柚果','belue-berry':'靛莓果','cheri-berry':'樱子果','pinap-berry':'凰梨果','golden-razz-berry':'金色蔓莓果','bluk-berry':'墨莓果','nanab-berry':'蕉香果','enigma-berry':'谜芝果','lansat-berry':'兰萨果','rowap-berry':'嘉珍果','pomeg-berry':'榴石果','starf-berry':'星桃果'},
+WISH_LABELS:{'berry-sitrus':'文柚果','golden-razz-berry':'金色蔓莓果','exp-candy-big':'经验大糖',money:'金币','rare-candy':'神奇糖果',geode:'晶洞',hatch:'立刻全孵','belue-berry':'靛莓果','starf-berry':'星桃果',levels:'住客升级',egg:'必闪塔蛋'},
+ROAMING_BADGES: ['Maître Johto', 'Maître Hoenn', 'Maître Sinnoh', 'Maître Unys'],
+KALOS_FIRST_CH: 84,
 EGG_MIN: 240,
 HATCH_MIN: 270,
 EGG_MS: 240 * 60000,
@@ -13463,16 +13484,129 @@ var unlocked = num(adv.unlocked, 0);
 if (unlocked > RULES.KALOS_DONE_AFTER) return true;
 return arr(adv.badges).indexOf(RULES.KALOS_BADGE) >= 0;
 }
-function audinoNurse(save, mon, pensionEntries, ctx) {
+const SUPPORT_MON_MAP=Object.create(null);
+for(const k of Object.keys(RULES.SUPPORTS))for(const id of RULES.SUPPORTS[k].mons)SUPPORT_MON_MAP[+id]=k;
+const rankOf=m=>clamp(Math.floor(num(m?.rank,0)),0,5);
+const supportId=id=>DATA.baseOf(id);
+const supportAim=id=>{const b=supportId(id),k=SUPPORT_MON_MAP[b];return k&&RULES.SUPPORTS[k]?.of?(RULES.SUPPORTS[k].of[b]??null):null};
+const supportTwice=k=>!!(k&&RULES.SUPPORTS[k]&&(RULES.SUPPORTS[k].each||RULES.SUPPORTS[k].add));
+const badgesOf=(s,o)=>Array.isArray(o?.badges)?o.badges:arr(s?.adv?.badges);
+const supportOpen=(s,k,o)=>{const c=k&&RULES.SUPPORTS[k];return !!c&&(!c.badge||badgesOf(s,o).includes(c.badge))};
+const itemUnlocked=(s,ik,o)=>{
+const uo=o?.unovaOpen!=null?!!o.unovaOpen:true;
+if(ik===RULES.SHINY_BERRY)return uo;
+if(ik==='rowap-berry')return uo&&(o?.roamingUnlocked!=null?!!o.roamingUnlocked:RULES.ROAMING_BADGES.some(x=>badgesOf(s,o).includes(x)));
+if(ik==='pomeg-berry')return o?.kalosUnlocked!=null?!!o.kalosUnlocked:(openRegionsOf(s,o).includes('kalos')&&num(s?.adv?.unlocked,0)>=RULES.KALOS_FIRST_CH);
+return true;
+};
+const supportKey=(id,s,o)=>{
+const b=supportId(id),k=SUPPORT_MON_MAP[b];if(!k||s==null)return k||null;
+if(!supportOpen(s,k,o))return null;
+const aim=RULES.SUPPORTS[k].of?.[b];return typeof aim==='string'&&!itemUnlocked(s,aim,o)?null:k;
+};
+const supportValue=(k,r,id)=>{
+const c=k&&RULES.SUPPORTS[k];if(!c)return 1;
+const v=c.v,w=(c.of&&!Array.isArray(v))?v[supportAim(id)]:v;
+return Array.isArray(w)?w[clamp(Math.floor(num(r,0)),0,6)]:(w??1);
+};
+const compatPair=(m1,k1,m2,k2)=>{
+const c2=RULES.SUPPORTS[k2];if(!c2)return '无辅助效果';
+if(k1==='copy')return !supportTwice(k2)?'梦幻不可复制':null;
+if(k1==='lift')return !(k2==='wish'||(k2==='eggs'?!!m2.shiny:typeof c2.v==='object'))?'比克提尼不可强化':null;
+if(k1==='polish')return k2!=='geode'?'蒂安希需配晶洞':null;
+if(k1==='spare')return k2!=='eggs'?'谢米需配百变怪':null;
+return null;
+};
+function supportCompat(a,b,s,o){
+if(!a||!b)return {ok:false,reason:'缺少宝可梦'};
+if(a.uid!=null&&b.uid!=null&&String(a.uid)===String(b.uid))return {ok:false,reason:'同只不能占双槽'};
+const kA=supportKey(a.id,s,o),kB=supportKey(b.id,s,o);
+if(!kA||!kB)return {ok:false,reason:'无辅助效果或未解锁'};
+if(kA===kB&&!supportTwice(kA))return {ok:false,reason:'同类不叠加'};
+const cl=compatPair(a,kA,b,kB)||compatPair(b,kB,a,kA);
+return cl?{ok:false,reason:cl}:{ok:true,reason:null};
+}
+const placeLevelOf=(k,c)=>{if(c<2)return 1;for(let i=0,n=1;i<RULES.LEVELS.length;i++)if(RULES.LEVELS[i][1]===k&&++n===c)return i+2;return 1};
+function computeLevel(s,pen){
+pen=pen||{};const mig=!Number.isFinite(pen.pts);
+let pts=mig?(num(s?.stats?.hatched,0)*RULES.POINTS.past):pen.pts;
+for(const [k,w]of Object.entries(pen.open||{})){const pl=placeLevelOf(k,num(w,1)),req=pl>=2&&RULES.LEVELS[pl-2]?RULES.LEVELS[pl-2][0]:0;if(req>pts)pts=req;}
+const lv=1+RULES.LEVELS.filter(x=>pts>=x[0]).length,from=lv>=2&&RULES.LEVELS[lv-2]?RULES.LEVELS[lv-2][0]:0,nr=RULES.LEVELS[lv-1]||null;
+return {lv,pts,from,next:nr?nr[0]:null,nextUnlock:nr?nr[1]:null,toNext:nr?Math.max(0,nr[0]-pts):0,maxed:!nr,migratedFromHatched:mig};
+}
+const openSlotCount=(k,pen,pts,cur)=>Math.min(k==='slots'?RULES.SLOTS:k==='support'?RULES.SUPPORT:RULES.INCUBATOR,Math.max(pen?.open?.[k]!=null?num(pen.open[k],1):1,1+RULES.LEVELS.filter(x=>x[1]===k&&(pts||0)>=x[0]).length,cur||0));
+function splitPensionMons(s,pen,o){
+const raw=arr(pen?.mons).filter(e=>e?.mon&&typeof e.mon==='object'),guests=[],supports=[];
+for(const e of raw)(e.sup?supports:guests).push(e);
+let vm=false;
+if(!pen?.supIn&&!supports.length){
+const idx=guests.findIndex(e=>+e.mon.id===RULES.DITTO&&e.mon.shiny);
+const pk=idx>=0?idx:guests.findIndex(e=>+e.mon.id===RULES.DITTO);
+if(pk>=0){supports.push({mon:guests.splice(pk,1)[0].mon,candy:0,sup:1,virtualMigrated:true});vm=true;}
+}
+const sim=Array.isArray(o?.simSupports);
+return {rawGuests:guests,actualSupports:supports,activeSupports:sim?o.simSupports.filter(Boolean).map(x=>x.mon?x:{mon:x,candy:0,sup:1}):supports,virtualMigrated:vm,simulated:sim};
+}
+const monTypesOf=(m,o)=>{if(!m)return [];if(typeof o?.typesOf==='function'){const t=o.typesOf(m.id);if(Array.isArray(t))return t;}return Array.isArray(m.types)?m.types:[]};
+function evalSupports(s,act,nowMs,ctx){
+const pen=ctx.pen||{},prep=pen.prep||{},o=ctx.opts||{},items=s?.items||{};
+const liftIdx=act.findIndex(e=>supportKey(e.mon.id,s,o)==='lift');
+const effRankAt=(i,m)=>clamp(rankOf(m)+(liftIdx>=0&&liftIdx!==i?supportValue('lift'):0),0,6);
+const resolved=[],slots=[],wishP=RULES.SUPPORTS.wish.v*36e5;
+const hasWish=act.some(e=>supportKey(e.mon.id,s,o)==='wish');
+const wishLeftMs=hasWish?clamp(num(prep.wishAt,0)+wishP-nowMs,0,wishP):null;
+for(let i=0;i<act.length;i++){
+const en=act[i],m=en.mon,k=supportKey(m.id,s,o);
+let em=m,ek=k,er=effRankAt(i,m),copyOf=null,lifted=liftIdx>=0&&liftIdx!==i;
+if(k==='copy'){
+for(let j=0;j<act.length;j++)if(j!==i){const ok=supportKey(act[j].mon.id,s,o);if(ok&&supportTwice(ok)){em=act[j].mon;ek=ok;er=effRankAt(j,em);lifted=liftIdx>=0&&liftIdx!==j;copyOf={id:+em.id,name:ctx.nameOf(+em.id),key:ok};break;}}
+if(!copyOf)ek=null;
+}
+if(ek)resolved.push({r:en,key:ek,mon:em,n:er});
+const hold=num(en.hold,0)||RULES.SUPPORT_HOLD_MS;
+const holdLeftMs=(k==='wish'&&wishLeftMs===0)?0:(en.at?clamp(num(en.at,0)+hold-nowMs,0,hold):0);
+slots.push({slot:i+1,uid:m.uid!=null?String(m.uid):null,id:+m.id||0,name:ctx.nameOf(+m.id||0),shiny:!!m.shiny,rank:rankOf(m),effRank:er,lifted:lifted&&!!ek&&ek!=='lift',key:k,effKey:ek,label:RULES.SUPPORT_LABELS[ek||k]||(ek||k||'未解锁'),aim:ek?supportAim(em.id):null,copyOf,value:ek?supportValue(ek,er,em.id):null,holdLeftMs,virtualMigrated:!!en.virtualMigrated,_e:en});
+}
+const ll=k=>{const vs=resolved.filter(r=>r.key===k).map(r=>supportValue(k,r.n,r.mon.id));return !vs.length?null:RULES.SUPPORTS[k]?.add?vs.reduce((a,b)=>a+b,0):vs[0]};
+const dSl=slots.find(x=>x.id===RULES.DITTO)||null,hasDitto=!!dSl,dittoShiny=!!dSl?.shiny;
+const sdMult=dittoShiny?supportValue('eggs',dSl.effRank,dSl.id):1,hatchMin=Math.min(ll('hatch')??RULES.HATCH_MIN,RULES.HATCH_MIN);
+const hSl=slots.find(x=>x.key==='hatch'),twinRate=hSl?(RULES.SUPPORTS.hatch.two[hSl.effRank]||0):0;
+const hl=ll('level'),jSt=Math.floor(num(prep.juice,0)),jRt=ll('juice'),spSl=slots.find(x=>x.key==='spare');
+let spare=null;
+if(spSl){
+const gives=[...Object.keys(RULES.BERRIES),RULES.SHINY_BERRY].slice(0,RULES.SUPPORTS.spare.gives[spSl.effRank]||1);
+let nb=null;
+if(gives.includes(RULES.SHINY_BERRY)&&num(items[RULES.SHINY_BERRY],0)>0&&Math.max(0,Math.floor(num(pen.bx,0)))<RULES.SHINY_BERRY_MAX)nb=RULES.SHINY_BERRY;
+else{const rem=Math.max(0,RULES.EGG_MS-num(pen.egg,0)),av=gives.filter(bk=>RULES.BERRIES[bk]&&num(items[bk],0)>0);nb=av.filter(bk=>RULES.BERRIES[bk].minutes*6e4<=rem).at(-1)||av[0]||null;}
+spare={everyMin:ll('spare'),gives,nextBerry:nb,feedMs:Math.max(0,num(prep.feed,0))};
+}
+const wSl=slots.find(x=>x.key==='wish'),wish=wSl?{ready:wishLeftMs===0,leftMs:wishLeftMs,wishesCount:Math.max(0,int(prep.wishes,0)),effRank:wSl.effRank}:null;
+const tk=finiteOrNull(pen.tick)||nowMs,mkNt=(g0,sg)=>({from:tk-g0,end:tk-g0+sg,remainMs:Math.max(0,tk-g0+sg-nowMs),pct:Math.min(99,Math.floor(100*g0/sg))});
+for(const sl of slots){
+const en=sl._e;
+sl.nextTick=sl.key==='spare'?(hasDitto&&spare?.nextBerry?mkNt(Math.min(spare.everyMin*6e4,spare.feedMs),spare.everyMin*6e4):null):sl.key==='wish'?(wishLeftMs>0?{from:nowMs+wishLeftMs-wishP,end:nowMs+wishLeftMs,remainMs:wishLeftMs,pct:Math.min(99,Math.floor(100*(wishP-wishLeftMs)/wishP))}:{ready:true,from:nowMs-wishP,end:nowMs,remainMs:0,pct:100}):(en&&num(en.goal,0)>0?mkNt(Math.max(0,num(en.got,0)),num(en.goal,0)):null);
+delete sl._e;
+}
+const xpFor=m=>{
+let b=0,ts=null;
+for(const r of resolved){
+if(r.key==='xp')b+=supportValue('xp',r.n,r.mon.id);
+else if(r.key==='typexp'){if(!ts)ts=monTypesOf(m,o);const a=supportAim(r.mon.id);if(Array.isArray(a)&&ts.some(t=>a.includes(t)))b+=supportValue('typexp',r.n,r.mon.id);}
+}
+return b;
+};
+return {slots,resolved,hasDitto,dittoShiny,sdMult,hatchMin,hatchMs:hatchMin*6e4,twinRate,hl,birthLevel:hl!=null?Math.max(RULES.EGG_LEVEL,hl):RULES.EGG_LEVEL,juice:{rate:jRt,stock:jSt,value:jSt?(num(prep.jv,0)||supportValue('juice',0)):(jRt||0)},away:{capHours:ll('away')||0,fillHours:RULES.SUPPORTS.away.fill,storedMs:Math.max(0,num(prep.away,0))},spare,wish,polish:!!ll('polish'),xpFor,ll};
+}
+function audinoNurse(save, mon, guestEntries, ctx) {
 if (!mon || DATA.baseOf(mon.id) !== RULES.AUDINO) return null;
 var shiny = !!mon.shiny;
 var owned = hasMegaOwned(save, 'audinite', shiny);
 var au = save && save.mega && Array.isArray(save.mega.au) ? save.mega.au : [];
 var auCount = Math.max(0, Math.floor(num(au[shiny ? 1 : 0], 0)));
 var other = false;
-for (var i = 0; i < pensionEntries.length; i++) {
-var e = pensionEntries[i];
-if (e && e.mon && e.mon !== mon && +e.mon.id !== RULES.DITTO) { other = true; break; }
+for (var i = 0; i < guestEntries.length; i++) {
+var e = guestEntries[i];
+if (e && e.mon && e.mon !== mon) { other = true; break; }
 }
 var kd = ctx && ctx.kalosDone != null ? !!ctx.kalosDone : kalosDone(save, null);
 return {
@@ -13505,22 +13639,21 @@ return layBlockReason(save, mon, c) === '';
 }
 function canLay(save, mon, options) {
 options = options || {};
-var mons = arr(save && save.pension && save.pension.mons);
-var idx = -1, makerIdx = -1;
-for (var i = 0; i < mons.length; i++) {
-var e = mons[i];
-if (!e || !e.mon) continue;
-if (e.mon === mon) idx = i;
-if (makerIdx < 0 && +e.mon.id === RULES.DITTO) makerIdx = i;
+var split = splitPensionMons(save, save && save.pension, options);
+var guests = split.rawGuests;
+var idx = -1;
+for (var i = 0; i < guests.length; i++) {
+if (guests[i] && guests[i].mon === mon) { idx = i; break; }
 }
-var isMaker = options.isMaker != null ? !!options.isMaker : (idx >= 0 && idx === makerIdx);
+var isSupDitto = split.activeSupports.some(function (e) { return e.mon === mon && +mon.id === RULES.DITTO; });
+var isMaker = options.isMaker != null ? !!options.isMaker : isSupDitto;
 var ctx = {
 kalosDone: kalosDone(save, options),
 openRegions: openRegionsOf(save, options)
 };
 var nurseWaiting = !!options.nurseWaiting;
 if (!nurseWaiting && idx >= 0) {
-var n = audinoNurse(save, mon, mons, ctx);
+var n = audinoNurse(save, mon, guests, ctx);
 if (n) nurseWaiting = n.waiting;
 }
 return canLayCore(save, mon, { isMaker: isMaker, nurseWaiting: nurseWaiting, openRegions: ctx.openRegions });
@@ -13634,6 +13767,35 @@ if (v.source === 'legacy-shiny') notes.push('旧存档直接带 shiny 字段');
 if (hatch.note) notes.push(hatch.note);
 if (+id === RULES.SPIKY_PICHU.form) notes.push('刺耳皮丘（Troizépi）：每档只有一只，重复孵化会转为家族经验');
 if (egg.place) notes.push('来自任务/赠送的蛋（place=' + egg.place + '）；同样占用蛋位与 k');
+var sdVal = finiteOrNull(egg.sd);
+var hlVal = finiteOrNull(egg.hl);
+var twoObj = null;
+if (egg.two && typeof egg.two === 'object') {
+var twoSim = {
+id: id,
+k: Number.isInteger(egg.two.k) ? egg.two.k : null,
+uid: egg.two.uid != null ? String(egg.two.uid) : null,
+so: egg.two.so,
+shiny: egg.two.shiny,
+sp: egg.sp,
+bx: egg.two.bx ? 1 : 0,
+sd: sdVal || 1,
+laidAt: laidAt
+};
+var tv = verdictOf(save, twoSim, ctx.cloud);
+twoObj = {
+uid: twoSim.uid,
+k: twoSim.k,
+bx: twoSim.bx,
+shiny: tv.shiny,
+shinySource: tv.source,
+rate: tv.rate,
+roll: tv.roll
+};
+}
+if (twoObj) notes.push('双黄蛋（吉利蛋系触发）：孵完本蛋后立刻无缝孵出双胞胎蛋 k=' + (twoObj.k != null ? twoObj.k : '?'));
+if (sdVal && sdVal > 1) notes.push('异色百变怪加成：蛋闪光倍率 ×' + sdVal);
+if (hlVal && hlVal > RULES.EGG_LEVEL) notes.push('出生等级加成：孵出 Lv.' + hlVal);
 return {
 slot: index + 1,
 uid: egg.uid == null ? null : String(egg.uid),
@@ -13649,6 +13811,10 @@ serverPending: v.serverPending,
 so: Number.isInteger(egg.so) ? egg.so : null,
 sp: egg.sp ? +egg.sp : 0,
 bx: egg.bx ? 1 : 0,
+sd: sdVal && sdVal > 0 ? sdVal : 1,
+hl: hlVal,
+birthLevel: Math.max(RULES.EGG_LEVEL, hlVal || 0),
+two: twoObj,
 rate: v.rate,
 roll: v.roll,
 localHashShiny: v.localHashShiny,
@@ -13695,10 +13861,13 @@ var CANDY_MS = RULES.CANDY_MIN * 60000;
 var regKey = activeXpRegion(save);
 var cap = 100;
 var penTick = finiteOrNull(ctx.pen.tick);
-var catchupMs = (penTick != null && penTick > 0 && nowMs > penTick) ? Math.min(nowMs - penTick, RULES.OFFLINE_MS) : 0;
+var awayBonusMs = Math.max(0, num(ctx.pen.prep && ctx.pen.prep.away, 0));
+var catchupMs = (penTick != null && penTick > 0 && nowMs > penTick) ? Math.min(nowMs - penTick, RULES.OFFLINE_MS + awayBonusMs) : 0;
+var xpForFn = ctx.supportBuffs && typeof ctx.supportBuffs.xpFor === 'function' ? ctx.supportBuffs.xpFor : function () { return 0; };
 var allOwned = ownedMonsOf(save, ctx.opts);
 var penByUid = Object.create(null);
 for (var ri = 0; ri < residents.length; ri++) {
+residents[ri].xpBonus = xpForFn(residents[ri]);
 if (residents[ri].uid != null) penByUid[residents[ri].uid] = residents[ri];
 }
 var groups = Object.create(null);
@@ -13733,7 +13902,8 @@ var prods = g.producers.map(function (pr) {
 var c0 = Math.max(0, num(pr.candy, 0));
 var k0 = catchupMs > 0 ? Math.floor((c0 + catchupMs) / CANDY_MS) : 0;
 var rem0 = catchupMs > 0 ? (c0 + catchupMs - k0 * CANDY_MS) : c0;
-return { uid: pr.uid, mult: pr.shiny ? RULES.SHINY_CANDY_MULT : 1, k0: k0, nextAt: nowMs + Math.max(0, CANDY_MS - rem0) };
+var baseMult = pr.shiny ? RULES.SHINY_CANDY_MULT : 1;
+return { uid: pr.uid, mult: baseMult * (1 + (pr.xpBonus || 0)), k0: k0, nextAt: nowMs + Math.max(0, CANDY_MS - rem0) };
 });
 function feedOne(mult) {
 var active = [];
@@ -13821,9 +13991,10 @@ reason: maxed0 ? null : (res.eggMaker ? '配对百变怪不产糖' : '无同族�
 };
 }
 }
-function scanGenericK(save, nextK, count, stack, feedBudget) {
+function scanGenericK(save, nextK, count, stack, feedBudget, sd) {
 var seed = trainerSeed(save);
 var prefix = seed + '|egg|';
+var sdm = sd || 1;
 var out = [];
 for (var i = 0; i < count; i++) {
 var k = nextK + i;
@@ -13835,40 +14006,34 @@ n: i + 1,
 k: k,
 shinyRoll: roll,
 shiny: {
-normal: roll < rateOf(0, 0),
-normalStored: bxStored > 0 && roll < rateOf(0, bxStored),
-normalFeed: bxFeed > 0 && roll < rateOf(0, bxFeed),
-normalBerry: roll < rateOf(0, 1),
-shinyParent: roll < rateOf(2, 0),
-shinyStored: bxStored > 0 && roll < rateOf(2, bxStored),
-shinyFeed: bxFeed > 0 && roll < rateOf(2, bxFeed),
-shinyBerry: roll < rateOf(2, 1)
+normal: roll < rateOf(0, 0, sdm),
+normalStored: bxStored > 0 && roll < rateOf(0, bxStored, sdm),
+normalFeed: bxFeed > 0 && roll < rateOf(0, bxFeed, sdm),
+normalBerry: roll < rateOf(0, 1, sdm),
+shinyParent: roll < rateOf(2, 0, sdm),
+shinyStored: bxStored > 0 && roll < rateOf(2, bxStored, sdm),
+shinyFeed: bxFeed > 0 && roll < rateOf(2, bxFeed, sdm),
+shinyBerry: roll < rateOf(2, 1, sdm)
 }
 });
 }
 return out;
 }
-function buildResidents(save, ctx) {
-var pen = ctx.pen;
-var mons = arr(pen.mons);
-var makerIdx = -1;
-for (var i = 0; i < mons.length; i++) {
-if (mons[i] && mons[i].mon && +mons[i].mon.id === RULES.DITTO) { makerIdx = i; break; }
-}
+function buildResidents(save, ctx, rawGuests) {
+var mons = arr(rawGuests);
 var residents = [];
 for (var j = 0; j < mons.length; j++) {
 var entry = mons[j];
 if (!entry || !entry.mon || typeof entry.mon !== 'object') continue;
 var mon = entry.mon;
-var isMaker = j === makerIdx;
 var nurse = audinoNurse(save, mon, mons, ctx);
 var c = {
-isMaker: isMaker,
+isMaker: false,
 nurseWaiting: nurse ? nurse.waiting : false,
 openRegions: ctx.openRegions
 };
 var can = canLayCore(save, mon, c);
-var why = isMaker ? '' : layBlockReason(save, mon, c);
+var why = layBlockReason(save, mon, c);
 var id = +mon.id || 0;
 var eggId = can ? eggSpeciesWith(id, ctx.openRegions) : null;
 residents.push({
@@ -13879,9 +14044,11 @@ id: id,
 name: ctx.nameOf(id),
 shiny: !!mon.shiny,
 level: finiteOrNull(mon.level != null ? mon.level : mon.lv),
+rank: rankOf(mon),
 reg: mon.reg == null ? null : String(mon.reg),
+types: monTypesOf(mon, ctx.opts),
 isDitto: id === RULES.DITTO,
-eggMaker: isMaker,
+eggMaker: false,
 canLay: can,
 why: why,
 layerIndex: null,
@@ -13889,7 +14056,8 @@ eggId: eggId,
 eggName: eggId == null ? null : ctx.nameOf(eggId),
 candy: finiteOrNull(entry.candy),
 nurse: nurse,
-noEggFlag: !!mon.noEgg
+noEggFlag: !!mon.noEgg,
+xpBonus: 0
 });
 }
 var layerNo = 0;
@@ -13899,12 +14067,14 @@ layerNo += 1;
 residents[k].layerIndex = layerNo;
 }
 }
-return { residents: residents, layers: residents.filter(function (r) { return r.canLay; }), makerIdx: makerIdx };
+return { residents: residents, layers: residents.filter(function (r) { return r.canLay; }), makerIdx: -1 };
 }
 function layingState(save, ctx, residents, layers) {
 var pen = ctx.pen;
 var now = ctx.now;
-var hasDitto = residents.some(function (r) { return r.isDitto; });
+var sb = ctx.supportBuffs;
+var hasDitto = !!(sb && sb.hasDitto);
+var hatchMs = sb ? sb.hatchMs : RULES.HATCH_MS;
 var goal = layers.length ? RULES.EGG_MS : 0;
 var breeding = hasDitto && goal > 0;
 var storedGoal = num(pen.eggGoal, 0);
@@ -13925,6 +14095,7 @@ var layAt = breeding && !full ? now + remaining : null;
 return {
 goalMs: goal,
 eggMs: RULES.EGG_MS,
+hatchMs: hatchMs,
 hasDitto: hasDitto,
 layerCount: layers.length,
 breeding: breeding,
@@ -13943,10 +14114,10 @@ remainingMs: remaining,
 readyToLay: !!(breeding && remaining <= 0),
 pausedByFull: !!(breeding && full),
 layAt: layAt,
-nextHatchAt: layAt != null ? layAt + RULES.HATCH_MS : null,
+nextHatchAt: layAt != null ? layAt + hatchMs : null,
 etaMs: layAt != null ? layAt - now : null,
 reason: !hasDitto
-? '培育屋里没有百变怪'
+? '辅助位里没有百变怪'
 : !layers.length
 ? '没有能生蛋的住客'
 : full
@@ -13960,6 +14131,8 @@ var nL = layers.length;
 var nextK = cfg.nextK;
 var stack = cfg.stack;
 var feedBudget = cfg.feedBudget;
+var sd = cfg.sd || 1;
+var twinRate = cfg.twinRate || 0;
 var limit = cfg.scan;
 var count = cfg.count;
 var etaFor = cfg.etaFor;
@@ -13978,15 +14151,16 @@ var rows = [];
 var scanned = 0;
 var complete = false;
 var RATE = {
-normal: rateOf(0, 0),
-normalBerry: rateOf(0, 1),
-shiny: rateOf(2, 0),
-shinyBerry: rateOf(2, 1)
+normal: rateOf(0, 0, sd),
+normalBerry: rateOf(0, 1, sd),
+shiny: rateOf(2, 0, sd),
+shinyBerry: rateOf(2, 1, sd)
 };
-function hitBase(core, n) {
+function hitBase(core, n, twinObj) {
 return {
 n: n,
-k: core.k,
+k: twinObj ? twinObj.k : core.k,
+isTwin: !!twinObj,
 eggId: core.eggId,
 eggName: core.eggName,
 spiky: core.spiky,
@@ -13996,13 +14170,14 @@ parentShiny: core.parentShiny,
 eta: etaFor(n)
 };
 }
-function hitShiny(core, n, scenario) {
-var h = hitBase(core, n);
+function hitShiny(core, n, scenario, twinObj) {
+var h = hitBase(core, n, twinObj);
+var src = twinObj || core;
 h.scenario = scenario;
-h.bx = core.bx[scenario];
-h.rate = core.rates[scenario];
-h.roll = core.shinyRoll;
-h.shiny = core.shiny[scenario];
+h.bx = src.bx[scenario];
+h.rate = src.rates[scenario];
+h.roll = src.shinyRoll;
+h.shiny = src.shiny[scenario];
 return h;
 }
 function allDone(upto) {
@@ -14017,18 +14192,23 @@ if (!c.firstAny || !c.firstShinyPlain || !c.firstShinyStored || !c.firstShinyFee
 if (!globals.normal || !globals.normalBerry || !globals.shiny || !globals.shinyBerry || !globals.normalFeed || !globals.shinyFeed) return false;
 return true;
 }
+var curK = nextK;
+var remStored = stack;
+var remFeed = feedBudget;
 for (var i = 0; i < limit; i++) {
-var k = nextK + i;
-var shinyRoll = hash(prefix + k + '|0');
-if (globals.normal == null && shinyRoll < RATE.normal) globals.normal = i + 1;
-if (globals.normalBerry == null && shinyRoll < RATE.normalBerry) globals.normalBerry = i + 1;
-if (globals.shiny == null && shinyRoll < RATE.shiny) globals.shiny = i + 1;
-if (globals.shinyBerry == null && shinyRoll < RATE.shinyBerry) globals.shinyBerry = i + 1;
-var bxFeed = i < feedBudget ? 1 : 0;
-if (globals.normalFeed == null && shinyRoll < rateOf(0, bxFeed)) globals.normalFeed = i + 1;
-if (globals.shinyFeed == null && shinyRoll < rateOf(2, bxFeed)) globals.shinyFeed = i + 1;
+var gk = nextK + i;
+var gRoll = hash(prefix + gk + '|0');
+if (globals.normal == null && gRoll < RATE.normal) globals.normal = i + 1;
+if (globals.normalBerry == null && gRoll < RATE.normalBerry) globals.normalBerry = i + 1;
+if (globals.shiny == null && gRoll < RATE.shiny) globals.shiny = i + 1;
+if (globals.shinyBerry == null && gRoll < RATE.shinyBerry) globals.shinyBerry = i + 1;
+var gBxFeed = i < feedBudget ? 1 : 0;
+if (globals.normalFeed == null && gRoll < rateOf(0, gBxFeed, sd)) globals.normalFeed = i + 1;
+if (globals.shinyFeed == null && gRoll < rateOf(2, gBxFeed, sd)) globals.shinyFeed = i + 1;
 var core = null;
 if (nL > 0) {
+var k = curK++;
+var shinyRoll = k === gk ? gRoll : hash(prefix + k + '|0');
 var parentRoll = hash(prefix + k + '|1');
 var pick = Math.floor(parentRoll * nL);
 if (pick >= nL) pick = nL - 1;
@@ -14041,13 +14221,41 @@ spikyRoll = hash(prefix + k + '|2');
 if (spikyRoll < RULES.SPIKY_PICHU.rate) { eggId = RULES.SPIKY_PICHU.form; spiky = true; }
 }
 var sp = par.shiny ? 2 : 0;
-var bxPlain = 0, bxStored = i < stack ? 1 : 0, bxFeedable = bxFeed, bxBerry = 1;
+var bxPlain = 0;
+var bxStored = remStored > 0 ? (remStored--, 1) : 0;
+var bxFeedable = remFeed > 0 ? (remFeed--, 1) : 0;
+var bxBerry = 1;
 var rates = {
-plain: rateOf(sp, bxPlain),
-stored: rateOf(sp, bxStored),
-feedable: rateOf(sp, bxFeedable),
-berryEach: rateOf(sp, bxBerry)
+plain: rateOf(sp, bxPlain, sd),
+stored: rateOf(sp, bxStored, sd),
+feedable: rateOf(sp, bxFeedable, sd),
+berryEach: rateOf(sp, bxBerry, sd)
 };
+var twin = null;
+if (twinRate > 0 && RULES.ONE_ONLY.indexOf(eggId) < 0 && fixedRoll(save, 'two', k, 0) * 100 < twinRate) {
+var k2 = curK++;
+var bx2Stored = remStored > 0 ? (remStored--, 1) : 0;
+var bx2Feedable = remFeed > 0 ? (remFeed--, 1) : 0;
+var tRoll = hash(prefix + k2 + '|0');
+var tRates = {
+plain: rateOf(sp, 0, sd),
+stored: rateOf(sp, bx2Stored, sd),
+feedable: rateOf(sp, bx2Feedable, sd),
+berryEach: rateOf(sp, 1, sd)
+};
+twin = {
+k: k2,
+bx: { plain: 0, stored: bx2Stored, feedable: bx2Feedable, berryEach: 1 },
+rates: tRates,
+shinyRoll: tRoll,
+shiny: {
+plain: tRoll < tRates.plain,
+stored: tRoll < tRates.stored,
+feedable: tRoll < tRates.feedable,
+berryEach: tRoll < tRates.berryEach
+}
+};
+}
 core = {
 n: i + 1,
 k: k,
@@ -14063,6 +14271,7 @@ parentShiny: par.shiny,
 parentRoll: parentRoll,
 parentPick: pick + 1,
 sp: sp,
+sd: sd,
 eggId: eggId,
 eggName: par.eggId === eggId ? par.eggName : ctx.nameOf(eggId),
 spiky: spiky,
@@ -14075,39 +14284,15 @@ plain: shinyRoll < rates.plain,
 stored: shinyRoll < rates.stored,
 feedable: shinyRoll < rates.feedable,
 berryEach: shinyRoll < rates.berryEach
-}
+},
+twin: twin
 };
-if (i < count) {
-rows.push({
-n: core.n,
-k: core.k,
-parent: core.parent,
-parentShiny: core.parentShiny,
-parentRoll: core.parentRoll,
-parentPick: core.parentPick,
-sp: core.sp,
-eggId: core.eggId,
-eggName: core.eggName,
-spiky: core.spiky,
-spikyRoll: core.spikyRoll,
-shinyRoll: core.shinyRoll,
-bx: core.bx,
-rates: core.rates,
-shiny: core.shiny,
-eta: etaFor(core.n)
-});
-}
-if (!next.plain && core.shiny.plain) next.plain = hitShiny(core, core.n, 'plain');
-if (!next.stored && core.shiny.stored) next.stored = hitShiny(core, core.n, 'stored');
-if (!next.feedable && core.shiny.feedable) next.feedable = hitShiny(core, core.n, 'feedable');
-if (!next.berryEach && core.shiny.berryEach) next.berryEach = hitShiny(core, core.n, 'berryEach');
-var cur = current[eggId];
-if (cur) {
-if (!cur.firstAny) cur.firstAny = hitBase(core, core.n);
-if (!cur.firstShinyPlain && core.shiny.plain) cur.firstShinyPlain = hitShiny(core, core.n, 'plain');
-if (!cur.firstShinyStored && core.shiny.stored) cur.firstShinyStored = hitShiny(core, core.n, 'stored');
-if (!cur.firstShinyFeedable && core.shiny.feedable) cur.firstShinyFeedable = hitShiny(core, core.n, 'feedable');
-if (!cur.firstShinyBerryEach && core.shiny.berryEach) cur.firstShinyBerryEach = hitShiny(core, core.n, 'berryEach');
+if(i<count)rows.push({...core,eta:etaFor(core.n)});
+const checkHit=(box,pfx,sc)=>{if(!box[pfx])if(core.shiny[sc])box[pfx]=hitShiny(core,core.n,sc,null);else if(twin?.shiny[sc])box[pfx]=hitShiny(core,core.n,sc,twin);};
+for(const [k1,k2]of [['plain','firstShinyPlain'],['stored','firstShinyStored'],['feedable','firstShinyFeedable'],['berryEach','firstShinyBerryEach']]){
+checkHit(next,k1,k1);
+const cur=current[eggId];
+if(cur){if(!cur.firstAny)cur.firstAny=hitBase(core,core.n,null);checkHit(cur,k2,k1);}
 }
 }
 scanned = i + 1;
@@ -14157,7 +14342,8 @@ var rows = [];
 var nextAny = null;
 var nextCurrent = null;
 var nextShinyAny = null;
-var RATE_N0 = rateOf(0, 0), RATE_N1 = rateOf(0, 1), RATE_S0 = rateOf(2, 0), RATE_S1 = rateOf(2, 1);
+var sd = cfg.sd || 1;
+var RATE_N0 = rateOf(0, 0, sd), RATE_N1 = rateOf(0, 1, sd), RATE_S0 = rateOf(2, 0, sd), RATE_S1 = rateOf(2, 1, sd);
 if (seedOk) {
 for (var i = 0; i < limit; i++) {
 var k = nextK + i;
@@ -14174,7 +14360,7 @@ normal: shinyRoll < RATE_N0,
 normalBerry: shinyRoll < RATE_N1,
 shinyParent: shinyRoll < RATE_S0,
 shinyParentBerry: shinyRoll < RATE_S1,
-current: !!(par && shinyRoll < rateOf(par.shiny ? 2 : 0, i < stack ? 1 : 0))
+current: !!(par && shinyRoll < rateOf(par.shiny ? 2 : 0, i < stack ? 1 : 0, sd))
 };
 var hit = {
 n: i + 1,
@@ -14292,30 +14478,38 @@ return info && info.name ? info.name : '#' + id;
 if (!pen) {
 ctx.pen = { mons: [], eggs: [], open: {}, wait: [] };
 }
-var rawMons = arr(ctx.pen.mons);
 var rawEggs = arr(ctx.pen.eggs);
 var rawWait = arr(ctx.pen.wait);
-var openObj = ctx.pen.open && typeof ctx.pen.open === 'object' ? ctx.pen.open : {};
-var built = buildResidents(save, ctx);
-var residents = built.residents;
+var level = computeLevel(save, ctx.pen);
+var split = splitPensionMons(save, ctx.pen, opts);
+var supportBuffs = evalSupports(save, split.activeSupports, nowMs, ctx);
+supportBuffs.simulated = split.simulated;
+supportBuffs.virtualMigrated = split.virtualMigrated;
+ctx.supportBuffs = supportBuffs;
+var built = buildResidents(save, ctx, split.rawGuests);
+var guests = built.residents;
+var residents = guests;
 var layers = built.layers;
-simulateResidentLevels(save, residents, nowMs, ctx);
+simulateResidentLevels(save, guests, nowMs, ctx);
 var eggs = [];
 for (var ei = 0; ei < rawEggs.length; ei++) {
 if (!rawEggs[ei] || typeof rawEggs[ei] !== 'object') continue;
 eggs.push(readEgg(save, rawEggs[ei], eggs.length, nowMs, ctx));
 }
 for (var slotFix = 0; slotFix < eggs.length; slotFix++) eggs[slotFix].slot = slotFix + 1;
-var openSlots = Math.min(RULES.SLOTS, Math.max(num(openObj.slots, 1), rawMons.length, 1));
-var openEggs = Math.min(RULES.INCUBATOR, Math.max(num(openObj.eggs, 1), rawEggs.length, 1));
+var openSlots = openSlotCount('slots', ctx.pen, level.pts, guests.length);
+var openEggs = openSlotCount('eggs', ctx.pen, level.pts, eggs.length);
+var openSupports = openSlotCount('support', ctx.pen, level.pts, split.actualSupports.length);
 ctx.openSlots = openSlots;
 ctx.openEggs = openEggs;
+ctx.openSupports = openSupports;
 ctx.eggs = eggs;
 var nextK;
 if (Number.isFinite(ctx.pen.laid)) nextK = Math.max(0, Math.floor(ctx.pen.laid));
 else nextK = Math.max(0, int(save.stats && save.stats.hatched, 0) + rawEggs.length);
 ctx.nextK = nextK;
-var laying = layingState(save, ctx, residents, layers);
+var laying = layingState(save, ctx, guests, layers);
+var hatchMsDyn = supportBuffs.hatchMs;
 var etaQueue = eggs.map(function(e){return e.hatchAt!=null&&e.hatchAt>0?Math.max(nowMs,e.hatchAt):Infinity;});
 var etaRows=[], earliest=laying.breeding&&laying.remainingMs!=null?nowMs+laying.remainingMs:Infinity;
 var etaFor = function(n){
@@ -14328,7 +14522,7 @@ etaQueue=etaQueue.filter(function(t){return t>at;});
 if(etaQueue.length>=openEggs){at=Math.max(at,Math.min.apply(null,etaQueue));}
 if(!Number.isFinite(at))return invalid;
 etaQueue=etaQueue.filter(function(t){return t>at;});
-var hatch=at+RULES.HATCH_MS;
+var hatch=at+hatchMsDyn;
 etaRows.push({layMs:at-nowMs,hatchMs:hatch-nowMs,layAt:at,hatchAt:hatch,conditional:true});
 etaQueue.push(hatch);earliest=at+RULES.EGG_MS;
 }
@@ -14349,7 +14543,7 @@ feedBudget: feedBudget,
 item: RULES.SHINY_BERRY,
 bagCount: bagCount,
 note: stack > 0
-? '存档里已存 ' + stack + ' 层靛莓果：接下来 ' + stack + ' 颗由培育屋产下的蛋各带 bx:1（每颗消耗 1 层）；之后回到 bx:0。'
+? '存档里已存 ' + stack + ' 层靛莓果：接下来 ' + stack + ' 颗由培育屋产下的蛋各带 bx:1（每颗消耗 1 层，双黄蛋会额外消耗 1 层）；之后回到 bx:0。'
 : '当前没有已存的靛莓果层数（pension.bx=0）。'
 };
 var bench = [];
@@ -14365,18 +14559,25 @@ var berries = {
 bench: bench,
 shinyBerry: { id: RULES.SHINY_BERRY, count: bx.bagCount, max: RULES.SHINY_BERRY_MAX }
 };
-var useScan = { count: count, scan: scanLimit, layers: layers, nextK: nextK, stack: stack, feedBudget: feedBudget, etaFor: etaFor };
+var sd = supportBuffs.sdMult;
+var twinRate = supportBuffs.twinRate;
+var useScan = { count: count, scan: scanLimit, layers: layers, nextK: nextK, stack: stack, feedBudget: feedBudget, sd: sd, twinRate: twinRate, etaFor: etaFor };
 var scanned = scanFuture(save, ctx, useScan);
-var spiky = scanSpiky(save, ctx, { layers: layers, nextK: nextK, stack: stack, etaFor: etaFor, laying: laying });
+var spiky = scanSpiky(save, ctx, { layers: layers, nextK: nextK, stack: stack, sd: sd, etaFor: etaFor, laying: laying });
 var trainerSeedReady = !!(save.trainer && save.trainer.since != null && save.trainer.id != null);
-var genericRows = (trainerSeedReady && !layers.length) ? scanGenericK(save, nextK, count, stack, feedBudget) : [];
+var genericRows = (trainerSeedReady && !layers.length) ? scanGenericK(save, nextK, count, stack, feedBudget, sd) : [];
 var capacity = {
 parentSlots: openSlots,
 eggSlots: openEggs,
-residents: residents.length,
+supportSlots: openSupports,
+supportMax: RULES.SUPPORT,
+residents: guests.length,
+guests: guests.length,
+supports: split.actualSupports.length,
 eggs: eggs.length,
-freeParentSlots: Math.max(0, openSlots - residents.length),
+freeParentSlots: Math.max(0, openSlots - guests.length),
 freeEggSlots: Math.max(0, openEggs - eggs.length),
+freeSupportSlots: Math.max(0, openSupports - split.actualSupports.length),
 full: eggs.length >= openEggs,
 slotsMax: RULES.SLOTS,
 eggsMax: RULES.INCUBATOR
@@ -14389,6 +14590,9 @@ var taintedByWait = rawWait.length > 0;
 var forecast = {
 nextK: nextK,
 count: count,
+sd: sd,
+twinRate: twinRate,
+simulatedSupports: split.simulated,
 rows: scanned.rows,
 genericRows: genericRows,
 globals: scanned.globals,
@@ -14404,13 +14608,12 @@ parentPickStillLocal: true,
 localShinyReliable: !cloud,
 taintedByWait: taintedByWait,
 assumptions: [
-'亲代抽签：parentIndex = floor(fixedRoll(save, "egg", k, 1) * 可育亲代数)，按 pension.mons 数组顺序（百变怪配对位已排除）。',
-'本地闪光：fixedRoll(save, "egg", k, 0) < rateOf(sp, bx)；sp=2 当且仅当抽中的亲代 shiny。',
+'亲代抽签：parentIndex = floor(fixedRoll(save, "egg", k, 1) * 可育亲代数)，按非辅助位住客数组顺序（百变怪现位于辅助位）。',
+'本地闪光：fixedRoll(save, "egg", k, 0) < rateOf(sp, bx, sd)；sd 来自辅助位闪光百变怪的升阶倍率（绑定账号时云端 eggOpen 当前未传 sd）。',
+'双黄蛋（吉利蛋系）：fixedRoll(save, "two", k, 0) * 100 < twinRate 时多消耗 1 个 k 与 1 层 bx，后续全部蛋的 k 整体 +1。',
 '特殊蛋：基础蛋为 172 且亲代为 Pikachu(25)/Raichu(26) 时，fixedRoll("egg", k, 2) < 0.01 → 17201（刺耳皮丘）。',
-'bx 场景：plain=不喂；stored=只消耗当前 pension.bx；feedable=当前层数+背包全部按每颗 1 层喂下去；berryEach=库存无限的理论值。',
 'k 序列假设：之后的蛋都来自培育屋产蛋；任务/赠送蛋（pension.wait / giftEgg）会先占 k，令序列整体后移。',
-'ETA：假设孵化后立即手动领取、不喂加速果；蛋位满时按最早腾位时刻顺延；等待赠送蛋或缺关键时间时不强行估算。',
-'本地哈希预测在绑定账号时不可靠：整数 k 的新蛋由服务器在孵化时定闪（so/sg/sig）。'
+'ETA：按当前孵化时长（' + supportBuffs.hatchMin + ' 分）估算，假设孵化后立刻领取；蛋位满时顺延。'
 ]
 };
 var bySpecies = [];
@@ -14439,32 +14642,32 @@ return { how: how, n: n, k: nextK + n - 1, rate: rate, bxUsed: bxUsed || 0, eta:
 var optionsList = [];
 var feedList = [];
 if (g.hasNormalParent) {
-var a = mkOpt('normal', scanned.globals.normal, rateOf(0, 0), 0);
+var a = mkOpt('normal', scanned.globals.normal, rateOf(0, 0, sd), 0);
 if (a) optionsList.push(a);
 if (bx.bagCount > 0) {
-var b = mkOpt('normalBerry', scanned.globals.normalBerry, rateOf(0, 1), 0);
+var b = mkOpt('normalBerry', scanned.globals.normalBerry, rateOf(0, 1, sd), 0);
 if (b) optionsList.push(b);
 }
-var e = mkOpt('normalFeed', scanned.globals.normalFeed, rateOf(0, 0), 0);
+var e = mkOpt('normalFeed', scanned.globals.normalFeed, rateOf(0, 0, sd), 0);
 if (e) {
 var eBx = e.n <= feedBudget ? 1 : 0;
-e.rate = rateOf(0, eBx);
+e.rate = rateOf(0, eBx, sd);
 e.bxUsed = eBx;
 optionsList.push(e);
 feedList.push(e);
 }
 }
 if (g.hasShinyParent) {
-var c1 = mkOpt('shiny', scanned.globals.shiny, rateOf(2, 0), 0);
+var c1 = mkOpt('shiny', scanned.globals.shiny, rateOf(2, 0, sd), 0);
 if (c1) optionsList.push(c1);
 if (bx.bagCount > 0) {
-var d1 = mkOpt('shinyBerry', scanned.globals.shinyBerry, rateOf(2, 1), 0);
+var d1 = mkOpt('shinyBerry', scanned.globals.shinyBerry, rateOf(2, 1, sd), 0);
 if (d1) optionsList.push(d1);
 }
-var f = mkOpt('shinyFeed', scanned.globals.shinyFeed, rateOf(2, 0), 0);
+var f = mkOpt('shinyFeed', scanned.globals.shinyFeed, rateOf(2, 0, sd), 0);
 if (f) {
 var fBx = f.n <= feedBudget ? 1 : 0;
-f.rate = rateOf(2, fBx);
+f.rate = rateOf(2, fBx, sd);
 f.bxUsed = fBx;
 optionsList.push(f);
 feedList.push(f);
@@ -14519,13 +14722,13 @@ else if (!layers.length) warnings.push('有百变怪，但没有能生蛋的住�
 if (residents.some(function (r) { return r.nurse && r.nurse.waiting; })) warnings.push('差不多娃娃在看护出生（' + (audino ? audino.births.join('/') : '') + ' 记录；拿到 Audinite 前不下蛋）。');
 if (eggs.some(function (e) { return e.serverPending; })) warnings.push('有蛋的 k 已确定但 so 尚未回写：本地哈希只是预览，等服务器 egg_open 结果。');
 if (!scanned.complete) warnings.push('在扫描上限 ' + scanLimit + ' 颗内没有找齐所有“最早闪光”/最早同种蛋，相应字段可能为 null；可调大 options.scan。');
-if (rawMons.length && !residents.length) warnings.push('pension.mons 格式异常，未能解析出住客。');
+if (arr(ctx.pen.mons).length && !guests.length && !split.actualSupports.length) warnings.push('pension.mons 格式异常，未能解析出住客或辅助。');
 var notes = [
-'规则来源：' + SOURCE + '（核对日期 ' + CHECKED_AT + '）；蛋的闪光不吃地区图鉴/护符加成。',
+'规则来源：' + SOURCE + '（核对日期 ' + CHECKED_AT + '）；蛋的闪光不吃地区图鉴/护符加成，受异色百变怪升阶倍率 sd 影响。',
 FAMILY_DATA_SOURCE + '。',
-'靛莓果可叠 ' + RULES.SHINY_BERRY_MAX + ' 层（SHINY_BERRY_MAX），每产一颗蛋消耗 1 层；预测里以 stored / berryEach 两种假设呈现。',
+'靛莓果可叠 ' + RULES.SHINY_BERRY_MAX + ' 层（SHINY_BERRY_MAX），每产一颗蛋消耗 1 层（双黄蛋额外消耗 1 层）。',
 'egg.slot 按存档 eggs 数组顺序 1..N，对应游戏孵化器卡片顺序；不从“可孵化优先”重排。',
-'“百变怪配对位”= pension.mons 里第一只百变怪（游戏会把它排在最前）：不参与亲代抽签；第二只百变怪才可生蛋。',
+'v0.6.40 起百变怪与其他辅助位（sup:1）独立于亲代住客位；旧存档首次读取时只读虚拟迁移首只百变怪至辅助位。',
 '拥有宝可梦口径：save.mons + pension.mons + under.slots[].mons（与 Game.ownedMons 一致；不含交易/市场挂单）。',
 '本模块只读：不点任何按钮、不切页、不喂果、不收蛋、不写存档。'
 ];
@@ -14545,10 +14748,14 @@ openRegions: openRegions,
 trainerSeedOk: trainerSeedOk,
 pensionUnlocked: true
 },
+level: level,
 capacity: capacity,
 hasDitto: laying.hasDitto,
 makerIndex: built.makerIdx,
+guests: guests,
 residents: residents,
+supports: supportBuffs.slots,
+supportBuffs: supportBuffs,
 layers: layers,
 eggs: eggs,
 waiting: waiting,
@@ -14564,6 +14771,213 @@ audino: audino,
 scenarioLegend: SCENARIO_LEGEND,
 warnings: warnings,
 notes: notes
+};
+}
+function wishGifts(s,r,o={}){
+r=clamp(Math.floor(num(r,0)),0,6);const mt=clamp(Math.floor(num(o.maxGeodeTier,4)),0,4);
+const hasRoom=o.hasRoom!=null?!!o.hasRoom:true,canGeo=o.geodeOpen!=null?!!o.geodeOpen:supportOpen(s,'geode',o);
+const {gifts,rare}=RULES.SUPPORTS.wish,av=[];
+for(const k of Object.keys(gifts)){const g=gifts[k];if(g.w[r]>0&&(k==='geode'?canGeo:k==='egg'?hasRoom:itemUnlocked(s,k,o)))av.push([k,g]);}
+let rs=0,cs=0;for(const [k,g]of av)if(rare.includes(k))rs+=g.w[r];else cs+=g.w[r];
+const sc=(100-rs)/(cs||1);
+return av.map(([k,g])=>{const w=rare.includes(k)?g.w[r]:g.w[r]*sc;return k==='geode'?{key:k,label:RULES.WISH_LABELS[k]||k,w,pct:Math.max(1,Math.round(w)),t:Math.min(mt,g.n[r]),n:1}:{key:k,label:RULES.WISH_LABELS[k]||k,w,pct:Math.max(1,Math.round(w)),n:g.n[r]};});
+}
+function predictWishes(s,r,cnt,o={}){
+r=clamp(Math.floor(num(r,0)),0,6);cnt=clamp(int(cnt,3),1,50);
+const pool=wishGifts(s,r,o),tot=pool.reduce((a,x)=>a+x.w,0),startIdx=Math.max(0,int(s?.pension?.prep?.wishes,0));
+const eList=Array.isArray(o.towerEggList)&&o.towerEggList.length?o.towerEggList:null;
+const nm=typeof o.nameOf==='function'?o.nameOf:id=>DATA.info(id)?.name||('#'+id),rows=[];
+if(pool.length&&tot>0)for(let n=1;n<=cnt;n++){
+const idx=startIdx+n,roll=fixedRoll(s,'wish',idx,0);let rem=roll*tot,pk=pool[0];
+for(const p of pool){rem-=p.w;if(rem<0){pk=p;break;}}
+const row={n,idx,key:pk.key,label:pk.label,nQty:pk.n,t:pk.t??null,pct:pk.pct,roll,eggId:null,eggName:null};
+if(pk.key==='egg'&&eList){row.eggId=eList[Math.floor(fixedRoll(s,'wish',idx,1)*eList.length)];row.eggName=nm(row.eggId);}
+rows.push(row);
+}
+return {rank:r,startIdx,pool,rows};
+}
+function predictFinds(s,r,cnt,o={}){
+r=clamp(Math.floor(num(r,0)),0,6);cnt=clamp(int(cnt,10),1,200);
+const scan=clamp(int(o.scanBelue,600),cnt,5000),startIdx=Math.max(0,int(s?.pension?.prep?.found,0));
+const odds=RULES.SUPPORTS.find.odds[r],shPct=itemUnlocked(s,RULES.SHINY_BERRY,o)?(RULES.SUPPORTS.find.shiny[r]||0):0;
+const bs=Object.keys(RULES.BERRIES),rows=[];let nextBelue=null;
+for(let n=1;n<=scan;n++){
+const idx=startIdx+n,q=fixedRoll(s,'find',idx,0)*100;let key=bs[0];
+if(q<shPct)key=RULES.SHINY_BERRY;
+else for(let i=0,rem=q;i<bs.length;i++){rem-=odds[i];if(rem<0){key=bs[i];break;}}
+if(n<=cnt)rows.push({n,idx,key,label:RULES.BERRY_LABELS[key]||key,isBelue:key===RULES.SHINY_BERRY});
+if(!nextBelue&&key===RULES.SHINY_BERRY)nextBelue={n,idx,etaMin:n*RULES.SUPPORTS.find.v[r]};
+if(n>=cnt&&(shPct<=0||nextBelue))break;
+}
+return {rank:r,startIdx,everyMin:RULES.SUPPORTS.find.v[r],odds,shinyPct:shPct,rows,nextBelue};
+}
+function geodeTierProbs(r,pol,mt){
+r=clamp(Math.floor(num(r,0)),0,6);mt=clamp(Math.floor(num(mt,4)),0,4);
+const up=RULES.SUPPORTS.geode.up[r],B=[up,up,...RULES.SUPPORTS.geode.top],raw=[0,0,0,0,0];
+for(let t=0;t<=mt;t++){let p=1;for(let i=0;i<t;i++)p*=B[i];if(t<mt)p*=(1-B[t]);raw[t]=p;}
+return pol?[0,raw[0],raw[1]+raw[2],raw[3],raw[4]]:raw;
+}
+function predictGeodes(s,r,pol,mt,cnt,o={}){
+r=clamp(Math.floor(num(r,0)),0,6);mt=clamp(Math.floor(num(mt,4)),0,4);cnt=clamp(int(cnt,10),1,200);
+const scan=clamp(int(o.scanTier,300),cnt,2000),startIdx=Math.max(0,int(s?.pension?.prep?.geodes,0));
+const up=RULES.SUPPORTS.geode.up[r],top=RULES.SUPPORTS.geode.top,rows=[];let nextT3=null,nextT4=null;
+for(let n=1;n<=scan;n++){
+const idx=startIdx+n;let to=0;
+while(to<mt&&fixedRoll(s,'pengeode',idx,to)<(to<2?up:top[to-2]))to++;
+const tier=pol&&to<2?to+1:to;
+if(n<=cnt)rows.push({n,idx,rawTier:to,tier});
+if(!nextT3&&tier>=3)nextT3={n,idx,tier,etaHours:n*RULES.SUPPORTS.geode.v[r]};
+if(!nextT4&&tier>=4)nextT4={n,idx,tier,etaHours:n*RULES.SUPPORTS.geode.v[r]};
+if(n>=cnt&&nextT3&&(mt<4||nextT4))break;
+}
+return {rank:r,polish:!!pol,maxTier:mt,startIdx,everyHours:RULES.SUPPORTS.geode.v[r],probs:geodeTierProbs(r,pol,mt),rows,nextT3,nextT4};
+}
+function recommendSupports(s,now,o={}){
+if(!s||typeof s!=='object')return {ok:false,why:'缺少存档'};
+const nowMs=finiteOrNull(now)??Date.now(),pen=s.pension&&typeof s.pension==='object'?s.pension:{},level=computeLevel(s,pen);
+const split=splitPensionMons(s,pen,null),openSlots=openSlotCount('slots',pen,level.pts,split.rawGuests.length);
+const openEggs=openSlotCount('eggs',pen,level.pts,arr(pen.eggs).length);
+const openSupport=o.slots!=null?clamp(int(o.slots,2),1,RULES.SUPPORT):openSlotCount('support',pen,level.pts,split.actualSupports.length);
+const nameOf=typeof o.nameOf==='function'?o.nameOf:id=>DATA.info(id)?.name||('#'+id),ctx={pen,opts:o,nameOf};
+const teamSet=new Set(arr(s.team).filter(u=>u!=null).map(String));
+const tradeSet=new Set([s.tradeOut?.mon?.uid,...arr(s.worldOuts).map(w=>w?.mon?.uid),...arr(s.mktOut).map(w=>w?.mon?.uid)].filter(u=>u!=null).map(String));
+const supSet=new Set(split.actualSupports.map(e=>e.mon?.uid).filter(u=>u!=null).map(String));
+const guestSet=new Set(split.rawGuests.map(e=>e.mon?.uid).filter(u=>u!=null).map(String));
+const seen=new Set(),allCands=[];
+const addCand=(m,where,busy)=>{
+if(!m||typeof m!=='object'||m.id==null||m.lent)return;
+const uid=m.uid!=null?String(m.uid):('_a_'+allCands.length);
+if(uid.startsWith('f:')||seen.has(uid))return;seen.add(uid);
+const key=supportKey(m.id,s,o);if(!key)return;
+const baseId=supportId(m.id),aim=supportAim(m.id),inSupport=supSet.has(uid);
+allCands.push({uid,id:+m.id,baseId,name:nameOf(+m.id),shiny:!!m.shiny,rank:rankOf(m),key,label:RULES.SUPPORT_LABELS[key]||key,aim,aimKey:Array.isArray(aim)?aim.join(','):(aim??''),inSupport,where:inSupport?'support':where,busy:inSupport?null:(busy||(teamSet.has(uid)?'队伍':tradeSet.has(uid)?'交换':guestSet.has(uid)?'住客':null)),mon:m});
+};
+split.actualSupports.forEach(e=>addCand(e.mon,'support',null));
+arr(s.mons).forEach(m=>addCand(m,'box',null));
+split.rawGuests.forEach(e=>addCand(e.mon,'guest','住客'));
+arr(s.under?.slots).forEach(sl=>arr(sl?.mons).forEach(m=>addCand(m,'under','地下')));
+arr(s.candy?.run?.mons).forEach(x=>addCand(x?.mon||x,'candy','糖果'));
+const buckets=new Map(),pool=[];
+for(const c of allCands){const bk=c.key+'|'+c.aimKey+'|'+(c.key==='eggs'&&c.shiny?1:0);if(!buckets.has(bk))buckets.set(bk,[]);buckets.get(bk).push(c);}
+for(const list of buckets.values()){
+list.sort((a,b)=>(b.rank-a.rank)||((b.inSupport?1:0)-(a.inSupport?1:0))||((!b.busy?1:0)-(!a.busy?1:0))||((b.shiny?1:0)-(a.shiny?1:0))||(a.id-b.id));
+pool.push(list[0]);if(list.length>1&&supportTwice(list[0].key))pool.push(list[1]);
+}
+const guests=split.rawGuests.map(e=>e.mon),actG=guests.filter(m=>num(m.level??m.lv,1)<100),xpG=actG.length?actG:guests;
+const xpGT=xpG.map(m=>({w:m.shiny?RULES.SHINY_CANDY_MULT:1,ts:monTypesOf(m,o)}));
+const wTot=xpGT.reduce((a,x)=>a+x.w,0)||1;
+const gCnt=guests.length||openSlots,mt=clamp(int(o.maxGeodeTier,4),0,4),wCache=Object.create(null);
+const getWP=r=>wCache[r]||(wCache[r]=wishGifts(s,r,o));
+const belueUnlocked=itemUnlocked(s,RULES.SHINY_BERRY,o);
+const liftBonusVal=supportValue('lift');
+const compatFast=(a,b)=>{
+if(a.key===b.key&&!supportTwice(a.key))return false;
+return !(compatPair(a.mon,a.key,b.mon,b.key)||compatPair(b.mon,b.key,a.mon,a.key));
+};
+const combos=[];
+for(let i=0;i<pool.length;i++){
+combos.push([pool[i]]);
+if(openSupport>=2)for(let j=i+1;j<pool.length;j++)if(compatFast(pool[i],pool[j]))combos.push([pool[i],pool[j]]);
+}
+const evaluated=combos.map(list=>{
+const c0=list[0],c1=list[1]||null;
+const lift0=c0.key==='lift',lift1=c1?.key==='lift';
+const r0=clamp(c0.rank+(lift1?liftBonusVal:0),0,6),r1=c1?clamp(c1.rank+(lift0?liftBonusVal:0),0,6):0;
+const eff=[];
+const pushEff=(c,r,other,or)=>{
+if(c.key==='copy'){if(other&&supportTwice(other.key))eff.push({c:other,k:other.key,n:or,copyOf:{id:other.id,name:other.name,key:other.key}});}
+else eff.push({c,k:c.key,n:r,copyOf:null});
+};
+pushEff(c0,r0,c1,r1);if(c1)pushEff(c1,r1,c0,r0);
+let hasDitto=false,sdMult=1,hatchMin=RULES.HATCH_MIN,twinRate=0,awayCapHours=0,juiceRate=0,polish=false,sparePerHour=0,spareAutoBelue=false;
+let xpFlat=0,tXpArr=null;
+let belueDay=0,benchMinDay=0,geodeT2Day=0,geodeT3Day=0,geodeAllDay=0,rareCandyDay=0,expXpDay=0,expCandyDay=0,expCandySize=null,moneyDay=0,seekScore=0;
+const seekDetails=[];
+for(const e of eff)if(e.k==='polish')polish=true;
+for(const {c,k,n}of eff){
+if(k==='eggs'){hasDitto=true;if(c.shiny)sdMult=supportValue('eggs',n,c.id);}
+else if(k==='hatch'){hatchMin=Math.min(hatchMin,supportValue('hatch',n,c.id));twinRate=RULES.SUPPORTS.hatch.two[n]||0;}
+else if(k==='away')awayCapHours=supportValue('away',n,c.id);
+else if(k==='juice')juiceRate=supportValue('juice',n,c.id);
+else if(k==='spare'){sparePerHour=60/supportValue('spare',n,c.id);spareAutoBelue=(RULES.SUPPORTS.spare.gives[n]||1)>=4;}
+else if(k==='xp')xpFlat+=supportValue('xp',n,c.id);
+else if(k==='typexp'){(tXpArr||(tXpArr=[])).push([c.aim,supportValue('typexp',n,c.id)]);}
+else if(k==='seek'){
+const aim=c.aim,pd=1440/supportValue('seek',n,c.id);
+if(aim===RULES.SHINY_BERRY)belueDay+=pd;if(RULES.BERRIES[aim])benchMinDay+=pd*RULES.BERRIES[aim].minutes;
+seekScore+=pd*((RULES.SUPPORTS.seek.v[aim]?.[0]||360)/60);seekDetails.push((RULES.BERRY_LABELS[aim]||aim)+' '+pd.toFixed(1)+'/天');
+}else if(k==='find'){
+const fp=1440/supportValue('find',n,c.id),sp=belueUnlocked?(RULES.SUPPORTS.find.shiny[n]||0):0,od=RULES.SUPPORTS.find.odds[n];
+const am=(Math.max(0,od[0]-sp)*5+od[1]*15+od[2]*30)/100;
+belueDay+=fp*(sp/100);benchMinDay+=fp*am;seekScore+=fp*(am/30);seekDetails.push('树果 '+fp.toFixed(0)+'/天');
+}else if(k==='geode'){
+const gp=24/supportValue('geode',n,c.id),pr=geodeTierProbs(n,polish,mt);
+geodeAllDay+=gp;geodeT2Day+=gp*(pr[2]+pr[3]+pr[4]);geodeT3Day+=gp*(pr[3]+pr[4]);
+}else if(k==='sweet')rareCandyDay+=24/supportValue('sweet',n,c.id);
+else if(k==='candy'){const cp=1440/supportValue('candy',n,c.id),sz=RULES.SUPPORTS.candy.size[n]||'m';expCandyDay+=cp;expCandySize=sz;expXpDay+=cp*(RULES.EXP_CANDY_BASE_XP[sz]||15000);}
+else if(k==='money')moneyDay+=24*supportValue('money',n,c.id);
+else if(k==='wish')for(const gi of getWP(n)){
+const pw=gi.w/100;
+if(gi.key===RULES.SHINY_BERRY)belueDay+=pw*gi.n;
+else if(gi.key==='berry-sitrus')benchMinDay+=pw*gi.n*30;
+else if(gi.key==='rare-candy')rareCandyDay+=pw*gi.n;
+else if(gi.key==='exp-candy-big')expXpDay+=pw*gi.n*RULES.EXP_CANDY_BASE_XP.big;
+else if(gi.key==='money')moneyDay+=pw*gi.n;
+else if(gi.key==='geode'){geodeAllDay+=pw;if(gi.t>=2)geodeT2Day+=pw;if(gi.t>=3)geodeT3Day+=pw;}
+}
+}
+let xpAvgMult=1+xpFlat;
+if(tXpArr){
+if(xpGT.length){
+let mSum=0;
+for(const g of xpGT){let b=xpFlat;for(const [aim,v]of tXpArr)if(Array.isArray(aim)&&g.ts.some(t=>aim.includes(t)))b+=v;mSum+=g.w*(1+b);}
+xpAvgMult=mSum/wTot;
+}else for(const [,v]of tXpArr)xpAvgMult+=v*0.25;
+}
+const bEgg=openEggs<=1?(1440/Math.max(RULES.EGG_MIN,hatchMin)):(1440/RULES.EGG_MIN);
+const eggsPerDay=hasDitto?bEgg*(1+twinRate/100):0,singleEggRate=RULES.SHINY_PARENT_RATE*sdMult;
+const cPts=gCnt*(1440/RULES.CANDY_MIN)*RULES.POINTS.xp,ePts=hasDitto?eggsPerDay*RULES.POINTS.egg:0;
+const bPts=hasDitto?benchMinDay*RULES.POINTS.berry+(benchMinDay*(1+juiceRate)/RULES.EGG_MIN)*(1+twinRate/100)*RULES.POINTS.egg:0;
+const lvTot=cPts+ePts+bPts;
+const copyOfAt=i=>list[i].key==='copy'&&eff[i]?.copyOf?eff[i].copyOf:null;
+return {
+mons:list.map((c,i)=>{const er=i===0?r0:r1;return {uid:c.uid,id:c.id,name:c.name,shiny:c.shiny,rank:c.rank,effRank:er,lifted:er>c.rank&&c.key!=='lift',copyOf:copyOfAt(i),key:c.key,label:c.label,aim:c.aim,inSupport:c.inSupport,busy:c.busy};}),
+inSupCount:(c0.inSupport?1:0)+(c1?.inSupport?1:0),busyCount:(c0.busy?1:0)+(c1?.busy?1:0),
+hasDitto,sdMult,hatchMin,twinRate,eggsPerDay,shinyPerDay:eggsPerDay*singleEggRate,singleEggRate,
+sparePerHour,spareAutoBelue,xpAvgMult,awayCapHours,
+belueDay,benchMinDay,geodeAllDay,geodeT2Day,geodeT3Day,rareCandyDay,expXpDay,expCandyDay,expCandySize,moneyDay,seekScore,seekDetails,
+lvPts:{candy:cPts,egg:ePts,berry:bPts,total:lvTot},daysToNext:!level.maxed&&lvTot>0?level.toNext/lvTot:0,daysToMax:level.pts<44000&&lvTot>0?(44000-level.pts)/lvTot:0
+};
+});
+const comboSig=m=>m.mons.map(x=>x.key+':'+(Array.isArray(x.aim)?x.aim.join(','):(x.aim??''))+':'+x.effRank+':'+(x.key==='eggs'&&x.shiny?1:0)+':'+(x.copyOf?x.copyOf.key:'')).sort().join('|');
+const pickTop=(sf,ff,lim=5)=>{
+const sorted=evaluated.filter(e=>(!ff||ff(e))&&sf(e)>0).map(e=>({score:sf(e),m:e})).sort((a,b)=>Math.abs(b.score-a.score)>1e-9?b.score-a.score:(b.m.inSupCount-a.m.inSupCount)||(a.m.busyCount-b.m.busyCount)||(a.m.mons.length-b.m.mons.length));
+const seenSig=new Set(),out=[];
+for(const x of sorted){const sig=comboSig(x.m);if(seenSig.has(sig))continue;seenSig.add(sig);out.push({score:x.score,...x.m});if(out.length>=lim)break;}
+return out;
+};
+const xp={};for(const aw of ['online',8,12,16])xp[String(aw)]=pickTop(m=>m.xpAvgMult*(aw==='online'?24:Math.min(aw,8+m.awayCapHours))).map(x=>{const eh=aw==='online'?24:Math.min(aw,8+x.awayCapHours);return {...x,effHours:eh,effXpHours:x.xpAvgMult*eh};});
+const best=Object.create(null);for(const c of allCands)if(!best[c.key]||c.rank>best[c.key].rank)best[c.key]=c;
+const jRank=best.wish?best.wish.rank:0,hasDiancie=!!best.polish;
+return {
+ok:true,openSupport,level,candidateCount:allCands.length,comboCount:combos.length,
+scenarios:{
+shiny:pickTop(m=>m.shinyPerDay+(m.spareAutoBelue?1e-4:0)+(m.sparePerHour>0?1e-5:0),m=>m.hasDitto),
+xp,
+resource:{belue:pickTop(m=>m.belueDay),geode_t2:pickTop(m=>m.geodeT2Day),geode_t3:pickTop(m=>m.geodeT3Day),rare_candy:pickTop(m=>m.rareCandyDay),exp_candy:pickTop(m=>m.expXpDay),money:pickTop(m=>m.moneyDay),seek:pickTop(m=>m.seekScore)},
+level:pickTop(m=>m.lvPts.total),
+det:{
+hasJirachi:!!best.wish,jirachiRank:jRank,hasVictini:!!best.lift,hasDiancie,
+wishesNow:predictWishes(s,jRank,3,o),wishesLift:predictWishes(s,Math.min(6,jRank+1),3,o),
+findRank:best.find?best.find.rank:null,finds:best.find?predictFinds(s,best.find.rank,10,o):null,findsLift:best.find?predictFinds(s,Math.min(6,best.find.rank+1),10,o):null,
+geodeRank:best.geode?best.geode.rank:null,geodes:best.geode?predictGeodes(s,best.geode.rank,hasDiancie,mt,10,o):null,geodesLift:best.geode?predictGeodes(s,Math.min(6,best.geode.rank+1),false,mt,10,o):null
+}
+},
+upgrades:RULES.SUPPORT_UPGRADES.map(u=>{
+const ow=allCands.filter(c=>u.mons.includes(c.baseId)&&(!u.shinyOnly||c.shiny)).sort((a,b)=>b.rank-a.rank||(b.inSupport?1:0)-(a.inSupport?1:0));
+const b=ow[0]||null;
+return {key:u.key,label:u.label,why:u.why,atRank:u.atRank,noEvo:!!u.noEvo,owned:!!b,bestName:b?(b.shiny?'✨':'')+b.name:null,bestRank:b?b.rank:null,reached:!!(b&&b.rank>=u.atRank)};
+})
 };
 }
 function forecast(save, now, options) {
@@ -14591,6 +15005,17 @@ kalosDone: kalosDone,
 canLay: canLay,
 eggIsShiny: eggIsShiny,
 eggSpeciesOf: eggSpeciesOf,
+supportId: supportId,
+supportKey: supportKey,
+supportAim: supportAim,
+supportTwice: supportTwice,
+supportValue: supportValue,
+supportCompat: supportCompat,
+wishGifts: wishGifts,
+predictWishes: predictWishes,
+predictFinds: predictFinds,
+predictGeodes: predictGeodes,
+recommendSupports: recommendSupports,
 analyze: analyze,
 forecast: forecast,
 bySpecies: bySpecies
@@ -16461,7 +16886,7 @@ function pcToolRefresh(){
 }
 const PC_TOOL_ITEMS={"poke-ball":"精灵球","great-ball":"超级球","ultra-ball":"高级球","master-ball":"大师球","rare-candy":"神奇糖果","fire-stone":"火之石","water-stone":"水之石","thunder-stone":"雷之石","leaf-stone":"叶之石","moon-stone":"月之石","link-cable":"连接线","sun-stone":"日之石","soothe-bell":"安抚之铃","kings-rock":"王者之证","metal-coat":"金属膜","dragon-scale":"龙之鳞片","up-grade":"升级数据","prism-scale":"美丽鳞片","deep-sea-tooth":"深海之牙","deep-sea-scale":"深海鳞片","shed-shell":"美丽空壳","shiny-stone":"光之石","dusk-stone":"暗之石","dawn-stone":"觉醒之石","ice-stone":"冰之石","oval-stone":"浑圆之石","protector":"护具","electirizer":"电力增幅器","magmarizer":"熔岩增幅器","reaper-cloth":"灵界之布","razor-claw":"锐利之爪","razor-fang":"锐利之牙","sachet":"香袋","whipped-dream":"泡沫奶油","venusaurite":"妙蛙花进化石","charizardite-x":"喷火龙进化石Ｘ","charizardite-y":"喷火龙进化石Ｙ","blastoisinite":"水箭龟进化石","beedrillite":"大针蜂进化石","pidgeotite":"大比鸟进化石","alakazite":"胡地进化石","slowbronite":"呆壳兽进化石","gengarite":"耿鬼进化石","kangaskhanite":"袋兽进化石","pinsirite":"凯罗斯进化石","gyaradosite":"暴鲤龙进化石","aerodactylite":"化石翼龙进化石","ampharosite":"电龙进化石","steelixite":"大钢蛇进化石","scizorite":"巨钳螳螂进化石","heracronite":"赫拉克罗斯进化石","houndoominite":"黑鲁加进化石","tyranitarite":"班基拉斯进化石","sceptilite":"蜥蜴王进化石","blazikenite":"火焰鸡进化石","swampertite":"巨沼怪进化石","gardevoirite":"沙奈朵进化石","sablenite":"勾魂眼进化石","mawilite":"大嘴娃进化石","aggronite":"波士可多拉进化石","medichamite":"恰雷姆进化石","manectite":"雷电兽进化石","sharpedonite":"巨牙鲨进化石","cameruptite":"喷火驼进化石","altarianite":"七夕青鸟进化石","banettite":"诅咒娃娃进化石","absolite":"阿勃梭鲁进化石","glalitite":"冰鬼护进化石","salamencite":"暴飞龙进化石","metagrossite":"巨金怪进化石","lopunnite":"长耳兔进化石","garchompite":"烈咬陆鲨进化石","lucarionite":"路卡利欧进化石","abomasite":"暴雪王进化石","galladite":"艾路雷朵进化石","audinite":"差不多娃娃进化石","berry-oran":"橙橙果","berry-pecha":"桃桃果","berry-sitrus":"文柚果","razz-berry":"蔓莓果","golden-razz-berry":"金色蔓莓果","cheri-berry":"樱子果","bluk-berry":"墨莓果","nanab-berry":"蕉香果","enigma-berry":"谜芝果","pinap-berry":"凰梨果","lansat-berry":"兰萨果","starf-berry":"星桃果","rowap-berry":"雾莲果","pomeg-berry":"榴石果","belue-berry":"靛莓果","event-shard":"碎片","coin":"代币","dome-fossil":"甲壳化石","helix-fossil":"贝壳化石","old-amber":"秘密琥珀","silph-scope":"西尔佛检视镜","root-fossil":"根状化石","claw-fossil":"爪子化石","skull-fossil":"头盖化石","armor-fossil":"盾甲化石","cover-fossil":"盖子化石","plume-fossil":"羽毛化石","jaw-fossil":"颚之化石","sail-fossil":"鳍之化石","adamant-orb":"金刚宝珠","lustrous-orb":"白玉宝珠","griseous-orb":"白金宝珠","gracidea":"葛拉西蒂亚花","light-stone":"光明石","dark-stone":"黑暗石","dna-splicers":"基因之楔","reveal-glass":"现形镜","douse-drive":"水流卡带","shock-drive":"闪电卡带","burn-drive":"火焰卡带","chill-drive":"冰冻卡带","axew-fang":"断牙","soul":"粉红","zygarde-cell":"基格尔德细胞","prison-bottle":"惩戒之壶","rotom-oven":"微波炉","rotom-washer":"洗衣机","rotom-fridge":"冰箱","rotom-fan":"电风扇","rotom-mower":"割草机","point-card":"对战点数","auroraticket":"极光船票","nature-capsule":"性格胶囊","exp-candy-s":"经验糖果S","exp-candy-m":"经验糖果M","exp-candy-xl":"经验糖果XL","exp-candy-big":"经验糖果特大","taste-spicy":"红色宝可方块","taste-sour":"黄色宝可方块","taste-dry":"蓝色宝可方块","taste-bitter":"绿色宝可方块","taste-sweet":"粉红色宝可方块","mystery-candy":"彩虹宝可方块"};
 /* ===== 2.15 预测工具渲染 ===== */
-const pcToolUI={pbView:'batch',pbBudget:'stock',pbRainbowCap:2,pbRainbowExact:true,pbBatchTarget:'auto',pbBatchHate:'auto',pbBatchRank:0,pbBatchShiny:false,pbBatchLv100:false,pbBatchRare:false,pbBatchHideMax:true,pbBatchSort:'rainbow',pbBatchQuery:'',pbBatchLimit:60,pbUid:null,pbHate:null,pbTarget:null,pbCount:20,underHorizon:24,underGeoType:'',underOrder:null,underShowAll:false,underSeqFloor:0,underSeqView:'20',nurseryCount:10,nurseryMode:'eggs',nurseryRecMode:'dex',nurseryRecReg:'',nurseryRecKind:'all',nurseryRecShowAll:false,casinoSlotCount:20,casinoMysteryCount:20,casinoPushTarget:'auto',casinoPushSide:'auto',wildRegion:'',wildScan:20000,wildCount:10,wildAdvOpen:false,gpSelected:null,gpTab:'plan',gpGoal:'max',gpFuse:'leftover',gpAlloc:'smart',gpFilter:'shiny',gpQuery:'',gpCandOpen:false,gpCheckTarget:5,gpCheckShiny:true,gpCheckLegend:false,gpCheckFav:false,gpCheckOnly:'all',gpCheckQuery:'',gpSourceTier:3,gpSourceType:'water',tradeScope:null,tradeOnlyCan:true,tradeIncludeBreed:false,tradeWishFilter:'',tradeBoardQuery:'',tradeBoardNormal:false,tradeShinyTier:-1,tradeShinySort:'time',tradeShinyOpen:null,tradeRecView:'rec',tradeBoardFromRec:false,tradeRecOpenId:null,tradeRecHorizon:'24h',tradeRecHideFav:true,tradeRecWildRare:'save',tradeRecWildDex:'save'};
+const pcToolUI={pbView:'batch',pbBudget:'stock',pbRainbowCap:2,pbRainbowExact:true,pbBatchTarget:'auto',pbBatchHate:'auto',pbBatchRank:0,pbBatchShiny:false,pbBatchLv100:false,pbBatchRare:false,pbBatchHideMax:true,pbBatchSort:'rainbow',pbBatchQuery:'',pbBatchLimit:60,pbUid:null,pbHate:null,pbTarget:null,pbCount:20,underHorizon:24,underGeoType:'',underOrder:null,underShowAll:false,underSeqFloor:0,underSeqView:'20',nurseryCount:10,nurseryView:'now',nurserySupGoal:'auto',nurserySupRes:'belue',nurserySupAway:12,nurserySimMode:'live',nurseryRecMode:'dex',nurseryRecReg:'',nurseryRecKind:'all',nurseryRecShowAll:false,casinoSlotCount:20,casinoMysteryCount:20,casinoPushTarget:'auto',casinoPushSide:'auto',wildRegion:'',wildScan:20000,wildCount:10,wildAdvOpen:false,gpSelected:null,gpTab:'plan',gpGoal:'max',gpFuse:'leftover',gpAlloc:'smart',gpFilter:'shiny',gpQuery:'',gpCandOpen:false,gpCheckTarget:5,gpCheckShiny:true,gpCheckLegend:false,gpCheckFav:false,gpCheckOnly:'all',gpCheckQuery:'',gpSourceTier:3,gpSourceType:'water',tradeScope:null,tradeOnlyCan:true,tradeIncludeBreed:false,tradeWishFilter:'',tradeBoardQuery:'',tradeBoardNormal:false,tradeShinyTier:-1,tradeShinySort:'time',tradeShinyOpen:null,tradeRecView:'rec',tradeBoardFromRec:false,tradeRecOpenId:null,tradeRecHorizon:'24h',tradeRecHideFav:true,tradeRecWildRare:'save',tradeRecWildDex:'save'};
 function pcToolItemName(id){return (typeof PC_TOOL_ITEMS!=='undefined'&&PC_TOOL_ITEMS&&PC_TOOL_ITEMS[id])||globalThis.PokeCatchCasino?.constants?.ITEM_META?.[id]?.name||id}
 function pcToolTypeName(t){return globalThis.PokeCatchUnderground?.TYPE_ZH?.[t]||t}
 
@@ -17153,7 +17578,8 @@ function pcNurseryShinyRec(raw,N){
  const baseOf=id=>+(data.forms?.[id]?.base||id);
  const dexExclude=id=>{const sp=data.species[id];return !sp||sp.legendary||sp.mythical};
  const teamSet=new Set((raw.team||[]).map(String));
- const penUidSet=new Set((raw.pension?.mons||[]).map(x=>x?.mon?.uid).filter(u=>u!=null).map(String));
+ const penUidSet=new Set((raw.pension?.mons||[]).filter(x=>x&&!x.sup).map(x=>x.mon?.uid).filter(u=>u!=null).map(String));
+ const supUidSet=new Set((raw.pension?.mons||[]).filter(x=>x&&x.sup).map(x=>x.mon?.uid).filter(u=>u!=null).map(String));
  const ownedMap=new Map();
  const addOwned=(m,where)=>{
   if(!m||typeof m!=='object'||m.id==null||!m.shiny||m.lent)return;
@@ -17161,13 +17587,13 @@ function pcNurseryShinyRec(raw,N){
   if(uid.startsWith('f:'))return;
   const key=uid||(m.id+':'+ownedMap.size);
   if(ownedMap.has(key)){
-   if(where==='培育屋'||(ownedMap.get(key).where==='盒子'&&where!=='盒子'))ownedMap.get(key).where=where;
+   if(where==='培育屋'||where==='辅助位'||(ownedMap.get(key).where==='盒子'&&where!=='盒子'))ownedMap.get(key).where=where;
    return;
   }
-  ownedMap.set(key,{m,base:baseOf(+m.id),where:teamSet.has(uid)&&where==='盒子'?'队伍':where,inPen:penUidSet.has(uid)});
+  ownedMap.set(key,{m,base:baseOf(+m.id),where:teamSet.has(uid)&&where==='盒子'?'队伍':where,inPen:penUidSet.has(uid),inSup:supUidSet.has(uid)});
  };
  for(const m of raw.mons||[])addOwned(m,'盒子');
- for(const x of raw.pension?.mons||[])if(x?.mon)addOwned(x.mon,'培育屋');
+ for(const x of raw.pension?.mons||[])if(x?.mon)addOwned(x.mon,x.sup?'辅助位':'培育屋');
  for(const sl of raw.under?.slots||[])for(const m of sl?.mons||[])addOwned(m,'地下');
  for(const x of raw.candy?.run?.mons||[])addOwned(x?.mon||x,'糖果');
  const ownedAll=[...ownedMap.values()];
@@ -17181,12 +17607,13 @@ function pcNurseryShinyRec(raw,N){
   const eggId=+N.eggSpeciesOf(raw,o.m.id);
   if(!eggId||eggId===132||!data.species[eggId])continue;
   let fam=fams.get(eggId);
-  if(!fam){fam={eggId,eggName:pcToolName(eggId),inPen:false,parentsMap:new Map()};fams.set(eggId,fam)}
+  if(!fam){fam={eggId,eggName:pcToolName(eggId),inPen:false,inSup:false,parentsMap:new Map()};fams.set(eggId,fam)}
   if(o.inPen)fam.inPen=true;
+  if(o.inSup)fam.inSup=true;
   const pKey=o.base;
   let pe=fam.parentsMap.get(pKey);
-  if(!pe){pe={id:+o.m.id,base:o.base,name:pcToolName(o.base),count:0,inPen:false,wheres:new Set()};fam.parentsMap.set(pKey,pe)}
-  pe.count++;if(o.inPen)pe.inPen=true;pe.wheres.add(o.where);
+  if(!pe){pe={id:+o.m.id,base:o.base,name:pcToolName(o.base),count:0,inPen:false,inSup:false,wheres:new Set()};fam.parentsMap.set(pKey,pe)}
+  pe.count++;if(o.inPen)pe.inPen=true;if(o.inSup)pe.inSup=true;pe.wheres.add(o.where);
  }
  const openMembersOf=eggId=>{
   const members=[],memberSet=new Set();
@@ -17270,7 +17697,7 @@ function pcNurseryShinyRec(raw,N){
    const rec={
     eggId,eggName:fam.eggName,eggTier,eggTierName:tierName(eggTier),
     rareMissing,rareCount,isCrossRare,
-    parents,inPen:fam.inPen,hasBranch,
+    parents,inPen:fam.inPen,inSup:fam.inSup,hasBranch,
     minEggs,totalDirect,directNodes,missing,missingCount:missing.length,
     ratio:minEggs>0?missing.length/minEggs:missing.length,
     paths,byReg,bonusByReg,regs,minRegNeed,tierUpRegs,noBonus
@@ -17289,7 +17716,7 @@ function pcNurseryShinyRec(raw,N){
     const needEggs=Math.max(0,livMembers.length-totalOwnedShinies);
     const livRegs=[...new Set(missingPhysical.map(pcTradeRecRegOf).filter(Boolean))];
     const lRec={
-     eggId,eggName:fam.eggName,parents,inPen:fam.inPen,hasBranch,
+     eggId,eggName:fam.eggName,parents,inPen:fam.inPen,inSup:fam.inSup,hasBranch,
      totalMembers:livMembers.length,totalOwnedShinies,needEggs,missingPhysical,regs:livRegs
     };
     if(needEggs>0)livingRecs.push(lRec);
@@ -17401,6 +17828,27 @@ function pcNurseryShinyRec(raw,N){
  };
 }
 
+function pcNurseryTypesOf(id){
+ if(typeof data==='undefined'||!data?.species)return [];
+ const fm=data.forms?.[id];
+ const sp=data.species[id]||(fm?.base?data.species[fm.base]:null);
+ if(sp?.types?.length)return sp.types;
+ if(fm?.types?.length)return fm.types;
+ return sp?.t&&typeof PC_GEM_TYPES!=='undefined'?sp.t.map(i=>PC_GEM_TYPES[i]).filter(Boolean):[];
+}
+function pcNurseryTowerEggList(raw){
+ if(!raw||typeof pcTowerEggBase!=='function')return null;
+ const {pool,shinyExactIds,shinyBaseIds,shinyRoots}=pcTowerEggBase(raw);
+ const es=pool.filter(id=>!shinyExactIds.has(id));
+ const dex=raw.dex||{};
+ const seenRoots=new Set(shinyRoots);
+ for(const [k,v] of Object.entries(dex))if(v?.shiny||(Array.isArray(v)&&v[3]))seenRoots.add(pcTowerFamRoot(+k));
+ const ns=es.filter(id=>!seenRoots.has(pcTowerFamRoot(id)));
+ const ns2=ns.length?ns:es.filter(id=>!(dex[id]?.shiny||(Array.isArray(dex[id])&&dex[id][3])));
+ const ge=es.filter(id=>!shinyBaseIds.has(id));
+ const a1=ge.filter(id=>!shinyRoots.has(pcTowerFamRoot(id)));
+ return ([ns2,a1,ge,es,pool].find(l=>l.length)||[25]).slice().sort((a,b)=>a-b);
+}
 /* ---------- 培育屋 ---------- */
 pcToolRenderers.nursery=function(body){
  const N=globalThis.PCC_NURSERY;let raw=pcToolSave();if(online){const live=pcLiveRead().save;if(live?.pension)raw=live}
@@ -17408,11 +17856,24 @@ pcToolRenderers.nursery=function(body){
  pcLastNurserySig=pcNurserySig(raw);
  const count=Math.max(5,Math.min(30,Number(pcToolUI.nurseryCount)||10));
  const observedAt=Number(raw.updatedAt||raw.pension?.tick);const nurseryNow=online?Date.now():(Number.isFinite(observedAt)&&observedAt>0?observedAt:Date.now());
- let a;try{a=N.analyze(raw,nurseryNow,{count:count,scan:20000})}catch(err){pcToolStatusLine(body,'培育屋分析失败：'+(err?.message||err),'tinfo');return}
+ const typesOf=pcNurseryTypesOf;
+ const towerEggList=pcNurseryTowerEggList(raw);
+ const view=['now','future','sup','rec'].includes(pcToolUI.nurseryView)?pcToolUI.nurseryView:'now';
+ const simMode=['ditto_chansey','ditto_victini'].includes(pcToolUI.nurserySimMode)?pcToolUI.nurserySimMode:'live';
+ let simSupports=null,simFallback=false;
+ if(view==='future'&&simMode!=='live'){
+  const pool=[...(raw.pension?.mons||[]).map(x=>x?.mon),...(raw.mons||[]),...(raw.under?.slots||[]).flatMap(s=>s?.mons||[])].filter(m=>m&&!m.lent);
+  const pickBest=(ids,needShiny)=>pool.filter(m=>ids.includes(N.supportId?N.supportId(m.id):+m.id)&&(!needShiny||m.shiny)).sort((a,b)=>(+b.rank||0)-(+a.rank||0))[0]||null;
+  const d0=pickBest([132],true)||pickBest([132],false);
+  const dMon=d0||{uid:'_sim_d',id:132,shiny:true,rank:5};if(!d0)simFallback=true;
+  const p0=simMode==='ditto_chansey'?pickBest([113,440,242],false):pickBest([494],false);
+  const pMon=p0||(simMode==='ditto_chansey'?{uid:'_sim_c',id:113,rank:5}:{uid:'_sim_v',id:494,rank:0});if(!p0)simFallback=true;
+  simSupports=[dMon,pMon];
+ }
+ let a;try{a=N.analyze(raw,nurseryNow,{count:view==='future'?count:5,scan:view==='future'?20000:2000,includeOwned:view==='future',typesOf,simSupports})}catch(err){pcToolStatusLine(body,'培育屋分析失败：'+(err?.message||err),'tinfo');return}
  if(!a||a.ok===false){pcToolEmpty(body,a?.why||'培育屋数据不完整。');return}
 
- const lay=a.laying||{},fc=a.forecast||{};
- const view=['now','future','rec'].includes(pcToolUI.nurseryView)?pcToolUI.nurseryView:'now';
+ const lay=a.laying||{},fc=a.forecast||{},lv=a.level||{lv:1,pts:0,maxed:false,toNext:0},cap=a.capacity||{},sb=a.supportBuffs||{};
  const serverCount=(a.eggs||[]).filter(e=>e.shinySource==='server-so').length;
  const next=fc.nextShiny?.stored,feed=fc.nextShiny?.feedable,gl=fc.globals||{};
 
@@ -17421,37 +17882,39 @@ pcToolRenderers.nursery=function(body){
  const hLeft=pcToolEl('div','trow');
  hLeft.append(pcToolEl('b','','培育屋'));
  if(online)hLeft.append(pcToolPill('实时联动','green'));
- hLeft.append(pcToolPill('蛋位 '+((a.capacity||{}).eggs??a.eggs?.length??0)+'/'+(a.capacity?.eggsMax??4)));
- hLeft.append(pcToolPill('亲代 '+((a.capacity||{}).residents??a.residents?.length??0)+'/'+(a.capacity?.parentSlots??4)));
+ hLeft.append(pcToolPill('Lv.'+lv.lv+'/8'+(lv.maxed?' 满级':''),lv.maxed?'green':'gold'));
+ hLeft.append(pcToolPill('蛋位 '+(cap.eggs??a.eggs?.length??0)+'/'+(cap.eggSlots??4)));
+ hLeft.append(pcToolPill('亲代 '+(cap.guests??a.residents?.length??0)+'/'+(cap.parentSlots??4)));
+ hLeft.append(pcToolPill('辅助 '+(cap.supports??a.supports?.length??0)+'/'+(cap.supportSlots??2)));
  if(a.bx?.stack||(a.berries?.shinyBerry?.count||0)>0)hLeft.append(pcToolPill('靛莓果 '+(a.bx?.stack||0)+'/'+(a.bx?.max||4)+' · 袋'+(a.berries?.shinyBerry?.count||0),'gold'));
  const hRight=pcToolEl('span','tmuted','k='+(fc.nextK??'—')+(a.cloud&&serverCount?' · 已定'+serverCount:''));
  hTop.append(hLeft,hRight);
  headCard.append(hTop);
 
  const statusTxt=a.hasDitto&&lay.breeding&&!lay.full&&lay.remainingMs!=null
-  ?('下一颗 '+pcToolFmtMs(lay.remainingMs)+' 后（'+pcToolFmtTime(lay.layAt)+'）')
+  ?('下一颗 '+pcToolFmtMs(lay.remainingMs)+' 后（'+pcToolFmtTime(lay.layAt)+'）'+(sb.hatchMin&&sb.hatchMin<270?' · 孵化 '+sb.hatchMin+'分':''))
   :a.hasDitto&&lay.full?'孵化器已满（产蛋暂停）'
-  :'未放百变怪（可直接预演未来蛋序列）';
+  :'辅助位未放百变怪（可直接预演未来蛋序列）';
  headCard.append(pcToolEl('div','hint',statusTxt+(!online?' · 存档基准 '+pcToolFmtTime(nurseryNow):'')));
 
- const shinyEggs=(a.eggs||[]).filter(e=>e.shiny===true&&(e.shinySource==='server-so'||e.shinySource==='local-hash'||e.shinySource==='local-hash-legacy'||e.shinySource==='legacy-shiny'));
+ const shinyEggs=(a.eggs||[]).filter(e=>(e.shiny===true||e.two?.shiny===true)&&(e.shinySource==='server-so'||e.shinySource==='local-hash'||e.shinySource==='local-hash-legacy'||e.shinySource==='legacy-shiny'));
  for(const se of shinyEggs){
-  headCard.append(pcToolEl('div','tinfo tgain','✨ 蛋位 '+(se.slot||'?')+' 已有闪光蛋：'+se.name+'（'+(se.shinySource==='server-so'?'服务器已定':'本地预览')+'）'));
+  const twinTag=!se.shiny&&se.two?.shiny?'（双黄）':'';
+  headCard.append(pcToolEl('div','tinfo tgain','✨ 蛋位 '+(se.slot||'?')+' 已有闪光蛋'+twinTag+'：'+se.name+'（'+(se.shinySource==='server-so'?'服务器已定':'本地预览')+'）'));
  }
  for(const sp0 of (a.spiky?.inEggs||[])){
   headCard.append(pcToolEl('div','tinfo tgain','⚡ 蛋位 '+(sp0.slot||'?')+' 已有刺耳皮丘蛋（#'+sp0.k+'）'));
  }
  if(next){
-  const sLine=pcToolEl('div','tinfo pc-egg-shiny','最早闪光：第 '+next.n+' 颗（k='+next.k+' · '+next.eggName+'）'+(feed&&feed.k!==next.k?' ｜ 叠果第 '+feed.n+' 颗':''));
-  headCard.append(sLine);
+  headCard.append(pcToolEl('div','tinfo pc-egg-shiny','最早闪光：第 '+next.n+' 颗'+(next.isTwin?'(双黄)':'')+'（k='+next.k+' · '+next.eggName+'）'+(feed&&feed.k!==next.k?' ｜ 叠果第 '+feed.n+' 颗':'')));
  }else if(feed){
-  headCard.append(pcToolEl('div','tinfo pc-egg-feed','用果最早可闪：第 '+feed.n+' 颗（k='+feed.k+' · '+feed.eggName+'）'));
+  headCard.append(pcToolEl('div','tinfo pc-egg-feed','用果最早可闪：第 '+feed.n+' 颗'+(feed.isTwin?'(双黄)':'')+'（k='+feed.k+' · '+feed.eggName+'）'));
  }else if(!fc.rows?.length&&gl.shiny!=null){
   headCard.append(pcToolEl('div','tinfo pc-egg-shiny','通用 k 最早闪光：闪亲直出第 '+gl.shiny+' 颗（k='+(fc.nextK+gl.shiny-1)+'）'+(gl.shinyFeed!=null&&gl.shinyFeed!==gl.shiny?' ｜ +果第 '+gl.shinyFeed+' 颗':'')));
  }
 
  const nav=pcToolEl('div','pc-nu-tabs');
- for(const [vk,vl] of [['now','住客与蛋位'],['future','未来蛋预测'],['rec','闪光培育推荐']]){
+ for(const [vk,vl] of [['now','住客与孵化'],['future','未来蛋预测'],['sup','辅助推荐'],['rec','闪光培育推荐']]){
   const b=pcToolEl('button','',vl);b.type='button';
   b.setAttribute('aria-pressed',String(view===vk));
   b.onclick=()=>{if(pcToolUI.nurseryView!==vk){pcToolUI.nurseryView=vk;pcToolRefresh()}};
@@ -17459,44 +17922,112 @@ pcToolRenderers.nursery=function(body){
  }
  headCard.append(nav);
 
+ const mkPillRow=(host,lbl,items,cur,onPick)=>{
+  const row=pcToolEl('div','pc-ug-prow');row.append(pcToolEl('span','pc-ug-plbl',lbl));
+  const wrap=pcToolEl('div','pc-ug-pills');wrap.style.flexWrap='wrap';
+  for(const [k,txt] of items){
+   const b=pcToolEl('button','pc-ug-pill',txt);b.type='button';
+   b.setAttribute('aria-pressed',String(cur===k));
+   b.onclick=()=>{onPick(k);pcToolRefresh()};wrap.append(b);
+  }
+  row.append(wrap);host.append(row);
+ };
+
  if(view==='now'){
-  const parCard=pcToolCard(body,'亲代住客 · 满级时间','亲代位 '+(a.residents?.length||0)+'/'+(a.capacity?.parentSlots||4)+' · 每 5 分产糖（异色 ×5）');
+  const ulZh={slots:'亲代位',eggs:'蛋位',support:'辅助位'};
+  const lvSub=lv.maxed?('Lv.8 已满级 · '+lv.pts+' 积分'):('Lv.'+lv.lv+'/8 · '+lv.pts+'/'+lv.next+' 分（差 '+lv.toNext+' 解锁'+(ulZh[lv.nextUnlock]||lv.nextUnlock||'')+'）');
+  const supCard=pcToolCard(body,'辅助位 · 当前生效',lvSub);
+  if(!lv.maxed&&lv.next>lv.from){
+   const pct=Math.max(0,Math.min(100,Math.round(100*(lv.pts-lv.from)/(lv.next-lv.from))));
+   const bar=pcToolEl('div');bar.style.cssText='height:6px;background:#e4efed;border-radius:4px;overflow:hidden;margin:2px 0 6px';
+   const fill=pcToolEl('div');fill.style.cssText='height:100%;background:#006c62;width:'+pct+'%';bar.append(fill);supCard.append(bar);
+  }
+  if(!a.supports?.length){
+   supCard.append(pcToolEl('div','hint','当前辅助位为空（已开 '+(cap.supportSlots||1)+' 槽）。可切到「辅助推荐」查看最佳组合。'));
+  }else{
+   const stbl=pcToolEl('table','tbl');const shr=pcToolEl('tr');for(const h of ['槽','宝可梦','生效效果','锁定 / 下次触发'])shr.append(pcToolEl('th','',h));stbl.append(shr);
+   const fmtSupEff=s=>{
+    const ek=s.effKey||s.key,v=s.value;
+    if(ek==='eggs')return s.shiny?('孵蛋 · 闪率 ×'+v):'配对孵蛋';
+    if(ek==='hatch')return '孵 '+v+'分 · 双黄 '+(N.RULES.SUPPORTS.hatch.two[s.effRank]||0)+'%';
+    if(ek==='level')return '出生 Lv.'+v;
+    if(ek==='juice')return '果汁 +'+(Math.round(v*100))+'%';
+    if(ek==='find')return '每 '+v+'分寻果'+(N.RULES.SUPPORTS.find.shiny[s.effRank]?' · 靛'+N.RULES.SUPPORTS.find.shiny[s.effRank]+'%':'');
+    if(ek==='seek')return (N.RULES.BERRY_LABELS[s.aim]||s.aim||'')+' · 每'+v+'分';
+    if(ek==='xp'||ek==='typexp')return s.label+' +'+(Math.round(v*100))+'%';
+    if(ek==='money')return '每小时 '+v+' 金币';
+    if(ek==='sweet')return '每 '+v+'h 神奇糖';
+    if(ek==='candy')return '每 '+v+'分 '+(N.RULES.SUPPORTS.candy.size[s.effRank]||'')+'经验糖';
+    if(ek==='geode')return '每 '+v+'h 晶洞'+(sb.polish?' · 抛光':'');
+    if(ek==='away')return '离线时长 +'+v+'h';
+    if(ek==='wish')return sb.wish?.ready?'✨ 可立刻许愿':('每 24h 许愿');
+    if(ek==='spare')return '每 '+v+'分自动喂果';
+    if(ek==='lift')return '另一辅助 +1 阶';
+    if(ek==='polish')return 'T0/T1 晶洞 +1 阶';
+    return s.label;
+   };
+   for(const s of a.supports){
+    const tr=pcToolEl('tr');
+    const c2=pcToolEl('td');
+    c2.append(pcToolEl('div','',(s.shiny?'✨':'')+s.name+' ★'+s.rank+(s.lifted?'→★'+s.effRank:'')));
+    const bgs=pcToolEl('div');bgs.style.cssText='display:flex;flex-wrap:wrap;gap:3px;margin-top:2px';
+    if(s.lifted)bgs.append(pcToolPill('+1阶','gold'));
+    if(s.copyOf)bgs.append(pcToolPill('复制 '+s.copyOf.name,'green'));
+    if(s.virtualMigrated)bgs.append(pcToolPill('旧档迁移','muted'));
+    if(bgs.children.length)c2.append(bgs);
+    const c4=pcToolEl('td','eta-cell');
+    c4.append(pcToolEl('div',s.holdLeftMs>0?'tmuted':'tgain',s.holdLeftMs>0?('锁 '+pcToolFmtMs(s.holdLeftMs)):'可更换'));
+    if(s.nextTick)c4.append(pcToolEl('div','tmuted',s.nextTick.ready?'就绪':('下次 '+pcToolFmtMs(s.nextTick.remainMs)+' ('+s.nextTick.pct+'%)')));
+    tr.append(pcToolEl('td','tnum',s.slot+'号'),c2,pcToolEl('td','',fmtSupEff(s)),c4);stbl.append(tr);
+   }
+   supCard.append(stbl);
+  }
+  const resBits=[];
+  if(sb.away?.storedMs>0)resBits.push('时拉比离线储备 '+pcToolFmtMs(sb.away.storedMs));
+  if(sb.juice?.stock>0)resBits.push('树果汁 '+sb.juice.stock+' 瓶 (+'+(Math.round(sb.juice.value*100))+'%)');
+  if(resBits.length)supCard.append(pcToolEl('div','hint',resBits.join(' · ')));
+
+  const parCard=pcToolCard(body,'亲代住客 · 满级时间','亲代位 '+(a.residents?.length||0)+'/'+(cap.parentSlots||4)+' · 每 5 分产糖（异色 ×5）');
   if(!a.residents?.length){
    parCard.append(pcToolEl('div','hint','当前培育屋没有住客。'));
   }else{
    const ptbl=pcToolEl('table','tbl');const phr=pcToolEl('tr');for(const h of ['位','宝可梦','等级','预计满级','角色'])phr.append(pcToolEl('th','',h));ptbl.append(phr);
    for(const r of a.residents){
     const li=(a.layers||[]).findIndex(x=>String(x.uid)===String(r.uid));
-    const role=r.eggMaker?'百变怪':r.canLay?('生蛋 #'+ (li+1)):(r.why||'不可生蛋');
-    const nm=(r.shiny?'✨':'')+r.name+(r.eggId&&r.eggName!==r.name?' → '+r.eggName:'');
-    const le=r.levelEta||{};
-    const etaTd=pcToolEl('td','eta-cell');
+    const role=r.canLay?('生蛋 #'+(li+1)):(r.why||'不可生蛋');
+    const nmCell=pcToolEl('td');
+    nmCell.append(pcToolEl('div','',(r.shiny?'✨':'')+r.name+(r.eggId&&r.eggName!==r.name?' → '+r.eggName:'')));
+    if(r.xpBonus>0)nmCell.append(pcToolPill('+'+Math.round(r.xpBonus*100)+'% 经验','green'));
+    const le=r.levelEta||{},etaTd=pcToolEl('td','eta-cell');
     if(le.maxed){etaTd.append(pcToolEl('div','tgain','已满级'))}
     else if(le.remainMs!=null&&Number.isFinite(le.remainMs)){
      etaTd.append(pcToolEl('div','','约 '+pcToolFmtMs(le.remainMs)));
      etaTd.append(pcToolEl('div','tmuted',pcToolFmtTime(le.maxAt)+(le.sharedCount>1?' · '+le.sharedCount+'只分糖':'')));
     }else{etaTd.append(pcToolEl('div','tmuted',le.reason||'—'))}
     const lvShow=le.levelNow!=null?le.levelNow:r.level;
-    const tr=pcToolEl('tr');tr.append(pcToolEl('td','tnum',String(r.slot||'')),pcToolEl('td','',nm),pcToolEl('td','tnum','Lv.'+(lvShow??'—')),etaTd,pcToolEl('td','',role));ptbl.append(tr)
+    const tr=pcToolEl('tr');tr.append(pcToolEl('td','tnum',String(r.slot||'')),nmCell,pcToolEl('td','tnum','Lv.'+(lvShow??'—')),etaTd,pcToolEl('td','',role));ptbl.append(tr)
    }
    parCard.append(ptbl);
   }
 
-  const eggCard=pcToolCard(body,'当前蛋位 · 孵化与闪光','共 '+(a.eggs?.length||0)+' / '+(a.capacity?.eggsMax||4)+' 颗');
+  const eggCard=pcToolCard(body,'当前蛋位 · 孵化与闪光','共 '+(a.eggs?.length||0)+' / '+(cap.eggSlots||4)+' 颗'+(sb.hatchMin<270?' · 当前孵化 '+sb.hatchMin+'分':''));
   const etbl=pcToolEl('table','tbl');const ehr=pcToolEl('tr');for(const h of ['位','蛋种','闪光','孵化'])ehr.append(pcToolEl('th','',h));etbl.append(ehr);
   const eggs=a.eggs||[];
-  for(let slot=1;slot<=(a.capacity?.eggsMax||4);slot++){
-   const e=eggs.find(x=>+x.slot===slot);
-   const tr=pcToolEl('tr');
+  for(let slot=1;slot<=(cap.eggSlots||4);slot++){
+   const e=eggs.find(x=>+x.slot===slot),tr=pcToolEl('tr');
    if(!e){tr.append(pcToolEl('td','tnum',slot+'号'),pcToolEl('td','tmuted','空'),pcToolEl('td','tmuted','—'),pcToolEl('td','tmuted','—'))}
    else{
-    let shinyTxt, shinyCls='';
+    let shinyTxt='—',shinyCls='';
     if(e.shinySource==='server-so'){shinyTxt=e.shiny?'✨ 已定闪':'普通(已定)';shinyCls=e.shiny?'tgain':''}
-    else if(e.shinySource==='legacy-shiny'){shinyTxt=e.shiny?'✨ 闪光':'普通';shinyCls=e.shiny?'tgain':''}
+    else if(e.shinySource==='legacy-shiny'||e.shinySource==='local-hash-legacy'){shinyTxt=e.shiny?'✨ 闪光':'普通';shinyCls=e.shiny?'tgain':''}
     else if(e.shinySource==='local-hash'){shinyTxt=e.shiny?'✨ 预览闪':'预览普通'}
-    else if(e.shinySource==='local-hash-legacy'){shinyTxt=e.shiny?'✨ 闪光':'普通';shinyCls=e.shiny?'tgain':''}
-    else shinyTxt='—';
+    else if(e.shinySource==='shiny-lock'){shinyTxt='锁闪'}
     const monCell=pcToolEl('td');monCell.append(pcToolEl('div','',e.name+' #'+(e.k??'?')));
+    const ebgs=pcToolEl('div');ebgs.style.cssText='display:flex;flex-wrap:wrap;gap:3px;margin-top:2px';
+    if(e.two)ebgs.append(pcToolPill('×2 双黄 #'+(e.two.k??'?')+(e.two.shiny?' ✨':''),'gold'));
+    if(e.hl&&e.hl>5)ebgs.append(pcToolPill('Lv.'+e.birthLevel,'muted'));
+    if(e.sd&&e.sd>1)ebgs.append(pcToolPill('×'+e.sd,'green'));
+    if(ebgs.children.length)monCell.append(ebgs);
     if(e.parent?.name)monCell.append(pcToolEl('div','tmuted','亲 '+e.parent.name));
     tr.append(pcToolEl('td','tnum',slot+'号'),monCell,pcToolEl('td',shinyCls,shinyTxt),pcToolEl('td','',e.ready?'可孵化':e.hatchInMs==null?'待定':pcToolFmtMs(e.hatchInMs)+' · '+pcToolFmtTime(e.hatchAt)))
    }
@@ -17506,22 +18037,25 @@ pcToolRenderers.nursery=function(body){
  }
 
  if(view==='future'){
-  const fCard=pcToolCard(body,'未来蛋 · 闪光序列','下一颗 k='+(fc.nextK??'—'));
-  const topBar=pcToolEl('div','trow end');topBar.style.margin='2px 0 6px';
+  const fCard=pcToolCard(body,'未来蛋 · 闪光序列','下一颗 k='+(fc.nextK??'—')+(fc.sd>1?' · 闪百变 ×'+fc.sd:'')+(fc.twinRate>0?' · 双黄 '+fc.twinRate+'%':''));
+  const fCfg=pcToolEl('div','pc-ug-cfg');fCfg.style.margin='4px 0 6px';
+  mkPillRow(fCfg,'辅助试算',[['live','当前辅助'],['ditto_chansey','闪百变+吉利蛋'],['ditto_victini','闪百变+比克提尼']],simMode,v=>{pcToolUI.nurserySimMode=v});
+  const topBar=pcToolEl('div','trow end');topBar.style.margin='2px 0 0';
   const cntSel=pcToolSelect('未来蛋数',[5,10,20,30].map(n=>({value:n,label:n+' 颗'})),count,v=>{pcToolUI.nurseryCount=+v;pcToolRefresh()}).wrap;
   cntSel.style.cssText='display:flex;align-items:center;gap:5px;margin:0';
   const cntSelectEl=cntSel.querySelector('select');if(cntSelectEl)cntSelectEl.style.cssText='width:auto;margin:0;padding:4px 7px;font-size:12px';
-  topBar.append(cntSel);
-  fCard.append(topBar);
+  topBar.append(cntSel);fCfg.append(topBar);fCard.append(fCfg);
+  if(simMode!=='live')fCard.append(pcToolEl('div','hint','只读试算模式（不改存档）'+(simFallback?' · 未持对应高阶辅助，按理论满阶演示':'')));
+  if(a.cloud||fc.sd>1)fCard.append(pcToolEl('div','hint','注：绑定账号时云端 eggOpen 当前未传闪百变倍率 sd，本地哈希预览仅供参考。'));
   if(!a.hasDitto){
-   const fullNote=a.capacity?.freeParentSlots===0?'（空位已满，换 1 位放百变怪后亲代序会重排）':'（放百变怪后即按此序）';
-   fCard.append(pcToolEl('div','hint','未放百变怪 · 预演模式'+(fc.rows?.length?fullNote:'：按通用 k 序号预演')));
+   fCard.append(pcToolEl('div','hint','辅助位未放百变怪 · 预演模式'+(fc.rows?.length?'（放百变怪进辅助位即按此序）':'：按通用 k 序号预演')));
   }
   if(fc.rows?.length){
    const ftbl=pcToolEl('table','tbl');const fhr=pcToolEl('tr');for(const h of ['序号','亲代 → 蛋种','闪光','生成 / 孵化'])fhr.append(pcToolEl('th','',h));ftbl.append(fhr);
    for(const row of fc.rows.slice(0,count)){
     const tr=pcToolEl('tr');
-    const stored=row.shiny?.stored, feedable=row.shiny?.feedable;
+    const stored=row.shiny?.stored,feedable=row.shiny?.feedable;
+    const tStored=row.twin?.shiny?.stored,tFeed=row.twin?.shiny?.feedable;
     const flash=stored?'✨ 闪光':(feedable?'+果可闪':'普通');
     const when=pcToolEl('td','eta-cell'),eta=row.eta||{};
     const valid=eta.layMs!=null&&Number.isFinite(eta.layMs)&&eta.layAt!=null&&Number.isFinite(+eta.layAt)&&+eta.layAt>0;
@@ -17532,7 +18066,11 @@ pcToolRenderers.nursery=function(body){
     nameCell.append((row.parent?.name||'—')+' → ');
     if(row.spiky)nameCell.append(pcToolEl('span','pc-geo-st up','⚡ 刺耳皮丘'));
     else nameCell.append(row.eggName||'—');
-    tr.append(pcToolEl('td','tnum','#'+row.n+' · k='+row.k),nameCell,pcToolEl('td',stored?'pc-egg-shiny':feedable?'pc-egg-feed':'',flash),when);
+    if(row.twin)nameCell.append(pcToolEl('div','tmuted','×2 双黄 k='+row.twin.k+(tStored?' ✨闪':tFeed?' +果闪':'')));
+    const shCell=pcToolEl('td',stored||tStored?'pc-egg-shiny':feedable||tFeed?'pc-egg-feed':'');
+    shCell.append(pcToolEl('div','',flash));
+    if(row.twin)shCell.append(pcToolEl('div','tmuted','双:'+(tStored?'✨闪':tFeed?'+果闪':'普')));
+    tr.append(pcToolEl('td','tnum','#'+row.n+' · k='+row.k),nameCell,shCell,when);
     ftbl.append(tr)
    }
    fCard.append(ftbl);
@@ -17558,7 +18096,7 @@ pcToolRenderers.nursery=function(body){
    const bCard=pcToolCard(body,'各蛋种最早异色','现有层数 vs 用完库存');
    const btbl=pcToolEl('table','tbl');const bhr=pcToolEl('tr');for(const h of ['蛋种','现有最早闪','用果最早闪','下一颗'])bhr.append(pcToolEl('th','',h));btbl.append(bhr);
    for(const x of inPen.slice(0,12)){
-    const c=x.current||{},fmt=r=>r?'#'+r.n+' (k='+r.k+')':'—';
+    const c=x.current||{},fmt=r=>r?'#'+r.n+' (k='+r.k+(r.isTwin?'·双':'')+')':'—';
     const tr=pcToolEl('tr');tr.append(pcToolEl('td','',x.name),pcToolEl('td','',fmt(c.firstShiny)),pcToolEl('td','',fmt(c.firstShinyFeedable)),pcToolEl('td','',fmt(c.firstAny)));btbl.append(tr)
    }
    bCard.append(btbl);
@@ -17567,36 +18105,111 @@ pcToolRenderers.nursery=function(body){
   const sp=a.spiky;
   if(sp&&sp.ready){
    const spHost=sp.ownedShiny?pcToolEl('details','pc-ug-fold'):pcToolCard(body,'','');
-   if(sp.ownedShiny){
-    spHost.append(pcToolEl('summary','','刺耳皮丘节点（已拥异色）'));
-    body.append(spHost);
-   }
-   const sCard=sp.ownedShiny?spHost:spHost;
+   if(sp.ownedShiny){spHost.append(pcToolEl('summary','','刺耳皮丘节点（已拥异色）'));body.append(spHost);}
    if(!sp.ownedShiny){
     const sHead=pcToolEl('div','pc-ug-card-head');
     sHead.append(pcToolEl('b','','刺耳皮丘 · 孵蛋预测'),pcToolPill(sp.ownedNormal?'已拥普通':'未拥有',sp.ownedNormal?'muted':'gold'));
-    sCard.append(sHead);
+    spHost.append(sHead);
    }
-   if(!sp.johtoOpen)sCard.append(pcToolEl('div','hint','需先解锁城都地区，皮卡丘/雷丘才产皮丘蛋。'));
-   if(sp.pichuOnly)sCard.append(pcToolEl('div','tinfo','注意：培育屋里是皮丘，必须放皮卡丘或雷丘才出刺耳皮丘。'));
-   if(sp.nextCurrent)sCard.append(pcToolEl('div','tinfo tgain','当前亲代最早出：第 '+sp.nextCurrent.n+' 颗（k='+sp.nextCurrent.k+'）'));
-   else if(sp.nextAny)sCard.append(pcToolEl('div','hint','最早必出节点：第 '+sp.nextAny.n+' 颗（k='+sp.nextAny.k+'）· 单放皮卡丘/雷丘 + 百变怪必出'));
-   if(sp.nextShinyAny)sCard.append(pcToolEl('div','hint','闪光刺耳节点：第 '+sp.nextShinyAny.n+' 颗（k='+sp.nextShinyAny.k+' · 闪亲'+(sp.nextShinyAny.shiny.shinyParent?'直出':'需靛莓果')+'）'));
+   if(!sp.johtoOpen)spHost.append(pcToolEl('div','hint','需先解锁城都地区，皮卡丘/雷丘才产皮丘蛋。'));
+   if(sp.pichuOnly)spHost.append(pcToolEl('div','tinfo','注意：培育屋里是皮丘，必须放皮卡丘或雷丘才出刺耳皮丘。'));
+   if(sp.nextCurrent)spHost.append(pcToolEl('div','tinfo tgain','当前亲代最早出：第 '+sp.nextCurrent.n+' 颗（k='+sp.nextCurrent.k+'）'));
+   else if(sp.nextAny)spHost.append(pcToolEl('div','hint','最早必出节点：第 '+sp.nextAny.n+' 颗（k='+sp.nextAny.k+'）· 单放皮卡丘/雷丘 + 百变怪必出'));
+   if(sp.nextShinyAny)spHost.append(pcToolEl('div','hint','闪光刺耳节点：第 '+sp.nextShinyAny.n+' 颗（k='+sp.nextShinyAny.k+' · 闪亲'+(sp.nextShinyAny.shiny.shinyParent?'直出':'需靛莓果')+'）'));
    if(sp.rows?.length){
-    const det=pcToolEl('details','pc-ug-fold');
-    det.append(pcToolEl('summary','','展开未来 '+sp.rows.length+' 个刺耳皮丘节点'));
-    const stbl=pcToolEl('table','tbl pc-geo-table');
-    const shr=pcToolEl('tr');for(const h of ['蛋序号','放位','闪光'])shr.append(pcToolEl('th','',h));stbl.append(shr);
+    const det=pcToolEl('details','pc-ug-fold');det.append(pcToolEl('summary','','展开未来 '+sp.rows.length+' 个刺耳皮丘节点'));
+    const stbl=pcToolEl('table','tbl pc-geo-table');const shr=pcToolEl('tr');for(const h of ['蛋序号','放位','闪光'])shr.append(pcToolEl('th','',h));stbl.append(shr);
     for(const r of sp.rows){
-     const tr=pcToolEl('tr');
-     const c2=r.willTrigger?('命中 '+r.parent?.name):r.layerCount>1?('第 '+r.pick+' 位'):'单放皮卡丘/雷丘';
+     const tr=pcToolEl('tr'),c2=r.willTrigger?('命中 '+r.parent?.name):r.layerCount>1?('第 '+r.pick+' 位'):'单放皮卡丘/雷丘';
      const shTxt=r.shiny.normal?'✨直出':r.shiny.normalBerry?'✨+果':r.shiny.shinyParent?'✨闪亲直出':r.shiny.shinyParentBerry?'✨闪亲+果':'普通';
-     tr.append(pcToolEl('td','tnum','#'+r.n+' · k='+r.k),pcToolEl('td','',c2),pcToolEl('td',shTxt!=='普通'?'pc-egg-feed':'',shTxt));
-     stbl.append(tr);
+     tr.append(pcToolEl('td','tnum','#'+r.n+' · k='+r.k),pcToolEl('td','',c2),pcToolEl('td',shTxt!=='普通'?'pc-egg-feed':'',shTxt));stbl.append(tr);
     }
-    det.append(stbl);sCard.append(det);
+    det.append(stbl);spHost.append(det);
    }
   }
+ }
+
+ if(view==='sup'){
+  const rec=N.recommendSupports(raw,nurseryNow,{typesOf,towerEggList});
+  const goalIn=['auto','shiny','xp','resource','level','det'].includes(pcToolUI.nurserySupGoal)?pcToolUI.nurserySupGoal:'auto';
+  const goal=goalIn==='auto'?(!lv.maxed?'level':a.hasDitto?'shiny':'xp'):goalIn;
+  const resKey=['belue','geode_t2','geode_t3','rare_candy','exp_candy','money','seek'].includes(pcToolUI.nurserySupRes)?pcToolUI.nurserySupRes:'belue';
+  const awayKey=['online',8,12,16].includes(pcToolUI.nurserySupAway)?pcToolUI.nurserySupAway:12;
+  const sCard=pcToolCard(body,'辅助组合推荐','已开 '+(rec.openSupport||1)+' 槽 · 扫描 '+rec.candidateCount+' 候选 / '+rec.comboCount+' 合法组合');
+  const cfg=pcToolEl('div','pc-ug-cfg');cfg.style.margin='4px 0 6px';
+  mkPillRow(cfg,'场景',[['auto','自动'],['shiny','孵闪效率'],['xp','挂机练级'],['resource','挂机刷资源'],['level','冲8级'],['det','确定性节点']],goalIn,v=>{pcToolUI.nurserySupGoal=v});
+  if(goal==='xp')mkPillRow(cfg,'离线',[['online','在线24h'],[8,'离线8h'],[12,'离线12h'],[16,'离线16h']],awayKey,v=>{pcToolUI.nurserySupAway=v});
+  if(goal==='resource')mkPillRow(cfg,'资源',[['belue','靛莓果'],['geode_t2','晶洞T2+'],['geode_t3','晶洞T3+'],['rare_candy','神奇糖'],['exp_candy','经验糖'],['money','金币'],['seek','定向树果']],resKey,v=>{pcToolUI.nurserySupRes=v});
+  sCard.append(cfg);
+
+  if(goal==='det'){
+   const dt=rec.scenarios.det||{};
+   const fmtW=r=>r.key==='geode'?('T'+r.t+' 晶洞'):r.key==='egg'?('✨塔蛋'+(r.eggName?'·'+r.eggName:'')):(r.label+(r.nQty>1?' ×'+r.nQty:''));
+   sCard.append(pcToolEl('div','tinfo','基拉祈下 3 次许愿预览（当前 ★'+dt.jirachiRank+(dt.hasJirachi?'':' · 未拥有按★0演示')+(dt.hasVictini?' · 已有比克提尼':'')+'）'));
+   const wtbl=pcToolEl('table','tbl');const whr=pcToolEl('tr');for(const h of ['次序','当前 ★'+dt.jirachiRank,'+比克提尼 ★'+Math.min(6,dt.jirachiRank+1)])whr.append(pcToolEl('th','',h));wtbl.append(whr);
+   for(let i=0;i<3;i++){
+    const a0=dt.wishesNow?.rows?.[i],b0=dt.wishesLift?.rows?.[i];
+    const tr=pcToolEl('tr');tr.append(pcToolEl('td','tnum','#'+(a0?.idx??(i+1))),pcToolEl('td',a0?.key==='egg'?'tgain':'',a0?fmtW(a0):'—'),pcToolEl('td',b0?.key==='egg'?'tgain':'',b0?fmtW(b0):'—'));wtbl.append(tr);
+   }
+   sCard.append(wtbl);
+   const notes=[];
+   if(dt.finds)notes.push('寻果(★'+dt.findRank+')：下颗靛莓果 '+(dt.finds.nextBelue?('第 '+dt.finds.nextBelue.n+' 次 · 约 '+pcToolFmtMs(dt.finds.nextBelue.etaMin*60000)):'★3起解锁'));
+   if(dt.findsLift&&dt.findsLift.nextBelue&&dt.findRank<5)notes.push('+比克提尼寻果：第 '+dt.findsLift.nextBelue.n+' 次（约 '+pcToolFmtMs(dt.findsLift.nextBelue.etaMin*60000)+'）');
+   if(dt.geodes)notes.push('晶洞(★'+dt.geodeRank+(dt.hasDiancie?'+抛光':'')+')：下颗T3+ '+(dt.geodes.nextT3?('第'+dt.geodes.nextT3.n+'颗(T'+dt.geodes.nextT3.tier+')'):'300颗内无')+(dt.geodes.nextT4?' · T4 第'+dt.geodes.nextT4.n+'颗':''));
+   if(notes.length)sCard.append(pcToolEl('div','hint',notes.join(' ｜ ')));
+  }else{
+   const list=goal==='shiny'?rec.scenarios.shiny:goal==='xp'?rec.scenarios.xp[String(awayKey)]:goal==='resource'?rec.scenarios.resource[resKey]:rec.scenarios.level;
+   if(!list?.length){
+    sCard.append(pcToolEl('div','hint','当前持有宝可梦中暂无匹配该目标的辅助组合。'));
+   }else{
+    const ctbl=pcToolEl('table','tbl');const chr=pcToolEl('tr');for(const h of ['#','推荐组合','核心收益（24h）','状态'])chr.append(pcToolEl('th','',h));ctbl.append(chr);
+    const fmtMetric=x=>{
+     if(goal==='shiny')return '约 '+x.shinyPerDay.toFixed(2)+' 闪/天 · '+x.eggsPerDay.toFixed(1)+'蛋（×'+x.sdMult+(x.twinRate?' · 双黄'+x.twinRate+'%':'')+(x.sparePerHour?' · 自动喂'+x.sparePerHour.toFixed(0)+'/h':'')+'）';
+     if(goal==='xp')return '等效 '+x.effXpHours.toFixed(1)+'h 经验（×'+x.xpAvgMult.toFixed(2)+' × '+x.effHours+'h'+(x.awayCapHours?' · 离线+8h':'')+'）';
+     if(goal==='level')return Math.round(x.lvPts.total)+' 分/天'+(x.daysToMax>0?' · 满8级约 '+x.daysToMax.toFixed(1)+'天':' · 已满8级');
+     if(resKey==='belue')return x.belueDay.toFixed(2)+' 靛莓果/天'+(x.benchMinDay>0?' · 另'+Math.round(x.benchMinDay)+'分加速果':'');
+     if(resKey==='geode_t2')return x.geodeT2Day.toFixed(2)+' 颗T2+/天（总'+x.geodeAllDay.toFixed(1)+'颗 · T3+ '+x.geodeT3Day.toFixed(2)+'）';
+     if(resKey==='geode_t3')return x.geodeT3Day.toFixed(3)+' 颗T3+/天（T2+ '+x.geodeT2Day.toFixed(2)+' · 总'+x.geodeAllDay.toFixed(1)+'）';
+     if(resKey==='rare_candy')return x.rareCandyDay.toFixed(2)+' 神奇糖/天';
+     if(resKey==='exp_candy')return Math.round(x.expXpDay/10000)+'万基础XP/天'+(x.expCandySize?'（'+x.expCandySize+'×'+x.expCandyDay.toFixed(0)+'）':'');
+     if(resKey==='money')return Math.round(x.moneyDay/10000)+'万金币/天';
+     return x.seekDetails?.join(' · ')||('评分 '+x.seekScore.toFixed(1));
+    };
+    list.forEach((x,idx)=>{
+     const tr=pcToolEl('tr');
+     const c2=pcToolEl('td');
+     c2.append(pcToolEl('div','',x.mons.map(m=>(m.shiny?'✨':'')+m.name+'★'+m.rank+(m.lifted?'→'+m.effRank:'')).join(' + ')));
+     const tags=pcToolEl('div');tags.style.cssText='display:flex;flex-wrap:wrap;gap:3px;margin-top:2px';
+     for(const m of x.mons){
+      if(m.lifted)tags.append(pcToolPill('+1阶','gold'));
+      if(m.copyOf)tags.append(pcToolPill('复制'+m.copyOf.name,'green'));
+     }
+     if(tags.children.length)c2.append(tags);
+     const c4=pcToolEl('td');
+     const st=pcToolEl('div');st.style.cssText='display:flex;flex-wrap:wrap;gap:3px';
+     for(const m of x.mons){
+      if(m.inSupport)st.append(pcToolPill('在用','green'));
+      else if(m.busy)st.append(pcToolPill(m.busy,'gold'));
+      else st.append(pcToolPill('空闲','muted'));
+     }
+     c4.append(st);
+     tr.append(pcToolEl('td','tnum',String(idx+1)),c2,pcToolEl('td',idx===0?'tgain':'',fmtMetric(x)),c4);ctbl.append(tr);
+    });
+    sCard.append(ctbl);
+   }
+  }
+
+  const upFold=pcToolEl('details','pc-ug-fold');upFold.style.marginTop='6px';
+  upFold.append(pcToolEl('summary','','最值得升阶的辅助（质变节点）'));
+  const utbl=pcToolEl('table','tbl');const uhr=pcToolEl('tr');for(const h of ['目标','持有','质变收益'])uhr.append(pcToolEl('th','',h));utbl.append(uhr);
+  for(const u of rec.upgrades||[]){
+   const tr=pcToolEl('tr'),c1=pcToolEl('td');
+   c1.append(pcToolEl('div','',u.label));
+   if(u.noEvo)c1.append(pcToolPill('切勿进化','red'));
+   const c2=pcToolEl('td',u.reached?'tgain':u.owned?'':'tmuted',u.owned?(u.bestName+' ★'+u.bestRank+(u.reached?' ✓':'')):'未拥有');
+   tr.append(c1,c2,pcToolEl('td','',u.why));utbl.append(tr);
+  }
+  upFold.append(utbl);sCard.append(upFold);
  }
 
  if(view==='rec'){
@@ -17683,6 +18296,7 @@ pcToolRenderers.nursery=function(body){
      const line1=pcToolEl('div');line1.append(fmtParents(x.parents)+' → '+x.eggName+(x.minEggs>0?' ×'+x.minEggs:'（可直进）'));
      const badges=pcToolEl('div');badges.style.cssText='display:flex;flex-wrap:wrap;gap:3px;margin-top:2px';
      if(x.inPen)badges.append(pcToolPill('在育','green'));
+     else if(x.inSup)badges.append(pcToolPill('辅助位','gold'));
      if(x.eggTier>=0)badges.append(pcToolPill(x.eggTierName,tierCls[x.eggTier]||''));
      badges.append(pcToolPill(x.hasBranch?'分支':'补链','muted'));
      badges.append(pcToolPill('省'+x.rareCount+'稀有','red'));
@@ -17795,6 +18409,7 @@ pcToolRenderers.nursery=function(body){
      const line1=pcToolEl('div');line1.append(fmtParents(x.parents)+' → '+x.eggName+(recMode==='dex'?' ×'+x.minEggs:''));
      const badges=pcToolEl('div');badges.style.cssText='display:flex;flex-wrap:wrap;gap:3px;margin-top:2px';
      if(x.inPen)badges.append(pcToolPill('在育','green'));
+     else if(x.inSup)badges.append(pcToolPill('辅助位','gold'));
      badges.append(pcToolPill(x.hasBranch?'分支':'补链','muted'));
      if(recMode==='dex'&&x.rareCount>0)badges.append(pcToolPill('省'+x.rareCount+'稀有','red'));
      if(recMode==='dex'&&x.tierUpRegs.length)badges.append(pcToolPill('冲档','gold'));
@@ -23446,7 +24061,7 @@ function pcSlimDigest(tab,s,now){
  if(tab==='traderec')return base+'#'+JSON.stringify([pcTradeRecState.mode,pcTradeRecState.reg,pcTradeRecState.tier,pcTradeRecState.sort,pcTradeRecState.hideOwned,pcTradeRecState.lowToRare,u.tradeRecView,u.tradeScope,u.tradeOnlyCan,u.tradeIncludeBreed,u.tradeBoardQuery,u.tradeBoardNormal,u.tradeWishFilter,u.tradeShinyTier,u.tradeShinySort,(s.tradeWish||[]).length,pcTradePinsRead().length,u.tradeRecView==='board'?Math.floor(now/60000):0]);
  if(tab==='trade')return base+'#'+pcTradeDigest({raw:s,live:online},now)+'#'+[pcTradeSimMode,pcTradeOnlyShiny,pcTradePickUid,pcTradePickTarget,pcTradeSimOnlyUnowned,pcTradeSimHideFav,pcTradeSimOnlyDup,pcTradeSimHideZero].join('|');
  if(tab==='gemplan')return base+'#'+JSON.stringify([u.gpTab,u.gpSelected,u.gpGoal,u.gpFuse,u.gpAlloc,u.gpCheckTarget,u.gpCheckOnly,u.gpCheckShiny,u.gpCheckLegend,u.gpCheckFav,u.gpCheckQuery,u.gpSourceTier,u.gpSourceType,s.under?.gems||{},s.under?.shards||0,s.under?.offer?.ids||[]]);
- if(tab==='nursery')return base+'#'+pcNurserySig(s)+'#'+[u.nurseryView,u.nurseryCount,u.nurseryRecMode,u.nurseryRecReg,u.nurseryRecKind,Math.floor(now/60000)].join('|');
+ if(tab==='nursery')return base+'#'+pcNurserySig(s)+'#'+[u.nurseryView,u.nurseryCount,u.nurserySupGoal,u.nurserySupRes,u.nurserySupAway,u.nurserySimMode,u.nurseryRecMode,u.nurseryRecReg,u.nurseryRecKind,Math.floor(now/60000)].join('|');
  if(tab==='shinyprep')return base+'#'+(pcTargetLast?.result?.target||'')+'#'+(pcTargetLast?.result?.chosen?.key||'');
  if(tab==='megaguide')return base+'#'+[pcMegaGuideState.cat,pcMegaGuideState.q,pcMegaGuideState.onlyMissing,Object.keys(s.mega?.g||{}).length,Object.keys(s.mega?.s||{}).length,s.under?.opened?.[4]||0,s.casino?.push?.mc||0,s.tower?.top||0].join('|');
  if(tab==='casino')return base+'#'+pcCasinoKey({raw:s,live:online})+'#'+[u.casinoSlotCount,u.casinoPushTarget,u.casinoPushSide].join('|');
@@ -23639,7 +24254,9 @@ const PC_SLIM_TOOL_PROVIDERS={
  },
  nursery(s,now){
   const N=globalThis.PCC_NURSERY;if(!N||!s)return null;
-  const view=['now','future','rec'].includes(pcToolUI.nurseryView)?pcToolUI.nurseryView:'now';
+  const view=['now','future','sup','rec'].includes(pcToolUI.nurseryView)?pcToolUI.nurseryView:'now';
+  const typesOf=pcNurseryTypesOf;
+  const towerEggList=pcNurseryTowerEggList(s);
   if(view==='rec'){
    const sr=pcNurseryShinyRec(s,N),rm=['living','rare'].includes(pcToolUI.nurseryRecMode)?pcToolUI.nurseryRecMode:'dex';
    const reg=pcToolUI.nurseryRecReg||'',kind=['branch','chain','rare'].includes(pcToolUI.nurseryRecKind)?pcToolUI.nurseryRecKind:'all';
@@ -23665,21 +24282,43 @@ const PC_SLIM_TOOL_PROVIDERS={
     }
    return {title:'培育推荐 · '+(rm==='dex'?'补图鉴':'留存')+' ('+(list.length+dirs.length)+')',meta:'可孵补 +'+sr.totalDexGain+(sr.directDexGain?' · 直进 +'+sr.directDexGain:''),rows,empty:'当前筛选无推荐',moreCount:Math.max(0,list.length-cap)};
   }
+  if(view==='sup'){
+   const rec=N.recommendSupports(s,now,{typesOf,towerEggList});if(!rec?.ok)return null;
+   const gIn=['auto','shiny','xp','resource','level','det'].includes(pcToolUI.nurserySupGoal)?pcToolUI.nurserySupGoal:'auto';
+   const g=gIn==='auto'?(!rec.level.maxed?'level':'shiny'):gIn;
+   const rk=['belue','geode_t2','geode_t3','rare_candy','exp_candy','money','seek'].includes(pcToolUI.nurserySupRes)?pcToolUI.nurserySupRes:'belue';
+   const aw=['online',8,12,16].includes(pcToolUI.nurserySupAway)?pcToolUI.nurserySupAway:12;
+   const rows=[];
+   if(g==='det'){
+    const dt=rec.scenarios.det||{};
+    for(const r of dt.wishesNow?.rows||[])rows.push({primary:'许愿 #'+r.idx+' · '+(r.key==='geode'?'T'+r.t+'晶洞':r.key==='egg'?'✨塔蛋'+(r.eggName?'·'+r.eggName:''):r.label+(r.nQty>1?'×'+r.nQty:'')),badge:'★'+dt.jirachiRank,badgeCls:r.key==='egg'?'ok':'gold'});
+    if(dt.finds?.nextBelue)rows.push({primary:'寻果下颗靛莓果',badge:'第'+dt.finds.nextBelue.n+'次',badgeCls:'ok',sub:'约 '+pcToolFmtMs(dt.finds.nextBelue.etaMin*60000)});
+    if(dt.geodes?.nextT3)rows.push({primary:'晶洞下颗T3+',badge:'第'+dt.geodes.nextT3.n+'颗 T'+dt.geodes.nextT3.tier,badgeCls:'gold'});
+    return {title:'培育屋 · 辅助推荐 (确定性)',meta:'已开 '+rec.openSupport+' 槽 · Lv.'+rec.level.lv+'/8',rows,empty:'暂无节点预览'};
+   }
+   const list=g==='shiny'?rec.scenarios.shiny:g==='xp'?rec.scenarios.xp[String(aw)]:g==='resource'?rec.scenarios.resource[rk]:rec.scenarios.level;
+   for(const [i,x] of (list||[]).slice(0,5).entries()){
+    const bd=g==='shiny'?(x.shinyPerDay.toFixed(2)+'闪/天'):g==='xp'?(x.effXpHours.toFixed(1)+'h经验'):g==='level'?(Math.round(x.lvPts.total)+'分/天'):rk==='belue'?(x.belueDay.toFixed(2)+'靛/天'):rk==='geode_t2'?(x.geodeT2Day.toFixed(2)+'T2+/天'):rk==='geode_t3'?(x.geodeT3Day.toFixed(3)+'T3+/天'):rk==='rare_candy'?(x.rareCandyDay.toFixed(1)+'糖/天'):rk==='exp_candy'?(Math.round(x.expXpDay/1e4)+'万XP/天'):rk==='money'?(Math.round(x.moneyDay/1e4)+'万/天'):(x.seekDetails?.[0]||'—');
+    rows.push({primary:'#'+(i+1)+' '+x.mons.map(m=>(m.shiny?'✨':'')+m.name+'★'+m.rank+(m.lifted?'→'+m.effRank:'')).join(' + '),badge:bd,badgeCls:i===0?'ok':'',sub:x.mons.map(m=>m.inSupport?'在用':(m.busy||'空闲')).join(' / ')});
+   }
+   return {title:'培育屋 · 辅助推荐',meta:'已开 '+rec.openSupport+' 槽 · Lv.'+rec.level.lv+'/8',rows,empty:'暂无可用辅助组合'};
+  }
   const cnt=Math.max(5,Math.min(30,Number(pcToolUI.nurseryCount)||10));
-  const a=N.analyze(s,now,{count:view==='future'?cnt:5,scan:view==='future'?20000:2000});
+  const a=N.analyze(s,now,{count:view==='future'?cnt:5,scan:view==='future'?20000:2000,typesOf});
   if(!a||a.ok===false)return null;
   if(view==='future'){
    const fc=a.forecast||{},nx=fc.nextShiny?.stored,fd=fc.nextShiny?.feedable,rows=[];
    if(nx&&nx.n>12)rows.push({primary:'✨ 最早直出闪 #'+nx.n+' · '+nx.eggName,badge:'k='+nx.k,badgeCls:'ok'});
    if(fd&&fd.k!==nx?.k&&fd.n>12)rows.push({primary:'✨ +果最早闪 #'+fd.n+' · '+fd.eggName,badge:'k='+fd.k,badgeCls:'gold'});
-   for(const r of (fc.rows||[]).slice(0,12))rows.push({primary:'#'+r.n+' '+(r.parent?.name||'—')+' → '+(r.spiky?'⚡刺耳皮丘':(r.eggName||'—')),badge:r.shiny?.stored?'✨闪光':r.shiny?.feedable?'+果可闪':'普通',badgeCls:r.shiny?.stored?'ok':r.shiny?.feedable?'gold':'',sub:r.eta?.layAt?('产 '+pcToolFmtTime(r.eta.layAt)+' · 孵 '+pcToolFmtTime(r.eta.hatchAt)):(!a.hasDitto?'待放百变怪':'k='+r.k)});
+   for(const r of (fc.rows||[]).slice(0,12))rows.push({primary:'#'+r.n+' '+(r.parent?.name||'—')+' → '+(r.spiky?'⚡刺耳皮丘':(r.eggName||'—'))+(r.twin?' ×2':''),badge:r.shiny?.stored||r.twin?.shiny?.stored?'✨闪光':r.shiny?.feedable||r.twin?.shiny?.feedable?'+果可闪':'普通',badgeCls:r.shiny?.stored||r.twin?.shiny?.stored?'ok':r.shiny?.feedable||r.twin?.shiny?.feedable?'gold':'',sub:r.eta?.layAt?('产 '+pcToolFmtTime(r.eta.layAt)+' · 孵 '+pcToolFmtTime(r.eta.hatchAt)):(!a.hasDitto?'待放百变怪':'k='+r.k)});
    if(!rows.length&&fc.genericRows?.length)for(const r of fc.genericRows.slice(0,10))rows.push({primary:'#'+r.n+' · k='+r.k,badge:r.shiny?.normal?'✨普直出':r.shiny?.shinyParent?'✨闪亲出':r.shiny?.shinyBerry?'+果闪':'普通',badgeCls:r.shiny?.normal||r.shiny?.shinyParent?'ok':r.shiny?.shinyBerry?'gold':''});
    return {title:'培育屋 · 未来蛋 (k='+(fc.nextK??'—')+')',meta:(nx?'最早闪 #'+nx.n+' '+nx.eggName:'近期无直出闪')+(fd&&fd.k!==nx?.k?' · +果 #'+fd.n:''),rows,empty:'无法预测未来蛋序列'};
   }
   const rows=[];
-  for(const r of a.residents||[]){const le=r.levelEta||{};rows.push({primary:(r.shiny?'✨':'')+r.name+' Lv.'+(le.levelNow??r.level??'—'),badge:le.maxed?'已满级':le.remainMs!=null?('满 '+pcToolFmtMs(le.remainMs)):(r.eggMaker?'百变怪':'—'),badgeCls:le.maxed?'ok':'',sub:r.eggMaker?'百变怪':r.canLay?('生蛋 → '+r.eggName):(r.why||'')})}
-  for(const e of a.eggs||[])rows.push({primary:'蛋位'+e.slot+' · '+e.name+' #'+(e.k??'?'),badge:e.ready?'可孵化':e.hatchInMs!=null?pcToolFmtMs(e.hatchInMs):'待定',badgeCls:e.shiny?'ok':e.ready?'gold':'',sub:(e.shiny?'✨闪光蛋':'普通蛋')+(e.hatchAt?' · '+pcToolFmtTime(e.hatchAt):'')});
-  return {title:'培育屋 · 住客与蛋位',meta:'亲代 '+(a.residents?.length||0)+'/'+(a.capacity?.parentSlots||4)+' · 蛋 '+(a.eggs?.length||0)+'/'+(a.capacity?.eggsMax||4),rows,empty:'培育屋空置中'};
+  for(const sp of a.supports||[])rows.push({primary:'辅助'+sp.slot+' · '+(sp.shiny?'✨':'')+sp.name+' ★'+sp.rank+(sp.lifted?'→'+sp.effRank:''),badge:sp.holdLeftMs>0?('锁 '+pcToolFmtMs(sp.holdLeftMs)):'可换',badgeCls:sp.holdLeftMs>0?'':'ok',sub:sp.label+(sp.copyOf?' · 复制'+sp.copyOf.name:'')});
+  for(const r of a.residents||[]){const le=r.levelEta||{};rows.push({primary:(r.shiny?'✨':'')+r.name+' Lv.'+(le.levelNow??r.level??'—'),badge:le.maxed?'已满级':le.remainMs!=null?('满 '+pcToolFmtMs(le.remainMs)):'—',badgeCls:le.maxed?'ok':'',sub:(r.canLay?('生蛋 → '+r.eggName):(r.why||''))+(r.xpBonus>0?' · +'+Math.round(r.xpBonus*100)+'%XP':'')})}
+  for(const e of a.eggs||[])rows.push({primary:'蛋位'+e.slot+' · '+e.name+' #'+(e.k??'?')+(e.two?' ×2':''),badge:e.ready?'可孵化':e.hatchInMs!=null?pcToolFmtMs(e.hatchInMs):'待定',badgeCls:e.shiny?'ok':e.ready?'gold':'',sub:(e.shiny?'✨闪光蛋':'普通蛋')+(e.hatchAt?' · '+pcToolFmtTime(e.hatchAt):'')});
+  return {title:'培育屋 · 住客与蛋位',meta:'Lv.'+(a.level?.lv||1)+'/8 · 亲 '+(a.residents?.length||0)+'/'+(a.capacity?.parentSlots||4)+' · 辅 '+(a.supports?.length||0)+'/'+(a.capacity?.supportSlots||2)+' · 蛋 '+(a.eggs?.length||0)+'/'+(a.capacity?.eggSlots||4),rows,empty:'培育屋空置中'};
  },
  shinyprep(){
   const res=pcTargetLast?.result;if(!res?.chosen)return null;
