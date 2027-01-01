@@ -1,15 +1,16 @@
 {
   "schema": 1,
-  "version": "2.28.18",
-  "tag": "v2.28.18",
-  "releasedAt": "2027-01-01T15:02:25.984Z",
+  "version": "2.28.19",
+  "tag": "v2.28.19",
+  "releasedAt": "2027-01-01T15:43:12.405Z",
   "changelog": [
-    "路闪顶部快捷切换新增墨莓果（少见翻倍）与樱子果（仅常见）按钮，一键对比三种档位树果与原样结果"
+    "搜目标宝可梦时自动检查无果、樱子果、墨莓果、蕉香果与谜芝果组合，不再漏掉吃果可出点位",
+    "命中行、卡片与交换抽屉直接标出所需树果，优先推荐无需换果路线"
   ],
   "extensionZip": {
     "path": "dist/pokecatch-extension.zip",
-    "bytes": 1205372,
-    "sha256": "dcebf8461af559fe75c0bb338feaf3d422284d1a9b75a334b851a9c443884c8a"
+    "bytes": 1205810,
+    "sha256": "f9f43985ba0993d508bdd681af791b7c139a1cfe3641c5b9460fc1fe43cb8b3e"
   },
   "userscript": {
     "path": "pokecatch.user.js"
