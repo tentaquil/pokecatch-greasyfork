@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.28.21
+// @version      2.28.22
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/十二洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -45,7 +45,7 @@ SOFTWARE.
 */
 (function(){
 "use strict";
-const PC_APP_VER='v2.28.21';
+const PC_APP_VER='v2.28.22';
 const online=location.hostname==='pokecatch-online.app';
 /* ---------- v2.26.23 被动观察好友借出精灵（零额外请求，仅限即时战斗） ---------- */
 const pcOffPredPage=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
@@ -8402,22 +8402,23 @@ nav [data-mode=under]{grid-column:1/-1}nav [data-mode=under]:not([aria-pressed=t
 .wf-target-bar>label{font-size:12.5px;font-weight:750;color:#16353d;white-space:nowrap}
 .wf-target-pick{display:flex;align-items:center;gap:6px;flex:1 1 220px;min-width:0}
 .wf-target-pick>.trade-picker.pc-sel-picker{flex:1;min-width:0;margin-top:0}
-#wf-target-clear,.wf-pin-cancel{flex:none;padding:4px 9px;border:1px solid #c9dcda;border-radius:7px;background:#fff;color:#496b67;font-size:11.5px;font-weight:650;cursor:pointer;white-space:nowrap}
-.wf-pin-bar{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin:0 0 8px;padding:7px 10px;border:1.5px solid #08756b;border-radius:10px;background:#eaf7f3;font-size:12px;color:#114842;line-height:1.45}
+#wf-target-clear{flex:none;padding:4px 9px;border:1px solid #c9dcda;border-radius:7px;background:#fff;color:#496b67;font-size:11.5px;font-weight:650;cursor:pointer;white-space:nowrap}
+.wf-pin-cancel{flex:none;padding:3px 8px;border:1px solid #c9dcda;border-radius:7px;background:#fff;color:#496b67;font-size:11px;font-weight:700;line-height:1.35;cursor:pointer;white-space:nowrap}
+.wf-pin-bar{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin:0 0 8px;padding:7px 10px;border:1.5px solid #08756b;border-radius:10px;background:#eaf7f3;font-size:12px;color:#114842;line-height:1.45;box-sizing:border-box;max-width:100%}
 .wf-pin-bar.is-ready{border-color:#0f766e;background:#dcfce7;color:#14532d}
 .wf-pin-bar.is-warn{border-color:#d99a1e;background:#fffbeb;color:#78350f}
 .wf-pin-bar.is-passed,.wf-pin-bar.is-err{border-color:#c84b58;background:#fff1f2;color:#881337}
-.wf-pin-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;width:100%}
+.wf-pin-head{display:flex;align-items:center;justify-content:space-between;gap:6px 8px;flex-wrap:wrap;width:100%;min-width:0;max-width:100%}
 .wf-pin-txt{flex:1 1 200px;min-width:0;font-weight:650}
-.wf-pin-acts{display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap;flex:none}
-.wf-pin-slim,.wf-pin-btn{flex:none;padding:3px 8px;border:1px solid #82b9ac;border-radius:7px;background:#fff;color:#0b5f56;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap}
+.wf-pin-acts{display:flex;align-items:center;gap:5px;flex-wrap:wrap;flex:0 1 auto;min-width:0;max-width:100%}
+.wf-pin-slim,.wf-pin-btn{flex:none;padding:3px 8px;border:1px solid #82b9ac;border-radius:7px;background:#fff;color:#0b5f56;font-size:11px;font-weight:700;line-height:1.35;cursor:pointer;white-space:nowrap}
 .wf-pin-slim,.wf-pin-btn[aria-pressed="true"]{background:#08756b;border-color:#08756b;color:#fff}
-.wf-pin-auto,.wf-pin-berry{flex:none;padding:3px 8px;border:1px solid #82b9ac;border-radius:7px;background:#fff;color:#0b5f56;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap}
+.wf-pin-auto,.wf-pin-berry{flex:none;padding:3px 8px;border:1px solid #82b9ac;border-radius:7px;background:#fff;color:#0b5f56;font-size:11px;font-weight:700;line-height:1.35;cursor:pointer;white-space:nowrap}
 .wf-pin-auto[aria-pressed="true"]{background:#0f766e;border-color:#0f766e;color:#fff}
 .wf-pin-berry[aria-pressed="true"]{background:#b45309;border-color:#b45309;color:#fff}
-.wf-pin-fb{flex:none;padding:2px 6px;border:1px solid #82b9ac;border-radius:7px;background:#fff;color:#0b5f56;font-size:11px;font-weight:650;cursor:pointer;max-width:132px}
-.wf-pin-skip{flex:none;padding:3px 8px;border:1px solid #c9dcda;border-radius:7px;background:#fff;color:#496b67;font-size:11px;font-weight:650;cursor:pointer;white-space:nowrap}
-.wf-pin-go{flex:none;padding:3px 8px;border:1px solid #08756b;border-radius:7px;background:#08756b;color:#fff;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap}
+.wf-pin-fb{display:inline-block;flex:0 1 auto;width:auto;max-width:100%;margin:0;padding:3px 6px;border:1px solid #82b9ac;border-radius:7px;background:#fff;color:#0b5f56;font-size:11px;font-weight:700;line-height:1.35;cursor:pointer}
+.wf-pin-skip{flex:none;padding:3px 8px;border:1px solid #c9dcda;border-radius:7px;background:#fff;color:#496b67;font-size:11px;font-weight:700;line-height:1.35;cursor:pointer;white-space:nowrap}
+.wf-pin-go{flex:none;padding:3px 8px;border:1px solid #08756b;border-radius:7px;background:#08756b;color:#fff;font-size:11px;font-weight:700;line-height:1.35;cursor:pointer;white-space:nowrap}
 .wf-pin-note{flex:1 1 100%;font-size:11px;color:#31625b;line-height:1.35}
 .wf-pin-note.is-warn{color:#7a4d00}
 .wf-pin-note.is-err{color:#9b2c1a}
@@ -8780,7 +8781,7 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 .pc-plan-note{font-size:12px;color:#516d6b;margin:0 0 8px;line-height:1.45}
 #panel.slim #directStars{display:none!important}
 @media(max-width:700px),(pointer:coarse){
- #panel input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="button"]):not([type="submit"]),#panel select,#panel textarea,#panel .trade-picker-line input,#panel .trade-picker.pc-sel-picker .trade-picker-line input{font-size:16px!important;line-height:1.25}
+ #panel input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="file"]):not([type="button"]):not([type="submit"]),#panel select:not(.wf-pin-fb),#panel textarea,#panel .trade-picker-line input,#panel .trade-picker.pc-sel-picker .trade-picker-line input{font-size:16px!important;line-height:1.25}
  #panel .trade-picker.pc-sel-picker .trade-picker-line input{padding:6px 9px}
  #panel .trade-picker-line input::placeholder{font-size:13.5px}
 }
@@ -26830,16 +26831,12 @@ const prow=mk(host,'div','','pc-slim-mega pc-slim-pin');
 const top=mk(prow,'div','','pc-slim-pin-top');
 mk(top,'b','✨'+wPin.pin.speciesName);
 const right=mk(top,'span','','pc-slim-pin-r');
-if(wPin.queueLen>1)mk(right,'span','队列 1/'+wPin.queueLen,'pc-slim-tpill sub');
-if(wPin.validation?.level==='err')mk(right,'span','异常','pc-slim-tpill bad');
+if(wPin.queueLen>1)mk(right,'span','1/'+wPin.queueLen,'pc-slim-tpill sub');
 mk(right,'span',wPin.ev.badge,'pc-slim-tpill'+(wPin.ev.badgeCls?' '+wPin.ev.badgeCls:''));
 const xb=mk(right,'button','×','pc-slim-pin-x');xb.type='button';xb.title=wPin.queueLen>1?'跳过当前项':'取消选中';xb.setAttribute('aria-label',xb.title);xb.onclick=()=>wPin.queueLen>1?mergedWild.skipHead(s):mergedWild.clearPin(s);
 const subParts=[wPin.chTag];
-if(wPin.ev.left>0&&(!w.ok||wPin.ev.left!==w.left))subParts.push('距目标 '+wPin.ev.left+' 次');
-if(wPin.ev.untilWin>0)subParts.push('再遇 '+wPin.ev.untilWin+' 次进区间');
-if(online)subParts.push(wPin.autoNote||(wPin.autoOn?'自动跳:开':'自动跳:关'));
-if(online&&wPin.autoBerryOn)subParts.push('自动补果:开');
-if(wPin.validation?.level==='err'&&wPin.validation.reasons?.[0])subParts.push(wPin.validation.reasons[0]);
+if(wPin.ev.left>0&&(!w.ok||wPin.ev.left!==w.left))subParts.push('剩 '+wPin.ev.left+' 次');
+if(online)subParts.push(wPin.autoNote||(wPin.autoOn?(wPin.autoBerryOn?'自动跳+补果':'自动跳'):'自动跳关'));
 mk(prow,'div',subParts.join(' · '),'pc-slim-pin-sub');
 }else if(tab==='wildplus'&&!$('toolbox')?.hidden){
 const cand=mergedWild.slimTargetCandidates(s,now);
