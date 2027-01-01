@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.28.11
+// @version      2.28.12
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/十二洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -45,7 +45,7 @@ SOFTWARE.
 */
 (function(){
 "use strict";
-const PC_APP_VER='v2.28.11';
+const PC_APP_VER='v2.28.12';
 const online=location.hostname==='pokecatch-online.app';
 /* ---------- v2.26.23 被动观察好友借出精灵（零额外请求，仅限即时战斗） ---------- */
 const pcOffPredPage=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
@@ -3623,7 +3623,7 @@ let cancelRej=null;
 const cancelPromise=new Promise((_,rej)=>{cancelRej=rej;session.cancelWaiters?.add(rej)});
 env.state.cancelled=false;
 env.state.timers=true;
-env.state.lastYield=env.nowPerf();
+if(!env.state.lastYield)env.state.lastYield=env.nowPerf();
 try{
 for(let i=0;i<runs;i++){
 if(session.dead||session!==pcExactSession||(taskId!=null&&taskId!==task))throw Error('地下通道计算已停止');
@@ -3649,6 +3649,11 @@ else add('plate:'+p.type,1)
 }
 if(runs===1)r.loot.slice(0,f).forEach((items,index)=>{for(const v of items)if(v.k==='geode'&&v.t>=3)valuable.push([v.t,index+1])});
 if(!req.batch&&(i%2===1||i===runs-1))onStepProgress?.(i+1,runs);
+if(env.nowPerf()-env.state.lastYield>=12){
+await Promise.race([new Promise(r=>setTimeout(r,0)),cancelPromise]);
+if(session.dead||session!==pcExactSession||(taskId!=null&&taskId!==task))throw Error('地下通道计算已停止');
+env.state.lastYield=env.nowPerf();
+}
 }
 }finally{
 env.state.timers=false;
@@ -3950,6 +3955,7 @@ if(!jobs.length)return [];
 if(!pcExactSession)throw Error('地下通道原版引擎会话未初始化');
 if(pcExactSession.inline){
 if(pcExactSession.rawRef!==raw){pcLoadInlineUnderSave(pcExactSession.rt,raw);pcExactSession.rawRef=raw}
+pcExactSession.rt.env.state.lastYield=pcExactSession.rt.env.nowPerf();
 const out=new Array(jobs.length);
 onProgress?.(0,jobs.length,1);
 for(let i=0;i<jobs.length;i++){
@@ -5907,7 +5913,7 @@ if(bs){
 const bo=pcMineAggregate([bs],from,goal);
 bo.verified=opt.simEngine==='exact';
 bo.score=pcDayValue(bo,opt);
-if(bo.cleared>0&&pcMineOrder(bo.score,o.score)<0){
+if(bo.cleared>0&&(o.cleared<=0||pcMineOrder(bo.score.slice(0,-1),o.score.slice(0,-1))<0)){
 bo.banTip={...bs.banTip,origFloor:Math.round(o.mean),origSup:o.rewards?.[7]||0,origLeg:o.rewards?.[6]||0};
 o=bo;
 }
@@ -5963,33 +5969,49 @@ if(!g.bestRef||pcMineOrder(sc,g.bestRef)<0)g.bestRef=sc;
 }
 return [...groups.values()];
 });
-const memo=rounds.map(()=>new Map());
-function bound(i,used,availMask){
-if(i===rounds.length)return {n:0,score:[]};
-const cache=memo[i],key=(used<<bayShift)|BigInt(availMask);
-if(cache.has(key))return cache.get(key);
-let top={n:0,score:[]};
-const canUseRef=initHasRef||(availMask!==initAvailMask);
+const memo=rounds.map(()=>new Map()),nb=bays.length,mc=1<<nb,z={n:0,score:[]};
+let bc=0,rel=false;
+const rBound=(i,used,am)=>{
+const c=memo[i],k=(used<<bayShift)|BigInt(am);
+if(c.has(k))return c.get(k);
+let nx=Array(mc).fill(z);
+for(let j=rounds.length-1;j>=i;j--){
+const bb=Array(nb).fill(null);let br=null;
+for(const {mask,byBay,bestRef} of table[j]){
+if(used&mask)continue;
+for(let x=0;x<nb;x++)if(byBay[x]&&(!bb[x]||pcMineOrder(byBay[x],bb[x])<0))bb[x]=byBay[x];
+if(bestRef&&(!br||pcMineOrder(bestRef,br)<0))br=bestRef;
+}
+const cur=Array(mc).fill(z);
+for(let m=0;m<mc;m++){
+if(m&~initAvailMask)continue;
+let top=z;
+const up=(v,tl)=>{if(tl.n+1<top.n)return;const s=plus(v,tl.score);if(tl.n+1>top.n||pcMineOrder(s,top.score)<0)top={n:tl.n+1,score:s}};
+for(let x=0;x<nb;x++){const bt=1<<x;if((m&bt)&&bb[x])up(bb[x],nx[m^bt])}
+if((initHasRef||m!==initAvailMask)&&br)up(br,nx[m]);
+cur[m]=top;
+}
+nx=cur;
+}
+if(c.size<8000)c.set(k,nx[am]);
+return nx[am];
+};
+function bound(i,used,am){
+if(i===rounds.length)return z;
+if(rel)return rBound(i,used,am);
+const c=memo[i],k=(used<<bayShift)|BigInt(am);
+if(c.has(k))return c.get(k);
+if(++bc>15000){rel=true;memo.forEach(m=>m.clear());return rBound(i,used,am)}
+let top=z;
+const up=(v,tl)=>{if(tl.n+1<top.n)return;const s=plus(v,tl.score);if(tl.n+1>top.n||pcMineOrder(s,top.score)<0)top={n:tl.n+1,score:s}};
+const ref=initHasRef||am!==initAvailMask;
 for(const {mask,byBay,bestRef} of table[i]){
 if(used&mask)continue;
-const nextUsed=closeUsed(used|mask);
-for(let idx=0;idx<bays.length;idx++){
-const bit=1<<idx;
-if(!(availMask&bit)||!byBay[idx])continue;
-const tail=bound(i+1,nextUsed,availMask^bit);
-if(tail.n+1<top.n)continue;
-const score=plus(byBay[idx],tail.score);
-if(tail.n+1>top.n||pcMineOrder(score,top.score)<0)top={n:tail.n+1,score};
+const nu=closeUsed(used|mask);
+for(let x=0;x<nb;x++){const bt=1<<x;if(!(am&bt)||!byBay[x])continue;const tl=bound(i+1,nu,am^bt);if(rel)return rBound(i,used,am);up(byBay[x],tl)}
+if(ref&&bestRef){const tl=bound(i+1,nu,am);if(rel)return rBound(i,used,am);up(bestRef,tl)}
 }
-if(canUseRef&&bestRef){
-const tail=bound(i+1,nextUsed,availMask);
-if(tail.n+1>=top.n){
-const score=plus(bestRef,tail.score);
-if(tail.n+1>top.n||pcMineOrder(score,top.score)<0)top={n:tail.n+1,score};
-}
-}
-}
-cache.set(key,top);
+c.set(k,top);
 return top;
 }
 const serial=Array(rounds.length).fill(0);
@@ -6299,7 +6321,7 @@ const mutRoster=pcMutualRosters(pool,n,keys,fitTable,closeUsed);
 if(mutRoster.length===n)rosters.push(mutRoster);
 const caveFitCache=new Map();
 const powArr=pool.map(power);
-const isMob=pcIsMobile(),compactBudget=isMob||!!pcExactSession?.live;
+const isMob=pcIsMobile(),compactBudget=isMob||!!pcExactSession?.inline||!!pcExactSession?.live;
 const fitTriosFor=k=>{
 if(caveFitCache.has(k))return caveFitCache.get(k);
 const ft=fitTable.get(k),fs=ft?.scores||[],es=ft?.edges||[];
@@ -8567,7 +8589,7 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 </style>
 <button id="open" hidden title="PokeCatch 工具箱 ${PC_APP_VER} · 点击打开，拖动移位（Alt + Shift + P）" aria-label="打开 PokeCatch 工具箱"><span class="launch-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h6m6 0h6"/><circle cx="12" cy="12" r="3"/></svg></span><span class="launch-status" aria-hidden="true"></span><small id="badge">Alt + Shift + P</small></button>
 <main id="panel" hidden>
-<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>工具箱</b><button id="verBtn" class="pc-ver-btn" type="button" aria-expanded="false" title="查看版本与更新"><span id="mobileVer">${PC_APP_VER}</span><small id="caption">${PC_APP_VER}</small></button></div><div class="tools"><button id="read" class="pc-hdr-icon" type="button" title="读取 / 刷新游戏存档" aria-label="读取或刷新游戏存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button id="copySave" class="pc-hdr-icon" type="button" title="复制完整存档 JSON" aria-label="复制完整存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><button id="clearHistory" class="pc-hdr-icon" type="button" hidden title="清空全部历史计算（不影响游戏存档）" aria-label="清空全部历史计算"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 11v6M14 11v6"/></svg></button><button id="mini" hidden title="精简悬浮视图（当前页结果 / 路闪监控）">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="pcUpdateCard" hidden></div><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
+<div id="workspaceChrome"><header id="grip"><span class="mark">⠿</span><div><b>工具箱</b><button id="verBtn" class="pc-ver-btn" type="button" aria-expanded="false" title="查看版本、设置与更新"><span id="mobileVer">${PC_APP_VER}</span><small id="caption">${PC_APP_VER}</small></button></div><div class="tools"><button id="read" class="pc-hdr-icon" type="button" title="读取 / 刷新游戏存档" aria-label="读取或刷新游戏存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg></button><button id="copySave" class="pc-hdr-icon" type="button" title="复制完整存档 JSON" aria-label="复制完整存档"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg></button><button id="clearHistory" class="pc-hdr-icon" type="button" hidden title="清空全部历史计算（不影响游戏存档）" aria-label="清空全部历史计算"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M6 6l1 14h10l1-14"/><path d="M10 11v6M14 11v6"/></svg></button><button id="mini" hidden title="精简悬浮视图（当前页结果 / 路闪监控）">精简</button><button id="resizeView" hidden aria-pressed="false" title="放大窗口"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M8 4H4v4m12-4h4v4M4 16v4h4m12-4v4h-4"/></svg><span id="resizeLabel">放大</span></button><button id="resetPos" title="恢复窗口和悬浮按钮的位置">复位</button><button id="close" aria-label="收起面板" title="收起并保留结果和计算进度">×</button></div></header><div id="pcUpdateCard" hidden></div><div id="workspaceNav" role="navigation" aria-label="玩法导航"></div><div id="workspaceSub" role="navigation" aria-label="玩法功能"></div></div>
 <div id="slimBar" aria-live="polite"></div>
 <div id="slimHud" aria-live="polite"></div>
 <div id="slimTool" aria-live="polite"></div>
@@ -9258,11 +9280,15 @@ if(ch>(adv.unlocked??0))throw Error('目标章节尚未解锁');
 if(!inSpecial&&adv.chapter===ch&&!opts.restartIfCurrent)return{jumped:false,unchanged:true,ch};
 bk=await openScreen('map');const rw=await openMapRow(ch,opts.reg);if(!rw)throw Error('未在地图找到目标章节');rw.click();await raf();
 const isRe=!inSpecial&&adv.chapter===ch&&opts.restartIfCurrent;
-const b=await wf(()=>q(isRe?'#map-root .mp-restart[data-restart="'+esc(ch)+'"]:not([disabled])':'#map-root .mp-go[data-go="'+esc(ch)+'"]:not([disabled])'),1500);
+const btnSel=isRe?'#map-root .mp-restart[data-restart="'+esc(ch)+'"]:not([disabled])':'#map-root .mp-go[data-go="'+esc(ch)+'"]:not([disabled])';
+const actBtn=()=>q(btnSel),chTab=()=>q('#map-root [data-ch-tab="chapter"]');
+await wf(()=>actBtn()||chTab(),1500);
+if(!actBtn()){const tb=chTab();if(tb&&!tb.classList?.contains('on')){tb.click();await raf()}}
+const b=await wf(actBtn,1500);
 if(!b)throw Error(isRe?'未找到重开按钮':q('#map-root .mp-go[data-go="'+esc(ch)+'"]')?'该章节当前不可进入':'未找到进入按钮');
-b.click();await wf(()=>{const a=rs()?.adv;return(isRe?!!q('#screen-adventure.active'):a?.chapter===ch&&!a?.zone&&!a?.event)||!!q('#modal-root')?.children?.length},3e3);
+b.click();await wf(()=>{const a=rs()?.adv;return(isRe?!!q('#screen-adventure.active'):a?.chapter===ch&&!a?.zone&&!a?.event&&!a?.league&&!a?.tower)||!!q('#modal-root')?.children?.length},3e3);
 if(q('#modal-root')?.children?.length)return{jumped:false,note:'游戏弹出确认框，请手动确认',ch};
-if(!isRe&&(rs()?.adv?.chapter!==ch||rs()?.adv?.zone||rs()?.adv?.event))throw Error('章节切换未生效');
+if(!isRe&&(rs()?.adv?.chapter!==ch||rs()?.adv?.zone||rs()?.adv?.event||rs()?.adv?.league||rs()?.adv?.tower))throw Error('章节切换未生效');
 bk=null;return{jumped:true,restarted:!!isRe,ch};
 }catch(e){if(bk)try{await bk()}catch{}throw e}})};
 return{apply,goChapter,editEventTeam,applyMainTeam,resolveUnderBay,speciesSearchTerms,tap,drag,setField,setSelect,esc};
@@ -10513,8 +10539,10 @@ const altLink=avail&&!isExt&&safeAltUrl&&gmUrl&&gmUrl!==st.userscriptUrl?'<a hre
 card.innerHTML='<div class="pc-upd-head"><span>当前 '+pcUpdEsc(cur)+(st.latest?' · 云端 v'+pcUpdEsc(st.latest):'')+' <span class="pc-upd-badge '+badge[1]+'">'+pcUpdEsc(badge[0])+'</span></span><button type="button" class="pc-upd-x" data-upd-act="close" aria-label="收起">×</button></div>'
 +'<div class="pc-upd-meta">'+pcUpdEsc(meta.join(' · '))+'</div>'+notes
 +'<label class="pc-upd-row"><span>启动时自动检查更新（仅查公开版本号）</span><input type="checkbox" class="pc-sw" data-upd-auto'+(st.autoCheck?' checked':'')+'></label>'
++'<label class="pc-upd-row"><span>页面元素修改（标注与页内筛选，默认关闭）</span><input type="checkbox" class="pc-sw" data-pc-pagemods'+(typeof pcPageModsOn==='function'&&pcPageModsOn()?' checked':'')+'></label>'
 +'<div class="pc-upd-actions">'+actBtn+'<button type="button" data-upd-act="check"'+(busy?' disabled':'')+'>'+(busy?'检查中…':'立即检查更新')+'</button>'+altLink+'<a href="https://github.com/'+pcUpdRepo+'" target="_blank" rel="noopener">更新记录</a></div>';
 const chk=card.querySelector('[data-upd-auto]');if(chk)chk.onchange=()=>void setAuto(chk.checked);
+const pm=card.querySelector('[data-pc-pagemods]');if(pm)pm.onchange=()=>{if(typeof pcSetPageMods==='function')pcSetPageMods(pm.checked);render()};
 card.querySelectorAll('[data-upd-act]').forEach(el=>el.onclick=()=>{
 const a=el.dataset.updAct;
 if(a==='close')setOpen(false);
@@ -10554,6 +10582,7 @@ if(typeof GM_registerMenuCommand==='function'){
 GM_registerMenuCommand('打开 PokeCatch 工具箱（只读）',showPlanner);
 GM_registerMenuCommand('复制游戏存档（含训练家信息）',pcCopySave);
 GM_registerMenuCommand('检查插件更新',()=>{showPlanner();pcUpdater?.openAndCheck()});
+GM_registerMenuCommand('开关页面元素修改（标注/筛选）',()=>{if(typeof pcSetPageMods==='function'){pcSetPageMods(!pcPageModsOn());pcUpdater?.render?.()}});
 }
 window.addEventListener('keydown',ev=>{
 if(!ev.altKey||!ev.shiftKey||ev.ctrlKey||ev.metaKey||ev.code!=='KeyP'||ev.repeat)return;
@@ -16424,6 +16453,8 @@ fmtXp: fmtXp,
 fmtNormalNode: fmtNormalNode,
 recommendSupports: recommendSupports,
 DATA: DATA,
+xpForNext: xpForNextAt,
+activeXpRegion: activeXpRegion,
 analyze: analyze,
 forecast: forecast,
 bySpecies: bySpecies
@@ -18258,7 +18289,7 @@ function pcToolRefresh(){
  if(!fn){pcToolCard(body,'该工具尚未接入','');return}
  try{fn(body)}catch(err){const c=pcToolCard(body,'预测失败','');c.append(pcToolEl('div','tinfo',err?.message||String(err)))}
 }
-const PC_TOOL_ITEMS={"poke-ball":"精灵球","great-ball":"超级球","ultra-ball":"高级球","master-ball":"大师球","rare-candy":"神奇糖果","fire-stone":"火之石","water-stone":"水之石","thunder-stone":"雷之石","leaf-stone":"叶之石","moon-stone":"月之石","link-cable":"连接线","sun-stone":"日之石","soothe-bell":"安抚之铃","kings-rock":"王者之证","metal-coat":"金属膜","dragon-scale":"龙之鳞片","up-grade":"升级数据","prism-scale":"美丽鳞片","deep-sea-tooth":"深海之牙","deep-sea-scale":"深海鳞片","shed-shell":"美丽空壳","shiny-stone":"光之石","dusk-stone":"暗之石","dawn-stone":"觉醒之石","ice-stone":"冰之石","oval-stone":"浑圆之石","protector":"护具","electirizer":"电力增幅器","magmarizer":"熔岩增幅器","reaper-cloth":"灵界之布","razor-claw":"锐利之爪","razor-fang":"锐利之牙","sachet":"香袋","whipped-dream":"泡沫奶油","venusaurite":"妙蛙花进化石","charizardite-x":"喷火龙进化石Ｘ","charizardite-y":"喷火龙进化石Ｙ","blastoisinite":"水箭龟进化石","beedrillite":"大针蜂进化石","pidgeotite":"大比鸟进化石","alakazite":"胡地进化石","slowbronite":"呆壳兽进化石","gengarite":"耿鬼进化石","kangaskhanite":"袋兽进化石","pinsirite":"凯罗斯进化石","gyaradosite":"暴鲤龙进化石","aerodactylite":"化石翼龙进化石","ampharosite":"电龙进化石","steelixite":"大钢蛇进化石","scizorite":"巨钳螳螂进化石","heracronite":"赫拉克罗斯进化石","houndoominite":"黑鲁加进化石","tyranitarite":"班基拉斯进化石","sceptilite":"蜥蜴王进化石","blazikenite":"火焰鸡进化石","swampertite":"巨沼怪进化石","gardevoirite":"沙奈朵进化石","sablenite":"勾魂眼进化石","mawilite":"大嘴娃进化石","aggronite":"波士可多拉进化石","medichamite":"恰雷姆进化石","manectite":"雷电兽进化石","sharpedonite":"巨牙鲨进化石","cameruptite":"喷火驼进化石","altarianite":"七夕青鸟进化石","banettite":"诅咒娃娃进化石","absolite":"阿勃梭鲁进化石","glalitite":"冰鬼护进化石","salamencite":"暴飞龙进化石","metagrossite":"巨金怪进化石","lopunnite":"长耳兔进化石","garchompite":"烈咬陆鲨进化石","lucarionite":"路卡利欧进化石","abomasite":"暴雪王进化石","galladite":"艾路雷朵进化石","audinite":"差不多娃娃进化石","berry-oran":"橙橙果","berry-pecha":"桃桃果","berry-sitrus":"文柚果","razz-berry":"蔓莓果","golden-razz-berry":"金色蔓莓果","cheri-berry":"樱子果","bluk-berry":"墨莓果","nanab-berry":"蕉香果","enigma-berry":"谜芝果","pinap-berry":"凰梨果","lansat-berry":"兰萨果","starf-berry":"星桃果","rowap-berry":"雾莲果","pomeg-berry":"榴石果","belue-berry":"靛莓果","event-shard":"碎片","coin":"代币","dome-fossil":"甲壳化石","helix-fossil":"贝壳化石","old-amber":"秘密琥珀","silph-scope":"西尔佛检视镜","root-fossil":"根状化石","claw-fossil":"爪子化石","skull-fossil":"头盖化石","armor-fossil":"盾甲化石","cover-fossil":"盖子化石","plume-fossil":"羽毛化石","jaw-fossil":"颚之化石","sail-fossil":"鳍之化石","adamant-orb":"金刚宝珠","lustrous-orb":"白玉宝珠","griseous-orb":"白金宝珠","gracidea":"葛拉西蒂亚花","light-stone":"光明石","dark-stone":"黑暗石","dna-splicers":"基因之楔","reveal-glass":"现形镜","douse-drive":"水流卡带","shock-drive":"闪电卡带","burn-drive":"火焰卡带","chill-drive":"冰冻卡带","axew-fang":"断牙","soul":"粉红","zygarde-cell":"基格尔德细胞","prison-bottle":"惩戒之壶","rotom-oven":"微波炉","rotom-washer":"洗衣机","rotom-fridge":"冰箱","rotom-fan":"电风扇","rotom-mower":"割草机","point-card":"对战点数","auroraticket":"极光船票","nature-capsule":"性格胶囊","exp-candy-s":"经验糖果S","exp-candy-m":"经验糖果M","exp-candy-xl":"经验糖果XL","exp-candy-big":"经验糖果特大","taste-spicy":"红色宝可方块","taste-sour":"黄色宝可方块","taste-dry":"蓝色宝可方块","taste-bitter":"绿色宝可方块","taste-sweet":"粉红色宝可方块","mystery-candy":"彩虹宝可方块"};
+const PC_TOOL_ITEMS=Object.fromEntries("poke-ball|精灵球;great-ball|超级球;ultra-ball|高级球;master-ball|大师球;rare-candy|神奇糖果;fire-stone|火之石;water-stone|水之石;thunder-stone|雷之石;leaf-stone|叶之石;moon-stone|月之石;link-cable|连接线;sun-stone|日之石;soothe-bell|安抚之铃;kings-rock|王者之证;metal-coat|金属膜;dragon-scale|龙之鳞片;up-grade|升级数据;prism-scale|美丽鳞片;deep-sea-tooth|深海之牙;deep-sea-scale|深海鳞片;shed-shell|美丽空壳;shiny-stone|光之石;dusk-stone|暗之石;dawn-stone|觉醒之石;ice-stone|冰之石;oval-stone|浑圆之石;protector|护具;electirizer|电力增幅器;magmarizer|熔岩增幅器;reaper-cloth|灵界之布;razor-claw|锐利之爪;razor-fang|锐利之牙;sachet|香袋;whipped-dream|泡沫奶油;venusaurite|妙蛙花进化石;charizardite-x|喷火龙进化石Ｘ;charizardite-y|喷火龙进化石Ｙ;blastoisinite|水箭龟进化石;beedrillite|大针蜂进化石;pidgeotite|大比鸟进化石;alakazite|胡地进化石;slowbronite|呆壳兽进化石;gengarite|耿鬼进化石;kangaskhanite|袋兽进化石;pinsirite|凯罗斯进化石;gyaradosite|暴鲤龙进化石;aerodactylite|化石翼龙进化石;ampharosite|电龙进化石;steelixite|大钢蛇进化石;scizorite|巨钳螳螂进化石;heracronite|赫拉克罗斯进化石;houndoominite|黑鲁加进化石;tyranitarite|班基拉斯进化石;sceptilite|蜥蜴王进化石;blazikenite|火焰鸡进化石;swampertite|巨沼怪进化石;gardevoirite|沙奈朵进化石;sablenite|勾魂眼进化石;mawilite|大嘴娃进化石;aggronite|波士可多拉进化石;medichamite|恰雷姆进化石;manectite|雷电兽进化石;sharpedonite|巨牙鲨进化石;cameruptite|喷火驼进化石;altarianite|七夕青鸟进化石;banettite|诅咒娃娃进化石;absolite|阿勃梭鲁进化石;glalitite|冰鬼护进化石;salamencite|暴飞龙进化石;metagrossite|巨金怪进化石;lopunnite|长耳兔进化石;garchompite|烈咬陆鲨进化石;lucarionite|路卡利欧进化石;abomasite|暴雪王进化石;galladite|艾路雷朵进化石;audinite|差不多娃娃进化石;berry-oran|橙橙果;berry-pecha|桃桃果;berry-sitrus|文柚果;razz-berry|蔓莓果;golden-razz-berry|金色蔓莓果;cheri-berry|樱子果;bluk-berry|墨莓果;nanab-berry|蕉香果;enigma-berry|谜芝果;pinap-berry|凰梨果;lansat-berry|兰萨果;starf-berry|星桃果;rowap-berry|雾莲果;pomeg-berry|榴石果;belue-berry|靛莓果;event-shard|碎片;coin|代币;dome-fossil|甲壳化石;helix-fossil|贝壳化石;old-amber|秘密琥珀;silph-scope|西尔佛检视镜;root-fossil|根状化石;claw-fossil|爪子化石;skull-fossil|头盖化石;armor-fossil|盾甲化石;cover-fossil|盖子化石;plume-fossil|羽毛化石;jaw-fossil|颚之化石;sail-fossil|鳍之化石;adamant-orb|金刚宝珠;lustrous-orb|白玉宝珠;griseous-orb|白金宝珠;gracidea|葛拉西蒂亚花;light-stone|光明石;dark-stone|黑暗石;dna-splicers|基因之楔;reveal-glass|现形镜;douse-drive|水流卡带;shock-drive|闪电卡带;burn-drive|火焰卡带;chill-drive|冰冻卡带;axew-fang|断牙;soul|粉红;zygarde-cell|基格尔德细胞;prison-bottle|惩戒之壶;rotom-oven|微波炉;rotom-washer|洗衣机;rotom-fridge|冰箱;rotom-fan|电风扇;rotom-mower|割草机;point-card|对战点数;auroraticket|极光船票;nature-capsule|性格胶囊;exp-candy-s|经验糖果S;exp-candy-m|经验糖果M;exp-candy-xl|经验糖果XL;exp-candy-big|经验糖果特大;taste-spicy|红色宝可方块;taste-sour|黄色宝可方块;taste-dry|蓝色宝可方块;taste-bitter|绿色宝可方块;taste-sweet|粉红色宝可方块;mystery-candy|彩虹宝可方块".split(";").map(s=>s.split("|")));
 const pcToolUI={pbView:'batch',pbBudget:'stock',pbRainbowCap:2,pbRainbowExact:true,pbBatchTarget:'auto',pbBatchHate:'auto',pbBatchRank:0,pbBatchShiny:false,pbBatchLv100:false,pbBatchRare:false,pbBatchHideMax:true,pbBatchSort:'rainbow',pbBatchQuery:'',pbBatchLimit:60,pbUid:null,pbHate:null,pbTarget:null,pbCount:20,underHorizon:24,underGeoType:'',underOrder:null,underShowAll:false,underSeqFloor:0,underSeqView:'20',nurseryCount:10,nurseryView:'now',nurserySupGoal:'auto',nurserySupRes:'belue',nurserySupAway:12,nurseryWishCount:20,nurserySimMode:'live',nurseryRecMode:'dex',nurseryRecReg:'',nurseryRecKind:'all',nurseryRecShowAll:false,casinoSlotCount:20,casinoMysteryCount:20,casinoPushTarget:'auto',casinoPushSide:'auto',wildRegion:'',wildScan:20000,wildCount:10,wildAdvOpen:false,gpSelected:null,gpTab:'plan',gpGoal:'max',gpFuse:'leftover',gpAlloc:'smart',gpFilter:'shiny',gpQuery:'',gpCandOpen:false,gpCheckTarget:5,gpCheckShiny:true,gpCheckLegend:false,gpCheckFav:false,gpCheckOnly:'all',gpCheckQuery:'',gpSourceTier:3,gpSourceType:'water',tradeScope:null,tradeOnlyCan:true,tradeIncludeBreed:false,tradeWishFilter:'',tradeBoardQuery:'',tradeBoardNormal:false,tradeShinyTier:-1,tradeShinySort:'time',tradeShinyOpen:null,tradeRecView:'rec',tradeBoardFromRec:false,tradeRecOpenId:null,tradeRecHorizon:'24h',tradeRecHideFav:true,tradeRecWildRare:'save',tradeRecWildDex:'save'};
 const pcToolOpenFolds=Object.create(null);
 function pcBindFold(det,key){
@@ -24360,7 +24391,7 @@ const el=id=>root.getElementById('wf-'+id);
 const allCh=data.maps.flatMap(m=>m.chapters.map(c=>({...c,reg:m.reg,regionName:m.name}))).filter(c=>c.steps?.some(t=>t.type==='route'&&t.wild>0));
 const mapName=c=>'第 '+pcChapterNum(c)+' 章 · '+pcChapterLabel(c);
 const routeSteps=c=>c.steps.filter(t=>t.type==='route'&&t.wild>0);
-const WF_KANTO={"0":[{"name":"1号道路","rows":[[16,55.0,0.0],[19,45.0,100.0]],"rain":[[7,7.9]],"storm":[],"snow":[],"indoor":false},{"name":"2号道路","rows":[[19,30.0,78.0],[16,35.0,0.0],[43,0.0,14.0],[10,11.0,0.0],[13,11.0,0.0],[50,5.0,8.6],[11,4.0,0.0],[14,4.0,0.0]],"rain":[],"storm":[[25,6.5]],"snow":[],"indoor":false},{"name":"常青森林","rows":[[43,0.0,38.0],[48,0.0,38.0],[10,28.0,0.0],[13,28.0,0.0],[25,5.6,24.0],[11,17.0,0.0],[14,17.0,0.0],[1,5.6,0.0]],"rain":[],"storm":[],"snow":[],"indoor":false}],"1":[{"name":"3号道路","rows":[[39,16.0,48.0],[21,37.0,0.0],[16,26.0,0.0],[27,11.0,16.0],[74,11.0,16.0],[35,0.0,13.0],[4,0.0,6.5]],"rain":[],"storm":[],"snow":[],"indoor":false},{"name":"月见山","rows":[[41,43.0,43.0],[74,32.0,32.0],[46,18.0,18.0],[35,7.1,7.1]],"rain":[],"storm":[],"snow":[],"indoor":true},{"name":"4号道路","rows":[[19,25.0,45.0],[21,35.0,0.0],[23,20.0,23.0],[27,20.0,23.0],[43,0.0,9.1]],"rain":[[60,6.4]],"storm":[],"snow":[],"indoor":false},{"name":"金珠大桥","rows":[[43,0.0,38.0],[63,9.8,21.0],[16,15.0,0.0],[69,15.0,0.0],[129,9.8,14.0],[118,7.3,10.0],[48,0.0,10.0],[10,9.0,0.0],[13,9.0,0.0],[11,7.8,0.0],[14,7.8,0.0],[54,4.9,6.9],[12,2.8,0.0],[15,2.8,0.0]],"rain":[[60,17.0],[7,6.0]],"storm":[[60,16.0]],"snow":[],"indoor":false}],"2":[{"name":"5号道路","rows":[[16,40.0,0.0],[43,0.0,38.0],[69,33.0,0.0],[52,0.0,32.0],[56,20.0,19.0],[63,4.9,7.6],[64,1.8,2.7]],"rain":[[60,7.4]],"storm":[],"snow":[],"indoor":false},{"name":"6号道路","rows":[[16,39.0,0.0],[43,0.0,37.0],[69,32.0,0.0],[52,0.0,30.0],[56,16.0,18.0],[129,13.0,15.0]],"rain":[[60,13.0],[54,8.3],[98,5.2],[90,4.2]],"storm":[[60,12.0],[54,7.2]],"snow":[],"indoor":false},{"name":"11号道路","rows":[[21,31.0,0.0],[96,0.0,29.0],[23,25.0,23.0],[27,25.0,23.0],[129,12.0,12.0],[118,7.4,7.0],[104,0.0,5.8]],"rain":[[60,11.0],[98,7.5],[90,4.7]],"storm":[[60,10.0],[98,6.2]],"snow":[],"indoor":false},{"name":"地鼠洞穴","rows":[[50,83.3,83.3],[51,16.7,16.7]],"rain":[],"storm":[],"snow":[],"indoor":true}],"3":[{"name":"9号道路","rows":[[19,26.0,44.0],[21,32.0,0.0],[23,16.0,17.0],[27,16.0,17.0],[74,11.0,11.0],[35,0.0,6.7],[4,0.0,3.3],[5,0.0,1.2]],"rain":[[100,4.3]],"storm":[[100,9.6],[25,3.9]],"snow":[],"indoor":false},{"name":"10号道路","rows":[[21,27.0,0.0],[100,22.0,25.0],[23,13.0,15.0],[27,13.0,15.0],[129,11.0,13.0],[74,8.6,10.0],[118,6.5,7.5],[35,0.0,7.5],[92,0.0,7.5]],"rain":[[60,12.0],[79,5.9],[61,3.9]],"storm":[[81,7.8]],"snow":[],"indoor":false},{"name":"岩山隧道","rows":[[41,40.0,40.0],[74,30.0,30.0],[66,20.0,20.0],[95,9.1,9.1]],"rain":[],"storm":[],"snow":[],"indoor":true},{"name":"8号道路","rows":[[52,0.0,26.0],[43,0.0,21.0],[56,19.0,15.0],[69,19.0,0.0],[16,17.0,0.0],[23,14.0,11.0],[27,14.0,11.0],[58,12.0,0.0],[17,6.1,0.0],[92,0.0,5.7],[37,0.0,4.7],[88,0.0,4.7]],"rain":[],"storm":[],"snow":[],"indoor":false},{"name":"7号道路","rows":[[52,0.0,30.0],[16,20.0,0.0],[56,20.0,17.0],[43,0.0,17.0],[69,15.0,0.0],[58,13.0,0.0],[23,7.4,6.3],[27,7.4,6.3],[17,7.2,0.0],[44,0.0,6.2],[88,0.0,5.3],[70,5.3,0.0],[37,0.0,4.3],[92,0.0,3.2],[24,2.6,2.2],[28,2.6,2.2]],"rain":[],"storm":[],"snow":[],"indoor":false}],"4":[{"name":"宝可梦塔","rows":[[92,64.0,64.0],[93,17.0,17.0],[104,16.0,16.0],[105,2.9,2.9]],"rain":[],"storm":[],"snow":[],"indoor":true},{"name":"12–13号道路","rows":[[48,0.0,23.0],[43,0.0,21.0],[16,20.0,0.0],[69,18.0,0.0],[44,0.0,14.0],[129,14.0,11.0],[70,12.0,0.0],[72,8.3,6.9],[118,8.3,6.9],[17,7.3,0.0],[98,5.6,4.6],[132,5.6,4.6],[92,0.0,5.1],[93,0.0,1.8]],"rain":[[60,12.0],[54,8.0]],"storm":[[60,11.0]],"snow":[],"indoor":false},{"name":"14–15号道路","rows":[[43,0.0,28.0],[48,0.0,25.0],[16,22.0,0.0],[69,22.0,0.0],[132,20.0,19.0],[44,0.0,20.0],[17,16.0,0.0],[70,16.0,0.0],[49,0.0,5.0],[128,4.0,0.0],[92,0.0,2.8],[93,0.0,0.99]],"rain":[[60,5.5],[61,2.0]],"storm":[],"snow":[],"indoor":false},{"name":"狩猎地带","rows":[[48,0.0,10.0],[30,9.8,9.5],[33,9.8,9.5],[29,9.5,9.2],[32,9.5,9.2],[84,8.6,0.0],[102,8.6,8.3],[111,8.6,8.3],[129,8.6,8.3],[46,5.4,5.2],[118,5.4,5.2],[123,4.3,1.0],[127,4.3,1.0],[49,0.0,4.2],[92,0.0,3.8],[47,2.1,2.1],[128,2.1,0.0],[93,0.0,1.4],[113,1.1,1.0],[115,1.1,1.0],[147,1.1,1.0]],"rain":[[60,8.3],[54,5.0],[79,5.0],[98,3.3]],"storm":[[60,7.7]],"snow":[],"indoor":false}],"5":[{"name":"自行车道","rows":[[20,13.0,43.0],[21,20.0,0.0],[129,13.0,18.0],[19,6.5,17.0],[84,16.0,0.0],[22,14.0,0.0],[72,6.6,9.0],[118,6.6,9.0],[98,3.3,4.5]],"rain":[[60,11.0],[90,5.4]],"storm":[],"snow":[],"indoor":false},{"name":"7–8号道路","rows":[[52,0.0,29.0],[16,20.0,0.0],[56,19.0,17.0],[43,0.0,17.0],[69,14.0,0.0],[58,12.0,0.0],[23,9.6,8.4],[27,9.6,8.4],[17,7.0,0.0],[44,0.0,6.1],[88,0.0,5.3],[70,5.1,0.0],[37,0.0,4.2],[92,0.0,4.2],[128,3.6,0.0]],"rain":[],"storm":[],"snow":[],"indoor":false}],"6":[{"name":"19–20号道路","rows":[[129,40.0,32.0],[72,30.0,24.0],[120,0.0,19.0],[118,19.0,16.0],[73,11.0,8.5]],"rain":[[90,14.0],[116,14.0],[117,1.1],[9,0.34]],"storm":[],"snow":[],"indoor":false},{"name":"无人发电厂","rows":[[100,50.0,50.0],[101,18.0,18.0],[81,13.0,13.0],[25,10.0,10.0],[82,3.4,3.4],[26,2.7,2.7],[125,2.7,2.7]],"rain":[],"storm":[],"snow":[],"indoor":true},{"name":"双子岛","rows":[[86,22.0,22.0],[79,19.0,19.0],[54,14.0,14.0],[98,12.0,12.0],[41,9.6,9.6],[55,6.8,6.8],[99,6.2,6.2],[87,3.6,3.6],[42,2.4,2.4],[131,2.4,2.4],[80,1.8,1.8]],"rain":[],"storm":[],"snow":[],"indoor":false},{"name":"宝可梦屋","rows":[[88,20.0,20.0],[37,16.0,16.0],[58,16.0,16.0],[109,14.0,14.0],[110,12.0,12.0],[77,11.0,11.0],[89,6.9,6.9],[126,3.4,3.4],[6,0.21,0.21],[4,0.14,0.14],[5,0.05,0.05]],"rain":[],"storm":[],"snow":[],"indoor":true}],"7":[{"name":"21号道路","rows":[[20,9.0,21.0],[19,7.7,18.0],[129,16.0,14.0],[16,14.0,0.0],[17,13.0,0.0],[72,12.0,11.0],[120,0.0,9.6],[118,8.3,7.7],[114,6.3,5.8],[90,5.2,4.8],[116,5.2,4.8],[73,4.1,3.8]],"rain":[],"storm":[],"snow":[],"indoor":false},{"name":"1号道路","rows":[[16,55.0,0.0],[19,45.0,100.0]],"rain":[[7,7.9]],"storm":[],"snow":[],"indoor":false},{"name":"常青森林","rows":[[43,0.0,38.0],[48,0.0,38.0],[10,28.0,0.0],[13,28.0,0.0],[25,5.6,24.0],[11,17.0,0.0],[14,17.0,0.0],[1,5.6,0.0]],"rain":[],"storm":[],"snow":[],"indoor":false},{"name":"22号道路","rows":[[19,31.0,45.0],[29,21.0,20.0],[32,21.0,20.0],[21,16.0,0.0],[129,8.3,8.1],[43,0.0,6.1],[128,3.1,0.0]],"rain":[[60,12.0],[54,5.2]],"storm":[],"snow":[],"indoor":false}],"8":[{"name":"23号道路","rows":[[22,15.0,0.0],[129,11.0,14.0],[132,11.0,14.0],[24,9.8,12.0],[28,9.8,12.0],[23,8.4,10.0],[27,8.4,10.0],[21,10.0,0.0],[118,6.8,8.3],[35,0.0,8.3],[74,6.7,8.2],[75,2.4,2.9]],"rain":[[60,11.0],[79,5.5],[98,3.6],[116,3.6],[119,3.6],[80,2.7],[99,2.7],[117,1.8]],"storm":[[60,12.0],[79,4.7]],"snow":[],"indoor":false},{"name":"冠军之路","rows":[[66,24.0,24.0],[74,18.0,18.0],[41,13.0,13.0],[95,12.0,12.0],[42,11.0,11.0],[75,11.0,11.0],[67,5.2,5.2],[49,2.5,2.5],[105,1.8,1.8],[48,1.5,1.5],[104,0.15,0.15]],"rain":[],"storm":[],"snow":[],"indoor":true}]};
+const WF_KANTO=Object.fromEntries(Object.entries({"0":[["1号道路",[[16,55,0],[19,45,100]],[[7,7.9]],0,0,0],["2号道路",[[19,30,78],[16,35,0],[43,0,14],[10,11,0],[13,11,0],[50,5,8.6],[11,4,0],[14,4,0]],0,[[25,6.5]],0,0],["常青森林",[[43,0,38],[48,0,38],[10,28,0],[13,28,0],[25,5.6,24],[11,17,0],[14,17,0],[1,5.6,0]],0,0,0,0]],"1":[["3号道路",[[39,16,48],[21,37,0],[16,26,0],[27,11,16],[74,11,16],[35,0,13],[4,0,6.5]],0,0,0,0],["月见山",[[41,43,43],[74,32,32],[46,18,18],[35,7.1,7.1]],0,0,0,1],["4号道路",[[19,25,45],[21,35,0],[23,20,23],[27,20,23],[43,0,9.1]],[[60,6.4]],0,0,0],["金珠大桥",[[43,0,38],[63,9.8,21],[16,15,0],[69,15,0],[129,9.8,14],[118,7.3,10],[48,0,10],[10,9,0],[13,9,0],[11,7.8,0],[14,7.8,0],[54,4.9,6.9],[12,2.8,0],[15,2.8,0]],[[60,17],[7,6]],[[60,16]],0,0]],"2":[["5号道路",[[16,40,0],[43,0,38],[69,33,0],[52,0,32],[56,20,19],[63,4.9,7.6],[64,1.8,2.7]],[[60,7.4]],0,0,0],["6号道路",[[16,39,0],[43,0,37],[69,32,0],[52,0,30],[56,16,18],[129,13,15]],[[60,13],[54,8.3],[98,5.2],[90,4.2]],[[60,12],[54,7.2]],0,0],["11号道路",[[21,31,0],[96,0,29],[23,25,23],[27,25,23],[129,12,12],[118,7.4,7],[104,0,5.8]],[[60,11],[98,7.5],[90,4.7]],[[60,10],[98,6.2]],0,0],["地鼠洞穴",[[50,83.3,83.3],[51,16.7,16.7]],0,0,0,1]],"3":[["9号道路",[[19,26,44],[21,32,0],[23,16,17],[27,16,17],[74,11,11],[35,0,6.7],[4,0,3.3],[5,0,1.2]],[[100,4.3]],[[100,9.6],[25,3.9]],0,0],["10号道路",[[21,27,0],[100,22,25],[23,13,15],[27,13,15],[129,11,13],[74,8.6,10],[118,6.5,7.5],[35,0,7.5],[92,0,7.5]],[[60,12],[79,5.9],[61,3.9]],[[81,7.8]],0,0],["岩山隧道",[[41,40,40],[74,30,30],[66,20,20],[95,9.1,9.1]],0,0,0,1],["8号道路",[[52,0,26],[43,0,21],[56,19,15],[69,19,0],[16,17,0],[23,14,11],[27,14,11],[58,12,0],[17,6.1,0],[92,0,5.7],[37,0,4.7],[88,0,4.7]],0,0,0,0],["7号道路",[[52,0,30],[16,20,0],[56,20,17],[43,0,17],[69,15,0],[58,13,0],[23,7.4,6.3],[27,7.4,6.3],[17,7.2,0],[44,0,6.2],[88,0,5.3],[70,5.3,0],[37,0,4.3],[92,0,3.2],[24,2.6,2.2],[28,2.6,2.2]],0,0,0,0]],"4":[["宝可梦塔",[[92,64,64],[93,17,17],[104,16,16],[105,2.9,2.9]],0,0,0,1],["12–13号道路",[[48,0,23],[43,0,21],[16,20,0],[69,18,0],[44,0,14],[129,14,11],[70,12,0],[72,8.3,6.9],[118,8.3,6.9],[17,7.3,0],[98,5.6,4.6],[132,5.6,4.6],[92,0,5.1],[93,0,1.8]],[[60,12],[54,8]],[[60,11]],0,0],["14–15号道路",[[43,0,28],[48,0,25],[16,22,0],[69,22,0],[132,20,19],[44,0,20],[17,16,0],[70,16,0],[49,0,5],[128,4,0],[92,0,2.8],[93,0,0.99]],[[60,5.5],[61,2]],0,0,0],["狩猎地带",[[48,0,10],[30,9.8,9.5],[33,9.8,9.5],[29,9.5,9.2],[32,9.5,9.2],[84,8.6,0],[102,8.6,8.3],[111,8.6,8.3],[129,8.6,8.3],[46,5.4,5.2],[118,5.4,5.2],[123,4.3,1],[127,4.3,1],[49,0,4.2],[92,0,3.8],[47,2.1,2.1],[128,2.1,0],[93,0,1.4],[113,1.1,1],[115,1.1,1],[147,1.1,1]],[[60,8.3],[54,5],[79,5],[98,3.3]],[[60,7.7]],0,0]],"5":[["自行车道",[[20,13,43],[21,20,0],[129,13,18],[19,6.5,17],[84,16,0],[22,14,0],[72,6.6,9],[118,6.6,9],[98,3.3,4.5]],[[60,11],[90,5.4]],0,0,0],["7–8号道路",[[52,0,29],[16,20,0],[56,19,17],[43,0,17],[69,14,0],[58,12,0],[23,9.6,8.4],[27,9.6,8.4],[17,7,0],[44,0,6.1],[88,0,5.3],[70,5.1,0],[37,0,4.2],[92,0,4.2],[128,3.6,0]],0,0,0,0]],"6":[["19–20号道路",[[129,40,32],[72,30,24],[120,0,19],[118,19,16],[73,11,8.5]],[[90,14],[116,14],[117,1.1],[9,0.34]],0,0,0],["无人发电厂",[[100,50,50],[101,18,18],[81,13,13],[25,10,10],[82,3.4,3.4],[26,2.7,2.7],[125,2.7,2.7]],0,0,0,1],["双子岛",[[86,22,22],[79,19,19],[54,14,14],[98,12,12],[41,9.6,9.6],[55,6.8,6.8],[99,6.2,6.2],[87,3.6,3.6],[42,2.4,2.4],[131,2.4,2.4],[80,1.8,1.8]],0,0,0,0],["宝可梦屋",[[88,20,20],[37,16,16],[58,16,16],[109,14,14],[110,12,12],[77,11,11],[89,6.9,6.9],[126,3.4,3.4],[6,0.21,0.21],[4,0.14,0.14],[5,0.05,0.05]],0,0,0,1]],"7":[["21号道路",[[20,9,21],[19,7.7,18],[129,16,14],[16,14,0],[17,13,0],[72,12,11],[120,0,9.6],[118,8.3,7.7],[114,6.3,5.8],[90,5.2,4.8],[116,5.2,4.8],[73,4.1,3.8]],0,0,0,0],["1号道路",[[16,55,0],[19,45,100]],[[7,7.9]],0,0,0],["常青森林",[[43,0,38],[48,0,38],[10,28,0],[13,28,0],[25,5.6,24],[11,17,0],[14,17,0],[1,5.6,0]],0,0,0,0],["22号道路",[[19,31,45],[29,21,20],[32,21,20],[21,16,0],[129,8.3,8.1],[43,0,6.1],[128,3.1,0]],[[60,12],[54,5.2]],0,0,0]],"8":[["23号道路",[[22,15,0],[129,11,14],[132,11,14],[24,9.8,12],[28,9.8,12],[23,8.4,10],[27,8.4,10],[21,10,0],[118,6.8,8.3],[35,0,8.3],[74,6.7,8.2],[75,2.4,2.9]],[[60,11],[79,5.5],[98,3.6],[116,3.6],[119,3.6],[80,2.7],[99,2.7],[117,1.8]],[[60,12],[79,4.7]],0,0],["冠军之路",[[66,24,24],[74,18,18],[41,13,13],[95,12,12],[42,11,11],[75,11,11],[67,5.2,5.2],[49,2.5,2.5],[105,1.8,1.8],[48,1.5,1.5],[104,0.15,0.15]],0,0,0,1]]}).map(([k,a])=>[k,a.map(([name,rows,rain,storm,snow,indoor])=>({name,rows,rain:rain||[],storm:storm||[],snow:snow||[],indoor:!!indoor}))]));
 const conditionRoutes=c=>c.reg==='kanto'?WF_KANTO[c.i]:null;
 const routeName=(t,i,c)=>pcOfficialWildRoutes[c.i]?.[i]?.name||conditionRoutes(c)?.[i]?.name||'路段 '+(i+1);
 const stepName=(t,i,c)=>`第 ${i+1} 个野遇关 · ${routeName(t,i,c)} · Lv.${t.lo}–${t.hi}`;
@@ -24556,7 +24587,7 @@ if(left<=0){state='passed';badge='已过闪点';badgeCls='bad'}
 else if(left<winMin){state='late';badge='已晚于区间 ('+range+')';badgeCls='warn'}
 else if(left<=winMax){state='ready';badge='立即重开! ('+range+')';badgeCls='ok'}
 else{state='wait';untilWin=left-winMax;badge='剩 '+range+' 次重开';badgeCls='gold'}
-return {rw,left,winMin,winMax,range,state,badge,badgeCls,untilWin,onMap:s.adv?.chapter===pin.ch};
+return {rw,left,winMin,winMax,range,state,badge,badgeCls,untilWin,onMap:s.adv?.chapter===pin.ch&&!(s.adv?.event||s.adv?.zone||s.adv?.league||s.adv?.tower)};
 }
 function wfMakePin(res,h,targetId,s){
 let speciesId=h.id0,speciesName='',catchKind=h.catch0;
@@ -24581,7 +24612,7 @@ async function wfRunChapterJump(pin,manual=false){
 if(!pin||!online||wfAutoJumpBusy)return;
 wfAutoJumpBusy=true;if(!manual)wfAutoJumpedKey=wfPinKey(pin);
 wfAutoJumpNote='正在跳转 '+pcChapterTag(pin.ch)+'…';wfAutoJumpNoteCls='';renderPinBar(pcLiveRead()?.save||snapshot);
-try{const r=await pcDomApply.goChapter(pin.ch,{reg:allCh.find(x=>x.i===pin.ch)?.reg||'',restartIfCurrent:true});wfAutoJumpNote=r?.note||(r?.restarted?'已重开本章撞闪（未改循环）':r?.jumped?'已切至本章撞闪（未改循环）':'已在本章');wfAutoJumpNoteCls=r?.note?'is-warn':''}
+try{const r=await pcDomApply.goChapter(pin.ch,{reg:allCh.find(x=>x.i===pin.ch)?.reg||'',restartIfCurrent:true,allowExitSpecial:!!manual});wfAutoJumpNote=r?.note||(r?.restarted?'已重开本章撞闪（未改循环）':r?.jumped?'已切至本章撞闪（未改循环）':'已在本章');wfAutoJumpNoteCls=r?.note?'is-warn':''}
 catch(e){wfAutoJumpNote=(manual?'跳章失败：':'自动跳章未执行：')+(e?.message||String(e));wfAutoJumpNoteCls='is-err'}
 finally{wfAutoJumpBusy=false;renderPinBar(pcLiveRead()?.save||snapshot);if($('panel')?.classList.contains('slim')&&typeof pcSlimRefresh==='function')pcSlimRefresh()}
 }
@@ -25396,7 +25427,7 @@ const SPOTS = [
   { key:"banettite",   place:"送神山顶（丰缘）",   when:"night", team:"诅咒娃娃" },
   { key:"galladite",   place:"209 号道路（神奥）", when:null,    team:"艾路雷朵 + 沙奈朵" }
 ];
-const MEGA_WILD_CHAPTERS=Object.fromEntries(Object.entries({"venusaurite":[[0,"关都","灰色徽章",9,0.2121,42.43,42.43,"常青森林",9,0.2121,false,[{"id":"0:2","name":"常青森林","slots":4,"prefixSlots":9,"minRate":0,"maxRate":0.0556,"effRate":0.053,"when":null,"cond":true,"safari":false}]],[7,"关都","绿色徽章",12,0.1591,75.43,56.57,"常青森林",9,0.1591,false,[{"id":"7:2","name":"常青森林","slots":3,"prefixSlots":9,"minRate":0,"maxRate":0.0556,"effRate":0.053,"when":null,"cond":true,"safari":false}]]],"charizardite":[[1,"关都","蓝色徽章",13,0.129,100.75,15.5,"3号道路",2,0.129,false,[{"id":"1:0","name":"3号道路","slots":2,"prefixSlots":2,"minRate":0,"maxRate":0.0645,"effRate":0.0645,"when":"night","cond":true,"safari":false}]],[3,"关都","彩虹徽章",13,0.0836,155.43,23.91,"9号道路",2,0.0836,false,[{"id":"3:0","name":"9号道路","slots":2,"prefixSlots":2,"minRate":0,"maxRate":0.0444,"effRate":0.0418,"when":"night","cond":true,"safari":false}]]],"blastoisinite":[[0,"关都","灰色徽章",9,0.2033,44.26,14.75,"1号道路",3,0.2033,false,[{"id":"0:0","name":"1号道路","slots":3,"prefixSlots":3,"minRate":0,"maxRate":0.0789,"effRate":0.0678,"when":"rain","cond":true,"safari":false}]],[1,"关都","蓝色徽章",13,0.2139,60.76,60.76,"金球大桥",13,0.2139,false,[{"id":"1:3","name":"金球大桥","slots":4,"prefixSlots":13,"minRate":0,"maxRate":0.0602,"effRate":0.0535,"when":"rain","cond":true,"safari":false}]],[7,"关都","绿色徽章",12,0.2033,59.02,29.51,"1号道路",6,0.2033,false,[{"id":"7:1","name":"1号道路","slots":3,"prefixSlots":6,"minRate":0,"maxRate":0.0789,"effRate":0.0678,"when":"rain","cond":true,"safari":false}]]],"beedrillite":[[0,"关都","灰色徽章",9,1.697,5.3,5.3,"常青森林",9,1.697,false,[{"id":"0:2","name":"常青森林","slots":4,"prefixSlots":9,"minRate":0,"maxRate":0.4444,"effRate":0.4242,"when":"day","cond":true,"safari":false}]],[7,"关都","绿色徽章",12,1.2727,9.43,7.07,"常青森林",9,1.2727,false,[{"id":"7:2","name":"常青森林","slots":3,"prefixSlots":9,"minRate":0,"maxRate":0.4444,"effRate":0.4242,"when":"day","cond":true,"safari":false}]]],"pinsirite":[[4,"关都","粉红徽章",15,0.1909,78.58,78.58,"狩猎地带",15,0.1909,false,[{"id":"4:3","name":"狩猎地带","slots":5,"prefixSlots":15,"minRate":0.0081,"maxRate":0.043,"effRate":0.0382,"when":"day","cond":true,"safari":false}]],[17,"城都","雾徽章",13,0.2586,50.26,15.47,"自然公园",4,0.2586,false,[{"id":"17:0","name":"自然公园","slots":4,"prefixSlots":4,"minRate":0.0556,"maxRate":0.0781,"effRate":0.0647,"when":"day","cond":true,"safari":false}]],[38,"丰缘","送神山",19,0.1346,141.15,52,"狩猎地带",7,0.1346,false,[{"id":"38:1","name":"狩猎地带","slots":4,"prefixSlots":7,"minRate":0,"maxRate":0.0353,"effRate":0.0337,"when":"day","cond":true,"safari":false}]]],"scizorite":[[17,"城都","雾徽章",13,0.2586,50.26,15.47,"自然公园",4,0.2586,false,[{"id":"17:0","name":"自然公园","slots":4,"prefixSlots":4,"minRate":0.0556,"maxRate":0.0781,"effRate":0.0647,"when":"day","cond":true,"safari":false}]]],"heracronite":[[15,"城都","昆虫徽章",16,0.0817,195.74,159.04,"33号道路",13,0.0817,false,[{"id":"15:3","name":"33号道路","slots":2,"prefixSlots":13,"minRate":0,"maxRate":0.0449,"effRate":0.0409,"when":"day","cond":true,"safari":false}]],[20,"城都","愤怒之湖",13,0.0937,138.79,32.03,"42号道路",3,0.0937,false,[{"id":"20:0","name":"42号道路","slots":3,"prefixSlots":3,"minRate":0,"maxRate":0.0349,"effRate":0.0312,"when":"day","cond":true,"safari":false}]]],"houndoominite":[[52,"神奥","湿地徽章",25,0.8572,29.16,8.69,"214号道路",3,0.3451,false,[{"id":"52:1","name":"214号道路","slots":3,"prefixSlots":3,"minRate":0,"maxRate":0.122,"effRate":0.115,"when":"night","cond":true,"safari":false},{"id":"52:3","name":"立志湖畔","slots":3,"prefixSlots":9,"minRate":0.0762,"maxRate":0.1839,"effRate":0.1707,"when":"night","cond":true,"safari":false}]],[88,"卡洛斯","战斗徽章",12,0.3271,36.69,16.49,"10号道路",3,0.1819,false,[{"id":"88:0","name":"10号道路","slots":3,"prefixSlots":3,"minRate":0,"maxRate":0.1293,"effRate":0.0606,"when":"night","cond":true,"safari":false},{"id":"88:1","name":"11号道路","slots":3,"prefixSlots":6,"minRate":0,"maxRate":0.0487,"effRate":0.0484,"when":"night","cond":true,"safari":false}]],[90,"卡洛斯","电压徽章",7,0.2524,27.73,27.73,"13号道路",4,0.1443,false,[{"id":"90:0","name":"13号道路","slots":4,"prefixSlots":4,"minRate":0,"maxRate":0.0441,"effRate":0.0361,"when":"night","cond":true,"safari":false},{"id":"90:2","name":"13号道路（北）","slots":3,"prefixSlots":7,"minRate":0,"maxRate":0.0441,"effRate":0.0361,"when":"night","cond":true,"safari":false}]],[92,"卡洛斯","超能徽章",16,0.1395,114.71,43.02,"16号道路",6,0.1395,false,[{"id":"92:1","name":"16号道路","slots":3,"prefixSlots":6,"minRate":0,"maxRate":0.0504,"effRate":0.0465,"when":"night","cond":true,"safari":false}]],[95,"卡洛斯","冠军之路",16,0.1603,99.84,56.16,"21号道路",9,0.1603,false,[{"id":"95:2","name":"21号道路","slots":3,"prefixSlots":9,"minRate":0,"maxRate":0.0589,"effRate":0.0534,"when":"night","cond":true,"safari":false}]]],"tyranitarite":[[30,"城都","白银山",15,0.179,83.8,83.8,"Sommet",15,0.179,false,[{"id":"30:2","name":"白银山","slots":5,"prefixSlots":12,"minRate":0.0265,"maxRate":0.0265,"effRate":0.0265,"when":null,"cond":false,"safari":false},{"id":"30:3","name":"Sommet","slots":3,"prefixSlots":15,"minRate":0.0135,"maxRate":0.0175,"effRate":0.0154,"when":null,"cond":false,"safari":false}]],[83,"合众","巨人洞窟",15,0.0561,267.59,142.71,"15号道路",8,0.0561,false,[{"id":"83:6","name":"15号道路","slots":1,"prefixSlots":8,"minRate":0.0561,"maxRate":0.0561,"effRate":0.0561,"when":null,"cond":false,"safari":false}]],[94,"卡洛斯","冰山徽章",11,0.1234,89.16,24.32,"18号道路",3,0.1234,false,[{"id":"94:0","name":"18号道路","slots":3,"prefixSlots":3,"minRate":0,"maxRate":0.0418,"effRate":0.0411,"when":null,"cond":true,"safari":false}]],[101,"卡洛斯","打败联盟后",12,0.1807,66.4,27.67,"朋友狩猎",5,0.1807,true,[{"id":"101:2","name":"朋友狩猎","slots":5,"prefixSlots":5,"minRate":0,"maxRate":0.0606,"effRate":0.0361,"when":null,"cond":true,"safari":true}]]],"sceptilite":[[31,"丰缘","原石徽章",15,0.1579,95,19,"101号道路",3,0.1579,false,[{"id":"31:0","name":"101号道路","slots":3,"prefixSlots":3,"minRate":0,"maxRate":0.0526,"effRate":0.0526,"when":null,"cond":true,"safari":false}]],[37,"丰缘","羽毛徽章",14,0.1909,73.32,52.37,"119号道路",10,0.1909,false,[{"id":"37:2","name":"119号道路","slots":4,"prefixSlots":10,"minRate":0,"maxRate":0.0517,"effRate":0.0477,"when":null,"cond":true,"safari":false}]]],"blazikenite":[[31,"丰缘","原石徽章",15,0.2272,66.01,35.21,"102-103号道路",8,0.2272,false,[{"id":"31:1","name":"102-103号道路","slots":5,"prefixSlots":8,"minRate":0,"maxRate":0.0497,"effRate":0.0454,"when":"night","cond":true,"safari":false}]]],"swampertite":[[31,"丰缘","原石徽章",15,0.1731,86.67,63.56,"104号道路",11,0.1731,false,[{"id":"31:2","name":"104号道路","slots":3,"prefixSlots":11,"minRate":0,"maxRate":0.0769,"effRate":0.0577,"when":"rain","cond":true,"safari":false}]],[36,"丰缘","平衡徽章",16,0.1731,92.45,92.45,"104号道路",16,0.1731,false,[{"id":"36:4","name":"104号道路","slots":3,"prefixSlots":16,"minRate":0,"maxRate":0.0769,"effRate":0.0577,"when":"rain","cond":true,"safari":false}]]],"mawilite":[[32,"丰缘","拳头徽章",13,0.16,81.25,81.25,"石之洞窟",13,0.16,false,[{"id":"32:3","name":"石之洞窟","slots":4,"prefixSlots":13,"minRate":0.04,"maxRate":0.04,"effRate":0.04,"when":null,"cond":false,"safari":false}]],[41,"丰缘","雨滴徽章",17,0.6667,25.5,9,"觉醒祠堂",6,0.6667,false,[{"id":"41:1","name":"觉醒祠堂","slots":3,"prefixSlots":6,"minRate":0.2222,"maxRate":0.2222,"effRate":0.2222,"when":null,"cond":false,"safari":false}]],[42,"丰缘","冠军之路",10,0.5026,19.9,19.9,"冠军之路",10,0.5026,false,[{"id":"42:1","name":"冠军之路","slots":6,"prefixSlots":10,"minRate":0.0838,"maxRate":0.0838,"effRate":0.0838,"when":null,"cond":false,"safari":false}]],[87,"卡洛斯","岩壁徽章",14,0.0584,239.75,205.5,"闪耀洞窟",12,0.0584,false,[{"id":"87:3","name":"闪耀洞窟","slots":4,"prefixSlots":12,"minRate":0.0146,"maxRate":0.0146,"effRate":0.0146,"when":null,"cond":false,"safari":false}]],[101,"卡洛斯","打败联盟后",12,0.6414,18.71,7.8,"朋友狩猎",5,0.6414,true,[{"id":"101:2","name":"朋友狩猎","slots":5,"prefixSlots":5,"minRate":0,"maxRate":0.1408,"effRate":0.1283,"when":null,"cond":true,"safari":true}]]],"aggronite":[[32,"丰缘","拳头徽章",13,0.72,18.06,18.06,"石之洞窟",13,0.72,false,[{"id":"32:3","name":"石之洞窟","slots":4,"prefixSlots":13,"minRate":0.18,"maxRate":0.18,"effRate":0.18,"when":null,"cond":false,"safari":false}]]],"lopunnite":[[49,"神奥","森林徽章",22,0.3508,62.71,17.1,"花苑花田",6,0.3508,false,[{"id":"49:1","name":"花苑花田","slots":3,"prefixSlots":6,"minRate":0.096,"maxRate":0.1429,"effRate":0.1169,"when":null,"cond":false,"safari":false}]],[50,"神奥","遗迹徽章",18,0.4504,39.97,39.97,"互动广场",18,0.4504,false,[{"id":"50:5","name":"互动广场","slots":2,"prefixSlots":18,"minRate":0.1926,"maxRate":0.2632,"effRate":0.2252,"when":null,"cond":false,"safari":false}]]]}).map(([k,a])=>[k,a.map(([ch,reg,chapter,totalSlots,afkExp,afkCost,manualCost,manualStop,manualPrefixSlots,manualExp,dailySafari,routes])=>({ch,reg,chapter,totalSlots,afkExp,afkCost,manualCost,manualStop,manualPrefixSlots,manualExp,dailySafari,routes}))]));
+const MEGA_WILD_CHAPTERS=Object.fromEntries(Object.entries({"venusaurite":[[0,"关都","灰色徽章",9,0.2121,42.43,42.43,"常青森林",9,0.2121,0,[["0:2","常青森林",4,9,0,0.0556,0.053,null,1,0]]],[7,"关都","绿色徽章",12,0.1591,75.43,56.57,"常青森林",9,0.1591,0,[["7:2","常青森林",3,9,0,0.0556,0.053,null,1,0]]]],"charizardite":[[1,"关都","蓝色徽章",13,0.129,100.75,15.5,"3号道路",2,0.129,0,[["1:0","3号道路",2,2,0,0.0645,0.0645,"night",1,0]]],[3,"关都","彩虹徽章",13,0.0836,155.43,23.91,"9号道路",2,0.0836,0,[["3:0","9号道路",2,2,0,0.0444,0.0418,"night",1,0]]]],"blastoisinite":[[0,"关都","灰色徽章",9,0.2033,44.26,14.75,"1号道路",3,0.2033,0,[["0:0","1号道路",3,3,0,0.0789,0.0678,"rain",1,0]]],[1,"关都","蓝色徽章",13,0.2139,60.76,60.76,"金球大桥",13,0.2139,0,[["1:3","金球大桥",4,13,0,0.0602,0.0535,"rain",1,0]]],[7,"关都","绿色徽章",12,0.2033,59.02,29.51,"1号道路",6,0.2033,0,[["7:1","1号道路",3,6,0,0.0789,0.0678,"rain",1,0]]]],"beedrillite":[[0,"关都","灰色徽章",9,1.697,5.3,5.3,"常青森林",9,1.697,0,[["0:2","常青森林",4,9,0,0.4444,0.4242,"day",1,0]]],[7,"关都","绿色徽章",12,1.2727,9.43,7.07,"常青森林",9,1.2727,0,[["7:2","常青森林",3,9,0,0.4444,0.4242,"day",1,0]]]],"pinsirite":[[4,"关都","粉红徽章",15,0.1909,78.58,78.58,"狩猎地带",15,0.1909,0,[["4:3","狩猎地带",5,15,0.0081,0.043,0.0382,"day",1,0]]],[17,"城都","雾徽章",13,0.2586,50.26,15.47,"自然公园",4,0.2586,0,[["17:0","自然公园",4,4,0.0556,0.0781,0.0647,"day",1,0]]],[38,"丰缘","送神山",19,0.1346,141.15,52,"狩猎地带",7,0.1346,0,[["38:1","狩猎地带",4,7,0,0.0353,0.0337,"day",1,0]]]],"scizorite":[[17,"城都","雾徽章",13,0.2586,50.26,15.47,"自然公园",4,0.2586,0,[["17:0","自然公园",4,4,0.0556,0.0781,0.0647,"day",1,0]]]],"heracronite":[[15,"城都","昆虫徽章",16,0.0817,195.74,159.04,"33号道路",13,0.0817,0,[["15:3","33号道路",2,13,0,0.0449,0.0409,"day",1,0]]],[20,"城都","愤怒之湖",13,0.0937,138.79,32.03,"42号道路",3,0.0937,0,[["20:0","42号道路",3,3,0,0.0349,0.0312,"day",1,0]]]],"houndoominite":[[52,"神奥","湿地徽章",25,0.8572,29.16,8.69,"214号道路",3,0.3451,0,[["52:1","214号道路",3,3,0,0.122,0.115,"night",1,0],["52:3","立志湖畔",3,9,0.0762,0.1839,0.1707,"night",1,0]]],[88,"卡洛斯","战斗徽章",12,0.3271,36.69,16.49,"10号道路",3,0.1819,0,[["88:0","10号道路",3,3,0,0.1293,0.0606,"night",1,0],["88:1","11号道路",3,6,0,0.0487,0.0484,"night",1,0]]],[90,"卡洛斯","电压徽章",7,0.2524,27.73,27.73,"13号道路",4,0.1443,0,[["90:0","13号道路",4,4,0,0.0441,0.0361,"night",1,0],["90:2","13号道路（北）",3,7,0,0.0441,0.0361,"night",1,0]]],[92,"卡洛斯","超能徽章",16,0.1395,114.71,43.02,"16号道路",6,0.1395,0,[["92:1","16号道路",3,6,0,0.0504,0.0465,"night",1,0]]],[95,"卡洛斯","冠军之路",16,0.1603,99.84,56.16,"21号道路",9,0.1603,0,[["95:2","21号道路",3,9,0,0.0589,0.0534,"night",1,0]]]],"tyranitarite":[[30,"城都","白银山",15,0.179,83.8,83.8,"Sommet",15,0.179,0,[["30:2","白银山",5,12,0.0265,0.0265,0.0265,null,0,0],["30:3","Sommet",3,15,0.0135,0.0175,0.0154,null,0,0]]],[83,"合众","巨人洞窟",15,0.0561,267.59,142.71,"15号道路",8,0.0561,0,[["83:6","15号道路",1,8,0.0561,0.0561,0.0561,null,0,0]]],[94,"卡洛斯","冰山徽章",11,0.1234,89.16,24.32,"18号道路",3,0.1234,0,[["94:0","18号道路",3,3,0,0.0418,0.0411,null,1,0]]],[101,"卡洛斯","打败联盟后",12,0.1807,66.4,27.67,"朋友狩猎",5,0.1807,1,[["101:2","朋友狩猎",5,5,0,0.0606,0.0361,null,1,1]]]],"sceptilite":[[31,"丰缘","原石徽章",15,0.1579,95,19,"101号道路",3,0.1579,0,[["31:0","101号道路",3,3,0,0.0526,0.0526,null,1,0]]],[37,"丰缘","羽毛徽章",14,0.1909,73.32,52.37,"119号道路",10,0.1909,0,[["37:2","119号道路",4,10,0,0.0517,0.0477,null,1,0]]]],"blazikenite":[[31,"丰缘","原石徽章",15,0.2272,66.01,35.21,"102-103号道路",8,0.2272,0,[["31:1","102-103号道路",5,8,0,0.0497,0.0454,"night",1,0]]]],"swampertite":[[31,"丰缘","原石徽章",15,0.1731,86.67,63.56,"104号道路",11,0.1731,0,[["31:2","104号道路",3,11,0,0.0769,0.0577,"rain",1,0]]],[36,"丰缘","平衡徽章",16,0.1731,92.45,92.45,"104号道路",16,0.1731,0,[["36:4","104号道路",3,16,0,0.0769,0.0577,"rain",1,0]]]],"mawilite":[[32,"丰缘","拳头徽章",13,0.16,81.25,81.25,"石之洞窟",13,0.16,0,[["32:3","石之洞窟",4,13,0.04,0.04,0.04,null,0,0]]],[41,"丰缘","雨滴徽章",17,0.6667,25.5,9,"觉醒祠堂",6,0.6667,0,[["41:1","觉醒祠堂",3,6,0.2222,0.2222,0.2222,null,0,0]]],[42,"丰缘","冠军之路",10,0.5026,19.9,19.9,"冠军之路",10,0.5026,0,[["42:1","冠军之路",6,10,0.0838,0.0838,0.0838,null,0,0]]],[87,"卡洛斯","岩壁徽章",14,0.0584,239.75,205.5,"闪耀洞窟",12,0.0584,0,[["87:3","闪耀洞窟",4,12,0.0146,0.0146,0.0146,null,0,0]]],[101,"卡洛斯","打败联盟后",12,0.6414,18.71,7.8,"朋友狩猎",5,0.6414,1,[["101:2","朋友狩猎",5,5,0,0.1408,0.1283,null,1,1]]]],"aggronite":[[32,"丰缘","拳头徽章",13,0.72,18.06,18.06,"石之洞窟",13,0.72,0,[["32:3","石之洞窟",4,13,0.18,0.18,0.18,null,0,0]]]],"lopunnite":[[49,"神奥","森林徽章",22,0.3508,62.71,17.1,"花苑花田",6,0.3508,0,[["49:1","花苑花田",3,6,0.096,0.1429,0.1169,null,0,0]]],[50,"神奥","遗迹徽章",18,0.4504,39.97,39.97,"互动广场",18,0.4504,0,[["50:5","互动广场",2,18,0.1926,0.2632,0.2252,null,0,0]]]]}).map(([k,a])=>[k,a.map(([ch,reg,chapter,totalSlots,afkExp,afkCost,manualCost,manualStop,manualPrefixSlots,manualExp,dailySafari,routes])=>({ch,reg,chapter,totalSlots,afkExp,afkCost,manualCost,manualStop,manualPrefixSlots,manualExp,dailySafari:!!dailySafari,routes:routes.map(([id,name,slots,prefixSlots,minRate,maxRate,effRate,when,cond,safari])=>({id,name,slots,prefixSlots,minRate,maxRate,effRate,when,cond:!!cond,safari:!!safari}))}))]));
 const MEGA_CHAPTER_INDEX = [{"reg":"关都","ch":0,"when":"gale","method":"章节 BOSS","key":"pidgeotite","chapter":"灰色徽章","place":"1-2 号道路"},{"reg":"关都","ch":4,"when":null,"method":"调查点","key":"gengarite","chapter":"粉红徽章","place":"宝可梦塔"},{"reg":"关都","ch":4,"when":"rain","method":"章节 BOSS","key":"slowbronite","chapter":"粉红徽章","place":"12-13 号道路"},{"reg":"城都","ch":19,"when":null,"method":"调查点","key":"ampharosite","chapter":"钢铁徽章","place":"浅葱灯塔"},{"reg":"城都","ch":20,"when":"storm","method":"章节 BOSS","key":"gyaradosite","chapter":"愤怒之湖","place":"愤怒之湖"},{"reg":"丰缘","ch":33,"when":"storm","method":"章节 BOSS","key":"manectite","chapter":"发电徽章","place":"110 号道路"},{"reg":"丰缘","ch":34,"when":"sun","method":"调查点","key":"cameruptite","chapter":"热量徽章","place":"112 号道路"},{"reg":"丰缘","ch":35,"when":"gale","method":"章节 BOSS","key":"altarianite","chapter":"烟囱山","place":"114 号道路"},{"reg":"丰缘","ch":37,"when":"storm","method":"章节 BOSS","key":"absolite","chapter":"羽毛徽章","place":"120 号道路"},{"reg":"丰缘","ch":38,"when":"fog","method":"调查点","key":"medichamite","chapter":"送神山","place":"送神山山顶"},{"reg":"丰缘","ch":38,"when":"night","method":"调查点","key":"banettite","chapter":"送神山","place":"送神山山顶"},{"reg":"丰缘","ch":38,"when":"snow","method":"章节 BOSS","key":"glalitite","chapter":"送神山","place":"送神山山顶"},{"reg":"丰缘","ch":39,"when":"rain","method":"章节 BOSS","key":"sharpedonite","chapter":"心灵徽章","place":"124 号道路"},{"reg":"神奥","ch":51,"when":null,"method":"调查点","key":"galladite","chapter":"铺石徽章","place":"209 号道路"},{"reg":"神奥","ch":55,"when":"blizzard","method":"章节 BOSS","key":"abomasite","chapter":"冰河徽章","place":"216 / 217 号道路"},{"reg":"卡洛斯","ch":89,"when":null,"method":"章节 BOSS","key":"lucarionite","chapter":"植物徽章","place":"精炼之塔（可尔妮）"}];
 const HC = [24348, 41597, 15337, 49222];
 function Rn(y){
@@ -26299,7 +26330,7 @@ function pcEnsurePageOverlayStyle(doc){
 if(!doc||(doc.getElementById&&doc.getElementById('pc-page-ov-css'))||doc.querySelector?.('#pc-page-ov-css'))return false;
 const host=doc.head||doc.documentElement;if(!host)return false;
 const st=doc.createElement('style');st.id='pc-page-ov-css';
-st.textContent='.wish-sec .ach-row.pc-wish-next{border:2px solid #ffd43b!important;background:#ffd43b29!important;box-shadow:0 0 0 1px #ffd43b59,0 0 14px #ffd43b38,inset 0 0 10px #ffd43b1f;border-radius:8px}.pen-nest.pc-egg-shiny{border-color:#ffd43b!important;box-shadow:0 0 0 1.5px #ffd43ba6,0 0 14px #ffd43b4d!important}.pen-stage.wide #pen-res,.pen-stage.wide #pen-eggs{grid-auto-rows:minmax(66px,auto)!important}.pen-guest:has(.pc-pen-meta){padding-bottom:9px}.pen-guest.swap .pc-pen-meta{display:none}.pen-stage.wide .pen-nest:has(.pc-pen-tag){padding-block:6px}.pc-pen-meta{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;align-items:center}.pc-pen-tag{display:inline-flex;align-items:center;width:fit-content;padding:1px 7px;border-radius:999px;font-size:12px;font-weight:700;line-height:1.4;white-space:nowrap;border:1px solid transparent;letter-spacing:.01em}.pen-stage.wide .pc-pen-tag{font-size:11px;padding:1px 6px}.pc-pen-tag.eta{background:#2dd4bf33;color:#7ef9e5;border-color:#5eead48c}.pc-pen-tag.done{background:#22c55e3d;color:#86efac;border-color:#86efac94}.pc-pen-tag.parent,.pc-pen-tag.next-p{background:#f9731642;color:#fed7aa;border-color:#fb923cad}.pc-pen-tag.shiny{background:#facc1547;color:#fef08a;border-color:#facc15cc;text-shadow:0 1px 2px #00000073}.pc-pen-tag.norm{background:#94a3b838;color:#e2e8f0;border-color:#94a3b885}.pen-tx .pc-pen-tag{margin-top:4px;align-self:flex-start}.ot-link.mini:has(.pc-ot-res){flex-wrap:wrap!important}.pc-ot-res{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:0 0 100%;width:100%;box-sizing:border-box;margin-top:6px;padding:6px 10px;border-radius:8px;font-size:12px;line-height:1.35;border:1px solid transparent}.pc-ot-res.ok{background:linear-gradient(90deg,#10b9812e,#10b9810f);border-color:#34d3995c;border-left:3px solid #34d399}.pc-ot-res.fail{background:linear-gradient(90deg,#f43f5e29,#f43f5e0d);border-color:#fb718557;border-left:3px solid #fb7185}.pc-ot-res.pend{background:linear-gradient(90deg,#94a3b829,#94a3b80d);border-color:#94a3b852;border-left:3px solid #94a3b8}.pc-ot-st{display:inline-flex;align-items:center;gap:6px;font-weight:700;white-space:nowrap}.pc-ot-st::before{content:"";width:6px;height:6px;border-radius:50%;flex:none}.pc-ot-res.ok .pc-ot-st{color:#6ee7b7}.pc-ot-res.ok .pc-ot-st::before{background:#34d399;box-shadow:0 0 6px #34d399bf}.pc-ot-res.fail .pc-ot-st{color:#fda4af}.pc-ot-res.fail .pc-ot-st::before{background:#fb7185;box-shadow:0 0 6px #fb71858c}.pc-ot-res.pend .pc-ot-st{color:#e2e8f0}.pc-ot-res.pend .pc-ot-st::before{background:#cbd5e1}.pc-ot-tm{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pc-ot-res.ok .pc-ot-tm{color:#ecfdf5}.pc-ot-res.fail .pc-ot-tm{color:#fecdd3;opacity:.9}.pc-ot-res.pend .pc-ot-tm{color:#cbd5e1;opacity:.85}.pc-flt-hide,.pc-ulv-on>.vg-fill,.pc-ulv-on>.vg-block,.pc-ulv-on>.pc-empty{display:none!important}.pc-ulv-wrap{display:contents}.pc-ulv-wrap .pc-cell .sprbox img{max-width:100%;max-height:100%;object-fit:contain;image-rendering:pixelated}.pc-flt-chip.on{border-color:#5eead4b3!important;color:#7ef9e5!important;background:#2dd4bf2e!important}';
+st.textContent='.wish-sec .ach-row.pc-wish-next{border:2px solid #ffd43b!important;background:#ffd43b29!important;box-shadow:0 0 0 1px #ffd43b59,0 0 14px #ffd43b38,inset 0 0 10px #ffd43b1f;border-radius:8px}.pen-nest.pc-egg-shiny{border-color:#ffd43b!important;box-shadow:0 0 0 1.5px #ffd43ba6,0 0 14px #ffd43b4d!important}.pen-stage.wide #pen-res,.pen-stage.wide #pen-eggs{grid-auto-rows:minmax(66px,auto)!important}.pen-guest:has(.pc-pen-meta){padding-bottom:9px}.pen-guest.swap .pc-pen-meta{display:none}.pen-stage.wide .pen-nest:has(.pc-pen-tag){padding-block:6px}.pc-pen-meta{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;align-items:center}.pc-pen-tag{display:inline-flex;align-items:center;width:fit-content;padding:1px 7px;border-radius:999px;font-size:12px;font-weight:700;line-height:1.4;white-space:nowrap;border:1px solid transparent;letter-spacing:.01em}.pen-stage.wide .pc-pen-tag{font-size:11px;padding:1px 6px}.pc-pen-tag.eta{background:#2dd4bf33;color:#7ef9e5;border-color:#5eead48c}.pc-pen-tag.done{background:#22c55e3d;color:#86efac;border-color:#86efac94}.pc-pen-tag.parent,.pc-pen-tag.next-p{background:#f9731642;color:#fed7aa;border-color:#fb923cad}.pc-pen-tag.shiny{background:#facc1547;color:#fef08a;border-color:#facc15cc;text-shadow:0 1px 2px #00000073}.pc-pen-tag.norm{background:#94a3b838;color:#e2e8f0;border-color:#94a3b885}.pen-tx .pc-pen-tag{margin-top:4px;align-self:flex-start}.ot-link.mini:has(.pc-ot-res){flex-wrap:wrap!important}.pc-ot-res{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:0 0 100%;width:100%;box-sizing:border-box;margin-top:6px;padding:6px 10px;border-radius:8px;font-size:12px;line-height:1.35;border:1px solid transparent}.pc-ot-res.ok{background:linear-gradient(90deg,#10b9812e,#10b9810f);border-color:#34d3995c;border-left:3px solid #34d399}.pc-ot-res.fail{background:linear-gradient(90deg,#f43f5e29,#f43f5e0d);border-color:#fb718557;border-left:3px solid #fb7185}.pc-ot-res.pend{background:linear-gradient(90deg,#94a3b829,#94a3b80d);border-color:#94a3b852;border-left:3px solid #94a3b8}.pc-ot-st{display:inline-flex;align-items:center;gap:6px;font-weight:700;white-space:nowrap}.pc-ot-st::before{content:"";width:6px;height:6px;border-radius:50%;flex:none}.pc-ot-res.ok .pc-ot-st{color:#6ee7b7}.pc-ot-res.ok .pc-ot-st::before{background:#34d399;box-shadow:0 0 6px #34d399bf}.pc-ot-res.fail .pc-ot-st{color:#fda4af}.pc-ot-res.fail .pc-ot-st::before{background:#fb7185;box-shadow:0 0 6px #fb71858c}.pc-ot-res.pend .pc-ot-st{color:#e2e8f0}.pc-ot-res.pend .pc-ot-st::before{background:#cbd5e1}.pc-ot-tm{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pc-ot-res.ok .pc-ot-tm{color:#ecfdf5}.pc-ot-res.fail .pc-ot-tm{color:#fecdd3;opacity:.9}.pc-ot-res.pend .pc-ot-tm{color:#cbd5e1;opacity:.85}.pc-flt-hide,.pc-ulv-on>.vg-fill,.pc-ulv-on>.vg-block,.pc-ulv-on>.pc-empty{display:none!important}.pc-ulv-wrap{display:contents}.pc-flt-chip.on{border-color:#5eead4b3!important;color:#7ef9e5!important;background:#2dd4bf2e!important}';
 host.append(st);return true;
 }
 function pcOvRm(p,sel){let m=false;for(const el of p.querySelectorAll(sel)){if(typeof el.remove==='function')el.remove();else if(el.parentElement){const i=el.parentElement.children.indexOf(el);if(i>=0)el.parentElement.children.splice(i,1);el.parentElement=el.parentNode=null}m=true}return m}
@@ -26489,7 +26520,9 @@ if(act&&!act._pcFC){act._pcFC=1;act.addEventListener('click',e=>{if(e.target?.cl
 let tot=0,vis=0;
 for(const c of offers.querySelectorAll('.ot-cell')){
 tot++;const h=!!state.tradeBase&&!pcIsBaseSpecies(pcFltCid(c),opts);
-if(c.classList.contains('pc-flt-hide')!==h){c.classList.toggle('pc-flt-hide',h);mut=true}
+let tg=c;while(tg.parentElement&&tg.parentElement!==offers)tg=tg.parentElement;
+if(tg!==c&&c.classList.contains('pc-flt-hide')){c.classList.remove('pc-flt-hide');mut=true}
+if(tg.classList.contains('pc-flt-hide')!==h){tg.classList.toggle('pc-flt-hide',h);mut=true}
 if(!h)vis++;
 }
 if(pcFltEmp(doc,offers,state.tradeBase&&tot>0&&vis===0,'没有符合「未进化」条件的交换。'))mut=true;
@@ -26509,8 +26542,10 @@ if(b){if(!sep.dataset.pcOrigN)sep.dataset.pcOrigN=b.textContent||'';const w=on?S
 };
 for(const ch of [...grid.children]){
 if(ch.classList.contains('ot-dem-sep')){flush();sep=ch;sv=0;continue}
-if(!ch.classList.contains('ot-cell'))continue;
-tot++;const h=on&&!pcIsBaseSpecies(pcFltCid(ch),opts);
+const cell=ch.classList.contains('ot-cell')?ch:ch.querySelector?.('.ot-cell');
+if(!cell)continue;
+tot++;const h=on&&!pcIsBaseSpecies(pcFltCid(cell),opts);
+if(cell!==ch&&cell.classList.contains('pc-flt-hide')){cell.classList.remove('pc-flt-hide');mut=true}
 if(ch.classList.contains('pc-flt-hide')!==h){ch.classList.toggle('pc-flt-hide',h);mut=true}
 if(!h){vis++;sv++}
 }
@@ -26534,7 +26569,38 @@ for(const m of mons){if(m?.uid==null)continue;const u=String(m.uid);if(!excl.has
 for(const b of busy.values())out.push(b);
 return out;
 }
-let pcEvoFromCache=null;
+let pcEvoFromCache=null,pcSprCvs=null;
+const pcSprBbox=new Map();
+const pcSprTf=(id,k)=>{const b=pcSprBbox.get(id)||{cx:34,cy:33};return `translate(${Math.round(34-b.cx)*k}px,${Math.round(28-b.cy)*k}px)`};
+function pcMeasureSpr(img,wrap){
+const id=+(img?.dataset?.id??img?.getAttribute?.('data-id')??0);
+if(!id||!img?.naturalWidth||pcSprBbox.has(id))return;
+let cx=34,cy=33;
+try{
+const d0=img.ownerDocument||(typeof document!=='undefined'?document:null);
+if(!pcSprCvs){pcSprCvs=d0.createElement('canvas');pcSprCvs.width=68;pcSprCvs.height=56}
+const c=pcSprCvs.getContext('2d',{willReadFrequently:true});
+c.clearRect(0,0,68,56);c.drawImage(img,0,0,68,56);
+const d=c.getImageData(0,0,68,56).data;
+let x0=68,y0=56,x1=-1,y1=-1;
+for(let y=0;y<56;y++)for(let x=0;x<68;x++)if(d[(y*68+x)*4+3]>0){if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y}
+if(x1>=x0&&y1>=y0){cx=(x0+x1)/2;cy=(y0+y1)/2}
+}catch{return}
+pcSprBbox.set(id,{cx,cy});
+for(const el of (wrap?.querySelectorAll?.(`img[data-id="${id}"]`)||[])){
+const k=+(el.dataset?.k??el.getAttribute?.('data-k')??2)||2;
+if(el.style)el.style.transform=pcSprTf(id,k);
+}
+}
+function pcCenterWrapSprites(wrap){
+for(const img of (wrap?.querySelectorAll?.('img[data-id]')||[])){
+const id=+(img.dataset?.id??img.getAttribute?.('data-id')??0);if(!id)continue;
+const k=+(img.dataset?.k??img.getAttribute?.('data-k')??2)||2;
+if(pcSprBbox.has(id)){if(img.style)img.style.transform=pcSprTf(id,k)}
+else if(img.complete&&img.naturalWidth)pcMeasureSpr(img,wrap);
+else if(typeof img.addEventListener==='function')img.addEventListener('load',()=>pcMeasureSpr(img,wrap),{once:true});
+}
+}
 function pcPaintBoxFilter(doc,save,state,opts={}){
 let mut=false;const run=opts?.onChange||(()=>pcPaintBoxFilter(doc,save,state,opts));
 const bar=doc?.querySelector?.('.pc-sticky .pc-filters');
@@ -26593,19 +26659,35 @@ let wrap=grid.querySelector('.pc-ulv-wrap');
 if(wrap&&wrap.dataset?.pcSig===sig)return mut;
 if(!wrap){wrap=doc.createElement('div');wrap.className='pc-ulv-wrap';grid.append(wrap)}
 const revM=/(\?i=[^"'&\s]+)/.exec(doc.querySelector?.('img[src*="assets/pokemon/"]')?.getAttribute?.('src')||''),iconRev=revM?revM[1]:'?i=2012';
-const spH=typeof matchMedia==='function'&&matchMedia('(max-width: 640px)').matches?46:76,bUid=save?.buddy?.uid!=null?String(save.buddy.uid):null;
+const cmpct=typeof matchMedia==='function'&&matchMedia('(max-width: 640px)').matches,spK=cmpct?1.3:2,spH=cmpct?46:76,spW=Math.round(68*spK),spIh=Math.round(56*spK),bUid=save?.buddy?.uid!=null?String(save.buddy.uid):null;
+const nur=opts?.nursery??globalThis.PCC_NURSERY,xpReg=nur?.activeXpRegion?nur.activeXpRegion(save):'kanto';
 const bTag=x=>x.out==='team'?'<span class="pc-ug pc-busy-team" aria-hidden="true">队</span>':x.out==='pen'?'<img class="pc-ug" src="assets/items/mystery-egg.png" alt="">':x.out==='ug'?'<img class="pc-ug" src="assets/ui/explorer-kit.png" alt="">':x.out==='trade'?'<img class="pc-ug" src="assets/ui/link-cable.svg" alt="">':'';
 wrap.innerHTML=rows.length?rows.map(x=>{
 const m=x.m,id=+m.id,lv=+(m.level??m.lv??1),rk=Math.max(0,Math.min(5,+m.rank||0)),ti=D?D.tierOf(id):0;
 const oa=x.out?` data-out="${x.out}"${x.ug!=null?` data-ug="${pcFltEsc(x.ug)}"`:''}`:'';
-const xp=mode==='team'&&!x.out?`<div class="pc-xp"><div style="width:${m.xp>0?Math.min(100,Math.round(m.xp/Math.max(1,lv*lv*lv)*100)):0}%"></div></div>`:'';
-return `<div class="pc-cell${x.out?' away ug-out':''}"${oa} data-uid="${pcFltEsc(m.uid)}" title="${pcFltEsc(nmOf(id))} Lv.${lv}"><i class="tglow t-${PC_FTK[ti]||'common'}" style="--tc:${PC_FTC[ti]||'#9ca3af'}"></i><div class="sprbox" style="height:${spH}px"><img src="assets/pokemon/${m.shiny?'shiny/':''}${id}.png${iconRev}" alt="" loading="lazy" decoding="async" data-id="${id}"></div>${rk?`<span class="rk-n">${PC_FRK[rk]}</span>`:''}${bTag(x)}${m.fav?'<i class="fav-mk" role="img"></i>':''}<span class="lvl">${m.shiny?'<i class="shiny-mk" role="img"></i>':''}Lv.${lv}${bUid===String(m.uid)?'<img class="buddy-ic" src="assets/items/love-ball.png" alt="">':''}</span>${xp}</div>`;
+const need=nur?.xpForNext?nur.xpForNext(lv,rk,xpReg):Math.max(1,lv*lv*lv);
+const xp=mode==='team'&&!x.out?`<div class="pc-xp"><div style="width:${m.xp>0?Math.min(100,Math.max(0,Math.round(m.xp/Math.max(1,need)*100))):0}%"></div></div>`:'';
+return `<div class="pc-cell${x.out?' away ug-out':''}"${oa} data-uid="${pcFltEsc(m.uid)}" title="${pcFltEsc(nmOf(id))} Lv.${lv}"><i class="tglow t-${PC_FTK[ti]||'common'}" style="--tc:${PC_FTC[ti]||'#9ca3af'}"></i><div class="sprbox" style="height:${spH}px"><img src="assets/pokemon/${m.shiny?'shiny/':''}${id}.png${iconRev}" alt="" loading="lazy" decoding="async" data-id="${id}" data-k="${spK}" style="width:${spW}px;height:${spIh}px;transform:${pcSprTf(id,spK)}"></div>${rk?`<span class="rk-n">${PC_FRK[rk]}</span>`:''}${bTag(x)}${m.fav?'<i class="fav-mk" role="img"></i>':''}<span class="lvl">${m.shiny?'<i class="shiny-mk" role="img"></i>':''}Lv.${lv}${bUid===String(m.uid)?'<img class="buddy-ic" src="assets/items/love-ball.png" alt="">':''}</span>${xp}</div>`;
 }).join(''):'<div class="pc-empty">没有符合条件的未满级宝可梦。</div>';
+pcCenterWrapSprites(wrap);
 if(wrap.dataset)wrap.dataset.pcSig=sig;else wrap.setAttribute?.('data-pc-sig',sig);
 return true;
 }
+const PC_PAGE_MOD_KEY='pc-page-mods-v1';
+function pcPageModsOn(){try{return localStorage.getItem(PC_PAGE_MOD_KEY)==='1'}catch{return false}}
+function pcClearPageOverlays(doc,state){
+if(!doc)return false;let mut=false;
+for(const r of doc.querySelectorAll('.wish-sec .ach-row.pc-wish-next')){r.classList.remove('pc-wish-next');if(r.title)r.title='';mut=true}
+for(const n of doc.querySelectorAll('.pen-nest.pc-egg-shiny')){n.classList.remove('pc-egg-shiny');mut=true}
+for(const g of doc.querySelectorAll('.pc-ulv-on')){g.classList.remove('pc-ulv-on');mut=true}
+for(const el of doc.querySelectorAll('.pc-flt-hide')){el.classList.remove('pc-flt-hide');mut=true}
+for(const sep of doc.querySelectorAll('.ot-dem-sep')){if(sep.dataset?.pcOrigN!=null){const b=sep.querySelector('b');if(b)b.textContent=sep.dataset.pcOrigN;delete sep.dataset.pcOrigN;mut=true}}
+if(pcOvRm(doc,'.pc-pen-meta,.pc-pen-tag,.pc-ot-res,.pc-flt-chip,.pc-flt-empty,.pc-ulv-wrap,#pc-page-ov-css'))mut=true;
+if(state){state.tradeBase=false;state.underMax=false}
+return mut;
+}
 /* ---------- END 游戏页卡片与培育屋标注 ---------- */
-var pcQueuePageOverlays=null;
+var pcQueuePageOverlays=null,pcSetPageMods=null;
 if(online&&!pcOffPredPage){
 const pcFltState={tradeBase:false,underMax:false};
 let pcOvQ=false,pcOvC=null,pcOvRaw=null,pcPenScr=null,pcPenObs=null,pcTrScr=null,pcTrObs=null,pcTmScr=null,pcTmObs=null;
@@ -26615,7 +26697,7 @@ function pcHasBoxActive(){const t=document.getElementById('screen-team'),p=docum
 function pcAttachScr(id,cur,obs,set){const s=document.getElementById(id);if(!s||s===cur)return;obs?.disconnect?.();const nObs=typeof MutationObserver==='function'?new MutationObserver(()=>pcQueuePageOverlays()):null;nObs?.observe(s,{attributes:true,attributeFilter:['class']});set(s,nObs)}
 function pcAttachPenScr(){pcAttachScr('screen-pension',pcPenScr,pcPenObs,(s,o)=>{pcPenScr=s;pcPenObs=o});pcAttachScr('screen-trade',pcTrScr,pcTrObs,(s,o)=>{pcTrScr=s;pcTrObs=o});pcAttachScr('screen-team',pcTmScr,pcTmObs,(s,o)=>{pcTmScr=s;pcTmObs=o})}
 function pcPaintPageOverlays(){
-pcOvQ=false;const raw=pcOvRaw;pcOvRaw=null;if(document.hidden)return;
+pcOvQ=false;const raw=pcOvRaw;pcOvRaw=null;if(document.hidden||!pcPageModsOn())return;
 const hasW=!!document.querySelector('.wish-sec'),hasP=pcHasPenActive(),hasT=pcHasTradeActive(),hasPick=!!document.querySelector('.ot-pickdlg'),hasB=pcHasBoxActive();
 if(!hasW&&!hasP&&!hasT&&!hasPick&&!hasB)return;
 const save=(hasW||hasP||hasT||hasB)?pcLiveRead(raw)?.save:null;
@@ -26626,13 +26708,18 @@ if(hasT||hasPick){try{pcPaintTradeFilters(document,pcFltState,{onChange:()=>pcQu
 if(hasB){try{pcPaintBoxFilter(document,save,pcFltState,{onChange:()=>pcQueuePageOverlays()})}catch{}}
 }
 pcQueuePageOverlays=(raw=null,drop=false)=>{
-if(drop)pcOvC=null;if(raw!=null)pcOvRaw=raw;if(pcOvQ||document.hidden)return;
+if(drop)pcOvC=null;if(raw!=null)pcOvRaw=raw;if(pcOvQ||document.hidden||!pcPageModsOn())return;
 if(!pcHasPenActive()&&!pcHasTradeActive()&&!pcHasBoxActive()&&!document.querySelector('.wish-sec, .ot-pickdlg'))return;
 pcOvQ=true;if(typeof requestAnimationFrame==='function')requestAnimationFrame(pcPaintPageOverlays);else setTimeout(pcPaintPageOverlays,0);
 };
+pcSetPageMods=on=>{
+try{localStorage.setItem(PC_PAGE_MOD_KEY,on?'1':'0')}catch{}
+if(on){pcAttachPenScr();pcQueuePageOverlays(null,true)}
+else{pcOvQ=false;pcOvC=null;try{pcClearPageOverlays(document,pcFltState)}catch{}}
+};
 const pcOvRoot=document.documentElement||document.body;
-if(typeof MutationObserver==='function'&&pcOvRoot)new MutationObserver(()=>{pcAttachPenScr();pcQueuePageOverlays()}).observe(pcOvRoot,{childList:true,subtree:true});
-pcAttachPenScr();
+if(typeof MutationObserver==='function'&&pcOvRoot)new MutationObserver(()=>{if(!pcPageModsOn())return;pcAttachPenScr();pcQueuePageOverlays()}).observe(pcOvRoot,{childList:true,subtree:true});
+if(pcPageModsOn())pcAttachPenScr();
 pcOnSaveWrite(raw=>pcQueuePageOverlays(raw,true));
 pcQueuePageOverlays();
 }
