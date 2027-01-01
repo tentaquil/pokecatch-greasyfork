@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.28.23
+// @version      2.28.24
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/十二洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -45,7 +45,7 @@ SOFTWARE.
 */
 (function(){
 "use strict";
-const PC_APP_VER='v2.28.23';
+const PC_APP_VER='v2.28.24';
 const online=location.hostname==='pokecatch-online.app';
 /* ---------- v2.26.23 被动观察好友借出精灵（零额外请求，仅限即时战斗） ---------- */
 const pcOffPredPage=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
@@ -8410,15 +8410,15 @@ nav [data-mode=under]{grid-column:1/-1}nav [data-mode=under]:not([aria-pressed=t
 .wf-pin-bar.is-passed,.wf-pin-bar.is-err{border-color:#c84b58;background:#fff1f2;color:#881337}
 .wf-pin-head{display:flex;align-items:center;justify-content:space-between;gap:6px 8px;flex-wrap:wrap;width:100%;min-width:0;max-width:100%}
 .wf-pin-txt{flex:1 1 200px;min-width:0;font-weight:650}
-.wf-pin-acts{display:flex;align-items:center;gap:5px;flex-wrap:wrap;flex:0 1 auto;min-width:0;max-width:100%}
-.wf-pin-slim,.wf-pin-btn{flex:none;padding:3px 8px;border:1px solid #82b9ac;border-radius:7px;background:#fff;color:#0b5f56;font-size:11px;font-weight:700;line-height:1.35;cursor:pointer;white-space:nowrap}
+.wf-pin-acts{display:flex;align-items:center;gap:4px;flex-wrap:wrap;flex:0 1 auto;min-width:0;max-width:100%}
+.wf-pin-slim,.wf-pin-btn{flex:none;padding:3px 7px;border:1px solid #82b9ac;border-radius:7px;background:#fff;color:#0b5f56;font-size:11px;font-weight:700;line-height:1.35;cursor:pointer;white-space:nowrap}
 .wf-pin-slim,.wf-pin-btn[aria-pressed="true"]{background:#08756b;border-color:#08756b;color:#fff}
-.wf-pin-auto,.wf-pin-berry{flex:none;padding:3px 8px;border:1px solid #82b9ac;border-radius:7px;background:#fff;color:#0b5f56;font-size:11px;font-weight:700;line-height:1.35;cursor:pointer;white-space:nowrap}
+.wf-pin-auto,.wf-pin-berry{flex:none;padding:3px 7px;border:1px solid #82b9ac;border-radius:7px;background:#fff;color:#0b5f56;font-size:11px;font-weight:700;line-height:1.35;cursor:pointer;white-space:nowrap}
 .wf-pin-auto[aria-pressed="true"]{background:#0f766e;border-color:#0f766e;color:#fff}
 .wf-pin-berry[aria-pressed="true"]{background:#b45309;border-color:#b45309;color:#fff}
-.wf-pin-fb{display:inline-block;flex:0 1 auto;width:auto;max-width:100%;margin:0;padding:3px 6px;border:1px solid #82b9ac;border-radius:7px;background:#fff;color:#0b5f56;font-size:11px;font-weight:700;line-height:1.35;cursor:pointer}
-.wf-pin-skip{flex:none;padding:3px 8px;border:1px solid #c9dcda;border-radius:7px;background:#fff;color:#496b67;font-size:11px;font-weight:700;line-height:1.35;cursor:pointer;white-space:nowrap}
-.wf-pin-go{flex:none;padding:3px 8px;border:1px solid #08756b;border-radius:7px;background:#08756b;color:#fff;font-size:11px;font-weight:700;line-height:1.35;cursor:pointer;white-space:nowrap}
+.wf-pin-fb{display:inline-block;flex:0 1 auto;width:auto;max-width:100%;margin:0;padding:3px 5px;border:1px solid #82b9ac;border-radius:7px;background:#fff;color:#0b5f56;font-size:11px;font-weight:700;line-height:1.35;cursor:pointer}
+.wf-pin-skip{flex:none;padding:3px 7px;border:1px solid #c9dcda;border-radius:7px;background:#fff;color:#496b67;font-size:11px;font-weight:700;line-height:1.35;cursor:pointer;white-space:nowrap}
+.wf-pin-go{flex:none;padding:3px 7px;border:1px solid #08756b;border-radius:7px;background:#08756b;color:#fff;font-size:11px;font-weight:700;line-height:1.35;cursor:pointer;white-space:nowrap}
 .wf-pin-note{flex:1 1 100%;font-size:11px;color:#31625b;line-height:1.35}
 .wf-pin-note.is-warn{color:#7a4d00}
 .wf-pin-note.is-err{color:#9b2c1a}
@@ -8426,9 +8426,11 @@ nav [data-mode=under]{grid-column:1/-1}nav [data-mode=under]:not([aria-pressed=t
 .wf-pin-pill.warn{background:#fef3c7;color:#92400e}
 .wf-pin-pill.err{background:#fee2e2;color:#991b1b}
 .wf-pin-queue{width:100%;display:flex;flex-direction:column;gap:4px;margin-top:2px;padding-top:5px;border-top:1px dashed #99cfc3}
-.wf-pin-qrow{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;padding:3px 6px;border-radius:6px;background:rgba(255,255,255,.7);font-size:11.5px}
-.wf-pin-qrow.is-err{background:#fee2e2;color:#881337}
-.wf-pin-qrow.is-warn{background:#fef3c7;color:#78350f}
+.wf-pin-qrow{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:nowrap;padding:3px 6px;border-radius:6px;background:rgba(255,255,255,.7);font-size:11.5px;min-width:0}
+.wf-pin-qrow.is-err{background:#fee2e2;color:#881337;flex-wrap:wrap}
+.wf-pin-qrow.is-warn{background:#fef3c7;color:#78350f;flex-wrap:wrap}
+.wf-pin-qtxt{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wf-pin-qrow .wf-pin-acts{flex:none}
 .wf-pin-qrm{flex:none;padding:1px 6px;border:1px solid #c9dcda;border-radius:5px;background:#fff;color:#64748b;font-size:11px;font-weight:700;cursor:pointer}
 .wf-pin-alerts{width:100%;display:flex;flex-direction:column;gap:3px;margin-top:2px;padding-top:5px;border-top:1px dashed #e2a4ab}
 .wf-pin-alert{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:11px;padding:2px 6px;border-radius:6px;background:#fee2e2;color:#991b1b}
@@ -8575,7 +8577,7 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 .pc-slim-line2{display:flex;align-items:center;flex-wrap:wrap;gap:0 4px;margin-top:2px;font-size:11.5px;font-weight:600;line-height:1.28;font-variant-numeric:tabular-nums;white-space:nowrap}
 .pc-slim-mega{display:flex;align-items:center;flex-wrap:wrap;gap:0 5px;margin-top:3px;padding-top:3px;border-top:1px dashed #c8ddd7;font-size:11.5px;line-height:1.28;font-variant-numeric:tabular-nums;white-space:nowrap}
 .pc-slim-mega b{color:#173d40;font-weight:700}
-.pc-slim-pin{display:block;white-space:normal}
+.pc-slim-mega.pc-slim-pin{display:block;white-space:normal}
 .pc-slim-pin-top{display:flex;align-items:center;justify-content:space-between;gap:5px}
 .pc-slim-pin-r{display:inline-flex;align-items:center;gap:4px;flex:none}
 .pc-slim-pin-sub{font-size:11px;color:#2d5854;font-weight:650;margin-top:1px;line-height:1.3}
@@ -25304,8 +25306,8 @@ fb.onchange=()=>{if(WF_FALLBACK_MODES.includes(fb.value)){wfFallbackMode=fb.valu
 };
 if(head&&ev){
 const headRow=mk(bar,'div',null,'wf-pin-head');
-const txtEl=mk(headRow,'span',`已选接闪：✨${head.speciesName} · ${pcChapterTag(head.ch)} · `+(ev.state==='in_battle'?`闪光战斗中（还差 ${ev.range} 次重开）`:ev.left>0?`剩 ${ev.left} 次（还差 ${ev.range} 次重开）`:`已过闪点（还差 ${ev.range} 次重开）`),'wf-pin-txt');
-if(pinQueue.length>1)mk(txtEl,'span','队列 1/'+pinQueue.length,'wf-pin-pill');
+const txtEl=mk(headRow,'span',`已选接闪：✨${head.speciesName} · ${pcChapterTag(head.ch)} · `+(ev.state==='in_battle'?`闪光战斗中（${ev.range}次重开）`:ev.left>0?`剩 ${ev.left} 次（${ev.range}次重开）`:`已过闪点（${ev.range}次重开）`),'wf-pin-txt');
+if(pinQueue.length>1)mk(txtEl,'span','1/'+pinQueue.length,'wf-pin-pill');
 if(head.autoFill)mk(txtEl,'span','自动兜底','wf-pin-pill warn');
 else if(head.fallbackOf)mk(txtEl,'span','兜底自 '+head.fallbackOf,'wf-pin-pill warn');
 const acts=mk(headRow,'span',null,'wf-pin-acts');
@@ -25315,18 +25317,19 @@ const gb=mk(acts,'button','跳到该章','wf-pin-go');gb.type='button';gb.disabl
 gb.title='立即切换或重开该章一次（不修改章节循环）';
 gb.onclick=()=>{void wfRunChapterJump(head,true)};
 if(pinQueue.length>1){const skb=mk(acts,'button','跳过','wf-pin-skip');skb.type='button';skb.title='跳过当前队首，切换到下一项';skb.onclick=()=>wfSkipHead(s)}
-const sb=mk(acts,'button','精简追踪','wf-pin-slim');sb.type='button';sb.onclick=()=>{if(!$('panel').classList.contains('slim'))$('mini').click()};
 }
 const cb=mk(acts,'button',pinQueue.length>1?'清空':'取消','wf-pin-cancel');cb.type='button';cb.onclick=()=>wfClearQueue(s);
 if(wfAutoJumpNote)mk(bar,'span',wfAutoJumpNote,'wf-pin-note'+(wfAutoJumpNoteCls?' '+wfAutoJumpNoteCls:''));
 if(headVal&&headVal.reasons.length)mk(bar,'span',(headVal.level==='err'?'⚠ ':'ℹ ')+headVal.reasons.join('；'),'wf-pin-note '+(headVal.level==='err'?'is-err':'is-warn'));
 if(pinQueue.length>1){
 const qBox=mk(bar,'div',null,'wf-pin-queue');
+const shortCh=ch=>{const c=allCh.find(x=>x.i===ch);return c?(c.regionName+'第'+pcChapterNum(c)+'章'):pcChapterTag(ch)};
+const shortTags=p=>[(p.catchKind==='gold'?'金果':wfCatchZh[p.catchKind]||p.catchKind),p.needStarf?'星桃':'',p.rareKey?(wfRareShort[p.rareKey]||p.rareKey):'',p.hasDex?'谜芝':''].filter(Boolean).join('·');
 pinQueue.forEach((it,idx)=>{
 const iev=wfEvalPin(it,s,now),iv=vals[idx]||{level:'ok',reasons:[]};
 const row=mk(qBox,'div',null,'wf-pin-qrow'+(iv.level==='err'?' is-err':iv.level==='warn'?' is-warn':''));
-const leftTxt=`#${idx+1} ✨${it.speciesName} · ${pcChapterTag(it.ch)} · `+(iev?.left>0?`剩 ${iev.left} 次（${iev.range}）`:(iev?.badge||''))+(it.autoFill?' · 自动兜底':it.fallbackOf?` · 兜底自${it.fallbackOf}`:'')+` · ${wfPinTags(it)}`;
-mk(row,'span',leftTxt);
+const leftTxt=`✨${it.speciesName} · ${shortCh(it.ch)} · `+(iev?.left>0?`${iev.left}次(${iev.range})`:(iev?.badge||''))+(it.autoFill?' · 自动兜底':it.fallbackOf?` · 兜底自${it.fallbackOf}`:'')+` · ${shortTags(it)}`;
+const lEl=mk(row,'span',leftTxt,'wf-pin-qtxt');lEl.title=`${it.speciesName} · ${pcChapterTag(it.ch)} · ${wfPinTags(it)}`;
 const rBox=mk(row,'span',null,'wf-pin-acts');
 const pillTxt=iv.level==='err'?iv.reasons[0]:iv.level==='warn'?iv.reasons[0]:'就绪';
 mk(rBox,'span',pillTxt,'wf-pin-pill'+(iv.level==='err'?' err':iv.level==='warn'?' warn':''));
