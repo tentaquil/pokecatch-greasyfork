@@ -1,16 +1,16 @@
 {
   "schema": 1,
-  "version": "2.28.9",
-  "tag": "v2.28.9",
-  "releasedAt": "2026-12-31T20:13:10.485Z",
+  "version": "2.28.10",
+  "tag": "v2.28.10",
+  "releasedAt": "2027-01-01T01:56:33.264Z",
   "changelog": [
-    "四个寄放位直接按顺序标出接下来的出蛋轮次与是否直出闪或吃果闪，去掉远期节点干扰",
-    "满级时间改用紧凑小时分钟格式，保持单行不撑高卡片"
+    "前 4 颗蛋的住客卡片与下一个蛋槽位新增异色百变怪最低有效等阶缩写提示，支持单独撬闪与吃果叠加判断",
+    "已放异色百变怪时自动跳过已达等阶，仅提示更高有效等阶"
   ],
   "extensionZip": {
     "path": "dist/pokecatch-extension.zip",
-    "bytes": 1198365,
-    "sha256": "16bcd1ed1f6e0751d62a40ded7b2aedd88634514fb53f99b40abbaab2f62b9c9"
+    "bytes": 1199073,
+    "sha256": "e915f5a7bc0ee41241bcb7a8dcedc1d603d11a00992793afe477072139903cb3"
   },
   "userscript": {
     "path": "pokecatch.user.js"

@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.28.9
+// @version      2.28.10
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/十二洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -45,7 +45,7 @@ SOFTWARE.
 */
 (function(){
 "use strict";
-const PC_APP_VER='v2.28.9';
+const PC_APP_VER='v2.28.10';
 const online=location.hostname==='pokecatch-online.app';
 /* ---------- v2.26.23 被动观察好友借出精灵（零额外请求，仅限即时战斗） ---------- */
 const pcOffPredPage=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
@@ -26192,7 +26192,34 @@ const nameOf=opts?.nameOf??(typeof pcToolName==='function'?pcToolName:undefined)
 const a=N.analyze(save,tNow,{count:20,scan:20,typesOf,nameOf});
 if(!a||a.ok===false)return null;
 const rows=a.hasDitto?(a.forecast?.rows||[]):[],nr=rows[0]||null;
-const nextEgg=nr?.parent?{k:nr.k,parentUid:nr.parent.uid!=null?String(nr.parent.uid):null,parentName:nr.parent.name||'',parentShiny:!!nr.parent.shiny,eggName:nr.spiky?'⚡刺耳皮丘':(nr.eggName||''),shiny:!!(nr.shiny?.stored||nr.twin?.shiny?.stored),feedable:!!(nr.shiny?.feedable||nr.twin?.shiny?.feedable),twin:!!nr.twin}:null;
+const dittoVs=N.RULES?.SUPPORTS?.eggs?.v||[1.05,1.08,1.1,1.15,1.2,1.25,1.3];
+const shinyLock=N.RULES?.SHINY_LOCK||[];
+const dittoDesc=r=>r===6?'★5异色百变怪+比克提尼':(r+'阶异色百变怪');
+const minDitto=(row,useFeed)=>{
+if(!row||shinyLock.includes(+row.eggId))return null;
+const sd=row.sd>0?row.sd:1;
+const pick=(roll,rate)=>{if(!(roll>=0&&rate>0))return null;const b=rate/sd;for(let r=0;r<dittoVs.length;r++)if(dittoVs[r]>sd+1e-9&&roll<b*dittoVs[r])return r;return null};
+const r1=pick(row.shinyRoll,useFeed?row.rates?.feedable:row.rates?.stored);
+const r2=row.twin?pick(row.twin.shinyRoll,useFeed?row.twin.rates?.feedable:row.twin.rates?.stored):null;
+return r1==null?r2:r2==null?r1:Math.min(r1,r2);
+};
+const classifyRow=row=>{
+const isSh=!!(row.shiny?.stored||row.twin?.shiny?.stored);
+if(isSh)return {key:'sh',cls:'shiny',suf:' ✨闪',nextSuf:' 必闪✨',tip:'闪光'};
+if(row.n<=4){
+const isFd=!!(row.shiny?.feedable||row.twin?.shiny?.feedable);
+const rPlain=minDitto(row,false);
+const hasExtraBx=(row.bx?.feedable>row.bx?.stored)||!!(row.twin&&row.twin.bx?.feedable>row.twin.bx?.stored);
+const rFeed=!isFd&&hasExtraBx?minDitto(row,true):null;
+if(rPlain!=null&&isFd)return {key:'df:'+rPlain,cls:'parent',suf:' '+rPlain+'阶百/吃果✨',nextSuf:' '+rPlain+'阶百/吃果✨',tip:dittoDesc(rPlain)+'或吃靛莓果出闪'};
+if(rPlain!=null)return {key:'d:'+rPlain,cls:'parent',suf:' '+rPlain+'阶百✨',nextSuf:' '+rPlain+'阶百✨',tip:dittoDesc(rPlain)+'出闪'};
+if(isFd)return {key:'f',cls:'parent',suf:' 吃果✨',nextSuf:' 吃果✨',tip:'吃靛莓果出闪'};
+if(rFeed!=null)return {key:'fd:'+rFeed,cls:'parent',suf:' 吃果+'+rFeed+'阶百✨',nextSuf:' 吃果+'+rFeed+'阶百✨',tip:'吃靛莓果+'+dittoDesc(rFeed)+'出闪'};
+}
+return {key:'nm',cls:'norm',suf:'',nextSuf:'',tip:'普通'};
+};
+const nrInfo=nr?classifyRow(nr):null;
+const nextEgg=nr?.parent?{k:nr.k,parentUid:nr.parent.uid!=null?String(nr.parent.uid):null,parentName:nr.parent.name||'',parentShiny:!!nr.parent.shiny,eggName:nr.spiky?'⚡刺耳皮丘':(nr.eggName||''),shiny:nrInfo.key==='sh',feedable:!!(nr.shiny?.feedable||nr.twin?.shiny?.feedable),twin:!!nr.twin,nextSuf:nrInfo.nextSuf,tip:nrInfo.tip}:null;
 const byUid=new Map();
 for(const row of rows.slice(0,4)){
 const pUid=row?.parent?.uid!=null?String(row.parent.uid):null;if(!pUid)continue;
@@ -26209,15 +26236,18 @@ if(r?.uid==null)continue;
 const uid=String(r.uid),le=r.levelEta||{},isNextParent=!!(nextEgg&&nextEgg.parentUid===uid);
 const list=byUid.get(uid)||[],layTags=[];
 if(list.length){
-const sh=[],fd=[],nm=[];
+const grpMap=new Map(),grps=[];
 for(const row of list){
-const isSh=!!(row.shiny?.stored||row.twin?.shiny?.stored),isFd=!isSh&&row.n<=4&&!!(row.shiny?.feedable||row.twin?.shiny?.feedable);
-(isSh?sh:isFd?fd:nm).push(row);
+const info=classifyRow(row);
+let g=grpMap.get(info.key);
+if(!g){g={info,rows:[]};grpMap.set(info.key,g);grps.push(g)}
+g.rows.push(row);
 }
-const fmtTip=(arr,st)=>arr.map(x=>'第'+x.n+'颗(#'+x.k+(x.spiky?' ⚡刺耳皮丘':x.eggName?' '+x.eggName:'')+(x.twin?' ×2':'')+')').join('、')+' · '+st;
-if(nm.length)layTags.push({slot:'nm',cls:'pc-pen-tag lay-nm '+(nm.some(x=>x.n===1)?'parent':'norm'),txt:'第'+nm.map(x=>x.n).join('、')+'蛋',title:fmtTip(nm,'普通')});
-if(sh.length)layTags.push({slot:'sh',cls:'pc-pen-tag lay-sh shiny',txt:'第'+sh.map(x=>x.n).join('、')+'蛋 ✨闪',title:fmtTip(sh,'闪光')});
-if(fd.length)layTags.push({slot:'fd',cls:'pc-pen-tag lay-fd parent',txt:'第'+fd.map(x=>x.n).join('、')+'蛋 吃果✨',title:fmtTip(fd,'吃靛莓果出闪')});
+for(const g of grps){
+const cls=g.info.key==='nm'&&g.rows.some(x=>x.n===1)?'parent':g.info.cls;
+const title=g.rows.map(x=>'第'+x.n+'颗(#'+x.k+(x.spiky?' ⚡刺耳皮丘':x.eggName?' '+x.eggName:'')+(x.twin?' ×2':'')+')').join('、')+' · '+g.info.tip;
+layTags.push({key:g.info.key,cls:'pc-pen-tag lay-tag '+cls,txt:'第'+g.rows.map(x=>x.n).join('、')+'蛋'+g.info.suf,title});
+}
 }
 residents.set(uid,{maxed:!!le.maxed,remainMs:Number.isFinite(le.remainMs)?le.remainMs:null,maxAt:Number.isFinite(le.maxAt)?le.maxAt:null,cap:le.cap??100,isNextParent,nextEgg:isNextParent?nextEgg:null,layTags});
 }
@@ -26285,12 +26315,16 @@ let meta=host.querySelector('.pc-pen-meta');
 if(!meta){meta=doc.createElement('div');meta.className='pc-pen-meta';host.append(meta);mut=true}
 if(hasEta){if(pcOvSync(doc,meta,'.pc-pen-tag.eta,.pc-pen-tag.done','pc-pen-tag '+(r.maxed?'done':'eta'),r.maxed?'已满级':'满级 '+fmtEta(r.remainMs),r.maxed?'已达 Lv.'+r.cap:'预计 '+fmtTime(r.maxAt)+' 达 Lv.'+r.cap))mut=true}
 else if(pcOvRm(meta,'.pc-pen-tag.eta,.pc-pen-tag.done'))mut=true;
-for(const s of ['nm','sh','fd']){
-const tg=layTags.find(x=>x.slot===s);
-if(tg){if(pcOvSync(doc,meta,'.pc-pen-tag.lay-'+s,tg.cls,tg.txt,tg.title))mut=true}
-else if(pcOvRm(meta,'.pc-pen-tag.lay-'+s))mut=true;
+if(pcOvRm(meta,'.pc-pen-tag.lay-nm,.pc-pen-tag.lay-sh,.pc-pen-tag.lay-fd,.pc-pen-tag.sh-hit,.pc-pen-tag.fd-hit'))mut=true;
+const cur=[...meta.querySelectorAll('.pc-pen-tag.lay-tag')];
+for(let i=0;i<layTags.length;i++){
+const tg=layTags[i];let tag=cur[i];
+if(!tag){tag=doc.createElement('span');tag.className=tg.cls;tag.textContent=tg.txt;if(tg.title)tag.title=tg.title;meta.append(tag);mut=true;continue}
+if(tag.className!==tg.cls){tag.className=tg.cls;mut=true}
+if(tag.textContent!==tg.txt){tag.textContent=tg.txt;mut=true}
+const t=tg.title||'';if((tag.title||'')!==t){tag.title=t;mut=true}
 }
-if(pcOvRm(meta,'.pc-pen-tag.parent:not(.lay-nm):not(.lay-fd),.pc-pen-tag.sh-hit,.pc-pen-tag.fd-hit'))mut=true;
+for(let i=layTags.length;i<cur.length;i++){if(typeof cur[i].remove==='function')cur[i].remove();mut=true}
 }
 }
 if(eggRoot){
@@ -26304,8 +26338,8 @@ else if(pcOvRm(host,'.pc-pen-tag.shiny,.pc-pen-tag.norm'))mut=true;
 for(const el of eggRoot.querySelectorAll('.pen-nest.next')){
 const host=el.querySelector('.pen-tx')||el,ne=ov?.nextEgg||null;
 if(ne){
-const p=(ne.parentShiny?'✨':'')+ne.parentName,txt='亲本:'+p+(ne.eggName?'→'+ne.eggName:'')+(ne.shiny?' 必闪✨':ne.feedable?' 吃果✨':'')+(ne.twin?' ×2':'');
-const ttl='下一颗蛋 #'+ne.k+' · 亲本 '+p+(ne.eggName?' → '+ne.eggName:'')+(ne.shiny?' · 预计闪光':ne.feedable?' · 喂靛莓果可闪':' · 普通')+(ne.twin?' · 双黄蛋 ×2':'');
+const p=(ne.parentShiny?'✨':'')+ne.parentName,suf=ne.nextSuf??(ne.shiny?' 必闪✨':ne.feedable?' 吃果✨':''),txt='亲本:'+p+(ne.eggName?'→'+ne.eggName:'')+suf+(ne.twin?' ×2':'');
+const ttl='下一颗蛋 #'+ne.k+' · 亲本 '+p+(ne.eggName?' → '+ne.eggName:'')+' · '+(ne.tip||(ne.shiny?'预计闪光':ne.feedable?'吃靛莓果可闪':'普通'))+(ne.twin?' · 双黄蛋 ×2':'');
 if(pcOvSync(doc,host,'.pc-pen-tag.next-p','pc-pen-tag next-p',txt,ttl))mut=true;
 }else if(pcOvRm(host,'.pc-pen-tag.next-p'))mut=true;
 }
