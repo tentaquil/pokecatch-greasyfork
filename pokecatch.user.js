@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.28.22
+// @version      2.28.23
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/十二洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -45,7 +45,7 @@ SOFTWARE.
 */
 (function(){
 "use strict";
-const PC_APP_VER='v2.28.22';
+const PC_APP_VER='v2.28.23';
 const online=location.hostname==='pokecatch-online.app';
 /* ---------- v2.26.23 被动观察好友借出精灵（零额外请求，仅限即时战斗） ---------- */
 const pcOffPredPage=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
@@ -24824,7 +24824,7 @@ tr.lastChild.style.color=label==='不可抓'||label==='不出闪'?'#c84b58':labe
 }
 }
 const exactWildCache=new Map();
-let exactWildReqId=0,pinQueue=[],activePin=null,pinSeed='',targetExactInFlightKey='',wfQueueAlerts=[],wfAlertSeq=0;
+let exactWildReqId=0,pinQueue=[],activePin=null,pinSeed='',targetExactInFlightKey='',wfQueueAlerts=[],wfAlertSeq=0,wfAutoSkippedN=new Set(),wfAutoScanMemo=null;
 const pinStorage='pc-route-planner-wild-pin-v1';
 const wfRarityZh={myth:'幻兽',legend:'传说',rare:'稀有',uncommon:'少见',common:'常见'};
 const wfCatchZh={plain:'必抓',gold:'金果必抓',no:'必跑'};
@@ -24852,6 +24852,7 @@ jumped:!!p.jumped,fallbackTries:Number.isInteger(p.fallbackTries)?p.fallbackTrie
 };
 if(p.fallbackOf)out.fallbackOf=p.fallbackOf;
 if(p.fallbackReason)out.fallbackReason=p.fallbackReason;
+if(p.autoFill)out.autoFill=true;
 return out;
 }
 function wfSortQueue(list=pinQueue){
@@ -24876,7 +24877,7 @@ else localStorage.removeItem(pinStorage);
 }
 function wfSyncPinSeed(s){
 const sd=seedOf(s)||'';if(!sd||sd===pinSeed)return;
-const switched=!!pinSeed;pinSeed=sd;pinQueue=[];activePin=null;wfQueueAlerts=[];
+const switched=!!pinSeed;pinSeed=sd;pinQueue=[];activePin=null;wfQueueAlerts=[];wfAutoSkippedN.clear();wfAutoScanMemo=null;
 if(online)try{
 if(switched){localStorage.removeItem(pinStorage);return}
 const v=JSON.parse(localStorage.getItem(pinStorage)||'null');
@@ -24930,6 +24931,8 @@ const wfAutoBerryStorage='pc-route-planner-wild-autoberry-v1';
 const wfFallbackStorage='pc-route-planner-wild-fallback-v1';
 const WF_FALLBACK_MODES=['smart','dex','rare','common','off'];
 const WF_FALLBACK_LABELS={smart:'兜底:综合最值',dex:'兜底:图鉴解锁',rare:'兜底:稀有优先',common:'兜底:常见优先',off:'兜底:关闭'};
+const WF_FALLBACK_SHORT={smart:'综合最值',dex:'图鉴解锁',rare:'稀有优先',common:'常见优先',off:'关闭'};
+const WF_AUTO_LOOKAHEAD=28;
 let wfAutoJumpOn=(()=>{try{const v=localStorage.getItem(wfAutoJumpStorage);return v==null?true:v==='1'}catch{return true}})();
 let wfAutoBerryOn=(()=>{try{return localStorage.getItem(wfAutoBerryStorage)==='1'}catch{return false}})();
 let wfFallbackMode=(()=>{try{const v=localStorage.getItem(wfFallbackStorage);return WF_FALLBACK_MODES.includes(v)?v:'smart'}catch{return 'smart'}})();
@@ -25152,9 +25155,54 @@ if(!manual&&typeof wfAutoJumpFailKey!=='undefined'){const curS=pcLiveRead()?.sav
 wfAutoJumpNote=(manual?'跳章失败：':'自动跳章未执行：')+(e?.message||String(e));wfAutoJumpNoteCls='is-err';
 }finally{wfAutoJumpBusy=false;renderPinBar(pcLiveRead()?.save||snapshot,Date.now(),true);if($('panel')?.classList.contains('slim')&&typeof pcSlimRefresh==='function')pcSlimRefresh()}
 }
+function wfMaybeAutoFillNext(s,now=Date.now()){
+if(!wfAutoJumpOn||wfFallbackMode==='off'||pinQueue[0]?.jumped)return false;
+if(!s||!Number.isSafeInteger(s.wildN)||typeof seedOf!=='function'||!seedOf(s))return false;
+if(typeof scan!=='function'||typeof rateMap!=='function')return false;
+if(typeof PC_WILD_EXACT_DATA==='undefined'||!PC_WILD_EXACT_DATA)return false;
+for(const x of wfAutoSkippedN)if(x<s.wildN)wfAutoSkippedN.delete(x);
+const rates=rateMap(s);if(!rates||!Object.keys(rates).length)return false;
+const mk=seedOf(s)+'|'+s.wildN+'|'+JSON.stringify(rates);
+if(!wfAutoScanMemo||wfAutoScanMemo.key!==mk)wfAutoScanMemo={key:mk,pts:scan(s,rates,3,null,s.wildN).points||[]};
+const headQ=pinQueue[0]||null;
+let targetP=null;
+for(const p of wfAutoScanMemo.pts){
+const left=p.n-s.wildN+1;
+if(left<1)continue;
+if(left>WF_AUTO_LOOKAHEAD)break;
+if(pinQueue.some(x=>x.flashN===p.n))continue;
+if(headQ&&headQ.flashN<p.n)break;
+if(headQ&&headQ.flashN>p.n&&(headQ.flashN-p.n)<headQ.minOff)continue;
+if(wfAutoSkippedN.has(p.n))continue;
+targetP=p;break;
+}
+if(!targetP)return false;
+const curStarf=wfBuffUntil(s,'shiny','starf-berry',now)>now;
+const curGold=wfBuffUntil(s,'capture','golden-razz-berry',now)>now;
+let allowStarf=curStarf,allowGold=curGold;
+if(wfAutoBerryOn&&(!allowStarf||!allowGold)){
+const qVals=pinQueue.length?wfValidateQueue(pinQueue,s,now,{autoBerryOn:true}):[];
+let resStarf=0,resGold=0;
+for(const v of qVals)for(const k of (v?.needBerries||[])){if(k==='starf-berry')resStarf++;else if(k==='golden-razz-berry')resGold++}
+if(!allowStarf&&(Number(s.items?.['starf-berry'])||0)>resStarf)allowStarf=true;
+if(!allowGold&&(Number(s.items?.['golden-razz-berry'])||0)>resGold)allowGold=true;
+}
+const synth={flashN:targetP.n,speciesName:'未排闪点',ch:-1,routeStepIdx:-1,needStarf:allowStarf,catchKind:allowGold?'gold':'plain',fallbackTries:0};
+const picked=wfPickFallback(synth,s,now,wfFallbackMode,{reason:'自动兜底',autoBerryOn:wfAutoBerryOn});
+if(!picked){wfAutoSkippedN.add(targetP.n);return false}
+picked.autoFill=true;delete picked.fallbackOf;picked.fallbackReason='自动兜底';picked.fallbackTries=0;
+pinQueue.push(picked);wfSortQueue();wfSaveQueue();
+return true;
+}
 function wfMaybeAutoJump(s,now=Date.now()){
-if(!online||document.hidden||wfAutoJumpBusy||!pinQueue.length||!s)return;
+if(!online||document.hidden||wfAutoJumpBusy||!s)return;
+const b0=s.adv?.battle;
+if(b0?.kind==='wild'&&Array.isArray(b0.enemies)&&b0.enemies.some(e=>e?.shiny))return;
 let mutated=false,guard=0;
+if(wfAutoJumpOn&&wfFallbackMode!=='off'&&!pinQueue[0]?.jumped){
+if(wfMaybeAutoFillNext(s,now))mutated=true;
+}
+if(!pinQueue.length)return;
 while(pinQueue.length&&guard++<20){
 const head=pinQueue[0],ev=wfEvalPin(head,s,now);
 if(!ev)break;
@@ -25224,36 +25272,45 @@ if(typeof $==='function'&&$('panel')?.classList?.contains('slim')&&typeof pcSlim
 }
 }
 const wfLiveSave=s=>(online&&s&&s===pcLiveParsed)?pcDomWildAdjust(s):s;
-function wfCheckAutoJump(src){if(!online||document.hidden)return;const r=src&&typeof src==='object'?src:(typeof src==='string'?pcLiveRead(src).save:pcLiveRead().save);const s=wfLiveSave(r);if(!s)return;wfSyncPinSeed(s);if(pinQueue.length)wfMaybeAutoJump(s,Date.now())}
+function wfCheckAutoJump(src){if(!online||document.hidden)return;const r=src&&typeof src==='object'?src:(typeof src==='string'?pcLiveRead(src).save:pcLiveRead().save);const s=wfLiveSave(r);if(!s)return;wfSyncPinSeed(s);if(pinQueue.length||(wfAutoJumpOn&&wfFallbackMode!=='off'))wfMaybeAutoJump(s,Date.now())}
+function wfDropUnjumpedAutoFill(){
+const before=pinQueue.length;
+pinQueue=pinQueue.filter(x=>!(x.autoFill&&!x.jumped));
+if(pinQueue.length!==before){wfSortQueue();wfSaveQueue()}
+}
 function renderPinBar(s,now=Date.now(),skipAuto=false){
 const bar=el('pin-bar');if(!bar)return;
-if(!skipAuto&&pinQueue.length&&s)wfMaybeAutoJump(s,now);
+if(!skipAuto&&s&&(pinQueue.length||(wfAutoJumpOn&&wfFallbackMode!=='off')))wfMaybeAutoJump(s,now);
 const head=pinQueue[0]||null;
 const ev=head&&s?wfEvalPin(head,s,now):null;
-if(!ev&&!wfQueueAlerts.length){bar.hidden=true;bar.replaceChildren();bar.className='wf-pin-bar';return}
+if(!ev&&!wfQueueAlerts.length&&!online){bar.hidden=true;bar.replaceChildren();bar.className='wf-pin-bar';return}
 const vals=head&&s?wfValidateQueue(pinQueue,s,now,{autoBerryOn:wfAutoBerryOn}):[];
 const headVal=vals[0]||null;
 bar.hidden=false;
-bar.className='wf-pin-bar'+(ev?(ev.state==='ready'?' is-ready':ev.state==='passed'?' is-passed':headVal?.level==='err'?' is-err':headVal?.level==='warn'?' is-warn':''):' is-err');
+bar.className='wf-pin-bar'+(ev?(ev.state==='ready'?' is-ready':ev.state==='passed'?' is-passed':headVal?.level==='err'?' is-err':headVal?.level==='warn'?' is-warn':''):(wfQueueAlerts.length?' is-err':''));
 bar.replaceChildren();
 const mk=(p,t,txt,cls)=>{const x=document.createElement(t);if(cls)x.className=cls;if(txt!=null)x.textContent=txt;p.append(x);return x};
+const addAutoCtrls=(acts)=>{
+const ab=mk(acts,'button',wfAutoJumpOn?'自动跳:开':'自动跳:关','wf-pin-auto');ab.type='button';ab.setAttribute('aria-pressed',String(wfAutoJumpOn));
+ab.title='开启后优先按队列跳章；未排队的路闪按兜底策略自动跳章（不修改游戏循环）';
+ab.onclick=()=>{wfAutoJumpOn=!wfAutoJumpOn;try{localStorage.setItem(wfAutoJumpStorage,wfAutoJumpOn?'1':'0')}catch{}wfAutoJumpSkipKey='';if(!wfAutoJumpOn)wfDropUnjumpedAutoFill();renderPinBar(pcLiveRead()?.save||s,Date.now(),true);if($('panel')?.classList.contains('slim')&&typeof pcSlimRefresh==='function')pcSlimRefresh()};
+const bb=mk(acts,'button',wfAutoBerryOn?'自动补果:开':'自动补果:关','wf-pin-berry');bb.type='button';bb.setAttribute('aria-pressed',String(wfAutoBerryOn));
+bb.title='自动跳章前按需从背包栏补吃缺失果子（默认关闭，开启后才会消耗背包果子）';
+bb.onclick=()=>{wfAutoBerryOn=!wfAutoBerryOn;try{localStorage.setItem(wfAutoBerryStorage,wfAutoBerryOn?'1':'0')}catch{}wfVerifyMemoKey='';wfAutoSkippedN.clear();renderPinBar(pcLiveRead()?.save||s,Date.now(),true);if($('panel')?.classList.contains('slim')&&typeof pcSlimRefresh==='function')pcSlimRefresh()};
+const fb=mk(acts,'select',null,'wf-pin-fb');fb.title='未排队闪点或当前项失效时的同闪点兜底策略（绝不额外吃稀有/谜芝果）';
+for(const m of WF_FALLBACK_MODES){const o=document.createElement('option');o.value=m;o.textContent=WF_FALLBACK_LABELS[m];fb.append(o)}
+fb.value=wfFallbackMode;
+fb.onchange=()=>{if(WF_FALLBACK_MODES.includes(fb.value)){wfFallbackMode=fb.value;try{localStorage.setItem(wfFallbackStorage,wfFallbackMode)}catch{}wfVerifyMemoKey='';wfAutoSkippedN.clear();if(wfFallbackMode==='off')wfDropUnjumpedAutoFill();renderPinBar(pcLiveRead()?.save||s,Date.now(),true)}};
+};
 if(head&&ev){
 const headRow=mk(bar,'div',null,'wf-pin-head');
 const txtEl=mk(headRow,'span',`已选接闪：✨${head.speciesName} · ${pcChapterTag(head.ch)} · `+(ev.state==='in_battle'?`闪光战斗中（还差 ${ev.range} 次重开）`:ev.left>0?`剩 ${ev.left} 次（还差 ${ev.range} 次重开）`:`已过闪点（还差 ${ev.range} 次重开）`),'wf-pin-txt');
 if(pinQueue.length>1)mk(txtEl,'span','队列 1/'+pinQueue.length,'wf-pin-pill');
-if(head.fallbackOf)mk(txtEl,'span','兜底自 '+head.fallbackOf,'wf-pin-pill warn');
+if(head.autoFill)mk(txtEl,'span','自动兜底','wf-pin-pill warn');
+else if(head.fallbackOf)mk(txtEl,'span','兜底自 '+head.fallbackOf,'wf-pin-pill warn');
 const acts=mk(headRow,'span',null,'wf-pin-acts');
 if(online){
-const ab=mk(acts,'button',wfAutoJumpOn?'自动跳:开':'自动跳:关','wf-pin-auto');ab.type='button';ab.setAttribute('aria-pressed',String(wfAutoJumpOn));
-ab.title='进入撞闪区间时自动切至该章一次，不修改游戏章节循环开关';
-ab.onclick=()=>{wfAutoJumpOn=!wfAutoJumpOn;try{localStorage.setItem(wfAutoJumpStorage,wfAutoJumpOn?'1':'0')}catch{}wfAutoJumpSkipKey='';renderPinBar(pcLiveRead()?.save||s,Date.now(),true);if($('panel')?.classList.contains('slim')&&typeof pcSlimRefresh==='function')pcSlimRefresh()};
-const bb=mk(acts,'button',wfAutoBerryOn?'自动补果:开':'自动补果:关','wf-pin-berry');bb.type='button';bb.setAttribute('aria-pressed',String(wfAutoBerryOn));
-bb.title='自动跳章前按需从背包栏补吃缺失果子（默认关闭，开启后才会消耗背包果子）';
-bb.onclick=()=>{wfAutoBerryOn=!wfAutoBerryOn;try{localStorage.setItem(wfAutoBerryStorage,wfAutoBerryOn?'1':'0')}catch{}wfVerifyMemoKey='';renderPinBar(pcLiveRead()?.save||s,Date.now(),true);if($('panel')?.classList.contains('slim')&&typeof pcSlimRefresh==='function')pcSlimRefresh()};
-const fb=mk(acts,'select',null,'wf-pin-fb');fb.title='当前项漂移/冲突/过期时的同闪点兜底策略（绝不额外吃稀有/谜芝果）';
-for(const m of WF_FALLBACK_MODES){const o=document.createElement('option');o.value=m;o.textContent=WF_FALLBACK_LABELS[m];fb.append(o)}
-fb.value=wfFallbackMode;
-fb.onchange=()=>{if(WF_FALLBACK_MODES.includes(fb.value)){wfFallbackMode=fb.value;try{localStorage.setItem(wfFallbackStorage,wfFallbackMode)}catch{}wfVerifyMemoKey='';renderPinBar(pcLiveRead()?.save||s,Date.now(),true)}};
+addAutoCtrls(acts);
 const gb=mk(acts,'button','跳到该章','wf-pin-go');gb.type='button';gb.disabled=wfAutoJumpBusy;
 gb.title='立即切换或重开该章一次（不修改章节循环）';
 gb.onclick=()=>{void wfRunChapterJump(head,true)};
@@ -25268,7 +25325,7 @@ const qBox=mk(bar,'div',null,'wf-pin-queue');
 pinQueue.forEach((it,idx)=>{
 const iev=wfEvalPin(it,s,now),iv=vals[idx]||{level:'ok',reasons:[]};
 const row=mk(qBox,'div',null,'wf-pin-qrow'+(iv.level==='err'?' is-err':iv.level==='warn'?' is-warn':''));
-const leftTxt=`#${idx+1} ✨${it.speciesName} · ${pcChapterTag(it.ch)} · `+(iev?.left>0?`剩 ${iev.left} 次（${iev.range}）`:(iev?.badge||''))+(it.fallbackOf?` · 兜底自${it.fallbackOf}`:'')+` · ${wfPinTags(it)}`;
+const leftTxt=`#${idx+1} ✨${it.speciesName} · ${pcChapterTag(it.ch)} · `+(iev?.left>0?`剩 ${iev.left} 次（${iev.range}）`:(iev?.badge||''))+(it.autoFill?' · 自动兜底':it.fallbackOf?` · 兜底自${it.fallbackOf}`:'')+` · ${wfPinTags(it)}`;
 mk(row,'span',leftTxt);
 const rBox=mk(row,'span',null,'wf-pin-acts');
 const pillTxt=iv.level==='err'?iv.reasons[0]:iv.level==='warn'?iv.reasons[0]:'就绪';
@@ -25276,6 +25333,12 @@ mk(rBox,'span',pillTxt,'wf-pin-pill'+(iv.level==='err'?' err':iv.level==='warn'?
 const rm=mk(rBox,'button','×','wf-pin-qrm');rm.type='button';rm.title='移出队列';rm.onclick=()=>wfRemovePin(it.flashN,s);
 });
 }
+}else if(online){
+const headRow=mk(bar,'div',null,'wf-pin-head');
+const idleTxt=!wfAutoJumpOn?'自动跳章已关（可点下方「选中」手动排队）':wfFallbackMode==='off'?'自动跳已开（兜底已关，仅跳手动队列）':`自动跳已开 · 未排闪点按「${WF_FALLBACK_SHORT[wfFallbackMode]}」兜底`;
+mk(headRow,'span',idleTxt,'wf-pin-txt');
+const acts=mk(headRow,'span',null,'wf-pin-acts');
+addAutoCtrls(acts);
 }
 if(wfQueueAlerts.length){
 const aBox=mk(bar,'div',null,'wf-pin-alerts');
@@ -25309,8 +25372,9 @@ if(curS){const sd=seedOf(curS);if(sd)pinSeed=sd}
 const it=wfNormalizeItem(pin);if(!it)return;
 const prevKey=wfPinKey(pinQueue[0]);
 const exactIdx=wfQueueIdx(it);
-if(exactIdx>=0)pinQueue.splice(exactIdx,1);
+if(exactIdx>=0){const rem=pinQueue.splice(exactIdx,1)[0];if(rem?.autoFill)wfAutoSkippedN.add(rem.flashN)}
 else{
+wfAutoSkippedN.delete(it.flashN);
 wfHydratePinMask(it,curS);
 const sameIdx=pinQueue.findIndex(x=>x.flashN===it.flashN);
 if(sameIdx>=0)pinQueue[sameIdx]=it;
@@ -25322,24 +25386,29 @@ function wfSetPin(pin,s=null){
 const curS=s||snapshot||(online?pcLiveRead()?.save:null)||pcToolRaw;
 if(curS){const sd=seedOf(curS);if(sd)pinSeed=sd}
 const prevKey=wfPinKey(pinQueue[0]);
-if(!pin){pinQueue=[]}
+if(!pin){for(const x of pinQueue)if(x.autoFill)wfAutoSkippedN.add(x.flashN);pinQueue=[]}
 else{
 const it=wfNormalizeItem(pin);
-if(it){wfHydratePinMask(it,curS);const sameIdx=pinQueue.findIndex(x=>x.flashN===it.flashN);if(sameIdx>=0)pinQueue[sameIdx]=it;else pinQueue.push(it)}
+if(it){wfAutoSkippedN.delete(it.flashN);wfHydratePinMask(it,curS);const sameIdx=pinQueue.findIndex(x=>x.flashN===it.flashN);if(sameIdx>=0)pinQueue[sameIdx]=it;else pinQueue.push(it)}
 }
 wfSortQueue();wfResetHeadNoteIfChanged(prevKey);wfSaveQueue();wfRefreshPinUI(curS);
 }
 function wfRemovePin(flashNOrKey,s=null){
 const curS=s||snapshot||(online?pcLiveRead()?.save:null)||pcToolRaw;
 const prevKey=wfPinKey(pinQueue[0]);
-pinQueue=pinQueue.filter(x=>typeof flashNOrKey==='number'?x.flashN!==flashNOrKey:wfPinKey(x)!==flashNOrKey);
+const nextQ=[];
+for(const x of pinQueue){
+const drop=typeof flashNOrKey==='number'?x.flashN===flashNOrKey:wfPinKey(x)===flashNOrKey;
+if(drop){if(x.autoFill)wfAutoSkippedN.add(x.flashN)}else nextQ.push(x);
+}
+pinQueue=nextQ;
 wfSortQueue();wfResetHeadNoteIfChanged(prevKey);wfSaveQueue();wfRefreshPinUI(curS);
 }
 function wfSkipHead(s=null){
 if(!pinQueue.length)return;
 const curS=s||snapshot||(online?pcLiveRead()?.save:null)||pcToolRaw;
 const prevKey=wfPinKey(pinQueue[0]);
-pinQueue.shift();wfSortQueue();wfResetHeadNoteIfChanged(prevKey);wfSaveQueue();wfRefreshPinUI(curS);
+const rem=pinQueue.shift();if(rem?.autoFill)wfAutoSkippedN.add(rem.flashN);wfSortQueue();wfResetHeadNoteIfChanged(prevKey);wfSaveQueue();wfRefreshPinUI(curS);
 }
 function wfClearQueue(s=null){wfSetPin(null,s)}
 function wfClearAlerts(s=null){
@@ -25992,7 +26061,7 @@ if(targetWinCache.size>=TARGET_WIN_CACHE_MAX)targetWinCache.delete(targetWinCach
 targetWinCache.set(key,out);
 return out;
 }
-return {accept,historyPoll,refresh,slimSummary,slimTargetCandidates,pinnedSummary,ensureTargetExact,setPin:wfSetPin,clearPin:s=>wfClearQueue(s),getPin:()=>activePin,pinKey:wfPinKey,getQueue:()=>pinQueue.map(x=>({...x})),togglePin:wfToggleQueuePin,removePin:wfRemovePin,skipHead:wfSkipHead,clearQueue:wfClearQueue,getAlerts:()=>wfQueueAlerts.map(x=>({...x})),clearAlerts:wfClearAlerts,validateQueue:(s,now)=>wfValidateQueue(pinQueue,s,now,{autoBerryOn:wfAutoBerryOn}),hasWildSpecies,peekTargetWindow,scanTargetWindow,checkAutoJump:wfCheckAutoJump};
+return {accept,historyPoll,refresh,slimSummary,slimTargetCandidates,pinnedSummary,ensureTargetExact,setPin:wfSetPin,clearPin:s=>wfClearQueue(s),getPin:()=>activePin,pinKey:wfPinKey,getQueue:()=>pinQueue.map(x=>({...x})),togglePin:wfToggleQueuePin,removePin:wfRemovePin,skipHead:wfSkipHead,clearQueue:wfClearQueue,getAlerts:()=>wfQueueAlerts.map(x=>({...x})),clearAlerts:wfClearAlerts,validateQueue:(s,now)=>wfValidateQueue(pinQueue,s,now,{autoBerryOn:wfAutoBerryOn}),needsPoll:()=>pinQueue.length>0||(wfAutoJumpOn&&wfFallbackMode!=='off'),hasWildSpecies,peekTargetWindow,scanTargetWindow,checkAutoJump:wfCheckAutoJump};
 }
 function installMergedFarm(){
 const ZH = {
@@ -26907,7 +26976,7 @@ mk(row,'span','闪 '+sTxt,'pc-slim-m '+sCls);
 }
 }
 }
-if(online&&!pcOffPredPage){let timer=0,lastFarm=0,lastBossN=null,scEl=null,scObs=null,scSig='',scQueued=false;function pcOnSideChap(){scQueued=false;if(document.hidden)return;const d=pcReadSideChap(scEl);if(!d||d.sig===scSig)return;scSig=d.sig;const sample=pcLiveRead();if(!sample?.save)return;if($('panel').hidden){try{mergedWild?.checkAutoJump?.(sample.save)}catch{}return}if($('panel').classList.contains('slim')){try{pcRenderSlimHud(sample)}catch{}try{mergedWild?.checkAutoJump?.(sample.save)}catch{}return}if(pcVisible('wf-workspace')){try{mergedWild.refresh(false,sample)}catch{}return}try{mergedWild?.checkAutoJump?.(sample.save)}catch{}}function pcAttachSideChap(){const el=document.querySelector('#side-chapter');if(!el||el===scEl)return;scObs?.disconnect?.();scEl=el;scSig=pcReadSideChap(el)?.sig||'';if(typeof MutationObserver==='function'){scObs=new MutationObserver(()=>{if(!scQueued&&!document.hidden){scQueued=true;if(typeof requestAnimationFrame==='function')requestAnimationFrame(pcOnSideChap);else setTimeout(pcOnSideChap,0)}});scObs.observe(el,{childList:true,subtree:true,characterData:true})}}function tick(fromSave=false,rawOverride=null){clearTimeout(timer);timer=0;if(document.hidden)return;pcAttachSideChap();if(typeof pcQueuePageOverlays==='function')pcQueuePageOverlays(rawOverride,fromSave);if($('panel').hidden){try{mergedWild?.checkAutoJump?.(rawOverride)}catch{}try{pcBossPadCheck(rawOverride)}catch{}if(!pcSaveHookInstalled&&(mergedWild?.getPin?.()||pcBossPadState.on))timer=setTimeout(()=>tick(false,null),pcMobile?3000:2000);return}let wild=false,farm=false,nursery=false,slim=false;try{const sample=pcLiveRead(rawOverride);mergedSpeed.poll(sample);mergedWild.historyPoll(sample);pcBossPadCheck(sample.save||sample.raw);
+if(online&&!pcOffPredPage){let timer=0,lastFarm=0,lastBossN=null,scEl=null,scObs=null,scSig='',scQueued=false;function pcOnSideChap(){scQueued=false;if(document.hidden)return;const d=pcReadSideChap(scEl);if(!d||d.sig===scSig)return;scSig=d.sig;const sample=pcLiveRead();if(!sample?.save)return;if($('panel').hidden){try{mergedWild?.checkAutoJump?.(sample.save)}catch{}return}if($('panel').classList.contains('slim')){try{pcRenderSlimHud(sample)}catch{}try{mergedWild?.checkAutoJump?.(sample.save)}catch{}return}if(pcVisible('wf-workspace')){try{mergedWild.refresh(false,sample)}catch{}return}try{mergedWild?.checkAutoJump?.(sample.save)}catch{}}function pcAttachSideChap(){const el=document.querySelector('#side-chapter');if(!el||el===scEl)return;scObs?.disconnect?.();scEl=el;scSig=pcReadSideChap(el)?.sig||'';if(typeof MutationObserver==='function'){scObs=new MutationObserver(()=>{if(!scQueued&&!document.hidden){scQueued=true;if(typeof requestAnimationFrame==='function')requestAnimationFrame(pcOnSideChap);else setTimeout(pcOnSideChap,0)}});scObs.observe(el,{childList:true,subtree:true,characterData:true})}}function tick(fromSave=false,rawOverride=null){clearTimeout(timer);timer=0;if(document.hidden)return;pcAttachSideChap();if(typeof pcQueuePageOverlays==='function')pcQueuePageOverlays(rawOverride,fromSave);if($('panel').hidden){try{mergedWild?.checkAutoJump?.(rawOverride)}catch{}try{pcBossPadCheck(rawOverride)}catch{}if(!pcSaveHookInstalled&&(mergedWild?.needsPoll?.()||mergedWild?.getPin?.()||pcBossPadState.on))timer=setTimeout(()=>tick(false,null),pcMobile?3000:2000);return}let wild=false,farm=false,nursery=false,slim=false;try{const sample=pcLiveRead(rawOverride);mergedSpeed.poll(sample);mergedWild.historyPoll(sample);pcBossPadCheck(sample.save||sample.raw);
 slim=$('panel').classList.contains('slim');
 if(sample.save&&Number.isFinite(+sample.save.bossN)){const curBN=+sample.save.bossN;if(lastBossN!=null&&curBN!==lastBossN){lastBossN=curBN;if(!slim)pcBossPadSyncUI()}else lastBossN=curBN}
 wild=pcVisible('wf-workspace');farm=pcVisible('mf-workspace');nursery=pcToolState.tab==='nursery'&&pcVisible('toolBody');
@@ -26917,7 +26986,7 @@ if(wild)mergedWild.refresh(false,sample);else mergedWild?.checkAutoJump?.(sample
 if(farm&&(fromSave||Date.now()-lastFarm>=(pcMobile?6000:2000))){lastFarm=Date.now();mergedFarm.refresh(sample)}
 if(nursery&&sample.save){const nSig=pcNurserySig(sample.save);if(nSig&&nSig!==pcLastNurserySig){pcLastNurserySig=nSig;const prevTop=$('panel').scrollTop;pcToolRefresh();$('panel').scrollTop=prevTop}}
 if(fromSave&&pcCasinoActive()&&pcCasinoFollow)pcCasinoTick();
-}catch(e){console.warn('PokeCatch planner sampler:',e)}finally{if(!document.hidden&&!$('panel').hidden)timer=setTimeout(()=>tick(false,null),nursery?(pcMobile?1200:1000):(slim||wild||farm||(!pcSaveHookInstalled&&(mergedWild?.getPin?.()||pcBossPadState.on)))?(pcSaveHookInstalled?(pcMobile?5000:4000):(pcMobile?3000:2000)):15000)}
+}catch(e){console.warn('PokeCatch planner sampler:',e)}finally{if(!document.hidden&&!$('panel').hidden)timer=setTimeout(()=>tick(false,null),nursery?(pcMobile?1200:1000):(slim||wild||farm||(!pcSaveHookInstalled&&(mergedWild?.needsPoll?.()||mergedWild?.getPin?.()||pcBossPadState.on)))?(pcSaveHookInstalled?(pcMobile?5000:4000):(pcMobile?3000:2000)):15000)}
 }pcResumeLivePoll=()=>{if(!document.hidden)tick(false,null)};pcOnSaveWrite(raw=>{if(!document.hidden)tick(true,raw)});document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick(false,null);else{clearTimeout(timer);timer=0}});window.addEventListener('storage',ev=>{if(ev.key==='gachamon-save-v1'&&!document.hidden)tick(true,ev.newValue)});if(!document.hidden)tick(false,null);}
 
 
