@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.28.14
+// @version      2.28.15
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/十二洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -45,7 +45,7 @@ SOFTWARE.
 */
 (function(){
 "use strict";
-const PC_APP_VER='v2.28.14';
+const PC_APP_VER='v2.28.15';
 const online=location.hostname==='pokecatch-online.app';
 /* ---------- v2.26.23 被动观察好友借出精灵（零额外请求，仅限即时战斗） ---------- */
 const pcOffPredPage=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
@@ -15106,31 +15106,28 @@ reason: maxed0 ? null : (res.eggMaker ? '配对百变怪不产糖' : '无同族�
 };
 }
 }
-function scanGenericK(save,nextK,count,stack,feedBudget,sd) {
+function scanGenericK(save,nextK,count,stack,feedBudget,sd,twinRate) {
 var seed=trainerSeed(save);
 var prefix = seed + '|egg|';
-var sdm=sd||1;
-var out=[];
-for (var i=0;i<count;i++) {
-var k=nextK+i;
-var roll = hash(prefix + k + '|0');
-var bxStored=i<stack?1:0;
-var bxFeed=i<feedBudget?1:0;
-out.push({
-n: i+1,
-k: k,
-shinyRoll: roll,
-shiny: {
+var sdm=sd||1,tr=twinRate||0,curK=nextK,remS=stack,remF=feedBudget;
+var mk=function (k) {
+var roll=hash(prefix+k+'|0'),bs=remS>0?(remS--,1):0,bf=remF>0?(remF--,1):0;
+return {k: k,shinyRoll: roll,shiny: {
 normal: roll<rateOf(0,0,sdm),
-normalStored: bxStored>0&&roll<rateOf(0,bxStored,sdm),
-normalFeed: bxFeed>0&&roll<rateOf(0,bxFeed,sdm),
+normalStored: bs>0&&roll<rateOf(0,bs,sdm),
+normalFeed: bf>0&&roll<rateOf(0,bf,sdm),
 normalBerry: roll<rateOf(0,1,sdm),
 shinyParent: roll<rateOf(2,0,sdm),
-shinyStored: bxStored>0&&roll<rateOf(2,bxStored,sdm),
-shinyFeed: bxFeed>0&&roll<rateOf(2,bxFeed,sdm),
+shinyStored: bs>0&&roll<rateOf(2,bs,sdm),
+shinyFeed: bf>0&&roll<rateOf(2,bf,sdm),
 shinyBerry: roll<rateOf(2,1,sdm)
-}
-});
+}};
+};
+var out=[];
+for (var i=0;i<count;i++) {
+var main=mk(curK++);
+var tw=tr>0&&fixedRoll(save,'two',main.k,0)*100<tr?mk(curK++):null;
+out.push({n: i+1,k: main.k,shinyRoll: main.shinyRoll,shiny: main.shiny,twin: tw});
 }
 return out;
 }
@@ -15681,7 +15678,7 @@ var useScan = { count: count, scan: scanLimit, layers: layers, nextK: nextK, sta
 var scanned = scanFuture(save, ctx, useScan);
 var spiky = scanSpiky(save, ctx, { layers: layers, nextK: nextK, stack: stack, sd: sd, etaFor: etaFor, laying: laying });
 var trainerSeedReady = !!(save.trainer && save.trainer.since != null && save.trainer.id != null);
-var genericRows = (trainerSeedReady && !layers.length) ? scanGenericK(save, nextK, count, stack, feedBudget, sd) : [];
+var genericRows = trainerSeedReady ? scanGenericK(save, nextK, count, stack, feedBudget, sd, twinRate) : [];
 var capacity = {
 parentSlots: openSlots,
 eggSlots: openEggs,
@@ -19317,7 +19314,7 @@ hLeft.append(pcToolPill('辅助 '+(cap.supports??a.supports?.length??0)+'/'+(cap
 if(sb.layDitto)hLeft.append(pcToolPill('百变怪专属位','green'));
 if(sb.wish?.ready)hLeft.append(pcToolPill('今日心愿就绪','gold'));
 if(a.bx?.stack||(a.berries?.shinyBerry?.count||0)>0)hLeft.append(pcToolPill('靛莓果 '+(a.bx?.stack||0)+'/'+(a.bx?.max||4)+' · 袋'+(a.berries?.shinyBerry?.count||0),'gold'));
-const hRight=pcToolEl('span','tmuted','k='+(fc.nextK??'—')+(a.cloud&&serverCount?' · 已定'+serverCount:''));
+const hRight=pcToolEl('span','tmuted',a.cloud&&serverCount?('已定'+serverCount):'');
 hTop.append(hLeft,hRight);
 headCard.append(hTop);
 
@@ -19335,12 +19332,10 @@ headCard.append(pcToolEl('div','tinfo tgain','✨ 蛋位 '+(se.slot||'?')+' 已�
 for(const sp0 of (a.spiky?.inEggs||[])){
 headCard.append(pcToolEl('div','tinfo tgain','⚡ 蛋位 '+(sp0.slot||'?')+' 已有刺耳皮丘蛋（#'+sp0.k+'）'));
 }
-if(next){
-headCard.append(pcToolEl('div','tinfo pc-egg-shiny','最早闪光：第 '+next.n+' 颗'+(next.isTwin?'(双黄)':'')+'（k='+next.k+' · '+next.eggName+'）'+(feed&&feed.k!==next.k?' ｜ 叠果第 '+feed.n+' 颗':'')));
-}else if(feed){
-headCard.append(pcToolEl('div','tinfo pc-egg-feed','用果最早可闪：第 '+feed.n+' 颗'+(feed.isTwin?'(双黄)':'')+'（k='+feed.k+' · '+feed.eggName+'）'));
-}else if(!fc.rows?.length&&gl.shiny!=null){
-headCard.append(pcToolEl('div','tinfo pc-egg-shiny','通用 k 最早闪光：闪亲直出第 '+gl.shiny+' 颗（k='+(fc.nextK+gl.shiny-1)+'）'+(gl.shinyFeed!=null&&gl.shinyFeed!==gl.shiny?' ｜ +果第 '+gl.shinyFeed+' 颗':'')));
+if(gl.shiny!=null){
+headCard.append(pcToolEl('div','tinfo pc-egg-shiny','闪亲最早直出：第 '+gl.shiny+' 颗'+(gl.shinyBerry!=null&&gl.shinyBerry!==gl.shiny?' ｜ 吃果闪第 '+gl.shinyBerry+' 颗':'')));
+}else if(gl.shinyBerry!=null){
+headCard.append(pcToolEl('div','tinfo pc-egg-feed','闪亲吃果闪：第 '+gl.shinyBerry+' 颗'));
 }
 
 const nav=pcToolEl('div','pc-nu-tabs');
@@ -19358,19 +19353,19 @@ const tiers=dc.tiers||[],flips=dc.flips||[];
 const scroll=pcToolEl('div','pc-table-scroll');
 const tbl=pcToolEl('table','tbl pc-wish-matrix pc-ditto-matrix');
 const hr=pcToolEl('tr');
-hr.append(pcToolEl('th','','序号/k'));
+hr.append(pcToolEl('th','','序号'));
 for(const t of tiers){
 const base=t.rank==null?'普':('★'+t.rank);
 const lbl=base+(t.isCurrent?'·现':t.isLiftNext?'·+比':'');
 const th=pcToolEl('th',t.isCurrent?'pc-wish-cur':t.isLiftNext?'pc-wish-lift':'',lbl);
-th.title=t.label+' ×'+t.sd;
+th.title=(t.rank===6?'6阶异色百变怪（★5+比克提尼）':t.label)+' ×'+t.sd;
 hr.append(th);
 }
 tbl.append(hr);
 if(flips.length){
 for(const f of flips.slice(0,20)){
 const tr=pcToolEl('tr');
-tr.append(pcToolEl('td','tnum','#'+f.n+'/'+f.k+(f.isTwin?'双':'')));
+tr.append(pcToolEl('td','tnum','#'+f.n+(f.isTwin?'双':'')));
 const stArr=f.states||[];
 for(let ti=0;ti<tiers.length;ti++){
 const t=tiers[ti],st=stArr[ti]||'none';
@@ -19515,7 +19510,15 @@ eggCard.append(etbl);
 }
 
 if(view==='future'){
-const fCard=pcToolCard(body,'未来蛋 · 闪光序列','下一颗 k='+(fc.nextK??'—')+(fc.sd>1?' · 闪百变 ×'+fc.sd:'')+(fc.twinRate>0?' · 双黄 '+fc.twinRate+'%':''));
+const dittoVs=N.RULES?.SUPPORTS?.eggs?.v||[1.05,1.08,1.1,1.15,1.2,1.25,1.3];
+const curSd=fc.sd>0?fc.sd:1;
+const curDitR=curSd>1?dittoVs.findIndex(v=>Math.abs(v-curSd)<1e-6):-1;
+const fSubParts=[];
+if(curDitR>=0)fSubParts.push('当前：'+curDitR+'阶闪百变 ×'+curSd);
+else if(curSd>1)fSubParts.push('闪百变 ×'+curSd);
+else fSubParts.push(a.hasDitto?'当前：普通百变怪 ×1':'未放百变怪（按 ×1 预演）');
+if(fc.twinRate>0)fSubParts.push('双黄 '+fc.twinRate+'%');
+const fCard=pcToolCard(body,'未来蛋 · 闪光序列',fSubParts.join(' · '));
 const fCfg=pcToolEl('div','pc-ug-cfg');fCfg.style.margin='4px 0 6px';
 mkPillRow(fCfg,'辅助试算',[['live','当前辅助'],['ditto_chansey','闪百变+吉利蛋'],['ditto_victini','闪百变+比克提尼']],simMode,v=>{pcToolUI.nurserySimMode=v});
 const topBar=pcToolEl('div','trow end');topBar.style.margin='2px 0 0';
@@ -19525,48 +19528,37 @@ const cntSelectEl=cntSel.querySelector('select');if(cntSelectEl)cntSelectEl.styl
 topBar.append(cntSel);fCfg.append(topBar);fCard.append(fCfg);
 if(simMode!=='live')fCard.append(pcToolEl('div','hint','只读试算模式（不改存档）'+(simFallback?' · 未持对应高阶辅助，按理论满阶演示':'')));
 if(a.cloud||fc.sd>1)fCard.append(pcToolEl('div','hint','注：绑定账号时云端 eggOpen 当前未传闪百变倍率 sd，本地哈希预览仅供参考。'));
-if(!a.hasDitto){
-fCard.append(pcToolEl('div','hint','辅助位未放百变怪 · 预演模式'+(fc.rows?.length?'（放百变怪进辅助位即按此序）':'：按通用 k 序号预演')));
-}
 const normFut=N.scanNormalShiny?N.scanNormalShiny(raw,{analysis:a,scanCount:400}):null;
 if(normFut?.ok&&normFut.predictable&&normFut.nodes.length){
 const hitTxt=normFut.nodes.slice(0,4).map(x=>'第'+x.n+'颗'+(x.isTwin?'(双)':'')+' '+N.fmtNormalNode(x)).join(' · ');
 fCard.append(pcToolEl('div','tinfo pc-egg-feed','普通亲本出闪（未来 '+normFut.scanCount+' 蛋）：'+hitTxt+' · 临近时可单放普通亲本狙击新闪'));
 }
-if(fc.rows?.length){
-const ftbl=pcToolEl('table','tbl');const fhr=pcToolEl('tr');for(const h of ['序号','亲代 → 蛋种','闪光','生成 / 孵化'])fhr.append(pcToolEl('th','',h));ftbl.append(fhr);
-for(const row of fc.rows.slice(0,count)){
-const tr=pcToolEl('tr');
-const stored=row.shiny?.stored,feedable=row.shiny?.feedable;
-const tStored=row.twin?.shiny?.stored,tFeed=row.twin?.shiny?.feedable;
-const flash=stored?'✨ 闪光':(feedable?'吃果闪':'普通');
-const when=pcToolEl('td','eta-cell'),eta=row.eta||{};
-const valid=eta.layMs!=null&&Number.isFinite(eta.layMs)&&eta.layAt!=null&&Number.isFinite(+eta.layAt)&&+eta.layAt>0;
-if(valid){when.append(pcToolEl('div','',pcToolFmtTime(eta.layAt)));when.append(pcToolEl('div','tmuted','孵 '+pcToolFmtTime(eta.hatchAt)))}
-else if(!a.hasDitto){when.append(pcToolEl('div','tmuted','待放百变怪'))}
-else{when.append(pcToolEl('div','tmuted',lay.full?'蛋位满':'待定'))}
-const nameCell=pcToolEl('td');
-nameCell.append((row.parent?.name||'—')+' → ');
-if(row.spiky)nameCell.append(pcToolEl('span','pc-geo-st up','⚡ 刺耳皮丘'));
-else nameCell.append(row.eggName||'—');
-if(row.twin)nameCell.append(pcToolEl('div','tmuted','×2 双黄 k='+row.twin.k+(tStored?' ✨闪':tFeed?' 吃果闪':'')));
-const shCell=pcToolEl('td',stored||tStored?'pc-egg-shiny':feedable||tFeed?'pc-egg-feed':'');
-shCell.append(pcToolEl('div','',flash));
-if(row.twin)shCell.append(pcToolEl('div','tmuted','双:'+(tStored?'✨闪':tFeed?'吃果闪':'普')));
-tr.append(pcToolEl('td','tnum','#'+row.n+' · k='+row.k),nameCell,shCell,when);
-ftbl.append(tr)
-}
-fCard.append(ftbl);
-}else if(fc.predictable!==false&&fc.genericRows?.length){
-const gtbl=pcToolEl('table','tbl');const ghr=pcToolEl('tr');for(const h of ['序号','普亲','闪亲','闪亲+靛莓果'])ghr.append(pcToolEl('th','',h));gtbl.append(ghr);
+if(fc.predictable!==false&&fc.genericRows?.length){
+const baseTh=(isSh,bx)=>(isSh?(N.RULES?.SHINY_PARENT_RATE||1/16):(N.RULES?.SHINY_RATE||1/512))*(bx?(N.RULES?.SHINY_BERRY_MULT||2):1);
+const minDit=(roll,isSh,bx)=>{if(!(roll>=0))return null;const b=baseTh(isSh,bx);for(let r=0;r<dittoVs.length;r++)if(dittoVs[r]>curSd+1e-9&&roll<b*dittoVs[r])return r;return null};
+const cellSt=(roll,shObj,isSh)=>{
+const plain=isSh?shObj.shinyParent:shObj.normal,berry=isSh?shObj.shinyBerry:shObj.normalBerry;
+if(plain)return {cls:'pc-egg-shiny',txt:'✨ 直出',tip:'当前配置直接出闪'};
+const r0=minDit(roll,isSh,0);
+if(berry)return {cls:'pc-egg-feed',txt:r0!=null?('✨ 吃果闪 / '+r0+'阶百'):'✨ 吃果闪',tip:r0!=null?('吃1颗靛莓果出闪，或换'+r0+'阶异色百变怪免果直出'):'吃1颗靛莓果出闪'};
+if(r0!=null)return {cls:'pc-egg-feed',txt:r0+'阶百✨',tip:'换'+r0+'阶异色百变怪（×'+dittoVs[r0]+'）直接出闪'};
+const r1=minDit(roll,isSh,1);
+if(r1!=null)return {cls:'pc-egg-feed',txt:r1+'阶百+果',tip:'换'+r1+'阶异色百变怪（×'+dittoVs[r1]+'）并吃1颗靛莓果出闪'};
+return {cls:'tmuted',txt:'—',tip:''};
+};
+const gtbl=pcToolEl('table','tbl');const ghr=pcToolEl('tr');for(const h of ['序号','普亲','闪亲'])ghr.append(pcToolEl('th','',h));gtbl.append(ghr);
 for(const row of fc.genericRows.slice(0,count)){
-const tr=pcToolEl('tr'),sh=row.shiny||{};
-tr.append(
-pcToolEl('td','tnum','#'+row.n+' · k='+row.k),
-pcToolEl('td',sh.normal?'pc-egg-shiny':sh.normalBerry?'pc-egg-feed':'',sh.normal?'✨ 直出':sh.normalBerry?'吃果闪':'普通'),
-pcToolEl('td',sh.shinyParent?'pc-egg-shiny':'',sh.shinyParent?'✨ 直出':'普通'),
-pcToolEl('td',sh.shinyParent||sh.shinyStored?'pc-egg-shiny':sh.shinyBerry?'pc-egg-feed':'',sh.shinyParent?'✨ 无需果':sh.shinyBerry?'✨ 吃果闪':'普通')
-);
+const tr=pcToolEl('tr'),idxTd=pcToolEl('td','tnum','#'+row.n);
+if(row.twin)idxTd.append(pcToolEl('div','tmuted','×2 双黄'));
+const mkCell=isSh=>{
+const m=cellSt(row.shinyRoll,row.shiny||{},isSh),tw=row.twin?cellSt(row.twin.shinyRoll,row.twin.shiny||{},isSh):null;
+const cls=m.cls==='pc-egg-shiny'||tw?.cls==='pc-egg-shiny'?'pc-egg-shiny':m.cls==='pc-egg-feed'||tw?.cls==='pc-egg-feed'?'pc-egg-feed':'tmuted';
+const td=pcToolEl('td',cls);
+const d1=pcToolEl('div','',m.txt);if(m.tip)d1.title=m.tip;td.append(d1);
+if(tw){const d2=pcToolEl('div','tmuted','双:'+tw.txt);if(tw.tip)d2.title=tw.tip;td.append(d2)}
+return td;
+};
+tr.append(idxTd,mkCell(false),mkCell(true));
 gtbl.append(tr);
 }
 fCard.append(gtbl);
@@ -19578,19 +19570,11 @@ const dc=N.compareDittoRanks?N.compareDittoRanks(raw,nurseryNow,{analysis:a,scan
 if(dc&&dc.ok&&dc.predictable){
 const unreached=(dc.flips||[]).filter(f=>!f.alreadyReached).length;
 const dSub='未来 '+dc.scanCount+' 蛋（闪亲通用，仅显示随星阶变化的蛋 · 共 '+(dc.flips?.length||0)+' 颗'+(unreached?'，'+unreached+' 颗需升阶':'')+'）· ✨直出 · 果✨喂果 · —不闪';
-const dCard=pcToolCard(body,'百变怪升阶 · 闪蛋对照',dSub);
-renderDittoMatrix(dCard,dc);
-}
-
-const inPen=(a.bySpecies||[]).filter(x=>x.inPen);
-if(inPen.length>1){
-const bCard=pcToolCard(body,'各蛋种最早异色','现有层数 vs 用完库存');
-const btbl=pcToolEl('table','tbl');const bhr=pcToolEl('tr');for(const h of ['蛋种','现有最早闪','用果最早闪','下一颗'])bhr.append(pcToolEl('th','',h));btbl.append(bhr);
-for(const x of inPen.slice(0,12)){
-const c=x.current||{},fmt=r=>r?'#'+r.n+' (k='+r.k+(r.isTwin?'·双':'')+')':'—';
-const tr=pcToolEl('tr');tr.append(pcToolEl('td','',x.name),pcToolEl('td','',fmt(c.firstShiny)),pcToolEl('td','',fmt(c.firstShinyFeedable)),pcToolEl('td','',fmt(c.firstAny)));btbl.append(tr)
-}
-bCard.append(btbl);
+const dFold=pcToolEl('details','pc-ug-fold');pcBindFold(dFold,'nursery:future:ditto-matrix');
+dFold.append(pcToolEl('summary','','百变怪升阶 · 闪蛋对照（未来 '+dc.scanCount+' 蛋 · '+(dc.flips?.length||0)+' 颗随星阶变化）'));
+dFold.append(pcToolEl('div','hint',dSub));
+renderDittoMatrix(dFold,dc);
+body.append(dFold);
 }
 
 const sp=a.spiky;
@@ -19604,16 +19588,16 @@ spHost.append(sHead);
 }
 if(!sp.johtoOpen)spHost.append(pcToolEl('div','hint','需先解锁城都地区，皮卡丘/雷丘才产皮丘蛋。'));
 if(sp.pichuOnly)spHost.append(pcToolEl('div','tinfo','注意：培育屋里是皮丘，必须放皮卡丘或雷丘才出刺耳皮丘。'));
-if(sp.nextCurrent)spHost.append(pcToolEl('div','tinfo tgain','当前亲代最早出：第 '+sp.nextCurrent.n+' 颗（k='+sp.nextCurrent.k+'）'));
-else if(sp.nextAny)spHost.append(pcToolEl('div','hint','最早必出节点：第 '+sp.nextAny.n+' 颗（k='+sp.nextAny.k+'）· 单放皮卡丘/雷丘 + 百变怪必出'));
-if(sp.nextShinyAny)spHost.append(pcToolEl('div','hint','闪光刺耳节点：第 '+sp.nextShinyAny.n+' 颗（k='+sp.nextShinyAny.k+' · 闪亲'+(sp.nextShinyAny.shiny.shinyParent?'直出':'需靛莓果')+'）'));
+if(sp.nextCurrent)spHost.append(pcToolEl('div','tinfo tgain','当前亲代最早出：第 '+sp.nextCurrent.n+' 颗'));
+else if(sp.nextAny)spHost.append(pcToolEl('div','hint','最早必出节点：第 '+sp.nextAny.n+' 颗 · 单放皮卡丘/雷丘 + 百变怪必出'));
+if(sp.nextShinyAny)spHost.append(pcToolEl('div','hint','闪光刺耳节点：第 '+sp.nextShinyAny.n+' 颗（闪亲'+(sp.nextShinyAny.shiny.shinyParent?'直出':'需靛莓果')+'）'));
 if(sp.rows?.length){
 const det=pcToolEl('details','pc-ug-fold');pcBindFold(det,'nursery:future:spiky-rows');det.append(pcToolEl('summary','','展开未来 '+sp.rows.length+' 个刺耳皮丘节点'));
 const stbl=pcToolEl('table','tbl pc-geo-table');const shr=pcToolEl('tr');for(const h of ['蛋序号','放位','闪光'])shr.append(pcToolEl('th','',h));stbl.append(shr);
 for(const r of sp.rows){
 const tr=pcToolEl('tr'),c2=r.willTrigger?('命中 '+r.parent?.name):r.layerCount>1?('第 '+r.pick+' 位'):'单放皮卡丘/雷丘';
 const shTxt=r.shiny.normal?'✨直出':r.shiny.normalBerry?'✨+果':r.shiny.shinyParent?'✨闪亲直出':r.shiny.shinyParentBerry?'✨闪亲+果':'普通';
-tr.append(pcToolEl('td','tnum','#'+r.n+' · k='+r.k),pcToolEl('td','',c2),pcToolEl('td',shTxt!=='普通'?'pc-egg-feed':'',shTxt));stbl.append(tr);
+tr.append(pcToolEl('td','tnum','#'+r.n),pcToolEl('td','',c2),pcToolEl('td',shTxt!=='普通'?'pc-egg-feed':'',shTxt));stbl.append(tr);
 }
 det.append(stbl);spHost.append(det);
 }
@@ -25926,14 +25910,22 @@ const cnt=Math.max(5,Math.min(30,Number(pcToolUI.nurseryCount)||10));
 const a=N.analyze(s,now,{count:view==='future'?cnt:5,scan:view==='future'?20000:2000,typesOf});
 if(!a||a.ok===false)return null;
 if(view==='future'){
-const fc=a.forecast||{},nx=fc.nextShiny?.stored,fd=fc.nextShiny?.feedable,rows=[];
+const fc=a.forecast||{},rows=[];
+const dittoVs=N.RULES?.SUPPORTS?.eggs?.v||[1.05,1.08,1.1,1.15,1.2,1.25,1.3],curSd=fc.sd>0?fc.sd:1;
+const baseTh=(isSh,bx)=>(isSh?(N.RULES?.SHINY_PARENT_RATE||1/16):(N.RULES?.SHINY_RATE||1/512))*(bx?(N.RULES?.SHINY_BERRY_MULT||2):1);
+const minDit=(roll,isSh,bx)=>{if(!(roll>=0))return null;const b=baseTh(isSh,bx);for(let r=0;r<dittoVs.length;r++)if(dittoVs[r]>curSd+1e-9&&roll<b*dittoVs[r])return r;return null};
 const ns=N.scanNormalShiny?N.scanNormalShiny(s,{analysis:a,scanCount:400}):null;
 if(ns?.ok&&ns.nodes.length){const f0=ns.nodes[0];rows.push({primary:'普通亲本出闪 · 第'+f0.n+'颗'+(f0.isTwin?'(双)':''),badge:N.fmtNormalNode(f0),badgeCls:'gold',sub:'单放普通亲本可狙击新闪'})}
-if(nx&&nx.n>12)rows.push({primary:'✨ 最早直出闪 #'+nx.n+' · '+nx.eggName,badge:'k='+nx.k,badgeCls:'ok'});
-if(fd&&fd.k!==nx?.k&&fd.n>12)rows.push({primary:'✨ +果最早闪 #'+fd.n+' · '+fd.eggName,badge:'k='+fd.k,badgeCls:'gold'});
-for(const r of (fc.rows||[]).slice(0,12))rows.push({primary:'#'+r.n+' '+(r.parent?.name||'—')+' → '+(r.spiky?'⚡刺耳皮丘':(r.eggName||'—'))+(r.twin?' ×2':''),badge:r.shiny?.stored||r.twin?.shiny?.stored?'✨闪光':r.shiny?.feedable||r.twin?.shiny?.feedable?'吃果闪':'普通',badgeCls:r.shiny?.stored||r.twin?.shiny?.stored?'ok':r.shiny?.feedable||r.twin?.shiny?.feedable?'gold':'',sub:r.eta?.layAt?('产 '+pcToolFmtTime(r.eta.layAt)+' · 孵 '+pcToolFmtTime(r.eta.hatchAt)):(!a.hasDitto?'待放百变怪':'k='+r.k)});
-if(!rows.length&&fc.genericRows?.length)for(const r of fc.genericRows.slice(0,10))rows.push({primary:'#'+r.n+' · k='+r.k,badge:r.shiny?.normal?'✨普直出':r.shiny?.shinyParent?'✨闪亲出':r.shiny?.shinyBerry?'吃果闪':'普通',badgeCls:r.shiny?.normal||r.shiny?.shinyParent?'ok':r.shiny?.shinyBerry?'gold':''});
-return {title:'培育屋 · 未来蛋 (k='+(fc.nextK??'—')+')',meta:(nx?'最早闪 #'+nx.n+' '+nx.eggName:'近期无直出闪')+(fd&&fd.k!==nx?.k?' · +果 #'+fd.n:''),rows,empty:'无法预测未来蛋序列'};
+for(const r of (fc.genericRows||[]).slice(0,10)){
+const sh=r.shiny||{};
+let badge='普通',badgeCls='';
+if(sh.normal){badge='✨普直出';badgeCls='ok'}
+else if(sh.shinyParent){badge='✨闪直出';badgeCls='ok'}
+else if(sh.shinyBerry){badge='吃果闪';badgeCls='gold'}
+else{const r0=minDit(r.shinyRoll,true,0),r1=minDit(r.shinyRoll,true,1);if(r0!=null){badge=r0+'阶百✨';badgeCls='gold'}else if(r1!=null){badge=r1+'阶百+果';badgeCls='gold'}}
+rows.push({primary:'#'+r.n+(r.twin?' ×2':''),badge,badgeCls});
+}
+return {title:'培育屋 · 未来蛋',meta:fc.globals?.shiny?('闪亲最早 #'+fc.globals.shiny):'近期无直出闪',rows,empty:'无法预测未来蛋序列'};
 }
 const rows=[];
 if(a.supportBuffs?.layDitto)rows.push({primary:'专属位 · '+(a.supportBuffs.layDitto.shiny?'✨':'')+a.supportBuffs.layDitto.name,badge:'随时可换',badgeCls:'ok',sub:'不占辅助槽 · 负责生蛋'});
