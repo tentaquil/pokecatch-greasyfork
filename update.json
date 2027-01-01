@@ -1,16 +1,15 @@
 {
   "schema": 1,
-  "version": "2.28.17",
-  "tag": "v2.28.17",
-  "releasedAt": "2027-01-01T13:48:22.814Z",
+  "version": "2.28.18",
+  "tag": "v2.28.18",
+  "releasedAt": "2027-01-01T15:02:25.984Z",
   "changelog": [
-    "开关状态与阈值、目标章节一并保存在本地，刷新页面或更新插件后自动恢复上次设置",
-    "触发自动跳图并关闭盯守时同步落盘，避免重开页面后重复开启"
+    "路闪顶部快捷切换新增墨莓果（少见翻倍）与樱子果（仅常见）按钮，一键对比三种档位树果与原样结果"
   ],
   "extensionZip": {
     "path": "dist/pokecatch-extension.zip",
-    "bytes": 1205309,
-    "sha256": "77b67a1253cc4d4a35954426b95802e0f7103fb112576f1413b7aeb6bed99a88"
+    "bytes": 1205372,
+    "sha256": "dcebf8461af559fe75c0bb338feaf3d422284d1a9b75a334b851a9c443884c8a"
   },
   "userscript": {
     "path": "pokecatch.user.js"

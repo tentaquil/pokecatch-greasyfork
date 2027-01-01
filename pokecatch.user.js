@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.28.17
+// @version      2.28.18
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/十二洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -45,7 +45,7 @@ SOFTWARE.
 */
 (function(){
 "use strict";
-const PC_APP_VER='v2.28.17';
+const PC_APP_VER='v2.28.18';
 const online=location.hostname==='pokecatch-online.app';
 /* ---------- v2.26.23 被动观察好友借出精灵（零额外请求，仅限即时战斗） ---------- */
 const pcOffPredPage=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
@@ -8791,7 +8791,7 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 <div id="wf-buffs" class="wf-buffs"></div>
 <div class="wf-target-bar"><label for="wf-target">接闪目标</label><div class="wf-target-pick"><select id="wf-target" aria-label="接闪目标宝可梦"></select><button id="wf-target-clear" type="button" hidden>清除</button></div></div>
 <div id="wf-pin-bar" class="wf-pin-bar" hidden></div>
-<div class="wf-layout"><details class="wf-controls" id="wf-controls"><summary class="wf-subhead">挂机设置 <small id="wf-selected-map">选择地图</small></summary><div class="grid"><label>地区<select id="wf-region"></select></label><label>章节<select id="wf-chapter"></select></label><label>野遇路段<select id="wf-step"></select></label><label>秒 / 野遇<input id="wf-pace" type="number" min="0.1" step="0.1" placeholder="自填"></label><label>接闪时段<select id="wf-phase"><option value="auto">自动 · 按预计到达时间</option><option value="morning">清晨 08–10</option><option value="day">白天 10–20</option><option value="night">夜晚 20–08</option></select></label><label>天气<select id="wf-weather"><option value="auto" selected>实时天气（精准）</option><option value="clear">无特殊天气</option><option value="rain">下雨</option><option value="storm">雷暴</option><option value="snow">下雪</option></select></label><label>稀有果预演<select id="wf-rare"><option value="save" selected>跟随当前存档</option><option value="nanab-berry">预演：蕉香果（稀有×2）</option><option value="bluk-berry">预演：墨莓果（少见×2）</option><option value="cheri-berry">预演：樱子果（仅常见）</option></select></label><label>谜芝果预演<select id="wf-dex"><option value="save" selected>跟随当前存档</option><option value="enigma-berry">预演：吃谜芝果（未登×3）</option><option value="off">预演：不吃谜芝果</option></select></label></div><div id="wf-pacehint" class="hint"></div><button id="wf-follow" type="button">跟随存档当前章节</button>
+<div class="wf-layout"><details class="wf-controls" id="wf-controls"><summary class="wf-subhead">挂机设置 <small id="wf-selected-map">选择地图</small></summary><div class="grid"><label>地区<select id="wf-region"></select></label><label>章节<select id="wf-chapter"></select></label><label>野遇路段<select id="wf-step"></select></label><label>秒 / 野遇<input id="wf-pace" type="number" min="0.1" step="0.1" placeholder="自填"></label><label>接闪时段<select id="wf-phase"><option value="auto">自动 · 按预计到达时间</option><option value="morning">清晨 08–10</option><option value="day">白天 10–20</option><option value="night">夜晚 20–08</option></select></label><label>天气<select id="wf-weather"><option value="auto" selected>实时天气（精准）</option><option value="clear">无特殊天气</option><option value="rain">下雨</option><option value="storm">雷暴</option><option value="snow">下雪</option></select></label><label>档位果预演<select id="wf-rare"><option value="save" selected>跟随当前存档</option><option value="nanab-berry">预演：蕉香果（稀有×2）</option><option value="bluk-berry">预演：墨莓果（少见×2）</option><option value="cheri-berry">预演：樱子果（仅常见）</option></select></label><label>谜芝果预演<select id="wf-dex"><option value="save" selected>跟随当前存档</option><option value="enigma-berry">预演：吃谜芝果（未登×3）</option><option value="off">预演：不吃谜芝果</option></select></label></div><div id="wf-pacehint" class="hint"></div><button id="wf-follow" type="button">跟随存档当前章节</button>
 <details class="wf-settings"><summary>更多筛选</summary><div class="grid"><label>预测数量<select id="wf-count"><option>5</option><option selected>20</option><option>50</option></select></label><label>显示范围<select id="wf-scope"><option value="global">全局（防漏闪）</option><option value="local">仅所选地区</option></select></label></div><label>地图推荐优先级<select id="wf-priority"><option value="all">尽量抓住任何闪光</option><option value="new">优先未登记闪光</option></select></label></details>
 <details class="wf-settings"><summary>地区闪率与当前野怪池</summary><div id="wf-rates" class="hint"></div><div id="wf-pool" class="hint"></div></details></details>
 <div class="wf-main"><div class="wf-subhead">接下来所有闪点 <small>按野遇次数排序</small></div><div id="wf-results"><div class="wf-empty">读取存档后显示预测结果。</div></div></div></div>
@@ -24710,8 +24710,8 @@ else tags.push('实时天气'+(slotTime?'至'+slotTime:''));
 add(headR,'small',tags.join(' · '));
 const seg=add(headR,'span','','wf-rare-seg');
 const curRare=el('rare').value;
-for(const [rv,rl] of [['save','原样'],['nanab-berry','蕉香果']]){
-const b=add(seg,'button',rl);b.type='button';
+for(const [rv,rl,rt] of [['save','原样','跟随当前存档'],['nanab-berry','蕉香果','稀有×2'],['bluk-berry','墨莓果','少见×2'],['cheri-berry','樱子果','仅常见']]){
+const b=add(seg,'button',rl);b.type='button';b.title=rt;
 b.setAttribute('aria-pressed',String(curRare===rv));
 b.onclick=()=>{if(el('rare').value!==rv){el('rare').value=rv;refresh(true)}};
 }
