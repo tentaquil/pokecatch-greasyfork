@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.28.15
+// @version      2.28.16
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/十二洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -45,7 +45,7 @@ SOFTWARE.
 */
 (function(){
 "use strict";
-const PC_APP_VER='v2.28.15';
+const PC_APP_VER='v2.28.16';
 const online=location.hostname==='pokecatch-online.app';
 /* ---------- v2.26.23 被动观察好友借出精灵（零额外请求，仅限即时战斗） ---------- */
 const pcOffPredPage=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
@@ -20959,19 +20959,22 @@ function pcTradeTiming(offer){
 const savedReady=Number(offer.ready),expires=Number(offer.expires);
 const hasReady=offer.ready!=null&&Number.isFinite(savedReady)&&savedReady>=0;
 const hasExpiry=offer.expires!=null&&Number.isFinite(expires)&&expires>0;
-const explicit=offer.no!=null, tickRule=offer.tx!=null||offer.at!=null&&offer.tp!=null,legacyRoll=offer.ask!=null||offer.roll!=null;
+const explicit=offer.no!=null,tickRule=offer.tx!=null||offer.at!=null&&offer.tp!=null,legacyRoll=offer.ask!=null||offer.roll!=null;
 let ready=hasReady?savedReady:null,no=explicit?!!offer.no:null,chance=null,forecast=null;
-if(tickRule&&!explicit&&!ready){
+const mystPending=!!offer.myst&&!explicit&&!ready,mystSure=mystPending&&!!offer.sure;
+if(mystPending){
+if(mystSure){ready=hasExpiry?Math.max(0,expires-5*60000):null;no=false}
+}else if(tickRule&&!explicit&&!ready){
 forecast=pcTradeTickForecast(offer);
 if(forecast){ready=forecast.ready;no=forecast.no}
 }else if(!explicit&&legacyRoll&&ready>0&&offer.ask!=null&&offer.roll!=null&&Number.isFinite(+offer.ask)&&+offer.ask>=0&&Number.isFinite(+offer.roll)&&+offer.roll>=0&&+offer.roll<1){
 chance=pcTradeChance(+offer.ask,ready);no=+offer.roll>=chance;
 }else if(!explicit&&!legacyRoll&&(!tickRule||ready>0))no=false;
 if(!tickRule&&explicit&&legacyRoll&&ready>0&&offer.ask!=null&&offer.roll!=null)chance=pcTradeChance(+offer.ask,ready);
-const uncertain=tickRule&&!explicit&&!forecast&&!ready||legacyRoll&&!explicit&&ready>0&&no==null;
-const at=!hasExpiry?null:no===true?expires:uncertain?(ready>0?ready:null):ready===null?null:ready===0?expires:Math.min(ready,expires);
-return {ready,expires:hasExpiry?expires:null,at,no,chance,newRule:legacyRoll||tickRule,tickRule,forecast,explicit,uncertain,
-expiryOnly:no===true||(!uncertain&&ready===0),valid:hasExpiry&&(no===true||ready!==null&&(!ready||ready<expires))};
+const uncertain=(mystPending&&!mystSure)||tickRule&&!explicit&&!forecast&&!ready||legacyRoll&&!explicit&&ready>0&&no==null;
+const at=!hasExpiry?null:no===true?expires:mystPending&&!mystSure?expires:uncertain?(ready>0?ready:null):ready===null?null:ready===0?expires:Math.min(ready,expires);
+return {ready,expires:hasExpiry?expires:null,at,no,chance,newRule:legacyRoll||tickRule||!!offer.myst,tickRule,forecast,explicit,uncertain,mystPending,mystSure,
+expiryOnly:no===true||(!uncertain&&!mystPending&&ready===0),valid:hasExpiry&&(no===true||mystPending||ready!==null&&(!ready||ready<expires))};
 }
 
 function pcTradeReport(s,now,dexHas=pcTradeDexHas,tierOf=pcTradeTier){
@@ -21011,14 +21014,14 @@ row.kind='return';row.reason=row.no===true?(row.explicit?'游戏已记录无人�
 if(shiny)row.reason+='；不扣交换额度';
 continue;
 }
-if(row.uncertain){row.reason='挂单缺少有效检测参数，无法确认成交；可能影响同档额度';if(countsToday){if(t!=null)uncertain[t]=true;else uncertain=[true,true,true]}continue}
-const exists=dexHas(row.target);
+if(row.uncertain){row.reason=row.mystPending?'神秘交换进行中（非高需求，结果随图鉴变动，暂无法提前确认）':'挂单缺少有效检测参数，无法确认成交；可能影响同档额度';if(countsToday){if(t!=null)uncertain[t]=true;else uncertain=[true,true,true]}continue}
+const exists=row.mystSure?true:dexHas(row.target);
 if(exists===false){row.kind='return';row.reason='预计无有效目标，匹配时退回'+(shiny?'；不扣交换额度':'');continue}
 if(countsToday&&t!=null&&left[t]<=0){row.kind='return';row.reason='预计同日结算时该稀有度额度耗尽，退回且不重复扣额';continue}
 if(exists!==true){row.reason='插件无法核实目标编号';if(countsToday){if(t!=null)uncertain[t]=true;else uncertain=[true,true,true]}continue}
 if(countsToday&&(t==null||uncertain[t])){row.reason='稀有度或前序交换额度不能可靠确认';if(t==null)uncertain=[true,true,true];else uncertain[t]=true;continue}
 row.kind='success';
-row.reason=!shiny?'本地目标有效，且未标记退回':(row.tickRule&&row.forecast?'按新版逐次检测'+(row.forecast.forced?'（强制成交）':'')+'预测可成交':row.newRule&&!row.explicit?'按存档已保存参数预测可成交':'本地接受标记有效')+(countsToday?'；目标及预计当日额度符合':'；跨日成交，不占结算日额度');
+row.reason=row.mystSure?('高需求神秘交换（保底必成），未提前命中时最晚到期前 5 分钟成交'+(countsToday?'；预计当日额度符合':'；跨日成交，不占结算日额度')):!shiny?'本地目标有效，且未标记退回':(row.tickRule&&row.forecast?'按新版逐次检测'+(row.forecast.forced?'（强制成交）':'')+'预测可成交':row.newRule&&!row.explicit?'按存档已保存参数预测可成交':'本地接受标记有效')+(countsToday?'；目标及预计当日额度符合':'；跨日成交，不占结算日额度');
 if(countsToday)left[t]=Math.max(0,left[t]-1);
 }
 return {caps,used,remaining,reserved,available,unknownReserved,resetPending,offers,day:today,
@@ -21537,13 +21540,13 @@ if(r.unknownReserved)pending.append(pcToolEl('div','hint','有挂单稀有度未
 if(!r.offers.length)pending.append(pcToolEl('div','tinfo','暂无挂出的世界交换。发布后游戏保存，结果会自动出现在这里。'));
 for(const row of r.offers){
 const n=row.offer,block=pcToolEl('div','tcard'),line=pcToolEl('div','trow end');
-const want=+n.want===0?'随机'+(row.target?' · '+pcTradeSpeciesName(row.target):''):(row.target?pcTradeSpeciesName(row.target):'未知');
+const want=+n.want===0?(n.myst?'神秘未拥有':'随机')+(row.target?' · '+pcTradeSpeciesName(row.target):''):(row.target?pcTradeSpeciesName(row.target):'未知');
 line.append(pcToolEl('b','',pcTradeMonName(n.mon)+' → '+want),
-pcToolEl('b',pcTradeColor(row.kind),row.kind==='return'?'预计失败':row.kind==='success'?'预计成功':'无法确认'));
+pcToolEl('b',pcTradeColor(row.kind),row.kind==='return'?'预计失败':row.kind==='success'?'预计成功':row.mystPending?'神秘匹配中':'无法确认'));
 block.append(line);
 if(row.at!=null){
 const timing=pcToolEl('div','split'),count=pcToolEl('b','tnum',pcTradeCountdown(row.at,now));count.dataset.tradeAt=String(row.at);
-timing.append(pcToolEl('span','',(row.expiryOnly?'到期退回 ':row.uncertain?'预计匹配（结果未知） ':'预计结算 ')+pcTradeTime(row.at)),count);block.append(timing);
+timing.append(pcToolEl('span','',(row.expiryOnly?'到期退回 ':row.mystSure?'保底最晚 ':row.mystPending?'神秘截止 ':row.uncertain?'预计匹配（结果未知） ':'预计结算 ')+pcTradeTime(row.at)),count);block.append(timing);
 }
 block.append(pcToolEl('div','hint',row.reason));
 if(row.forecast)block.append(pcToolEl('div','hint','新版检测序列：'+row.forecast.checks+' 次'+(row.forecast.forced?' · 强制成交':row.forecast.no?' · 均未命中':' · 命中')));
@@ -25761,8 +25764,8 @@ empty:'当前筛选暂无推荐目标',moreCount:Math.max(0,list.length-PC_SLIM_
 trade(s,now){
 const r=pcTradeReport(s,now),rows=[];
 for(const o of r.offers){
-const n=o.offer,want=+n.want===0?'随机'+(o.target?'·'+pcTradeSpeciesName(o.target):''):(o.target?pcTradeSpeciesName(o.target):'未知');
-rows.push({primary:pcTradeMonName(n.mon)+' → '+want,badge:o.kind==='success'?'预计成功':o.kind==='return'?'预计失败':'无法确认',badgeCls:o.kind==='success'?'ok':o.kind==='return'?'bad':'warn',sub:(o.at!=null?pcTradeCountdown(o.at,now)+' · ':'')+(o.reason||'')});
+const n=o.offer,want=+n.want===0?(n.myst?'神秘':'随机')+(o.target?'·'+pcTradeSpeciesName(o.target):''):(o.target?pcTradeSpeciesName(o.target):'未知');
+rows.push({primary:pcTradeMonName(n.mon)+' → '+want,badge:o.kind==='success'?'预计成功':o.kind==='return'?'预计失败':o.mystPending?'神秘匹配中':'无法确认',badgeCls:o.kind==='success'?'ok':o.kind==='return'?'bad':'warn',sub:(o.at!=null?(o.mystSure?'最晚 ':'')+pcTradeCountdown(o.at,now)+' · ':'')+(o.reason||'')});
 }
 const quota='剩 常见'+r.available[0]+' 少'+r.available[1]+' 稀'+r.available[2];
 let meta=quota,totalRem=0;
@@ -26420,13 +26423,13 @@ const fmtClk=opts?.fmtClock??pcFmtClockShort,fmtRem=opts?.fmtRemain??pcFmtRemain
 const byId=new Map();let tradeOut=null;
 for(const row of rep.offers){
 const o=row.offer||{};
-const isMyst=!!(o.myst&&!o.ready&&o.no==null),isCap=row.kind==='return'&&String(row.reason||'').includes('额度耗尽');
+const isMyst=!!row.mystPending||!!(o.myst&&!o.ready&&o.no==null),isCap=row.kind==='return'&&String(row.reason||'').includes('额度耗尽');
 const cls=row.kind==='success'?'ok':row.kind==='return'?'fail':'pend';
 const status=row.kind==='success'?'预计成功':row.kind==='return'?'预计失败':(isMyst?'神秘匹配中':'暂无法判定');
 let detail='';
 if(row.kind==='success'){
 if(row.due||row.at<=tNow)detail='随时成交';
-else{const clk=fmtClk(row.at,tNow),rem=fmtRem(row.at-tNow);detail=clk+(rem?' · '+rem+'后':'')}
+else{const clk=fmtClk(row.at,tNow),rem=fmtRem(row.at-tNow);detail=row.mystSure?('最晚 '+clk+(rem?' · '+rem+'内':'前')):(clk+(rem?' · '+rem+'后':''))}
 }else if(row.kind==='return'){
 const clk=fmtClk(row.at,tNow),why=isCap?'额度已满':'无人接单';
 detail=why+(clk?' · '+clk+'退':'');
