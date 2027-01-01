@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.28.13
+// @version      2.28.14
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/十二洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -45,7 +45,7 @@ SOFTWARE.
 */
 (function(){
 "use strict";
-const PC_APP_VER='v2.28.13';
+const PC_APP_VER='v2.28.14';
 const online=location.hostname==='pokecatch-online.app';
 /* ---------- v2.26.23 被动观察好友借出精灵（零额外请求，仅限即时战斗） ---------- */
 const pcOffPredPage=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
@@ -26331,7 +26331,7 @@ function pcEnsurePageOverlayStyle(doc){
 if(!doc||(doc.getElementById&&doc.getElementById('pc-page-ov-css'))||doc.querySelector?.('#pc-page-ov-css'))return false;
 const host=doc.head||doc.documentElement;if(!host)return false;
 const st=doc.createElement('style');st.id='pc-page-ov-css';
-st.textContent='.wish-sec .ach-row.pc-wish-next{border:2px solid #ffd43b!important;background:#ffd43b29!important;box-shadow:0 0 0 1px #ffd43b59,0 0 14px #ffd43b38,inset 0 0 10px #ffd43b1f;border-radius:8px}.pen-nest.pc-egg-shiny{border-color:#ffd43b!important;box-shadow:0 0 0 1.5px #ffd43ba6,0 0 14px #ffd43b4d!important}.pen-stage.wide #pen-res,.pen-stage.wide #pen-eggs{grid-auto-rows:minmax(66px,auto)!important}.pen-guest:has(.pc-pen-meta){padding-bottom:9px}.pen-guest.swap .pc-pen-meta{display:none}.pen-stage.wide .pen-nest:has(.pc-pen-tag){padding-block:6px}.pc-pen-meta{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;align-items:center}.pc-pen-tag{display:inline-flex;align-items:center;width:fit-content;padding:1px 7px;border-radius:999px;font-size:12px;font-weight:700;line-height:1.4;white-space:nowrap;border:1px solid transparent;letter-spacing:.01em}.pen-stage.wide .pc-pen-tag{font-size:11px;padding:1px 6px}.pc-pen-tag.eta{background:#2dd4bf33;color:#7ef9e5;border-color:#5eead48c}.pc-pen-tag.done{background:#22c55e3d;color:#86efac;border-color:#86efac94}.pc-pen-tag.parent,.pc-pen-tag.next-p{background:#f9731642;color:#fed7aa;border-color:#fb923cad}.pc-pen-tag.shiny{background:#facc1547;color:#fef08a;border-color:#facc15cc;text-shadow:0 1px 2px #00000073}.pc-pen-tag.norm{background:#94a3b838;color:#e2e8f0;border-color:#94a3b885}.pen-tx .pc-pen-tag{margin-top:4px;align-self:flex-start}.ot-link.mini:has(.pc-ot-res){flex-wrap:wrap!important}.pc-ot-res{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:0 0 100%;width:100%;box-sizing:border-box;margin-top:6px;padding:6px 10px;border-radius:8px;font-size:12px;line-height:1.35;border:1px solid transparent}.pc-ot-res.ok{background:linear-gradient(90deg,#10b9812e,#10b9810f);border-color:#34d3995c;border-left:3px solid #34d399}.pc-ot-res.fail{background:linear-gradient(90deg,#f43f5e29,#f43f5e0d);border-color:#fb718557;border-left:3px solid #fb7185}.pc-ot-res.pend{background:linear-gradient(90deg,#94a3b829,#94a3b80d);border-color:#94a3b852;border-left:3px solid #94a3b8}.pc-ot-st{display:inline-flex;align-items:center;gap:6px;font-weight:700;white-space:nowrap}.pc-ot-st::before{content:"";width:6px;height:6px;border-radius:50%;flex:none}.pc-ot-res.ok .pc-ot-st{color:#6ee7b7}.pc-ot-res.ok .pc-ot-st::before{background:#34d399;box-shadow:0 0 6px #34d399bf}.pc-ot-res.fail .pc-ot-st{color:#fda4af}.pc-ot-res.fail .pc-ot-st::before{background:#fb7185;box-shadow:0 0 6px #fb71858c}.pc-ot-res.pend .pc-ot-st{color:#e2e8f0}.pc-ot-res.pend .pc-ot-st::before{background:#cbd5e1}.pc-ot-tm{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pc-ot-res.ok .pc-ot-tm{color:#ecfdf5}.pc-ot-res.fail .pc-ot-tm{color:#fecdd3;opacity:.9}.pc-ot-res.pend .pc-ot-tm{color:#cbd5e1;opacity:.85}.pc-flt-hide,.pc-ulv-on>.vg-fill,.pc-ulv-on>.vg-block,.pc-ulv-on>.pc-empty{display:none!important}.pc-ulv-wrap{display:contents}.pc-flt-chip.on{border-color:#5eead4b3!important;color:#7ef9e5!important;background:#2dd4bf2e!important}';
+st.textContent='.wish-sec .ach-row.pc-wish-next{border:2px solid #ffd43b!important;background:#ffd43b29!important;box-shadow:0 0 0 1px #ffd43b59,0 0 14px #ffd43b38,inset 0 0 10px #ffd43b1f;border-radius:8px}.pen-nest.pc-egg-shiny{border-color:#ffd43b!important;box-shadow:0 0 0 1.5px #ffd43ba6,0 0 14px #ffd43b4d!important}.pen-stage.wide #pen-res,.pen-stage.wide #pen-eggs{grid-auto-rows:minmax(66px,auto)!important}.pen-guest:has(.pc-pen-meta){padding-bottom:9px}.pen-guest.swap .pc-pen-meta{display:none}.pen-stage.wide .pen-nest:has(.pc-pen-tag){padding-block:6px}.pc-pen-meta{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px;align-items:center}.pc-pen-tag{display:inline-flex;align-items:center;width:fit-content;padding:1px 7px;border-radius:999px;font-size:12px;font-weight:700;line-height:1.4;white-space:nowrap;border:1px solid transparent;letter-spacing:.01em}.pen-stage.wide .pc-pen-tag{font-size:11px;padding:1px 6px}.pc-pen-tag.eta{background:#2dd4bf33;color:#7ef9e5;border-color:#5eead48c}.pc-pen-tag.done{background:#22c55e3d;color:#86efac;border-color:#86efac94}.pc-pen-tag.parent,.pc-pen-tag.next-p{background:#f9731642;color:#fed7aa;border-color:#fb923cad}.pc-pen-tag.shiny{background:#facc1547;color:#fef08a;border-color:#facc15cc;text-shadow:0 1px 2px #00000073}.pc-pen-tag.norm{background:#94a3b838;color:#e2e8f0;border-color:#94a3b885}.pen-tx .pc-pen-tag{margin-top:4px;align-self:flex-start}.ot-link.mini:has(.pc-ot-res){flex-wrap:wrap!important}.pc-ot-res{display:flex;align-items:center;justify-content:space-between;gap:8px;flex:0 0 100%;width:100%;box-sizing:border-box;margin-top:6px;padding:6px 10px;border-radius:8px;font-size:12px;line-height:1.35;border:1px solid transparent}.pc-ot-res.ok{background:linear-gradient(90deg,#10b9812e,#10b9810f);border-color:#34d3995c;border-left:3px solid #34d399}.pc-ot-res.fail{background:linear-gradient(90deg,#f43f5e29,#f43f5e0d);border-color:#fb718557;border-left:3px solid #fb7185}.pc-ot-res.pend{background:linear-gradient(90deg,#94a3b829,#94a3b80d);border-color:#94a3b852;border-left:3px solid #94a3b8}.pc-ot-st{display:inline-flex;align-items:center;gap:6px;font-weight:700;white-space:nowrap}.pc-ot-st::before{content:"";width:6px;height:6px;border-radius:50%;flex:none}.pc-ot-res.ok .pc-ot-st{color:#6ee7b7}.pc-ot-res.ok .pc-ot-st::before{background:#34d399;box-shadow:0 0 6px #34d399bf}.pc-ot-res.fail .pc-ot-st{color:#fda4af}.pc-ot-res.fail .pc-ot-st::before{background:#fb7185;box-shadow:0 0 6px #fb71858c}.pc-ot-res.pend .pc-ot-st{color:#e2e8f0}.pc-ot-res.pend .pc-ot-st::before{background:#cbd5e1}.pc-ot-tm{font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.pc-ot-res.ok .pc-ot-tm{color:#ecfdf5}.pc-ot-res.fail .pc-ot-tm{color:#fecdd3;opacity:.9}.pc-ot-res.pend .pc-ot-tm{color:#cbd5e1;opacity:.85}.pc-flt-hide,.pc-ulv-on>.vg-fill,.pc-ulv-on>.vg-block,.pc-ulv-on>.pc-empty{display:none!important}.pc-ulv-wrap{display:contents}.pc-flt-chip.on{border-color:var(--yellow,#ffd43b)!important;color:var(--yellow,#ffd43b)!important;background:#ffd43b29!important}';
 host.append(st);return true;
 }
 function pcOvRm(p,sel){let m=false;for(const el of p.querySelectorAll(sel)){if(typeof el.remove==='function')el.remove();else if(el.parentElement){const i=el.parentElement.children.indexOf(el);if(i>=0)el.parentElement.children.splice(i,1);el.parentElement=el.parentNode=null}m=true}return m}
@@ -26610,7 +26610,7 @@ if(pcEnsurePageOverlayStyle(doc))mut=true;
 const btn=pcFltBtn(doc,bar,'#pc-flt-ulv','pc-flt-ulv','','未满级','仅显示未达 Lv.100 的宝可梦','#pc-sf',()=>{state.underMax=!state.underMax;run()});
 if(pcFltSync(btn,!!state.underMax))mut=true;
 const act=doc.getElementById('pc-active');
-if(act&&!act._pcFC){act._pcFC=1;act.addEventListener('click',e=>{if(e.target?.closest?.('[data-clear="all"]')&&state.underMax){state.underMax=false;run()}})}
+if(act&&!act._pcFC){act._pcFC=1;act.addEventListener('click',e=>{const cl=e.target?.closest?.('[data-clear]');if(!cl)return;if((cl.dataset?.clear??cl.getAttribute?.('data-clear'))==='all'&&state.underMax){state.underMax=false;run()}else if(state.underMax)setTimeout(run,0)})}
 const srch=doc.getElementById('pc-search');
 if(srch&&!srch._pcFI){srch._pcFI=1;srch.addEventListener('input',()=>{if(state.underMax)run()})}
 for(const fid of ['pc-shiny','pc-fav']){const fe=doc.getElementById(fid);if(fe&&!fe._pcFK){fe._pcFK=1;fe.addEventListener('click',()=>{if(state.underMax)setTimeout(run,0)})}}
@@ -26627,7 +26627,7 @@ if(pcEnsurePageOverlayStyle(doc))mut=true;
 if(!grid.classList.contains('pc-ulv-on')){grid.classList.add('pc-ulv-on');mut=true}
 const D=opts?.nurseryData??globalThis.PCC_NURSERY?.DATA,sp=opts?.species??(typeof data==='object'?data?.species:null);
 const q=String(doc?.getElementById?.('pc-search')?.value||'').trim().toLowerCase();
-const fSh=!!doc?.getElementById?.('pc-shiny')?.classList?.contains('on'),fFv=!!doc?.getElementById?.('pc-fav')?.classList?.contains('on');
+const fSh=!!doc?.getElementById?.('pc-shiny')?.classList?.contains('on'),fFv=!!doc?.getElementById?.('pc-fav')?.classList?.contains('on')||!!doc?.getElementById?.('pc-active')?.querySelector?.('[data-clear="fav"]');
 const fTy=new Set(),fRg=new Set(),fTi=new Set();let fEv=false,fRk=false,fMg=false;
 for(const el of (doc?.getElementById?.('pc-active')?.querySelectorAll?.('[data-clear]')||[])){
 const [k,v]=String(el.dataset?.clear??el.getAttribute?.('data-clear')??'').split(':');
@@ -26635,13 +26635,15 @@ if(k==='type'&&v)fTy.add(v);else if(k==='region'&&v)fRg.add(v);else if(k==='tier
 else if(k==='evo')fEv=true;else if(k==='rank')fRk=true;else if(k==='mega')fMg=true;
 }
 if(fEv&&!pcEvoFromCache&&D?.byId){const s=new Set();for(const k of Object.keys(D.byId))if(D.byId[k]?.pre>0)s.add(D.byId[k].pre);pcEvoFromCache=s}
-const nmOf=id=>String(D?.info(id)?.name||sp?.[id]?.z||('#'+id));
+const spOf=id=>sp?.[id]||(D?sp?.[D.baseOf(id)]:null);
+const tyOf=id=>{const e=spOf(id);return Array.isArray(e?.types)?e.types:Array.isArray(e?.t)?e.t.map(i=>PC_FTY[i]):[]};
+const nmOf=id=>String(D?.info(id)?.name||spOf(id)?.zh||spOf(id)?.z||('#'+id));
 const rows=pcCollectBoxMons(save,mode).filter(({m})=>{
 if(!(+(m.level??m.lv??1)<100))return false;
 const id=+m.id;
 if((fSh&&!m.shiny)||(fFv&&!m.fav))return false;
 if(q&&!nmOf(id).toLowerCase().includes(q)&&!(D&&nmOf(D.baseOf(id)).toLowerCase().includes(q))&&String(id)!==q)return false;
-if(fTy.size&&!(sp?.[id]?.t||[]).some(i=>fTy.has(PC_FTY[i])))return false;
+if(fTy.size&&!tyOf(id).some(t=>fTy.has(t)))return false;
 if(fRg.size&&D&&!fRg.has(D.regionOfId(id)))return false;
 if(fTi.size&&D&&!fTi.has(PC_FTK[D.tierOf(id)]||'common'))return false;
 if(fMg&&!(sp?.[id]?.mega||(D&&D.tierOf(id)===5)))return false;
@@ -26649,7 +26651,7 @@ if(fEv&&pcEvoFromCache&&!pcEvoFromCache.has(id))return false;
 return !(fRk&&(+m.rank||0)>=5);
 });
 const sk=save.pcSort||'recent',ord=sk==='custom'?new Map((save.pcOrder||[]).map((u,i)=>[String(u),i])):null;
-const bst=id=>Array.isArray(sp?.[id]?.s)?sp[id].s.reduce((a,b)=>a+b,0):0,num=id=>D?D.baseOf(id):id;
+const bst=id=>{const e=spOf(id),st=e?.stats||e?.s;return Array.isArray(st)?st.reduce((a,b)=>a+b,0):st&&typeof st==='object'?Object.values(st).reduce((a,b)=>a+(+b||0),0):0},num=id=>D?D.baseOf(id):id;
 const cmp={recent:(a,b)=>(+b.m.caughtAt||0)-(+a.m.caughtAt||0),dex:(a,b)=>(num(a.m.id)-num(b.m.id))||(a.m.id-b.m.id)||((b.m.level||1)-(a.m.level||1)),name:(a,b)=>nmOf(a.m.id).localeCompare(nmOf(b.m.id),'zh-Hans')||((b.m.level||1)-(a.m.level||1)),level:(a,b)=>((b.m.level||1)-(a.m.level||1))||((b.m.rank||0)-(a.m.rank||0))||(num(a.m.id)-num(b.m.id)),rank:(a,b)=>((b.m.rank||0)-(a.m.rank||0))||((b.m.level||1)-(a.m.level||1))||(num(a.m.id)-num(b.m.id)),rarity:(a,b)=>((D?D.tierOf(b.m.id):0)-(D?D.tierOf(a.m.id):0))||(num(a.m.id)-num(b.m.id)),stats:(a,b)=>(bst(b.m.id)-bst(a.m.id))||((b.m.level||1)-(a.m.level||1)),custom:(a,b)=>(ord.get(String(a.m.uid))??-1)-(ord.get(String(b.m.uid))??-1)||((+b.m.caughtAt||0)-(+a.m.caughtAt||0))};
 rows.sort(cmp[sk]||cmp.recent);
 const sTxt=String(doc?.querySelector?.('#pc-sf .sf-sort')?.textContent||''),asc=sk==='dex'||sk==='name';
