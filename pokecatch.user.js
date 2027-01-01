@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.28.16
+// @version      2.28.17
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/十二洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -45,7 +45,7 @@ SOFTWARE.
 */
 (function(){
 "use strict";
-const PC_APP_VER='v2.28.16';
+const PC_APP_VER='v2.28.17';
 const online=location.hostname==='pokecatch-online.app';
 /* ---------- v2.26.23 被动观察好友借出精灵（零额外请求，仅限即时战斗） ---------- */
 const pcOffPredPage=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
@@ -9743,16 +9743,17 @@ el.textContent=r?stoneLine(r)+'。'+stoneDetail(r)+'。预测不改模拟设置�
 }
 const pcBossPadStorage='pc-route-planner-bosspad-v1';
 const pcBossPadState=(()=>{
-let threshold=1,dest='giant';
+let on=false,threshold=1,dest='giant';
 try{
 const p=JSON.parse(localStorage.getItem(pcBossPadStorage)||'null');
+if(typeof p?.on==='boolean')on=p.on;
 if(PC_BOSS_PAD_THRESHOLDS.includes(+p?.threshold))threshold=+p.threshold;
 if(PC_BOSS_PAD_DESTS.some(x=>x.key===p?.dest))dest=p.dest;
 }catch{}
-return {on:false,threshold,dest,busy:false,jumpedKey:'',note:'',noteCls:''};
+return {on,threshold,dest,busy:false,jumpedKey:'',note:'',noteCls:''};
 })();
 function pcBossPadSavePrefs(){
-try{localStorage.setItem(pcBossPadStorage,JSON.stringify({threshold:pcBossPadState.threshold,dest:pcBossPadState.dest}))}catch{}
+try{localStorage.setItem(pcBossPadStorage,JSON.stringify({on:!!pcBossPadState.on,threshold:pcBossPadState.threshold,dest:pcBossPadState.dest}))}catch{}
 }
 function pcBossPadSyncUI(){
 try{
@@ -9777,6 +9778,7 @@ pcBossPadState.note=r.note;
 pcBossPadState.noteCls='is-warn';
 }else{
 pcBossPadState.on=false;
+pcBossPadSavePrefs();
 pcBossPadState.note='剩 '+ev.left+' 胜（#'+ev.hitN+'）已跳至 '+ev.dest.label+'，盯守已自动关闭';
 pcBossPadState.noteCls='is-ok';
 }
@@ -9810,6 +9812,7 @@ btn.onclick=()=>{
 pcBossPadState.on=!pcBossPadState.on;
 pcBossPadState.jumpedKey='';
 if(pcBossPadState.on){pcBossPadState.note='';pcBossPadState.noteCls=''}
+pcBossPadSavePrefs();
 pcBossPadSyncUI();
 if(pcBossPadState.on)pcBossPadCheck();
 };
@@ -26170,6 +26173,7 @@ bxb.title=bLine?'开关垫刀自动跳':'关闭垫刀盯守';bxb.setAttribute('a
 bxb.onclick=()=>{
 if(bLine){pcBossPadState.on=!pcBossPadState.on;pcBossPadState.jumpedKey='';if(pcBossPadState.on){pcBossPadState.note='';pcBossPadState.noteCls=''}}
 else{pcBossPadState.on=false;pcBossPadState.note='';pcBossPadState.noteCls='';pcBossPadState.jumpedKey=''}
+pcBossPadSavePrefs();
 pcBossPadSyncUI();
 if(pcBossPadState.on)pcBossPadCheck();
 };

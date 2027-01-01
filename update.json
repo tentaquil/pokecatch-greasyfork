@@ -1,16 +1,16 @@
 {
   "schema": 1,
-  "version": "2.28.16",
-  "tag": "v2.28.16",
-  "releasedAt": "2027-01-01T10:01:12.304Z",
+  "version": "2.28.17",
+  "tag": "v2.28.17",
+  "releasedAt": "2027-01-01T13:48:22.814Z",
   "changelog": [
-    "识别高需求神秘异色交换保底必成规则，工具箱与游戏页卡片改为显示预计成功及最晚成交时间（额度耗尽仍提示失败）",
-    "非高需求且尚未匹配的神秘交换改标神秘匹配中，不再误报无人接单"
+    "开关状态与阈值、目标章节一并保存在本地，刷新页面或更新插件后自动恢复上次设置",
+    "触发自动跳图并关闭盯守时同步落盘，避免重开页面后重复开启"
   ],
   "extensionZip": {
     "path": "dist/pokecatch-extension.zip",
-    "bytes": 1205275,
-    "sha256": "39cdc1f338d8360e906f5ad90f28a3aad078477c019da8f9cd9fc5bce05c2db2"
+    "bytes": 1205309,
+    "sha256": "77b67a1253cc4d4a35954426b95802e0f7103fb112576f1413b7aeb6bed99a88"
   },
   "userscript": {
     "path": "pokecatch.user.js"
