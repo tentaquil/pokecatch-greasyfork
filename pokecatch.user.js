@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.28.19
+// @version      2.28.20
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/十二洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -15,7 +15,7 @@
 // @connect      data.jsdelivr.com
 // @connect      fastly.jsdelivr.net
 // @connect      gcore.jsdelivr.net
-// @require      https://fastly.jsdelivr.net/gh/tentaquil/pokecatch-greasyfork@41221e2f2558e411d1875241c68136ca774f7ff5/engine/pokecatch-engine-0.6.41.js
+// @require      https://fastly.jsdelivr.net/gh/tentaquil/pokecatch-greasyfork@6291878a20bc5a35e2e7da3f034590a56d9a3bd1/engine/pokecatch-engine-0.6.41.js
 // @require      https://fastly.jsdelivr.net/gh/tentaquil/pokecatch-greasyfork@e890a89a97f4e0792742b519bde8ac8f38328e84/engine/pokecatch-wilddata-0.6.401.js
 // @noframes
 // ==/UserScript==
@@ -45,7 +45,7 @@ SOFTWARE.
 */
 (function(){
 "use strict";
-const PC_APP_VER='v2.28.19';
+const PC_APP_VER='v2.28.20';
 const online=location.hostname==='pokecatch-online.app';
 /* ---------- v2.26.23 被动观察好友借出精灵（零额外请求，仅限即时战斗） ---------- */
 const pcOffPredPage=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
@@ -3508,7 +3508,7 @@ const eng=pcGetBundledEngine();
 if(!eng||typeof eng.run!=='function'||!Array.isArray(eng.envNames)){
 throw Error('内置原版模拟引擎未加载（@require 资源未就绪），请检查网络后在脚本管理器中重新更新脚本。');
 }
-const env=pcMakeBundledEnv(eng.envNames),slot={ns:null};
+const env=pcMakeBundledEnv(eng.envNames),slot={ns:null,underInner:null};
 if(initOpts?.dateNow!=null)env.setDateNow(initOpts.dateNow);
 if(initOpts?.store&&typeof initOpts.store==='object'){
 for(const [k,v] of Object.entries(initOpts.store))if(v!=null)env.store.set(String(k),String(v));
@@ -3563,7 +3563,9 @@ fl.steps[key]=1;return take(found);
 lock:()=>null,hereLock:()=>null,lootBonus:m=>m?.lent?(+m.fb||0):0,use:()=>false,lent:()=>[]
 };
 }
-return {ns,env,rawStr:'',byUid:new Map(),dead:false,version:String(ns.CONFIG?.VERSION||eng.version||'0.6.41')};
+let swift=null;
+if(slot.underInner&&typeof eng.createUnderSwift==='function'){try{swift=eng.createUnderSwift(ns,slot.underInner)}catch{swift=null}}
+return {ns,env,rawStr:'',byUid:new Map(),dead:false,swift,swiftState:swift?'pending':'off',version:String(ns.CONFIG?.VERSION||eng.version||'0.6.41')};
 }
 function pcBootBundledEngine(){
 if(pcBundledRuntime&&!pcBundledRuntime.dead)return pcBundledRuntime;
@@ -3591,6 +3593,8 @@ rt.ns.Game.load();
 if(!rt.ns.Game.S?.mons?.length)throw Error('原版引擎未正确加载存档');
 rt.rawStr=rawStr;
 rt.byUid=pcInlineUnderIndex(rt.ns,typeof raw==='object'&&raw?raw:null);
+rt.swift?.reset?.();
+if(rt.swift)rt.swiftState='pending';
 return rawStr;
 }
 async function pcInitInlineUnderExact(raw,opt,taskId){
@@ -3659,7 +3663,21 @@ try{
 for(let i=0;i<runs;i++){
 if(session.dead||session!==pcExactSession||(taskId!=null&&taskId!==task))throw Error('地下通道计算已停止');
 const simSeed=req.fixedRunN?Number(req.seed):(req.seedPrefix?(req.seedPrefix+'.'+i):String((req.seed??61931735)+i));
-const r=await Promise.race([U.simulate(JSON.parse(JSON.stringify(team)),theme,from,simSeed),cancelPromise]);
+let r=null;
+if(rt.swift&&rt.swiftState==='ok'){
+try{r=rt.swift.run(JSON.parse(JSON.stringify(team)),theme,from,simSeed)}catch{r=null}
+}
+if(!r){
+r=await Promise.race([U.simulate(JSON.parse(JSON.stringify(team)),theme,from,simSeed),cancelPromise]);
+if(rt.swift&&rt.swiftState==='pending'&&Number.isFinite(r?.floors)&&Array.isArray(r.loot)){
+let s=null;
+try{s=rt.swift.run(JSON.parse(JSON.stringify(team)),theme,from,simSeed)}catch{s=null}
+const atOk=goal<from||goal>r.floors||s?.at?.[goal-1]===r.at?.[goal-1];
+const same=!!(s&&s.floors===r.floors&&s.end===r.end&&s.steps===r.steps&&s.guards===r.guards&&s.lost===r.lost&&s.loot?.length===r.loot.length&&atOk&&JSON.stringify(s.loot)===JSON.stringify(r.loot));
+rt.swiftState=same?'ok':'off';
+if(!same)rt.swift=null;
+}
+}
 if(session.dead||session!==pcExactSession||(taskId!=null&&taskId!==task))throw Error('地下通道计算已停止');
 if(!Number.isFinite(r?.floors)||!Array.isArray(r.loot))throw Error('原始引擎结算结构变化');
 const q=U.lootSum({res:r},r.floors,r.loot);
@@ -3680,7 +3698,7 @@ else add('plate:'+p.type,1)
 }
 if(runs===1)r.loot.slice(0,f).forEach((items,index)=>{for(const v of items)if(v.k==='geode'&&v.t>=3)valuable.push([v.t,index+1])});
 if(!req.batch&&(i%2===1||i===runs-1))onStepProgress?.(i+1,runs);
-if(env.nowPerf()-env.state.lastYield>=12){
+if(env.nowPerf()-env.state.lastYield>=12||(req.batch&&((env.state.batchTick=(env.state.batchTick||0)+1)%32===0))){
 await Promise.race([new Promise(r=>setTimeout(r,0)),cancelPromise]);
 if(session.dead||session!==pcExactSession||(taskId!=null&&taskId!==task))throw Error('地下通道计算已停止');
 env.state.lastYield=env.nowPerf();
@@ -5969,13 +5987,14 @@ const table=rounds.map(round=>{
 const groups=new Map();
 for(const action of round){
 let g=groups.get(action.mask);
-if(!g){g={mask:action.mask,byBay:Array(bays.length).fill(null),bestRef:null};groups.set(action.mask,g)}
+if(!g){g={mask:action.mask,byBay:Array(bays.length).fill(null),bestRef:null,bestAny:null};groups.set(action.mask,g)}
 for(let idx=0;idx<bays.length;idx++){
 const b=bays[idx];
 if(!b.allowed||!b.key||(action.bay&&action.bay!==b.bay))continue;
 for(const o of pcDayOptions(action,b.key,opt.goal,opt)){
 if(o.cleared<=0)continue;
 if(!g.byBay[idx]||pcMineOrder(o.score,g.byBay[idx])<0)g.byBay[idx]=o.score;
+if(!g.bestAny||pcMineOrder(o.score,g.bestAny)<0)g.bestAny=o.score;
 }
 }
 for(const [from,rows] of action.rows){
@@ -5996,13 +6015,14 @@ const ubRate=topAvg(r=>r.rate||0);
 const ubCleared=topAvg(r=>r.cleared||0);
 const sc=pcDayValue({rewards:ubRewards,extraLoot:{fossil:ubFossil},coverage:ubCov,seconds:-ubNegSec,mean:ubMean,rate:ubRate,cleared:ubCleared},opt);
 if(!g.bestRef||pcMineOrder(sc,g.bestRef)<0)g.bestRef=sc;
+if(!g.bestAny||pcMineOrder(sc,g.bestAny)<0)g.bestAny=sc;
 }
 }
-return [...groups.values()];
+return [...groups.values()].filter(g=>g.bestAny).sort((a,b)=>pcMineOrder(a.bestAny,b.bestAny));
 });
 const memo=rounds.map(()=>new Map()),nb=bays.length,mc=1<<nb,z={n:0,score:[]};
-let bc=0,rel=false;
 const rBound=(i,used,am)=>{
+if(i>=rounds.length)return z;
 const c=memo[i],k=(used<<bayShift)|BigInt(am);
 if(c.has(k))return c.get(k);
 let nx=Array(mc).fill(z);
@@ -6027,24 +6047,37 @@ nx=cur;
 if(c.size<8000)c.set(k,nx[am]);
 return nx[am];
 };
-function bound(i,used,am){
-if(i===rounds.length)return z;
-if(rel)return rBound(i,used,am);
-const c=memo[i],k=(used<<bayShift)|BigInt(am);
-if(c.has(k))return c.get(k);
-if(++bc>15000){rel=true;memo.forEach(m=>m.clear());return rBound(i,used,am)}
-let top=z;
-const up=(v,tl)=>{if(tl.n+1<top.n)return;const s=plus(v,tl.score);if(tl.n+1>top.n||pcMineOrder(s,top.score)<0)top={n:tl.n+1,score:s}};
-const ref=initHasRef||am!==initAvailMask;
-for(const {mask,byBay,bestRef} of table[i]){
-if(used&mask)continue;
-const nu=closeUsed(used|mask);
-for(let x=0;x<nb;x++){const bt=1<<x;if(!(am&bt)||!byBay[x])continue;const tl=bound(i+1,nu,am^bt);if(rel)return rBound(i,used,am);up(byBay[x],tl)}
-if(ref&&bestRef){const tl=bound(i+1,nu,am);if(rel)return rBound(i,used,am);up(bestRef,tl)}
+const packTail=(startIdx,used,am)=>{
+if(startIdx>=rounds.length)return z;
+const order=[];
+for(let j=startIdx;j<rounds.length;j++){
+let cnt=0,top=null;
+for(const e of table[j]){
+if(used&e.mask)continue;
+cnt++;if(!top)top=e.bestAny;
 }
-c.set(k,top);
-return top;
+if(cnt)order.push({j,cnt,top});
 }
+order.sort((a,b)=>(a.cnt<=2?0:1)-(b.cnt<=2?0:1)||pcMineOrder(a.top,b.top)||a.cnt-b.cnt);
+let u=used,m=am,n=0,sc=[];
+for(const {j} of order){
+const ref=initHasRef||m!==initAvailMask;
+let pick=null,pickSc=null,pickBay=-1;
+for(const e of table[j]){
+if(u&e.mask)continue;
+for(let x=0;x<nb;x++){
+if(!(m&(1<<x))||!e.byBay[x])continue;
+if(!pickSc||pcMineOrder(e.byBay[x],pickSc)<0){pick=e;pickSc=e.byBay[x];pickBay=x}
+}
+if(ref&&e.bestRef&&(!pickSc||pcMineOrder(e.bestRef,pickSc)<0)){pick=e;pickSc=e.bestRef;pickBay=-1}
+}
+if(pick){
+n++;sc=plus(pickSc,sc);u=closeUsed(u|pick.mask);
+if(pickBay>=0)m&=~(1<<pickBay);
+}
+}
+return {n,score:sc};
+};
 const serial=Array(rounds.length).fill(0);
 for(let i=rounds.length-2;i>=0;i--){
 let longest=0;
@@ -6053,28 +6086,24 @@ longest=Math.max(longest,Math.ceil(row.seconds*1000),1);
 }
 serial[i]=serial[i+1]+longest;
 }
-const frontier=new Map();
-function dominated(state){
-state.slack=Math.max(state.at,...state.bays.filter(b=>b.allowed).map(b=>b.free))+serial[state.moves.length]<clock.deadline;
-const id=state.moves.length+'|'+state.used.toString(36)+'|'+state.bays.map(b=>[b.shown,b.key,b.scope].join('/')).join('|');
-const prior=frontier.get(id)||[];
-const covers=(a,b)=>pcMineOrder(a.score,b.score)<=0&&(a.slack||a.at<=b.at&&a.bays.every((x,j)=>x.free<=b.bays[j].free));
-if(prior.some(x=>covers(x,state)))return true;
-frontier.set(id,prior.filter(x=>!covers(state,x)).slice(-48).concat(state));
-return false;
-}
-const stack=[initial];
-while(stack.length){
-const state=stack.pop(),i=state.moves.length;
+const beamW=rounds.length<=6?512:180;
+const covers=(a,b)=>pcMineOrder(a.score,b.score)<=0&&(a.slack||(a.at<=b.at&&a.bays.every((x,j)=>x.free<=b.bays[j].free)));
+initial.slack=Math.max(initial.at,...initial.bays.filter(b=>b.allowed).map(b=>b.free))+(serial[0]||0)<clock.deadline;
+let beam=[initial];
+for(let i=0;i<rounds.length&&beam.length;i++){
+const layer=new Map();
+const pushState=st=>{
+st.slack=Math.max(st.at,...st.bays.filter(b=>b.allowed).map(b=>b.free))+(serial[i+1]||0)<clock.deadline;
+const id=st.used.toString(36)+'|'+st.bays.map(b=>[b.shown,b.key,b.scope].join('/')).join('|');
+const prior=layer.get(id);
+if(!prior){layer.set(id,[st]);return}
+if(prior.some(x=>covers(x,st)))return;
+layer.set(id,prior.filter(x=>!covers(st,x)).slice(-24).concat(st));
+};
+for(const state of beam){
 if(better(state,winner)<0)winner=state;
-if(i===rounds.length)continue;
 if(++visited>budget){limited=true;break}
-if(visited%128===0)yield {label:'全日排班 · 比较队伍与槽位 '+visited,percent:0};
-const optimistic=bound(i,state.used,state.availMask);
-if(i+optimistic.n<winner.moves.length||!optimistic.n)continue;
-if(i+optimistic.n===winner.moves.length&&pcMineOrder(plus(optimistic.score,state.score),winner.score)>=0)continue;
-if(dominated(state))continue;
-const children=[];
+if(visited%32===0)yield {label:'全日排班 · 比较队伍与槽位 '+visited,percent:0};
 for(let bIdx=0;bIdx<state.bays.length;bIdx++){
 const b=state.bays[bIdx];
 const at=Math.max(state.at,b.free);
@@ -6088,8 +6117,7 @@ if(!choices.has(action.mask))choices.set(action.mask,[]);
 for(const o of pcDayOptions(action,b.scope,opt.goal,opt))if(o.cleared>0)choices.get(action.mask).push({action,o});
 }
 for(const [mask,options] of choices){
-const used=closeUsed(state.used|mask),tail=bound(i+1,used,nextAvail);
-if(i+1+tail.n<winner.moves.length)continue;
+const used=closeUsed(state.used|mask);
 let fastest=Infinity;
 for(const {action,o} of options.sort((a,b)=>pcMineOrder(a.o.score,b.o.score)||a.o.seconds-b.o.seconds)){
 const startAt=Math.max(at,action.readyAt||0);
@@ -6098,14 +6126,41 @@ fastest=state.slack?0:o.seconds;
 const end=startAt+Math.max(1,Math.ceil(o.seconds*1000));
 const updated=state.bays.map(x=>x===b?{...b,key:null,shown:b.key,scope:nextScope,free:end,used:true}:x);
 const score=plus(o.score,state.score),move={action,o,b,at:startAt,end};
-children.push({moves:state.moves.concat(move),at:startAt,bays:updated,used,availMask:nextAvail,score,
-n:i+1+tail.n,estimate:plus(score,tail.score)});
+pushState({moves:state.moves.concat(move),at:startAt,bays:updated,used,availMask:nextAvail,score});
 }
 }
 }
-children.sort((a,b)=>a.n-b.n||pcMineOrder(b.estimate,a.estimate)||b.at-a.at);
-stack.push(...children);
 }
+const nextStates=[];
+for(const grp of layer.values())for(const st of grp)nextStates.push(st);
+if(i+1===rounds.length){
+for(const st of nextStates)if(better(st,winner)<0)winner=st;
+break;
+}
+if(limited&&visited>budget)break;
+if(nextStates.length<=beamW){
+beam=nextStates;
+continue;
+}
+limited=true;
+for(const st of nextStates){
+const tl=rBound(i+1,st.used,st.availMask),pk=packTail(i+1,st.used,st.availMask);
+st.maxN=i+1+tl.n;st.packN=i+1+pk.n;
+st.est=plus(st.score,tl.score);st.realEst=plus(st.score,pk.score);
+st.busy=Math.max(st.at,...st.bays.filter(b=>b.allowed).map(b=>b.free));
+}
+const chosen=new Set(),out=[];
+const take=(arr,cap)=>{for(const st of arr){if(out.length>=cap)break;if(chosen.has(st))continue;chosen.add(st);out.push(st)}};
+const laneA=nextStates.slice().sort((a,b)=>b.maxN-a.maxN||b.packN-a.packN||pcMineOrder(a.est,b.est)||a.at-b.at);
+const laneB=nextStates.slice().sort((a,b)=>b.packN-a.packN||pcMineOrder(a.realEst,b.realEst)||pcMineOrder(a.est,b.est)||a.at-b.at);
+const laneC=nextStates.slice().sort((a,b)=>b.packN-a.packN||b.maxN-a.maxN||a.busy-b.busy||pcMineOrder(a.est,b.est));
+take(laneA,110);
+take(laneB,155);
+take(laneC,beamW);
+take(laneA,beamW);
+beam=out;
+}
+for(const st of beam)if(better(st,winner)<0)winner=st;
 return {winner,visited,limited};
 }
 
@@ -6174,7 +6229,7 @@ const basePow=m=>{
 const sp=data.species[m.id];if(!sp)return 0;
 return Object.values(sp.stats).reduce((a,b)=>a+b,0)*m.level*(1.15**(m.rank||0))*(m.shiny?1+shinyBonusOf(data,s,m):1);
 };
-const byCave=new Map(),foeMemo=new Map(),edgeLimit=Math.min(pool.length,64);
+const byCave=new Map(),foeMemo=new Map(),edgeLimit=Math.min(pool.length,80);
 const memberTypes=pool.map(m=>data.species[m.id]?.types||[]);
 const memberPow=pool.map(basePow);
 const memberMeta=pool.map((m,j)=>{
@@ -6203,14 +6258,14 @@ const step=Math.max(1,Math.floor(wildList.length/6));
 const sampleWilds=wildList.filter((_,idx)=>idx%step===0).slice(0,6);
 const foes=[...guardIds.map(id=>getFoe(id,true)),...sampleWilds.map(id=>getFoe(id,false))].filter(Boolean);
 const calcGroup=groups=>{
-if(!groups.length)return memberTypes.map(()=>0);
+if(!groups.length)return memberTypes.map(()=>1);
 return memberTypes.map(myT=>{
-if(!myT.length)return 0;
+if(!myT.length)return 1;
 let sum=0;
 for(const eT of groups){
 const off=Math.max(...myT.map(t=>eff(t,eT)));
 const def=Math.max(...eT.map(t=>eff(t,myT)));
-sum+=(off-1)-1.15*(def-1);
+sum+=(off+0.5)/(def+0.5);
 }
 return sum/groups.length;
 });
@@ -6219,6 +6274,8 @@ const gFit=calcGroup(guardTypes),wFit=calcGroup(wildTypes);
 const edges=new Array(pool.length).fill(null);
 const scores=pool.map((_,j)=>{
 const mm=memberMeta[j];
+const tFit=Math.min(2.5,(gFit[j]*2+wFit[j])/3);
+const tMult=0.55+0.45*tFit;
 if(mm&&foes.length){
 const ea=new Float32Array(foes.length);let wSum=0,wt=0;
 for(let fi=0;fi<foes.length;fi++){
@@ -6227,9 +6284,9 @@ const e=Math.max(-3,Math.min(3,Math.log2(turnsToKo(fo.st,fo.ty,fo.mvs,100,mm.st,
 ea[fi]=e;wSum+=e*fo.w;wt+=fo.w;
 }
 edges[j]=ea;
-return memberPow[j]*(1+0.35*(wt?wSum/wt:0));
+return memberPow[j]*(1+0.35*(wt?wSum/wt:0))*tMult;
 }
-return memberPow[j]*(1+0.12*((gFit[j]*3+wFit[j])/4));
+return memberPow[j]*tMult;
 });
 const top=scores.slice().sort((a,b)=>b-a).slice(0,Math.min(6,scores.length));
 byCave.set(k,{scores,top6:top.length?top.reduce((a,b)=>a+b,0)/top.length:0,edges});
@@ -6352,18 +6409,20 @@ const mutRoster=pcMutualRosters(pool,n,keys,fitTable,closeUsed);
 if(mutRoster.length===n)rosters.push(mutRoster);
 const caveFitCache=new Map();
 const powArr=pool.map(power);
-const isMob=pcIsMobile(),compactBudget=isMob||!!pcExactSession?.inline||!!pcExactSession?.live;
+const isMob=pcIsMobile(),swiftOk=!!pcExactSession?.rt?.swift&&pcExactSession.rt.swiftState!=='off',compactBudget=isMob||!!pcExactSession?.live||(!!pcExactSession?.inline&&!swiftOk);
 const fitTriosFor=k=>{
 if(caveFitCache.has(k))return caveFitCache.get(k);
 const ft=fitTable.get(k),fs=ft?.scores||[],es=ft?.edges||[];
 const rk=pool.map((_,j)=>[j,fs[j]||0]).sort((a,b)=>b[1]-a[1]),bf=[],sl=new Set();
+const bfLim=compactBudget?12:16,ocLim=compactBudget?8:12;
 let oc=0;
 for(const [j] of rk){
 const m=pool[j];
 if(m.lent){if(sl.has(m.id)||bf.length-oc>=2)continue;sl.add(m.id)}else oc++;
-bf.push(j);if(bf.length>=12&&oc>=8)break;
+bf.push(j);if(bf.length>=bfLim&&oc>=ocLim)break;
 }
-const pk=[...new Set([...bf,...pool.slice(0,8).map((_,j)=>j)])],tr=[];
+const topMegas=rk.filter(([j])=>data.forms[pool[j].id]?.mega&&!pool[j].lent).slice(0,compactBudget?2:3).map(([j])=>j);
+const pk=[...new Set([...bf,...topMegas,...pool.slice(0,8).map((_,j)=>j)])],tr=[];
 for(let a=0;a<pk.length;a++)for(let b=a+1;b<pk.length;b++)for(let c=b+1;c<pk.length;c++){
 const t=[pk[a],pk[b],pk[c]];
 if(caveLegal(t.map(j=>pool[j])))tr.push({t,sp:t.map(j=>pool[j].id).sort((x,y)=>x-y).join(':'),l:t.some(j=>pool[j].lent),sc:pcDayTrioCov(t,es,j=>powArr[j])});
@@ -6448,6 +6507,20 @@ if(baseIds.has(mk))continue;
 baseIds.add(mk);
 add(i,t,kStarts,[k]);
 added++;
+}
+}
+if(!compactBudget&&isSup&&i>0){
+const baseIds=new Set(rounds[i].map(a=>a.mask.toString(36)));
+for(const k of repUnknown){
+let added=0;
+for(const t of fitTriosFor(k)){
+if(added>=2)break;
+const mk=mask(t).toString(36);
+if(baseIds.has(mk))continue;
+baseIds.add(mk);
+add(i,t,fitStarts,scope);
+added++;
+}
 }
 }
 }
@@ -6583,7 +6656,7 @@ let winner=better(second.winner,first.winner)?second.winner:first.winner;
 {
 const climbTargets=[];
 const seenCK=new Set();
-const maxCK=compactBudget?2:3;
+const maxCK=compactBudget?2:Math.min(6,Math.max(3,known.length*Math.max(1,supCount)));
 for(const tg of priority){
 if(climbTargets.length>=maxCK)break;
 if(n>2&&tg.priority<10000)break;
@@ -6611,7 +6684,7 @@ if(!cur)continue;
 let usedOther=0n;
 for(let mi=0;mi<winner.moves.length;mi++)if(mi!==i)usedOther=closeUsed(usedOther|winner.moves[mi].action.mask);
 const ftScores=fitTable.get(k)?.scores||[];
-const maxRounds=(n<=2)?2:1;
+const maxRounds=(n<=2||!compactBudget)?2:1;
 for(let rd=0;rd<maxRounds;rd++){
 const curMask=cur.act.mask,curSet=new Set(cur.act.t);
 const byFit=[],byPow=[],byLent=[];
@@ -6623,7 +6696,9 @@ else{byFit.push(j);byPow.push(j);}
 byFit.sort((a,b)=>(ftScores[b]||0)-(ftScores[a]||0));
 byLent.sort((a,b)=>(ftScores[b]||0)-(ftScores[a]||0));
 const bench=[];const seenB=new Set();
-for(const j of [...byFit.slice(0,5),...byPow.slice(0,3)])if(!seenB.has(j)&&bench.length<8){seenB.add(j);bench.push(j);}
+const fCap=compactBudget?5:8,pCap=compactBudget?3:4,bCap=compactBudget?8:13;
+const megaFit=byFit.filter(j=>data.forms[pool[j].id]?.mega).slice(0,compactBudget?2:3);
+for(const j of [...byFit.slice(0,fCap),...megaFit,...byPow.slice(0,pCap)])if(!seenB.has(j)&&bench.length<bCap){seenB.add(j);bench.push(j);}
 if(opt.allowFriend)for(const j of byLent.slice(0,2))if(!seenB.has(j)){seenB.add(j);bench.push(j);}
 const climbStarts=[...new Set([cur.o.from,starts.at(-1),...(targets[i].supStarts||[])])].filter(x=>x!=null).slice(0,3);
 let added=false;
@@ -6771,9 +6846,52 @@ team,chosen:team.map(m=>m.uid),recommended:o.from,options,themeOptions:b.key?nul
 themeRanks:themeRanks.map(({score,...x})=>x),suggestedKey:themeRanks[0]?.key,orderMatters:order.matters,orderRange:order.range,
 upgrades:[],count:rounds[i].length};
 });
+const supSummary={expected:0,guaranteed:0,optimistic:0,known:0};
+for(const t of results){
+const rec=t.options.find(x=>x.from===t.recommended)||t.options[0];
+const exp=rec?.rewards?.[7]||0;
+supSummary.expected+=exp;
+if(t.key){supSummary.known+=exp;supSummary.guaranteed+=exp;supSummary.optimistic+=exp}
+else if(t.themeRanks?.length){
+supSummary.guaranteed+=Math.min(...t.themeRanks.map(x=>x.supreme||0));
+supSummary.optimistic+=Math.max(...t.themeRanks.map(x=>x.supreme||0));
+}else{supSummary.guaranteed+=exp;supSummary.optimistic+=exp}
+}
+for(const k of Object.keys(supSummary))supSummary[k]=Number(supSummary[k].toFixed(2));
+const spots=[];
+if(fixed){
+const spotCap=Math.min(1000,Math.max(430,u.best+35)),spotCtx=caveExactCtx(raw,s);
+for(let i=0;i<n;i++){
+const run=targets[i].run,trip=u.limit-requested+i+1,seenSig=new Set(),cand=[];
+for(const from of starts.slice().reverse()){
+const ex=caveExactGeodes(raw,s,spotCap,from,run,spotCtx);
+if(!ex?.sups?.length)continue;
+const sig=ex.sups.join('/');
+if(seenSig.has(sig))continue;
+seenSig.add(sig);cand.push({from,sups:ex.sups});
+}
+cand.sort((a,b)=>a.from-b.from);
+for(const {from,sups} of cand){
+const testedSet=new Set();let bestFloor=0,bestCave=null;
+for(const act of rounds[i]){
+for(const mp of [act.rows.get(from),act.banRows?.get(from)]){
+if(!mp)continue;
+for(const [ck,row] of mp){
+if(!row)continue;
+testedSet.add(act.id);
+const fl=row.mean||0;
+if(fl>bestFloor){bestFloor=fl;bestCave=ck}
+}
+}
+}
+const bf=Math.round(bestFloor);
+spots.push({trip,runN:run,from,sups,tested:testedSet.size,bestFloor:bf,bestCave,reached:sups.filter(fl=>fl<=bf).length});
+}
+}
+}
 for(const model of Object.values(models))model.releaseCaveCache();
 return {daily:true,joint:true,schedule:true,rolling:true,fixedSeed:fixed,twoStageExact:exact,verifyTests:exact?cache.size:0,
-clock,bays,lockedBays,base:u.runN,visited:first.visited+second.visited+swaps.visited+final.visited,limited:first.limited||second.limited||swaps.limited||final.limited,results,starts,requested,
+clock,bays,lockedBays,base:u.runN,visited:first.visited+second.visited+swaps.visited+final.visited,limited:first.limited||second.limited||swaps.limited||final.limited,results,supSummary,spots,starts,requested,
 pool:choices.length,screened:new Set(rounds.flatMap(r=>r.flatMap(a=>a.t))).size,plans:rosters.length,tests:cache.size,
 schedN,pace:opt.pace,skipCaves:caveSkipList(opt),levelMode:opt.levelMode,objective:opt.objective};
 }finally{if(pcIsMobile())pcExactReleasePool()}
@@ -11637,9 +11755,25 @@ if(r.lockedBays?.length)row(sumFold,'暂留占池',r.lockedBays.map(x=>'槽'+x.b
 row(sumFold,'计算引擎',caveVerifiedLabel(opt));
 if(teams.length<r.requested)el(sumFold,'div','受可用成员、形态或重置时间限制，本轮可安排 '+teams.length+' 队。','hint');
 el(sumFold,'div','默认选中推荐起点。改选会重算同一出发顺序下的时间和总奖励。仅统计新派出的队伍，不含首次里程碑。','hint');
+if(r.spots?.length){
+const byTrip=new Map();
+for(const sp of r.spots){
+const prev=byTrip.get(sp.trip);
+if(!prev||sp.sups.length>prev.sups.length||(sp.sups.length===prev.sups.length&&sp.reached>prev.reached))byTrip.set(sp.trip,sp);
+}
+const totSpots=[...byTrip.values()].reduce((a,x)=>a+x.sups.length,0);
+const totReach=[...byTrip.values()].reduce((a,x)=>a+x.reached,0);
+const spotFold=el(header,'details','','pc-ug-fold');
+el(spotFold,'summary','至尊点位雷达（430层内共 '+totSpots+' 颗 · 已测可达 '+totReach+' 颗）');
+for(const sp of r.spots){
+const st=sp.reached>=sp.sups.length?'全达':sp.reached>0?'可达 '+sp.reached+'/'+sp.sups.length:'未达';
+const cv=sp.bestCave?'（'+(caveNames[sp.bestCave]||sp.bestCave)+'）':'';
+el(spotFold,'div','第'+sp.trip+'趟 #'+sp.runN+' · F'+sp.sups.join('/')+'（F'+sp.from+'起）· 已测 '+sp.tested+' 队 · 最高 F'+sp.bestFloor+cv+' · '+st,'hint');
+}
+}
 const update=()=>{
 const list=[],extraLoot={},knownLoot=[0,0];
-let at=r.clock?.begin||0,finish=at,blocked=false;
+let at=r.clock?.begin||0,finish=at,blocked=false,totMinSup=0,totMaxSup=0;
 const free=new Map((r.bays||[]).map(b=>[b.bay,b.free]));
 const tm=t=>new Date(t).toLocaleString('zh-CN',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit',hour12:false});
 const hm=t=>new Date(t).toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hour12:false});
@@ -11675,7 +11809,14 @@ const valText=valuable.map(([t,fl])=>(t===4?'至尊':'传说')+' F'+fl).join('�
 details.get(team.index).textContent=o?'完整奖励 · '+pcMineLootText(o)+(valText?' ｜ '+valText:'')+(o.cleared<=0?' · 预计未通过起点':''):'请选择出发楼层';
 if(!o||blocked)continue;
 list.push(o);
-if(team.key){knownLoot[0]+=o.rewards[7];knownLoot[1]+=o.rewards[6]}
+if(team.key){knownLoot[0]+=o.rewards[7];knownLoot[1]+=o.rewards[6];totMinSup+=o.rewards[7];totMaxSup+=o.rewards[7]}
+else if(o.scenarios?.length>1&&team.themeRanks?.length){
+totMinSup+=Math.min(...team.themeRanks.map(x=>x.supreme||0));
+totMaxSup+=Math.max(...team.themeRanks.map(x=>x.supreme||0));
+}else if(o.scenarios?.length>1){
+totMinSup+=Math.min(...o.scenarios.map(x=>x.rewards?.[7]||0));
+totMaxSup+=Math.max(...o.scenarios.map(x=>x.rewards?.[7]||0));
+}else{totMinSup+=o.rewards[7];totMaxSup+=o.rewards[7]}
 for(const [k,v] of Object.entries(o.extraLoot||{}))extraLoot[k]=(extraLoot[k]||0)+v
 }
 span.textContent=r.schedule?('最后返回 '+tm(finish)+(blocked?' · 部分超限':'')):'';
@@ -11684,7 +11825,9 @@ const exactAll=!!((!r.rolling||!reserve.length&&r.twoStageExact)&&r.fixedSeed&&l
 const gf=v=>(r.fixedSeed&&Math.abs(v-Math.round(v))<1e-6)?String(Math.round(v)):f(v);
 if(breakdown){
 const fmt=(sup,leg)=>'至尊 '+Number(sup.toFixed(2))+' · 传说 '+Number(leg.toFixed(2));
-breakdown.textContent='已知洞窟 '+fmt(...knownLoot)+(reserve.length?' ｜ 待刷新预估 '+fmt(loot[7]-knownLoot[0],loot[6]-knownLoot[1]):'');
+const pendSup=Number((loot[7]-knownLoot[0]).toFixed(2)),pendLeg=Number((loot[6]-knownLoot[1]).toFixed(2));
+const rg=reserve.length?'（全天保底 '+Number(totMinSup.toFixed(2))+' / 欧皇上限 '+Number(totMaxSup.toFixed(2))+'）':'';
+breakdown.textContent='已知洞窟 '+fmt(...knownLoot)+(reserve.length?' ｜ 待刷新均值 至尊 '+pendSup+rg+' · 传说 '+pendLeg:'');
 }
 stLayers.textContent=list.length?num(s('cleared'))+' 层':'—';
 stSup.textContent=list.length?gf(loot[7]):'—';
