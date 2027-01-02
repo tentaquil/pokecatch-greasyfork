@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.28.28
+// @version      2.28.29
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/十二洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -46,7 +46,7 @@ SOFTWARE.
 */
 (function(){
 "use strict";
-const PC_APP_VER='v2.28.28';
+const PC_APP_VER='v2.28.29';
 const online=location.hostname==='pokecatch-online.app';
 /* ---------- v2.26.23 被动观察好友借出精灵（零额外请求，仅限即时战斗） ---------- */
 const pcOffPredPage=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
@@ -2676,12 +2676,13 @@ const currentRoutes=actualCh!=null?allHits.filter(h=>h.ch===actualCh):[];
 const selectedRoutes=selectedCh!=null&&selectedCh!==actualCh?allHits.filter(h=>h.ch===selectedCh):currentRoutes;
 const poolForTop=allHits.filter(h=>h.catch0!=='no'&&(!onlyNew||h.isNewShiny));
 poolForTop.sort((a,b)=>scoreHit(b)-scoreHit(a)||b.maxBst-a.maxBst||a.ch-b.ch);
-const topPicks=[],seenTop=new Set();
+const topPicks=[],morePicks=[],seenTop=new Set();
 for(const h of poolForTop){
 if(seenTop.has(h.id0))continue;
 seenTop.add(h.id0);
-topPicks.push(h);
-if(topPicks.length>=6)break;
+if(topPicks.length<12)topPicks.push(h);
+else if(morePicks.length<18)morePicks.push(h);
+else break;
 }
 let targetHits=[];
 if(targetId!=null){
@@ -2692,7 +2693,7 @@ targetHits=allHits.filter(h=>h.id0===targetId||h.base0===targetId||h.id1===targe
 }
 results.push({
 n:targetN,atMs,phaseKey,weatherOverride:weatherOverride||'auto',weatherSlotEnd,safariType,rareOverride:rareOverride||'save',dexOverride:dexOverride||'save',hasDex:!!(S.buffs?.dex?.key==='enigma-berry'&&S.buffs.dex.until>atMs&&!(S.buffs.dex.side==='from'&&baseSave.link?.side==='to')),
-currentRoutes,selectedRoutes,topPicks,targetHits,totalRoutes:allHits.length
+currentRoutes,selectedRoutes,topPicks,morePicks,targetHits,totalRoutes:allHits.length
 });
 }
 return {version:originalVersion,results};
@@ -3270,18 +3271,18 @@ countsForBonus,ownedCanEvo,hasParent,pickBucket
 }
 const currentRoutes=targetOnly?[]:(actualCh!=null?allHits.filter(h=>h.ch===actualCh):[]);
 const selectedRoutes=targetOnly?[]:(selectedCh!=null&&selectedCh!==actualCh?allHits.filter(h=>h.ch===selectedCh):currentRoutes);
-const topPicks=[],commonHighPicks=[];
+const topPicks=[],morePicks=[],commonHighPicks=[];
 if(!targetOnly){
 const rawCommonHigh=allHits.filter(h=>h.catch0!=="no"&&!h.isNewShiny&&h.tradeTier===0&&h.isHighMarket);
 rawCommonHigh.sort((a,b)=>(b.marketScore-a.marketScore)||(Number(b.catch0==="plain")-Number(a.catch0==="plain"))||a.ch-b.ch||a.minOff-b.minOff);
 const seenCH=new Set();
-for(const h of rawCommonHigh){if(seenCH.has(h.id0))continue;seenCH.add(h.id0);commonHighPicks.push(h);if(commonHighPicks.length>=6)break}
+for(const h of rawCommonHigh){if(seenCH.has(h.id0))continue;seenCH.add(h.id0);commonHighPicks.push(h);if(commonHighPicks.length>=12)break}
 const rawTop=allHits.filter(h=>h.catch0!=="no"&&(!onlyNew||h.isNewShiny));
 const nonCommonHigh=onlyNew?rawTop:rawTop.filter(h=>!(!h.isNewShiny&&h.tradeTier===0&&h.isHighMarket));
 const poolForTop=nonCommonHigh.some(h=>h.pickBucket>=1)?nonCommonHigh:rawTop;
 poolForTop.sort((a,b)=>(b.pickBucket-a.pickBucket)||(scoreHit(b)-scoreHit(a))||(b.marketScore-a.marketScore)||a.ch-b.ch||a.minOff-b.minOff);
 const seenTop=new Set();
-for(const h of poolForTop){if(seenTop.has(h.id0))continue;seenTop.add(h.id0);topPicks.push(h);if(topPicks.length>=6)break}
+for(const h of poolForTop){if(seenTop.has(h.id0))continue;seenTop.add(h.id0);if(topPicks.length<12)topPicks.push(h);else if(morePicks.length<18)morePicks.push(h);else break}
 }
 let targetHits=[];
 if(targetId!=null){
@@ -3291,7 +3292,7 @@ targetHits=allHits.filter(h=>h.id0===targetId||h.base0===targetId||h.id1===targe
 }
 results.push({
 n:targetN,v:targetV,q:targetQ,atMs,phaseKey,weatherOverride:weatherOverride||"auto",weatherSlotEnd,safariType,rareOverride:rareOverride||"save",dexOverride:dexOverride||"save",hasDex,
-currentRoutes,selectedRoutes,topPicks,commonHighPicks,targetHits,totalRoutes:allHits.length,
+currentRoutes,selectedRoutes,topPicks,morePicks,commonHighPicks,targetHits,totalRoutes:allHits.length,
 ...(includeAllHits?{allHits}:{}),...(berryMaskTarget?{validBerryMask}:{})
 });
 }
@@ -8710,6 +8711,36 @@ nav [data-mode=under]{grid-column:1/-1}nav [data-mode=under]:not([aria-pressed=t
 .wf-target-pick{display:flex;align-items:center;gap:6px;flex:1 1 220px;min-width:0}
 .wf-target-pick>.trade-picker.pc-sel-picker{flex:1;min-width:0;margin-top:0}
 #wf-target-clear{flex:none;padding:4px 9px;border:1px solid #c9dcda;border-radius:7px;background:#fff;color:#496b67;font-size:11.5px;font-weight:650;cursor:pointer;white-space:nowrap}
+.wf-target-dex{flex:1 1 100%;width:100%;border-top:1px dashed #d6e4e1;padding-top:6px;margin-top:2px}
+.wf-target-dex-sum{display:flex;align-items:center;justify-content:space-between;gap:6px;cursor:pointer;list-style:none;font-size:12px;font-weight:700;color:#0b5f56;line-height:1.35;user-select:none}
+.wf-target-dex-sum::-webkit-details-marker{display:none}
+.wf-target-dex-sum::before{content:'▸';display:inline-block;margin-right:4px;font-size:11px;transition:transform .15s}
+.wf-target-dex[open]>.wf-target-dex-sum::before{transform:rotate(90deg)}
+.wf-target-dex-sum>span{display:inline-flex;align-items:center;white-space:nowrap}
+.wf-target-dex-sum small{font-size:11px;font-weight:600;color:#567274;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;text-align:right;font-variant-numeric:tabular-nums}
+.wf-target-dex-body{margin-top:7px}
+.wf-target-dex .pc-tr-regs{margin:0 0 6px;gap:4px}
+.wf-target-dex .pc-tr-reg{padding:5px 7px}
+.wf-target-dex .pc-tr-reg b{font-size:12px}
+.wf-target-dex .pc-tr-reg small{font-size:10.5px}
+.wf-target-dex .pc-tr-bar{margin:0 0 6px}
+.wf-target-dex .wf-tdex-chips{display:flex;flex-wrap:wrap;gap:4px;margin:0 0 6px}
+.wf-target-dex .tpil{display:inline-block;background:#e4f2ef;color:#075e55;border-radius:999px;padding:1px 6px;font-size:10.5px;margin:0;font-weight:650}
+.wf-target-dex .tpil.gold{background:#fff0c8;color:#75510e}
+.wf-target-dex .tpil.red{background:#fde3df;color:#8a231d}
+.wf-target-dex .tpil.green{background:#dcf5e6;color:#17643c}
+.wf-tdex-list{display:flex;flex-direction:column;gap:5px;max-height:260px;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-right:1px}
+.wf-tdex-row{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;padding:7px 9px;border:1px solid #deebe8;border-radius:9px;background:#fff;text-align:left;cursor:pointer;color:inherit;font:inherit}
+.wf-tdex-row:hover{background:#f5fbf9;border-color:#98c9bc}
+.wf-tdex-row.is-selected{border-color:#08756b;background:#e6f6f1}
+.wf-tdex-row.is-nb{background:#f9fbfb;border-color:#dde5e6}
+.wf-tdex-row.is-hatch{border-color:#cfe8de}
+.wf-tdex-row .pc-tr-top b{font-size:13px}
+.wf-tdex-row .pc-tr-chain{font-size:11.5px;margin-top:2px}
+.wf-tdex-act{flex:none;padding:3px 7px;border:1px solid #82b9ac;border-radius:7px;background:#fff;color:#0b5f56;font-size:11px;font-weight:700;white-space:nowrap}
+.wf-tdex-row.is-selected .wf-tdex-act{background:#08756b;border-color:#08756b;color:#fff}
+.wf-tdex-more{width:100%;margin-top:6px;padding:6px 10px;border:1px solid #c9dcda;border-radius:8px;background:#f4f9f8;color:#165a53;font-size:12px;font-weight:650;cursor:pointer}
+.wf-tdex-empty{font-size:12px;color:#587476;padding:6px 2px}
 .wf-pin-cancel{flex:none;padding:3px 8px;border:1px solid #c9dcda;border-radius:7px;background:#fff;color:#496b67;font-size:11px;font-weight:700;line-height:1.35;cursor:pointer;white-space:nowrap}
 .wf-pin-bar{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin:0 0 8px;padding:7px 10px;border:1.5px solid #08756b;border-radius:10px;background:#eaf7f3;font-size:12px;color:#114842;line-height:1.45;box-sizing:border-box;max-width:100%}
 .wf-pin-bar.is-ready{border-color:#0f766e;background:#dcfce7;color:#14532d}
@@ -9313,7 +9344,7 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 <div id="toolBody" role="tabpanel" aria-live="polite"></div>
 <section id="wf-workspace" hidden><details id="wf-panel" open><summary class="wf-internal-title">路闪预测</summary>
 <div id="wf-buffs" class="wf-buffs"></div>
-<div class="wf-target-bar"><label for="wf-target">接闪目标</label><div class="wf-target-pick"><select id="wf-target" aria-label="接闪目标宝可梦"></select><button id="wf-target-clear" type="button" hidden>清除</button></div></div>
+<div class="wf-target-bar"><label for="wf-target">接闪目标</label><div class="wf-target-pick"><select id="wf-target" aria-label="接闪目标宝可梦"></select><button id="wf-target-clear" type="button" hidden>清除</button></div><details id="wf-target-dex" class="wf-target-dex"><summary class="wf-target-dex-sum"><span>按地区图鉴选目标</span><small id="wf-target-dex-meta"></small></summary><div id="wf-target-dex-body" class="wf-target-dex-body"></div></details></div>
 <div id="wf-pin-bar" class="wf-pin-bar" hidden></div>
 <div class="wf-layout"><details class="wf-controls" id="wf-controls"><summary class="wf-subhead">挂机设置 <small id="wf-selected-map">选择地图</small></summary><div class="grid"><label>地区<select id="wf-region"></select></label><label>章节<select id="wf-chapter"></select></label><label>野遇路段<select id="wf-step"></select></label><label>秒 / 野遇<input id="wf-pace" type="number" min="0.1" step="0.1" placeholder="自填"></label><label>接闪时段<select id="wf-phase"><option value="auto">自动 · 按预计到达时间</option><option value="morning">清晨 08–10</option><option value="day">白天 10–20</option><option value="night">夜晚 20–08</option></select></label><label>天气<select id="wf-weather"><option value="auto" selected>实时天气（精准）</option><option value="clear">无特殊天气</option><option value="rain">下雨</option><option value="storm">雷暴</option><option value="snow">下雪</option></select></label><label>档位果预演<select id="wf-rare"><option value="save" selected>跟随当前存档</option><option value="nanab-berry">预演：蕉香果（稀有×2）</option><option value="bluk-berry">预演：墨莓果（少见×2）</option><option value="cheri-berry">预演：樱子果（仅常见）</option></select></label><label>谜芝果预演<select id="wf-dex"><option value="save" selected>跟随当前存档</option><option value="enigma-berry">预演：吃谜芝果（未登×3）</option><option value="off">预演：不吃谜芝果</option></select></label></div><div id="wf-pacehint" class="hint"></div><button id="wf-follow" type="button">跟随存档当前章节</button>
 <details class="wf-settings"><summary>更多筛选</summary><div class="grid"><label>预测数量<select id="wf-count"><option>5</option><option selected>20</option><option>50</option></select></label><label>显示范围<select id="wf-scope"><option value="global">全局（防漏闪）</option><option value="local">仅所选地区</option></select></label></div><label>地图推荐优先级<select id="wf-priority"><option value="all">尽量抓住任何闪光</option><option value="new">优先未登记闪光</option></select></label></details>
@@ -22429,9 +22460,10 @@ const seenBase=new Set(),rawItems=[];
 for(const row of PC_TRADE_CATALOG.rows){
 const [id,base,tier,regIdx]=row;
 if(id!==base||seenBase.has(base))continue;
+if(opts.allowBaseSet&&!opts.allowBaseSet.has(base))continue;
 const region=PC_TRADE_CATALOG.regions[regIdx]?.[0];
 if(!region||!pcTradeTargetFormAllowed(id,base)||!openRegs.has(region)||!pcTradeSideOkay(s,region))continue;
-if(!pcTradeEligible(s,row,shinyMode))continue;
+if(!opts.skipEligible&&!pcTradeEligible(s,row,shinyMode))continue;
 seenBase.add(base);
 const {path,unlocked,byReg}=bestChain(base);
 if(!unlocked.length)continue;
@@ -25954,12 +25986,20 @@ return fallbackName||('第'+(stepIdx+1)+'关');
 };
 let wfFoldSeed='';
 const wfOpenFolds=new Set();
+const wfDexState={reg:'',tier:-1,sort:'combo',hideOwned:true,hideHatch:true,hideNoBonus:true,limit:24};
+let wfDexRecKey='',wfDexRecCache=null,wfDexBodyKey='',wfDexMetaKey='';
 const wfPruneFolds=s=>{
 const sd=seedOf(s)||'';
-if(sd!==wfFoldSeed){wfFoldSeed=sd;wfOpenFolds.clear();return}
+if(sd!==wfFoldSeed){
+wfFoldSeed=sd;wfOpenFolds.clear();
+wfDexRecKey='';wfDexRecCache=null;wfDexBodyKey='';wfDexMetaKey='';
+wfDexState.reg='';wfDexState.tier=-1;wfDexState.limit=24;
+const df=el('target-dex');if(df)df.open=false;
+return;
+}
 const curN=Number(s?.wildN)||0;
 for(const k of wfOpenFolds){
-const m=/^(?:common|cur|sel):(\d+)$/.exec(k);
+const m=/^(?:more|common|cur|sel):(\d+)$/.exec(k);
 if(m&&Number(m[1])<curN)wfOpenFolds.delete(k);
 }
 };
@@ -26036,6 +26076,14 @@ if(!res.topPicks||!res.topPicks.length){
 add(box,'div','该闪点暂无满足筛选的可抓必出物种（可调低优先级或尝试蕉香果/谜芝果预演）','wf-exact-meta');
 }else{
 res.topPicks.forEach(h=>renderPick(box,h));
+}
+if(res.morePicks?.length){
+const mFold=add(box,'details','','wf-exact-cur-fold');
+mFold.dataset.wfMorePicks='1';
+if(typeof wfBindFold==='function')wfBindFold(mFold,'more:'+res.n);
+add(mFold,'summary',`更多候选（其余 ${res.morePicks.length} 只）`);
+const mBox=add(mFold,'div','','wf-exact-cur');
+res.morePicks.forEach(h=>renderPick(mBox,h));
 }
 if(res.commonHighPicks?.length){
 const chFold=add(box,'details','','wf-exact-cur-fold');
@@ -26153,12 +26201,164 @@ if(cached.points.length<count){const more=scan(s,rates,count-cached.points.lengt
 const rate=rates[c.reg]||WILD_BASE_RATE;
 return mode==='local'?cached.points.filter(p=>p.v<rate*2):cached.points;
 };
+const wfTargetDexRec=s=>{
+if(!s||typeof pcTradeRecCompute!=='function')return null;
+let shinyCnt=0,shinyXor=0,ownSig=0;
+for(const [k,e] of Object.entries(s.dex||{})){
+if(Array.isArray(e)?e[3]:e?.shiny){shinyCnt++;shinyXor=(shinyXor*31+(+k||0))>>>0}
+}
+const acc=m=>{if(!m)return;if(Array.isArray(m)){if(m[7]?.shiny&&!m[7]?.lent&&!String(m[0]??'').startsWith('f:'))ownSig=(ownSig*31+(+m[1]||0))>>>0;return}if(m.shiny&&!m.lent&&!String(m.uid??'').startsWith('f:'))ownSig=(ownSig*31+(+m.id||0))>>>0};
+for(const m of (s.mons||[]))acc(m);
+for(const p of (s.pension?.mons||[]))acc(p?.mon);
+for(const sl of (s.under?.slots||[]))for(const m of (sl?.mons||[]))acc(m);
+const unl=unlocked(s);
+const rk=JSON.stringify([seedOf(s),unl,s.travel?.to||'',s.link?.side||'',shinyCnt,shinyXor,ownSig,wfDexState.reg,wfDexState.sort]);
+if(wfDexRecCache&&wfDexRecKey===rk)return {rec:wfDexRecCache,key:rk};
+const spawnSet=wfWildSpawnSet(unl);
+const allowBaseSet=spawnSet?new Set([...spawnSet].filter(id=>WILD_SPECIES.has(id))):null;
+const rec=pcTradeRecCompute(s,{mode:'shiny',reg:wfDexState.reg,tier:-1,sort:wfDexState.sort,hideOwned:false,skipEligible:true,allowBaseSet});
+wfDexRecKey=rk;wfDexRecCache=rec;
+return {rec,key:rk};
+};
+function renderTargetDex(s,force=false){
+const fold=el('target-dex'),metaEl=el('target-dex-meta'),bodyEl=el('target-dex-body');
+if(!fold||!bodyEl||!s)return;
+const pack=wfTargetDexRec(s);
+if(!pack?.rec)return;
+const {rec,key:rk}=pack;
+const curVal=String(el('target')?.value||'');
+const metaKey=rk+'|'+wfDexState.reg;
+if(metaEl&&(force||wfDexMetaKey!==metaKey)){
+wfDexMetaKey=metaKey;
+const near=rec.regList.filter(r=>r.open&&r.need>0);
+if(wfDexState.reg&&rec.regStats[wfDexState.reg]){
+const r=rec.regStats[wfDexState.reg];
+metaEl.textContent=r.zh+(r.need>0?(' 差'+r.need+' · +'+r.bonus+'%'):' 已满');
+}else if(near.length){
+metaEl.textContent=near.slice(0,2).map(r=>r.zh+'差'+r.need).join(' · ');
+}else{
+metaEl.textContent='全区已满';
+}
+}
+if(!fold.open)return;
+const bk=JSON.stringify([rk,wfDexState.tier,wfDexState.hideOwned,wfDexState.hideHatch,wfDexState.hideNoBonus,wfDexState.limit,curVal]);
+if(!force&&wfDexBodyKey===bk)return;
+wfDexBodyKey=bk;
+const st=wfDexState;
+const mk=(tag,cls='',txt='')=>{const x=document.createElement(tag);if(cls)x.className=cls;if(txt!=='')x.textContent=txt;return x};
+const mkPill=(txt,cls='')=>mk('span','tpil'+(cls?' '+cls:''),txt);
+const nodes=[];
+const regWrap=mk('div','pc-tr-regs');
+for(const r of rec.regList){
+const btn=mk('button','pc-tr-reg'+(r.need===0?' done':r.need<=4&&r.open?' urgent':''));
+btn.type='button';btn.dataset.wfDexReg=r.key;btn.setAttribute('aria-pressed',String(st.reg===r.key));
+const l1=mk('b');l1.append(document.createTextNode(r.zh),mk('span','',r.need===0?'已满':('差'+r.need)));
+const l2=mk('small','',r.got+'/'+r.all+' · +'+r.bonus+'%');
+btn.append(l1,l2);
+btn.onclick=()=>{st.reg=st.reg===r.key?'':r.key;st.limit=24;renderTargetDex(s,true)};
+regWrap.append(btn);
+}
+nodes.push(regWrap);
+const baseVisible=rec.items.filter(x=>(!st.hideNoBonus||!x.noBonus)&&(!st.hideOwned||!x.ownedCanEvo)&&(!st.hideHatch||!x.ownedHasParent));
+const bar=mk('div','pc-tr-bar');
+const tiers=mk('div','pc-tr-tiers');
+const mkTier=(val,label)=>{
+const b=mk('button','',label);b.type='button';b.dataset.wfDexTier=String(val);b.setAttribute('aria-pressed',String(st.tier===val));
+b.onclick=()=>{if(st.tier!==val){st.tier=val;st.limit=24;renderTargetDex(s,true)}};
+tiers.append(b);
+};
+mkTier(-1,'全部 '+baseVisible.length);
+for(let t=0;t<3;t++){
+const cnt=baseVisible.filter(x=>x.tier===t).length;
+mkTier(t,(pcTradeTierNames[t]||'')+' '+cnt);
+}
+bar.append(tiers);
+nodes.push(bar);
+const tierScope=rec.items.filter(x=>st.tier===-1||x.tier===st.tier);
+const noBonusCnt=tierScope.filter(x=>x.noBonus).length;
+const bonusScope=tierScope.filter(x=>!st.hideNoBonus||!x.noBonus);
+const skippedOwned=bonusScope.filter(x=>x.ownedCanEvo).length;
+const skippedHatch=bonusScope.filter(x=>x.ownedHasParent).length;
+const chipRow=mk('div','wf-tdex-chips');
+const sortChip=mk('button','pc-tr-chip',st.sort==='combo'?'排序：多图鉴优先':'排序：冲档优先');
+sortChip.type='button';sortChip.dataset.wfDexSort=st.sort;sortChip.setAttribute('aria-pressed',String(st.sort==='region'));
+sortChip.onclick=()=>{st.sort=st.sort==='combo'?'region':'combo';st.limit=24;renderTargetDex(s,true)};
+chipRow.append(sortChip);
+if(skippedHatch>0){
+const hChip=mk('button','pc-tr-chip',(st.hideHatch?'已隐藏有亲本可孵 ':'已展开有亲本可孵 ')+skippedHatch);
+hChip.type='button';hChip.dataset.wfDexChip='hatch';hChip.setAttribute('aria-pressed',String(!st.hideHatch));
+hChip.onclick=()=>{st.hideHatch=!st.hideHatch;st.limit=24;renderTargetDex(s,true)};
+chipRow.append(hChip);
+}
+if(skippedOwned>0){
+const oChip=mk('button','pc-tr-chip',(st.hideOwned?'已隐藏仓库可进化 ':'已显示仓库可进化 ')+skippedOwned);
+oChip.type='button';oChip.dataset.wfDexChip='owned';oChip.setAttribute('aria-pressed',String(!st.hideOwned));
+oChip.onclick=()=>{st.hideOwned=!st.hideOwned;st.limit=24;renderTargetDex(s,true)};
+chipRow.append(oChip);
+}
+if(noBonusCnt>0){
+const nbChip=mk('button','pc-tr-chip',(st.hideNoBonus?'已隐藏不计加成 ':'已含不计加成 ')+noBonusCnt);
+nbChip.type='button';nbChip.dataset.wfDexChip='nobonus';nbChip.setAttribute('aria-pressed',String(!st.hideNoBonus));
+nbChip.onclick=()=>{st.hideNoBonus=!st.hideNoBonus;st.limit=24;renderTargetDex(s,true)};
+chipRow.append(nbChip);
+}
+nodes.push(chipRow);
+const list=baseVisible.filter(x=>st.tier===-1||x.tier===st.tier);
+if(!list.length){
+nodes.push(mk('div','wf-tdex-empty','当前筛选暂无野生可补的闪光目标（可切换稀有度、地区或展开上方隐藏项）。'));
+}else{
+const regShortMap=Object.fromEntries(PC_DEX_REGIONS.map(r=>[r.key,r.short]));
+const tierCls=['','gold','red'];
+const listEl=mk('div','wf-tdex-list');
+for(const item of list.slice(0,st.limit)){
+const isSel=curVal===String(item.base);
+const row=mk('button','wf-tdex-row'+(isSel?' is-selected':'')+(item.noBonus?' is-nb':item.ownedHasParent?' is-hatch':''));
+row.type='button';row.dataset.wfDexPick=String(item.base);row.setAttribute('aria-pressed',String(isSel));
+const main=mk('div','pc-tr-main');
+const top=mk('div','pc-tr-top');
+top.append(mk('b','',item.name),mkPill(pcTradeTierNames[item.tier]||'',tierCls[item.tier]||''),mkPill('+'+item.gain+' 图鉴',item.noBonus?'':(item.gain>=3?'green':'')));
+if(item.noBonus)top.append(mkPill('不计加成',''));
+if(item.breaksTier&&item.breakReg&&rec.regStats[item.breakReg])top.append(mkPill('直达'+(regShortMap[item.breakReg]||item.breakReg)+'+'+(rec.regStats[item.breakReg].bonus+2)+'%','gold'));
+const rKeys=Object.keys(item.byReg);
+if(rKeys.length>1)top.append(mk('span','tmuted',rKeys.map(k=>(regShortMap[k]||k)+item.byReg[k]).join('·')));
+else if(rKeys.length===1){const only=rKeys[0];top.append(mk('span','tmuted',rec.regStats[only]?.zh||only))}
+if(item.ownedHasParent)top.append(mkPill('有亲本可孵','green'));
+if(item.ownedCanEvo)top.append(mkPill('仓库可进化',''));
+main.append(top);
+const chain=mk('div','pc-tr-chain');
+const uSet=new Set(item.unlocked);
+item.path.forEach((pid,idx)=>{
+if(idx>0)chain.append(document.createTextNode(' → '));
+const nm=data.species[pid]?.zh||fmtSpecies(pid);
+chain.append(mk('span',uSet.has(pid)?'need':'have',uSet.has(pid)?nm:(nm+'✓')));
+});
+main.append(chain);
+const act=mk('span','wf-tdex-act',isSel?'已选 ✓':'设目标');
+row.append(main,act);
+row.onclick=()=>{
+const sel=el('target');if(!sel)return;
+sel.value=String(item.base);
+sel.dispatchEvent(new Event('change',{bubbles:true}));
+};
+listEl.append(row);
+}
+nodes.push(listEl);
+if(list.length>st.limit){
+const more=mk('button','wf-tdex-more','显示更多（剩 '+(list.length-st.limit)+' 只）');
+more.type='button';
+more.onclick=()=>{st.limit+=24;renderTargetDex(s,true)};
+nodes.push(more);
+}
+}
+bodyEl.replaceChildren(...nodes);
+}
 function refresh(force=false,sample=null){
 if($('wf-workspace').hidden||$('toolbox').hidden||$('panel').hidden||$('panel').classList.contains('slim'))return;
 if(online&&(live||!snapshot)){try{const x=(sample||pcLiveRead()).save;if(seedOf(x)&&Number.isSafeInteger(x.wildN)&&x.wildN>=0&&x.wildN<=Number.MAX_SAFE_INTEGER-30000){snapshot=x;live=true}}catch{}}
 const s=live?wfLiveSave(snapshot):snapshot;if(!s){el('status').textContent='未找到有效存档，请点顶部刷新图标重试。';return}
 wfSyncPinSeed(s);
 wfPruneFolds(s);
+renderTargetDex(s);
 const clearBtn=el('target-clear');if(clearBtn)clearBtn.hidden=!el('target').value;
 syncMaps(s);const rates=rateMap(s),c=allCh.find(c=>c.i===Number(el('chapter').value));if(!c)return;const actualChapter=allCh.find(ch=>ch.i===s.adv?.chapter);
 el('selected-map').textContent=c.regionName+' · '+mapName(c);
@@ -26306,6 +26506,13 @@ const targetOpts=[new Option('全部（不限定目标）','')];
 for(let i=0;i<WILD_SPECIES_NAMES.length;i++){const id=i+1;if(WILD_SPECIES.has(id))targetOpts.push(new Option(`#${id} ${WILD_SPECIES_NAMES[i]}`,String(id)))}
 el('target').replaceChildren(...targetOpts);
 el('target-clear').onclick=()=>clearTarget();
+const wfDexFold=el('target-dex');
+if(wfDexFold){
+wfBindFold(wfDexFold,'target-dex');
+wfDexFold.addEventListener('toggle',()=>{
+if(wfDexFold.open){const s=live?wfLiveSave(snapshot):snapshot;if(s)renderTargetDex(s,true)}
+});
+}
 el('region').onchange=()=>{manualMap=true;if(snapshot)syncCh(snapshot);refresh(true)};
 el('chapter').onchange=()=>{manualMap=true;syncStep();refresh(true)};
 for(const id of ['step','pace','count','scope','target','priority','phase','weather','rare','dex'])el(id).addEventListener('change',()=>{
@@ -26409,7 +26616,42 @@ else if(cov&&cov.gold<=0){switchText='需换图';switchTone='warn';needSwitch=tr
 const starfActive=starfUntil>now,goldActive=goldUntil>now;
 return {ok:true,left,near:left<=10,status,starfActive,starfMin:starfActive?Math.max(1,Math.ceil((starfUntil-now)/60000)):0,goldActive,goldMin:goldActive?Math.max(1,Math.ceil((goldUntil-now)/60000)):0,needStarf,needGold,needSwitch,switchText,switchTone};
 }
-let spChCacheKey=-1,spChCache=null,spPoolCache=null;
+let spChCacheKey=-1,spChCache=null,spPoolCache=null,spSpawnCacheKey=-1,spSpawnCache=null;
+function wfWildSpawnSet(unlockedMax){
+if(typeof PC_WILD_EXACT_DATA==='undefined'||!PC_WILD_EXACT_DATA)return null;
+const maxCh=Math.max(0,Number(unlockedMax)||0);
+if(spSpawnCache&&spSpawnCacheKey===maxCh)return spSpawnCache;
+const D=PC_WILD_EXACT_DATA,out=new Set(),regMax={};
+for(const r of (D.regions||[]))if(r?.key&&r?.dex)regMax[r.key]=r.dex[1];
+for(let ch=0;ch<=maxCh;ch++){
+const ci=D.ch?.[ch];if(!ci?.lay)continue;
+const last=D.chRange?.[ci.reg]?regMax[ci.reg]||9999:9999;
+const seenPools=new Set();
+for(const lay of Object.values(ci.lay)){
+for(const g of (lay?.g||[])){
+const pms=[g?.p,g?.dp,...Object.values(g?.sn||{}),...Object.values(g?.sf||{})];
+for(const pm of pms)for(const pi of Object.values(pm||{})){
+if(pi==null||seenPools.has(pi))continue;
+seenPools.add(pi);
+const pool=D.pools?.[pi];if(!Array.isArray(pool))continue;
+for(const row of pool){
+let cur=+row[0],lv=+row[2]||0,step=0;
+while(step<3&&cur){
+const b=D.formBase?.[cur]??cur;
+out.add(b);
+const arr=D.evos?.[cur];if(!arr)break;
+const next=arr.find(([to,reqLv])=>(D.formBase?.[to]??to)<=last&&reqLv>0&&reqLv<=lv);
+if(!next)break;
+cur=+next[0];step++;
+}
+}
+}
+}
+}
+}
+spSpawnCacheKey=maxCh;spSpawnCache=out;
+return out;
+}
 function wfSpeciesIndex(unlockedMax){
 if(typeof PC_WILD_EXACT_DATA==='undefined'||!PC_WILD_EXACT_DATA)return {chapters:new Map(),pools:new Map()};
 const maxCh=Math.max(0,Number(unlockedMax)||0);
