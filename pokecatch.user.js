@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.28.29
+// @version      2.28.30
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/十二洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -46,7 +46,7 @@ SOFTWARE.
 */
 (function(){
 "use strict";
-const PC_APP_VER='v2.28.29';
+const PC_APP_VER='v2.28.30';
 const online=location.hostname==='pokecatch-online.app';
 /* ---------- v2.26.23 被动观察好友借出精灵（零额外请求，仅限即时战斗） ---------- */
 const pcOffPredPage=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
@@ -9768,6 +9768,9 @@ const setP=(e,v,P,ev)=>{if(!e)return;const s=P&&Object.getOwnPropertyDescriptor(
 const setField=(e,v)=>setP(e,v,win.HTMLInputElement,'input'),setSelect=(e,v)=>setP(e,v,win.HTMLSelectElement,'change');
 const asleep=()=>!!q('.sleep-fx')||!!doc.documentElement?.classList?.contains?.('sleeping');
 const wake=async()=>{if(!asleep())return;const f=q('.sleep-fx');if(f){const{x,y}=ctr(f);ptr('pointerdown',x,y,f,1);ptr('pointerup',x,y,f,0)}if(!await wf(()=>!asleep(),3e3))throw Error('游戏休眠黑屏，请轻点画面唤醒')};
+const CATCH_MODAL_CLS=new Set(['modal','dexcard-modal','gf-modal','shiny']);
+const findCatchCardBtn=()=>{if(q('.modal.cl-modal'))return null;const ms=qa('.modal');if(ms.length!==1)return null;const m=ms[0];if(m.getAttribute?.('role')==='alertdialog')return null;const cls=String(m.className||'').trim().split(/\s+/).filter(Boolean);if(!cls.includes('dexcard-modal')||cls.some(c=>!CATCH_MODAL_CLS.has(c)))return null;if(!m.querySelector?.('.dexcard .dc-new'))return null;const acts=m.querySelector?.('.modal-actions');if(!acts)return null;const btns=[...(acts.querySelectorAll?.('button')||[])];if(btns.length!==1)return null;const b=btns[0];if(b.disabled||!b.classList?.contains('btn')||!b.classList?.contains('gold'))return null;return b};
+const dismissCatchModal=async()=>{let n=0;for(let i=0;i<4;i++){const b=findCatchCardBtn();if(!b)break;const m=qa('.modal')[0];b.click();n++;await wf(()=>!q('.modal')||q('.modal')!==m,1200);await raf()}return n};
 const chkM=()=>{if(q('.modal.cl-modal'))throw Error('请先手动处理云存档选择弹窗');if(q('.modal'))throw Error('游戏内有弹窗未关闭，请先关闭')};
 const speciesSearchTerms=(id,fn='')=>{const sp=gSp()||{},fm=gFm()||{},s=sp[id]||sp[+id],bi=s?.baseId??fm[id]?.base??fm[+id]?.base??id,bs=sp[bi]||sp[+bi],z=String(s?.zh||''),bz=String(bs?.zh||''),o=[],sn=new Set;for(const x of[String(bi),String(id),z.replace(/^Mega\s*/,''),z,bz.replace(/^Mega\s*/,''),bz,String(fn||'')]){const v=x.trim();if(v&&!sn.has(v)){sn.add(v);o.push(v)}}return o};
 const lbl=(u,mm,S)=>{const m=mm.get(u)||(S?.mons||[]).find(x=>String(x?.uid)===u);return m?(m.shiny?'闪·':'')+(gSp()?.[m.id]?.zh||'#'+m.id):u};
@@ -9848,11 +9851,11 @@ const S1=rs(),st1=isActive(S1,key,info.fam);
 if(st1.ok){skipped.push(key);continue}
 const prevUntil=st1.until;
 cell.click();
-await wf(()=>{
-const S2=rs(),b2=S2?.buffs?.[info.fam];
-const ok=b2?.key===key&&!(b2.side==='from'&&S2?.link?.side==='to')&&Number(b2.until)>Math.max(prevUntil,Date.now()+60000);
-return ok||!!q('#modal-root')?.children?.length;
-},2e3);
+const berryDone=()=>{const S2=rs(),b2=S2?.buffs?.[info.fam];return b2?.key===key&&!(b2.side==='from'&&S2?.link?.side==='to')&&Number(b2.until)>Math.max(prevUntil,Date.now()+60000)};
+await wf(()=>berryDone()||!!q('#modal-root')?.children?.length,2e3);
+if(q('#modal-root')?.children?.length&&await dismissCatchModal()){
+if(!berryDone()){cell.click();await wf(()=>berryDone()||!!q('#modal-root')?.children?.length,2e3)}
+}
 if(q('#modal-root')?.children?.length)throw Error('吃果弹出确认框，已中止');
 const S3=rs(),b3=S3?.buffs?.[info.fam];
 if(!(b3?.key===key&&!(b3.side==='from'&&S3?.link?.side==='to')&&Number(b3.until)>Math.max(prevUntil,Date.now()+60000)))throw Error(info.lbl+'未能生效');
@@ -9861,7 +9864,7 @@ eaten.push(key);await raf();
 return{eaten,skipped};
 };
 const eatBerries=(berries,opts={})=>runQ(async()=>{
-await wake();chkM();const S=rs();if(!S)throw Error('未能读取游戏实时存档');const adv=S.adv||{};
+await wake();await dismissCatchModal();chkM();const S=rs();if(!S)throw Error('未能读取游戏实时存档');const adv=S.adv||{};
 const inSpecial=!!(adv.event||adv.zone||adv.league||adv.tower);
 if(inSpecial&&!opts.allowExitSpecial)throw Error('当前正在进行特殊挑战，未自动补果');
 if(isShinyBattle(adv)&&!opts.allowExitSpecial)throw Error('当前正在异色野怪战斗中，未自动补果');
@@ -9870,7 +9873,7 @@ try{return await eatBerriesCore(berries,opts)}
 finally{if(bf&&!bf.classList?.contains('active')&&!q('.modal')&&!q('#evt-pick.open'))try{bf.click();await raf()}catch{}}
 });
 const goChapter=(ch,opts={})=>{if(!Number.isInteger(ch)||ch<0)return Promise.reject(Error('目标章节无效'));return runQ(async()=>{
-let bk=null;try{await wake();chkM();const S=rs();if(!S)throw Error('未能读取游戏实时存档');const adv=S.adv||{};
+let bk=null;try{await wake();await dismissCatchModal();chkM();const S=rs();if(!S)throw Error('未能读取游戏实时存档');const adv=S.adv||{};
 const inSpecial=!!(adv.event||adv.zone||adv.league||adv.tower);
 if(inSpecial&&!opts.allowExitSpecial)throw Error('当前正在进行特殊挑战，未自动切章');
 if(isShinyBattle(adv)&&!opts.allowExitSpecial)throw Error('当前正在异色野怪战斗中，未自动切章');
@@ -9893,7 +9896,12 @@ await wf(()=>actBtn()||chTab(),1500);
 if(!actBtn()){const tb=chTab();if(tb&&!tb.classList?.contains('on')){tb.click();await raf()}}
 const b=await wf(actBtn,1500);
 if(!b)throw Error(isRe?'未找到重开按钮':q('#map-root .mp-go[data-go="'+esc(rowKey)+'"]')?'该章节当前不可进入':'未找到进入按钮');
-b.click();await wf(()=>{const a=rs()?.adv;return(isRe?!!q('#screen-adventure.active'):matchCh(a?.chapter)&&!a?.zone&&!a?.event&&!a?.league&&!a?.tower)||!!q('#modal-root')?.children?.length},3e3);
+b.click();
+const doneCh=()=>{const a=rs()?.adv;return isRe?!!q('#screen-adventure.active'):matchCh(a?.chapter)&&!a?.zone&&!a?.event&&!a?.league&&!a?.tower};
+await wf(()=>doneCh()||!!q('#modal-root')?.children?.length,3e3);
+if(q('#modal-root')?.children?.length&&await dismissCatchModal()){
+if(!doneCh())await wf(()=>doneCh()||!!q('#modal-root')?.children?.length,2e3);
+}
 if(q('#modal-root')?.children?.length)return{jumped:false,note:'游戏弹出确认框，请手动确认',ch,...(berryRes?{eaten:berryRes.eaten}:{})};
 if(!isRe&&(!matchCh(rs()?.adv?.chapter)||rs()?.adv?.zone||rs()?.adv?.event||rs()?.adv?.league||rs()?.adv?.tower))throw Error('章节切换未生效');
 bk=null;if(berryList.length&&crossSide)berryRes=await eatBerriesCore(berryList,opts);
@@ -11573,29 +11581,38 @@ const owned=[
 ...(raw?.pension?.mons||[]).map(x=>x?.mon),
 ...(raw?.under?.slots||[]).flatMap(sl=>sl?.mons||[]),
 ...(raw?.worldOuts||[]).map(x=>x?.mon),
+...(raw?.mktOut||[]),
 raw?.tradeOut?.mon,
 raw?.tradeIn?.mon
 ].map(normMon).filter(m=>m&&!m.lent&&!String(m.uid||'').startsWith('f:'));
-const shinyExactIds=new Set(),shinyBaseIds=new Set(),shinyRoots=new Set(),byTw=new Map();
+const shinyExactIds=new Set(),shinyBaseIds=new Set(),shinyRoots=new Set(),dexShinyBases=new Set(),seenRoots=new Set(),byTw=new Map();
 for(const m of owned){
 if(m.tw)byTw.set(String(m.tw),+m.id);
-if(m.shiny){shinyExactIds.add(+m.id);shinyBaseIds.add(pcTowerBaseOf(m.id));shinyRoots.add(pcTowerFamRoot(m.id))}
+if(m.shiny){shinyExactIds.add(+m.id);shinyBaseIds.add(pcTowerBaseOf(m.id));const r=pcTowerFamRoot(m.id);shinyRoots.add(r);seenRoots.add(r)}
 }
-return {pool,shinyExactIds,shinyBaseIds,shinyRoots,byTw};
+for(const [k,v] of Object.entries(raw?.dex||{})){
+if(v?.shiny||(Array.isArray(v)&&v[3])){dexShinyBases.add(pcTowerBaseOf(+k));seenRoots.add(pcTowerFamRoot(+k))}
 }
-function pcTowerEggForecast(raw,weekStr){
-if(!raw||!weekStr)return null;
-const {pool,shinyExactIds,shinyBaseIds,shinyRoots,byTw}=pcTowerEggBase(raw);
-const exactIds=new Set(shinyExactIds),baseIds=new Set(shinyBaseIds),roots=new Set(shinyRoots);
-const pickFrom=()=>{
-const os=pool.filter(id=>!exactIds.has(id));
-const vt=os.filter(id=>!baseIds.has(id));
-const t1=vt.filter(id=>!roots.has(pcTowerFamRoot(id)));
+const pickTier=(ex=shinyExactIds,bs=shinyBaseIds,rt=shinyRoots,db=dexShinyBases,sr=seenRoots)=>{
+const os=pool.filter(id=>!ex.has(id));
+const neverFam=os.filter(id=>!sr.has(pcTowerFamRoot(id)));
+if(neverFam.length)return {list:neverFam,tier:0};
+const neverBase=os.filter(id=>!db.has(pcTowerBaseOf(id)));
+if(neverBase.length)return {list:neverBase,tier:0};
+const vt=os.filter(id=>!bs.has(id));
+const t1=vt.filter(id=>!rt.has(pcTowerFamRoot(id)));
 if(t1.length)return {list:t1,tier:1};
 if(vt.length)return {list:vt,tier:2};
 if(os.length)return {list:os,tier:3};
 return {list:pool.length?pool:[25],tier:4};
 };
+return {pool,shinyExactIds,shinyBaseIds,shinyRoots,dexShinyBases,seenRoots,byTw,pickTier};
+}
+function pcTowerEggForecast(raw,weekStr){
+if(!raw||!weekStr)return null;
+const {pool,shinyExactIds,shinyBaseIds,shinyRoots,dexShinyBases,seenRoots,byTw,pickTier}=pcTowerEggBase(raw);
+const exactIds=new Set(shinyExactIds),baseIds=new Set(shinyBaseIds),roots=new Set(shinyRoots),dexBases=new Set(dexShinyBases),sRoots=new Set(seenRoots);
+const pickFrom=()=>pickTier(exactIds,baseIds,roots,dexBases,sRoots);
 const waitingEggs=Array.isArray(raw.tower?.eggs)?raw.tower.eggs:[];
 const paidFloor=Number(raw.tower?.paid?.[weekStr]||0);
 const evalWeek=w=>{
@@ -11612,16 +11629,17 @@ out.push({floor:f,state:'done',id:null,name:'已领'});
 const {list,tier}=pickFrom();
 const id=list[Math.floor(pcTowerFixedRoll(raw,key)*list.length)]||25;
 out.push({floor:f,state:isWait?'wait':'pred',id,name:data.species[id]?.zh||('#'+id),poolLen:list.length,tier});
-exactIds.add(id);baseIds.add(pcTowerBaseOf(id));roots.add(pcTowerFamRoot(id));
+const b=pcTowerBaseOf(id),r=pcTowerFamRoot(id);
+exactIds.add(id);baseIds.add(b);roots.add(r);dexBases.add(b);sRoots.add(r);
 }
 }
 return out;
 };
-const initPoolLen=pickFrom().list.length;
+const initPick=pickFrom();
 const cur=evalWeek(weekStr);
 const nextWeek=towerWeek(Date.parse(weekStr+'T12:00:00Z'),1);
 const next=evalWeek(nextWeek);
-return {week:weekStr,nextWeek,poolLen:initPoolLen,cur,next};
+return {week:weekStr,nextWeek,poolLen:initPick.list.length,tier:initPick.tier,cur,next};
 }
 function pcRenderTowerEggs(weekStr){
 const box=$('towerEggBox');if(!box)return;
@@ -11632,7 +11650,7 @@ box.hidden=false;box.replaceChildren();
 const card=document.createElement('div');card.className='pc-te-card';
 const head=document.createElement('div');head.className='pc-te-head';
 const title=document.createElement('b');title.textContent='闪光蛋预测 · '+fc.week;
-const meta=document.createElement('span');meta.textContent='未闪池 '+fc.poolLen;
+const meta=document.createElement('span');meta.textContent=(fc.tier===0?'从未闪池 ':'未闪池 ')+fc.poolLen;
 head.append(title,meta);card.append(head);
 const grid=document.createElement('div');grid.className='pc-te-grid';
 for(const s of fc.cur){
@@ -19953,16 +19971,7 @@ return sp?.t&&typeof PC_GEM_TYPES!=='undefined'?sp.t.map(i=>PC_GEM_TYPES[i]).fil
 }
 function pcNurseryTowerEggList(raw){
 if(!raw||typeof pcTowerEggBase!=='function')return null;
-const {pool,shinyExactIds,shinyBaseIds,shinyRoots}=pcTowerEggBase(raw);
-const es=pool.filter(id=>!shinyExactIds.has(id));
-const dex=raw.dex||{};
-const seenRoots=new Set(shinyRoots);
-for(const [k,v] of Object.entries(dex))if(v?.shiny||(Array.isArray(v)&&v[3]))seenRoots.add(pcTowerFamRoot(+k));
-const ns=es.filter(id=>!seenRoots.has(pcTowerFamRoot(id)));
-const ns2=ns.length?ns:es.filter(id=>!(dex[id]?.shiny||(Array.isArray(dex[id])&&dex[id][3])));
-const ge=es.filter(id=>!shinyBaseIds.has(id));
-const a1=ge.filter(id=>!shinyRoots.has(pcTowerFamRoot(id)));
-return ([ns2,a1,ge,es,pool].find(l=>l.length)||[25]).slice().sort((a,b)=>a-b);
+return pcTowerEggBase(raw).pickTier().list.slice().sort((a,b)=>a-b);
 }
 /* ---------- 培育屋 ---------- */
 pcToolRenderers.nursery=function(body){
