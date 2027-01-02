@@ -1,6 +1,6 @@
 // ==UserScript==
 // @name         PokeCatch · 工具箱
-// @version      2.28.27
+// @version      2.28.28
 // @namespace    local.pokecatch.routes
 // @description  点击右侧按钮或按 Alt + Shift + P 打开。支持一键复制完整游戏存档到剪贴板、8小时离线挂机预测（原版隔离引擎与关窗自动预测小窗）、被动观察好友借用精灵（零额外请求，仅限即时战斗）、地下十趟排班/十二洞参考与回程时间、全局接闪、逐只捕获、单章 Mega 石耗时、自动测速、统一神兽/精英配队、批量推图及全模块紧凑布局。
 // @match        https://pokecatch-online.app/*
@@ -46,7 +46,7 @@ SOFTWARE.
 */
 (function(){
 "use strict";
-const PC_APP_VER='v2.28.27';
+const PC_APP_VER='v2.28.28';
 const online=location.hostname==='pokecatch-online.app';
 /* ---------- v2.26.23 被动观察好友借出精灵（零额外请求，仅限即时战斗） ---------- */
 const pcOffPredPage=online&&location.pathname==='/privacy'&&location.hash.startsWith('#pc-offpred');
@@ -412,7 +412,14 @@ return out;
 }
 function resolveRoute(s,opt){
 const {mode='catch',night,reg}=opt,id=+opt.id,tier=+opt.tier||0;
-if(mode==='world'&&opt.stage==='capture')return {id:493,slot:493,reg:'sinnoh',name:'阿尔宙斯 · 世界首领捕获战',worldBoss:true,hp:3.9,power:.8,level:100,burst:'judgment',indoor:false,road:[],seeds:[],catchRate:.01};
+if(mode==='world'&&opt.stage==='capture')return {id:493,slot:493,reg:'sinnoh',name:'阿尔宙斯 · 世界首领捕获战',worldBoss:true,hp:3.9,power:.48,level:100,burst:'judgment',indoor:false,road:[],seeds:[],catchRate:.01};
+if(mode==='world'&&opt.stage==='elite'){
+const rules=data.eliteRules,elTier=Math.max(1,Math.min(6,tier||5)),rank=Math.min(elTier,5);
+const [h,p]=rules.adj[493]?.[rank-1]||[1,1];
+const [a,b]=elTier===6?(rules.chroma[493]||[1,1]):[1,1];
+const label=elTier===6?'异色捕获战':'精英 '+elTier+' 阶';
+return {id:493,slot:493,reg:'sinnoh',name:'阿尔宙斯 · '+label,worldBoss:true,elite:rank,shiny:elTier===6,hp:rules.hp*h*a,power:rules.power*p*b,level:100,burst:'judgment',indoor:false,road:[],seeds:[],catchRate:elTier===6?.01:0};
+}
 if(mode==='catch'&&!tier){
 const z=data.list.find(z=>z.id===id);
 if(z)return z.mega&&s.gemFound?.includes(id)?{...z,shiny:true}:z
@@ -798,7 +805,7 @@ return n
 }
 function wbContext(s,snap,now,scope='remaining',boostChoice='auto'){
 const raw=s?.worldBoss||{},first=Number(snap?.first||raw.fight?.first||0);
-let phase='unknown',edition=0,day=null,remaining=wbRules.perDay,used=[],boost=1,verified=false,dayKnown=false,boostKnown=false,liveHP=null,shieldEnd=null,captureEnd=null;
+let phase='unknown',edition=0,day=null,remaining=wbRules.perDay,used=[],boost=1,verified=false,dayKnown=false,boostKnown=false,liveHP=null,shieldEnd=null,captureEnd=null,s2Fall=false,s2Shield=false;
 if(first>0&&Number.isFinite(now)){
 edition=wbEdition(first,now);
 if(!edition)phase='calm';
@@ -806,7 +813,13 @@ else{
 const start=wbAt18(first,7*(edition-1));shieldEnd=wbAt18(start,wbRules.shieldDays);
 const ed=snap?.ed?.n===edition?snap.ed:raw.fight?.n===edition?raw.fight:null;
 verified=!!ed;
-if(ed?.fallAt>0&&now>=ed.fallAt){captureEnd=ed.fallAt+wbRules.captureHours*3600000;phase=now<captureEnd?'capture':'over';}
+if(ed?.fallAt>0&&now>=ed.fallAt){
+const s2=ed.s2?.at?ed.s2:null;
+s2Fall=!!(s2?.fallAt>0&&now>=s2.fallAt);
+captureEnd=ed.fallAt+(s2Fall?2:1)*wbRules.captureHours*3600000;
+phase=now<captureEnd?'capture':'over';
+s2Shield=!!(s2&&!s2Fall&&phase==='capture');
+}
 else if(now<shieldEnd){
 phase='shield';day=0;while(day<wbRules.shieldDays-1&&wbAt18(start,day+1)<=now)day++;
 if(snap?.ed?.n===edition){const n=Number(snap.ed.boost?.[day]||1);if(Number.isFinite(n)&&n>0){boost=n;boostKnown=true}if(Number(snap.ed.hp)>0)liveHP=Math.max(0,Number(snap.ed.hp)-Number(snap.ed.dealt||0))}
@@ -818,7 +831,23 @@ else if(raw.ed!=null){dayKnown=true;remaining=wbRules.perDay;}
 const preview=scope==='fresh'||phase!=='shield'||!verified||!dayKnown;
 if(preview){remaining=wbRules.perDay;used=[];}
 if(boostChoice!=='auto'&&Number(boostChoice)>0){boost=Number(boostChoice);boostKnown=true;}
-return {phase,edition,day,remaining,used,boost,verified,dayKnown,boostKnown,preview,liveHP,shieldEnd,captureEnd,epoch:first,scope}
+return {phase,edition,day,remaining,used,boost,verified,dayKnown,boostKnown,preview,liveHP,shieldEnd,captureEnd,s2Fall,s2Shield,epoch:first,scope}
+}
+const wbIsArceusId=id=>id===493||data.forms?.[id]?.base===493;
+function wbAutoStage(ctx,s){
+if(s?.adv?.zone?.id===493&&s.adv.zone.elite)return 'elite';
+if(ctx?.phase!=='capture')return 'shield';
+const caughtNormal=Boolean((ctx.edition&&s?.worldBoss?.caught===ctx.edition)||ctx.s2Fall||(ctx.edition&&s?.worldBossElite?.ed===ctx.edition)||(!ctx.edition&&(+s?.worldBossElite?.t||0)>0));
+if(ctx.s2Shield&&caughtNormal)return 'shield';
+return caughtNormal?'elite':'capture';
+}
+function wbEliteTier(s,ctx,choice='auto'){
+if(choice!=='auto'){const n=+choice;if(Number.isInteger(n)&&n>=1&&n<=6)return n}
+if(s?.adv?.zone?.id===493&&s.adv.zone.elite)return s.adv.zone.chroma?6:Math.max(1,Math.min(5,+s.adv.zone.elite));
+const el=s?.worldBossElite;
+const sameEd=!ctx?.edition||!el?.ed||el.ed===ctx.edition;
+const bestT=sameEd?Math.max(0,Math.min(5,+el?.t||0)):0;
+return bestT>=5?6:Math.min(5,bestT+1);
 }
 function wbPower(m){
 const st=data.species[m.id]?.stats;
@@ -844,7 +873,7 @@ return {power,duration,rows,dmg:rows.reduce((n,r)=>n+r.dmg,0)}
 function wbResult(team,boost=1){
 return {...wbLine(team,boost),min:wbLine(team,boost,0).dmg,max:wbLine(team,boost,1).dmg}
 }
-function wbCandidates(s,low=1){return (s?.mons||[]).filter(m=>m.level>=low&&wbPower(m)>0).slice().sort((a,b)=>wbPower(b)-wbPower(a)||String(a.uid).localeCompare(String(b.uid)))}
+function wbCandidates(s,low=1){return (s?.mons||[]).filter(m=>m.level>=low&&!wbIsArceusId(m.id)&&wbPower(m)>0).slice().sort((a,b)=>wbPower(b)-wbPower(a)||String(a.uid).localeCompare(String(b.uid)))}
 function wbRecommend(s,ctx,low=1){
 const pool=wbCandidates(s,low),used=new Set(ctx.used||[]),teams=[];
 for(let i=0;i<ctx.remaining;i++){
@@ -872,7 +901,7 @@ return teams.map(team=>team.slice().sort((a,b)=>wbPower(b)-wbPower(a))).sort((a,
 }
 function wbManualInfo(s,uids,ctx){
 const map=new Map((s?.mons||[]).map(m=>[String(m.uid),m])),team=[],errors=[],resting=[];
-for(const uid of uids){const m=map.get(String(uid));if(!m){errors.push('成员已不在可用 Box');continue}if(!wbCompatible(team,m)){errors.push('同形态组、Mega 或互斥成员重复');continue}
+for(const uid of uids){const m=map.get(String(uid));if(!m){errors.push('成员已不在可用 Box');continue}if(wbIsArceusId(m.id)){errors.push('阿尔宙斯不能对战阿尔宙斯');continue}if(!wbCompatible(team,m)){errors.push('同形态组、Mega 或互斥成员重复');continue}
 if(team.length>=wbRules.team){errors.push('超过六只');continue}team.push(m);if(ctx.used.includes(m.uid))resting.push(m)}
 return {team,errors,resting}
 }
@@ -930,7 +959,7 @@ mons=mons
 .map((m,i)=>({uid:String(m.uid??('mon'+i)),id:m.id,reg:m.reg==='kanto2'?'johto':m.reg||'kanto',level:Math.min(100,Math.floor(m.level)),shiny:!!m.shiny,rank:Math.max(0,Math.min(5,+m.rank||0)),statMult:+m.statMult||1,taste:m.taste,ban:Array.isArray(m.ban)?m.ban:[]}));
 if(!mons.length)throw Error('没有找到可用的成员。');
 const arceusForms=new Set([...(s.mons||[]),...(s.pension?.mons||[]).map(x=>x?.mon),...(s.under?.slots||[]).flatMap(x=>x?.mons||[])].filter(m=>m&&!m.lent&&(+m.rank||0)>=5&&(m.id===493||data.forms?.[m.id]?.base===493)).map(m=>m.id)).size;
-return {historyAccount:s.trainer?.id!=null&&s.trainer?.since!=null?pcHistoryHash([s.trainer.since,s.trainer.id]):null,trainerKey:pcTrainerKey(s),arceusForms,raidMeta:{trainerId:s.trainer?.id??null,dayDraw:s.dayDraw||null,raids:{done:s.raids?.done||{},pity:s.raids?.pity||{},reroll:s.raids?.reroll||null,tried:s.raids?.tried||{}}},fl:{day:s.fl?.day||null,fp:s.fl?.fp||{},used:s.fl?.used||{},under:s.fl?.under||{},steps:s.fl?.steps||{},copies:s.fl?.copies||{}},mons,worldBoss:s.wb||{},worldBossTries:Number(s.legTries?.[493]||0),under:caveSave(s),owned,dex,tower,bloc,candy,gemFound,challengeMeta:{badges:s.adv?.badges||[],doors:s.zoneDoors||{},items:s.items||{},byReg:s.stats?.byReg||{},aurora:s.aurora||{},dexIds:Object.keys(s.dex||{}).map(Number),roam:s.roam||{},zoneWinIds:Object.entries(s.zoneWins||{}).filter(([,v])=>!!v).map(([k])=>Number(k)),legTryIds:Object.entries(s.legTries||{}).filter(([,v])=>Number(v)>0).map(([k])=>Number(k)),questFrom:s.adv?.questFrom||{},hatched:s.stats?.hatched},stones:stoneForecast(s),megaTime:megaSnapshot(s),eventTeams:s.eventTeams||{},autoSwitch:s.autoSwitch!==false,team:s.team,link:s.link?.to,gifts:s.adv?.gifts,chapter:s.adv?.chapter,unlocked:s.adv?.unlocked,elite:s.elite||{},league:s.eliteLeague||{},updatedAt:Number(s.updatedAt||0)};
+return {historyAccount:s.trainer?.id!=null&&s.trainer?.since!=null?pcHistoryHash([s.trainer.since,s.trainer.id]):null,trainerKey:pcTrainerKey(s),arceusForms,raidMeta:{trainerId:s.trainer?.id??null,dayDraw:s.dayDraw||null,raids:{done:s.raids?.done||{},pity:s.raids?.pity||{},reroll:s.raids?.reroll||null,tried:s.raids?.tried||{}}},fl:{day:s.fl?.day||null,fp:s.fl?.fp||{},used:s.fl?.used||{},under:s.fl?.under||{},steps:s.fl?.steps||{},copies:s.fl?.copies||{}},mons,worldBoss:s.wb||{},worldBossElite:s.elite?.[493]?{ed:s.elite[493].ed??null,t:+s.elite[493].t||0,cx:!!s.elite[493].cx?.caught}:null,worldBossTries:Number(s.legTries?.[493]||0),under:caveSave(s),owned,dex,tower,bloc,candy,gemFound,challengeMeta:{badges:s.adv?.badges||[],doors:s.zoneDoors||{},items:s.items||{},byReg:s.stats?.byReg||{},aurora:s.aurora||{},dexIds:Object.keys(s.dex||{}).map(Number),roam:s.roam||{},zoneWinIds:Object.entries(s.zoneWins||{}).filter(([,v])=>!!v).map(([k])=>Number(k)),legTryIds:Object.entries(s.legTries||{}).filter(([,v])=>Number(v)>0).map(([k])=>Number(k)),questFrom:s.adv?.questFrom||{},hatched:s.stats?.hatched},stones:stoneForecast(s),megaTime:megaSnapshot(s),eventTeams:s.eventTeams||{},autoSwitch:s.autoSwitch!==false,team:s.team,link:s.link?.to,gifts:s.adv?.gifts,chapter:s.adv?.chapter,unlocked:s.adv?.unlocked,elite:s.elite||{},league:s.eliteLeague||{},updatedAt:Number(s.updatedAt||0)};
 }
 const PC_NIGHT_ZONE_IDS=new Set([484,644,64801,717,488,491,492]);
 function engine(s,opt){
@@ -963,8 +992,10 @@ let im=0;for(const tp of sp.types)im|=tp==='fire'?1:tp==='steel'||tp==='poison'?
 return {id:m.id,uid:m.uid,n:++serial,group,level,rank:m.rank||0,foe,legend:!!legendSp(sp),shiny:!!m.shiny,name:sp.zh.replace(/^Mega\s*/,'超级'),types:sp.types,im,stats,hp0,keys,cache:new Map(),
 aura:m.shiny?1:Math.max(1,level/100*1.15**(m.rank||0)),lent:m.lent||null,friendLevel:m.friendLevel??null,fb:m.fb||0,sb:m.shiny&&m.sb!=null&&m.sb>=0?Math.min(shinyMax,Math.floor(+m.sb)):null};
 }
+const wbNoArceus=!!(zone.worldBoss||zone.slot===493||zone.id===493);
 function legal(list){
 if(list.filter(v=>v.lent).length>1)return false;
+if(wbNoArceus&&list.some(v=>wbIsArceusId(v.id)))return false;
 if(rank&&list.filter(v=>v.legend).length>er.limit)return false;
 if(new Set(list.map(v=>v.group)).size!==list.length)return false;
 return !cfg.TEAM_APART.some(([x,y])=>list.some(v=>v.id===x)&&list.some(v=>y.includes(v.id)));
@@ -973,7 +1004,7 @@ const boss=unit({id:zone.id,level:100,rank,shiny:zone.shiny||!!(opt.shiny&&zone.
 const friendExtra=(!tower&&opt.allowFriend&&['catch','elite','league','raid'].includes(opt.mode)&&!zone.worldBoss&&Array.isArray(opt.friendMons))?opt.friendMons:[];
 const savedCopies=(!tower&&s.fl?.copies&&typeof s.fl.copies==='object')?Object.values(s.fl.copies).filter(m=>m&&m.uid&&m.lent&&data.species[m.id]):[];
 const seenPool=new Set();
-const rawTeamPool=tower?[]:[...s.mons,...friendExtra].filter(m=>m&&m.id!==132&&(!s.link||(zone.reg===s.link)===(m.reg===s.link))).filter(m=>{const u=String(m.uid);if(seenPool.has(u))return false;seenPool.add(u);return true});
+const rawTeamPool=tower?[]:[...s.mons,...friendExtra].filter(m=>m&&m.id!==132&&(!wbNoArceus||!wbIsArceusId(m.id))&&(!s.link||(zone.reg===s.link)===(m.reg===s.link))).filter(m=>{const u=String(m.uid);if(seenPool.has(u))return false;seenPool.add(u);return true});
 const teamPool=rawTeamPool.map(m=>unit(m));
 const pool=teamPool.filter(m=>m.level>=opt.low);
 const savedMap=new Map(teamPool.map(m=>[m.uid,m]));
@@ -9077,13 +9108,13 @@ input.pc-sw:focus-visible{outline:2px solid #ffa943;outline-offset:2px}
 <div id="extras" hidden>
 <div id="worldSettings" hidden>
 <div class="tinfo" id="wbInfo"></div>
-<label>世界首领阶段<select id="wbStage"><option value="auto">自动识别当前阶段</option><option value="shield">破盾输出配队</option><option value="capture">捕获战 · 胜率配队</option></select></label>
+<label>世界首领阶段<select id="wbStage"><option value="auto">自动识别当前阶段</option><option value="shield">破盾输出配队</option><option value="capture">普通捕获战 · 胜率配队</option><option value="elite">精英 / 异色捕获 · 胜率配队（限 1 传说）</option></select></label>
 <div class="grid">
 <label id="wbShieldScope">配队范围<select id="wbScope"><option value="remaining">当天剩余次数（自动）</option><option value="fresh">新一天 · 3支队伍预演</option></select></label>
 <label>成员等级<select id="wbLow"><option value="100" selected>仅 100 级</option><option value="1">全部可用成员</option></select></label>
 <label id="wbShieldBoost">护盾伤害倍率<select id="wbBoost"><option value="auto">自动（读缓存）</option><option value="1">1×</option><option value="1.5">1.5×</option><option value="2">2×</option></select></label>
 </div><div id="wbCaptureSettings" hidden>
-<div class="grid"><label>搜索强度<select id="wbCapDepth"><option value="fast">快速 · 300 场终测</option><option value="standard" selected>标准 · 500 场终测</option><option value="deep">深度 · 1,000 场终测</option></select></label>
+<div class="grid"><label id="wbCapTierWrap" hidden>精英阶段<select id="wbCapTier"><option value="auto">自动（按当前精英进度）</option><option value="1">精英 I 阶</option><option value="2">精英 II 阶</option><option value="3">精英 III 阶</option><option value="4">精英 IV 阶</option><option value="5">精英 V 阶</option><option value="6">异色捕获战（精英 V 规则）</option></select></label><label>搜索强度<select id="wbCapDepth"><option value="fast">快速 · 300 场终测</option><option value="standard" selected>标准 · 500 场终测</option><option value="deep">深度 · 1,000 场终测</option></select></label>
 </div>
 <label class="pc-chk-pill"><input type="checkbox" id="wbCapUnban">模拟解除禁招</label>
 </div>
@@ -9813,24 +9844,27 @@ const inSpecial=!!(adv.event||adv.zone||adv.league||adv.tower);
 if(inSpecial&&!opts.allowExitSpecial)throw Error('当前正在进行特殊挑战，未自动切章');
 if(isShinyBattle(adv)&&!opts.allowExitSpecial)throw Error('当前正在异色野怪战斗中，未自动切章');
 if(ch>(adv.unlocked??0))throw Error('目标章节尚未解锁');
+const isLeague=!!opts.league,rowKey=isLeague?'L':ch;
+const acceptChs=Array.isArray(opts.acceptChs)&&opts.acceptChs.length?opts.acceptChs:null;
+const matchCh=c=>acceptChs?acceptChs.includes(c):c===ch;
 const berryList=Array.isArray(opts.berries)?opts.berries.filter(Boolean):[];
-if(!inSpecial&&adv.chapter===ch&&!opts.restartIfCurrent&&!berryList.length)return{jumped:false,unchanged:true,ch};
+if(!inSpecial&&matchCh(adv.chapter)&&!opts.restartIfCurrent&&!berryList.length)return{jumped:false,unchanged:true,ch};
 const crossSide=Boolean(S.link?.to&&opts.reg&&((opts.reg==='kanto2'?'johto':opts.reg)===S.link.to)!==(S.link.side==='to'));
 let berryRes=null;
 if(berryList.length&&!crossSide)berryRes=await eatBerriesCore(berryList,opts);
 const S2=rs()||S,adv2=S2.adv||{},inSpecial2=!!(adv2.event||adv2.zone||adv2.league||adv2.tower);
-if(!inSpecial2&&adv2.chapter===ch&&!opts.restartIfCurrent)return{jumped:false,unchanged:true,ch,...(berryRes?{eaten:berryRes.eaten,skippedBerries:berryRes.skipped}:{})};
-bk=await openScreen('map');const rw=await openMapRow(ch,opts.reg);if(!rw)throw Error('未在地图找到目标章节');rw.click();await raf();
-const isRe=!inSpecial2&&adv2.chapter===ch&&opts.restartIfCurrent;
-const btnSel=isRe?'#map-root .mp-restart[data-restart="'+esc(ch)+'"]:not([disabled])':'#map-root .mp-go[data-go="'+esc(ch)+'"]:not([disabled])';
+if(!inSpecial2&&matchCh(adv2.chapter)&&!opts.restartIfCurrent)return{jumped:false,unchanged:true,ch,...(berryRes?{eaten:berryRes.eaten,skippedBerries:berryRes.skipped}:{})};
+bk=await openScreen('map');const rw=await openMapRow(rowKey,opts.reg);if(!rw)throw Error('未在地图找到目标章节');rw.click();await raf();
+const isRe=!isLeague&&!inSpecial2&&adv2.chapter===ch&&opts.restartIfCurrent;
+const btnSel=isRe?'#map-root .mp-restart[data-restart="'+esc(ch)+'"]:not([disabled])':'#map-root .mp-go[data-go="'+esc(rowKey)+'"]:not([disabled])';
 const actBtn=()=>q(btnSel),chTab=()=>q('#map-root [data-ch-tab="chapter"]');
 await wf(()=>actBtn()||chTab(),1500);
 if(!actBtn()){const tb=chTab();if(tb&&!tb.classList?.contains('on')){tb.click();await raf()}}
 const b=await wf(actBtn,1500);
-if(!b)throw Error(isRe?'未找到重开按钮':q('#map-root .mp-go[data-go="'+esc(ch)+'"]')?'该章节当前不可进入':'未找到进入按钮');
-b.click();await wf(()=>{const a=rs()?.adv;return(isRe?!!q('#screen-adventure.active'):a?.chapter===ch&&!a?.zone&&!a?.event&&!a?.league&&!a?.tower)||!!q('#modal-root')?.children?.length},3e3);
+if(!b)throw Error(isRe?'未找到重开按钮':q('#map-root .mp-go[data-go="'+esc(rowKey)+'"]')?'该章节当前不可进入':'未找到进入按钮');
+b.click();await wf(()=>{const a=rs()?.adv;return(isRe?!!q('#screen-adventure.active'):matchCh(a?.chapter)&&!a?.zone&&!a?.event&&!a?.league&&!a?.tower)||!!q('#modal-root')?.children?.length},3e3);
 if(q('#modal-root')?.children?.length)return{jumped:false,note:'游戏弹出确认框，请手动确认',ch,...(berryRes?{eaten:berryRes.eaten}:{})};
-if(!isRe&&(rs()?.adv?.chapter!==ch||rs()?.adv?.zone||rs()?.adv?.event||rs()?.adv?.league||rs()?.adv?.tower))throw Error('章节切换未生效');
+if(!isRe&&(!matchCh(rs()?.adv?.chapter)||rs()?.adv?.zone||rs()?.adv?.event||rs()?.adv?.league||rs()?.adv?.tower))throw Error('章节切换未生效');
 bk=null;if(berryList.length&&crossSide)berryRes=await eatBerriesCore(berryList,opts);
 return{jumped:true,restarted:!!isRe,ch,...(berryRes?{eaten:berryRes.eaten}:{})};
 }catch(e){if(bk)try{await bk()}catch{}throw e}})};
@@ -9853,7 +9887,7 @@ function pcApplySpecFromBattle(e,opt,team){
 const uids=(team||[]).map(m=>String(m.uid));
 const lentUids=(team||[]).filter(m=>m.lent).map(m=>String(m.uid));
 const mons=pcPackApplyMons(team);
-if(e?.zone?.worldBoss||(opt?.mode==='world'&&opt?.stage==='capture'))return {kind:'wbcap',target:493,reg:'sinnoh',uids,lentUids,mons,label:'阿尔宙斯捕获队'};
+if(e?.zone?.worldBoss||(opt?.mode==='world'&&(opt?.stage==='capture'||opt?.stage==='elite')))return {kind:'wbcap',target:493,reg:'sinnoh',uids,lentUids,mons,label:e?.zone?.name||'阿尔宙斯捕获队'};
 if(opt?.mode==='raid')return {kind:'mega',target:e.zone.id,reg:e.zone.reg,uids,lentUids,mons,label:e.zone.name};
 if(opt?.mode==='league'&&+opt?.tier>0)return {kind:'league',target:e.zone.reg,reg:e.zone.reg,uids,lentUids,mons,label:e.zone.name};
 if(opt?.mode==='map'||opt?.mode==='league'||(e?.zone?.roam&&!e?.zone?.elite))return {kind:'main',target:null,reg:e?.zone?.reg||null,uids,lentUids,mons,label:e?.zone?.name||'主线队'};
@@ -10005,7 +10039,7 @@ function stop(keepWarm=false){
 if(keepWarm){pcExactPark();runningPool?.park?runningPool.park():runningPool?.close()}
 else{pcExactClose();runningPool?.close()}
 cancelStars();runningPool=null;interim=null;
-task++;busy=false;$('work').hidden=true;if($('workspaceTitle'))$('workspaceTitle').hidden=true;$('run').textContent=mode==='under'?'推荐队伍并模拟层数':mode==='tower'?'模拟对战塔':mode==='bloc'?'计算十人阵容':mode==='world'?(wbStage()==='capture'?'计算捕获战胜率':'计算世界首领配队'):'计算当前阵容'
+task++;busy=false;$('work').hidden=true;if($('workspaceTitle'))$('workspaceTitle').hidden=true;$('run').textContent=mode==='under'?'推荐队伍并模拟层数':mode==='tower'?'模拟对战塔':mode==='bloc'?'计算十人阵容':mode==='world'?(wbStage()==='elite'?'计算精英 / 异色胜率':wbStage()==='capture'?'计算捕获战胜率':'计算世界首领配队'):'计算当前阵容'
 }
 function config(){
 if(mode==='world')return wbConfig();
@@ -12601,35 +12635,41 @@ function wbCurrent(){
 const now=source==='游戏存档'&&online?Date.now():save?.updatedAt||Date.now();
 return wbContext(save,wbSnapshot(),now,val('wbScope'),val('wbBoost'))
 }
-function wbManualField(){return wbStage()==='capture'?'wbPickedCapture':'wbPicked'}
+function wbManualField(){return wbStage()==='shield'?'wbPicked':'wbPickedCapture'}
 function wbManualUids(){try{return JSON.parse($(wbManualField()).value||'[]')}catch{return []}}
 function wbConfig(){
 const ctx=wbCurrent();
 const stage=wbStage(ctx),base={mode:'world',stage,low:+val('wbLow'),manual:wbManualUids(),ctx,wbState:save?.worldBoss||null};
-if(stage==='capture'){const depth=val('wbCapDepth');return {...base,id:493,reg:'sinnoh',tier:0,depth,samples:presets[depth][5],workers:pcMobile?1:Math.min(2,+val('threads')||0),night:false,unban:$('wbCapUnban').checked,road:false};}
+if(stage==='capture'||stage==='elite'){const depth=val('wbCapDepth'),tier=stage==='elite'?wbEliteTier(save,ctx,val('wbCapTier')):0;return {...base,id:493,reg:'sinnoh',tier,depth,samples:presets[depth][5],workers:pcMobile?1:Math.min(2,+val('threads')||0),night:false,unban:$('wbCapUnban').checked,road:false};}
 return {...base,scope:val('wbScope'),boost:val('wbBoost')};
 }
 function wbSetManual(ids){$(wbManualField()).value=JSON.stringify([...new Set(ids.map(String))].slice(0,6));refreshWorld();ui.restore()}
 function wbRefreshPicker(){
 if(!$('wbManual').open||!save)return;
-const select=$('wbManualSelect'),keep=select.value,ctx=wbCurrent(),capture=wbStage(ctx)==='capture',ids=new Set(wbManualUids());
-const sig=JSON.stringify([save.mons.map(m=>[m.uid,m.id,m.level,m.rank,m.shiny]),capture,capture?[]:ctx.used,Array.from(ids)]);
+const select=$('wbManualSelect'),keep=select.value,ctx=wbCurrent(),st=wbStage(ctx),capture=st==='capture'||st==='elite',ids=new Set(wbManualUids());
+const sig=JSON.stringify([save.mons.map(m=>[m.uid,m.id,m.level,m.rank,m.shiny]),st,capture?[]:ctx.used,Array.from(ids)]);
 if(select.dataset.sig===sig)return;select.dataset.sig=sig;
 select.replaceChildren(new Option('选择成员',''));
 for(const m of wbCandidates(save,1)){if(ids.has(m.uid))continue;select.add(new Option(wbName(m)+(capture?'':' · 战力 '+wbPower(m)+(ctx.used.includes(m.uid)?' · 已休息':'')),m.uid))}
 if([...select.options].some(o=>o.value===keep))select.value=keep;
 }
 function refreshWorld(){
-const ctx=wbCurrent(),s=save,capture=wbStage(ctx)==='capture',phase={shield:'护盾攻击',capture:'捕获阶段',over:'捕获结束',gone:'护盾期结束',calm:'等待开放',unknown:'阶段未知'}[ctx.phase]||'阶段未知';
+const ctx=wbCurrent(),s=save,st=wbStage(ctx),capture=st==='capture'||st==='elite',isElite=st==='elite',phase={shield:'护盾攻击',capture:'捕获阶段',over:'捕获结束',gone:'护盾期结束',calm:'等待开放',unknown:'阶段未知'}[ctx.phase]||'阶段未知';
 const champ=data.maps.find(m=>m.reg==='sinnoh')?.chapters.filter(c=>c.league).at(-1)?.i;
 const unlocked=!!s&&(s.challengeMeta?.badges?.includes('Maître Sinnoh')||s.unlocked>champ);
 $('wbShieldScope').hidden=capture;$('wbShieldBoost').hidden=capture;$('wbCaptureSettings').hidden=!capture;
-if(capture){
+if($('wbCapTierWrap'))$('wbCapTierWrap').hidden=!isElite;
+if(isElite){
+const elTier=wbEliteTier(s,ctx,val('wbCapTier'));
+const tLbl=elTier===6?'异色捕获战':'精英 '+elTier+' 阶';
+$('wbInfo').textContent=(!s?'待读取存档':unlocked?'神奥联盟已通关':'未通关神奥联盟 · 仅预演')+' · '+phase+(ctx.edition?' · 第 '+ctx.edition+' 期':'')+' · '+tLbl;
+$('wbHint').textContent='阿尔宙斯 · '+tLbl+'（限 1 只传说 · 限 1 只 Mega · 禁用阿尔宙斯）。按当前口味、星阶、异色加成及禁招模拟。'+(ctx.phase==='capture'&&ctx.captureEnd?'捕获截止（北京时间） '+new Date(ctx.captureEnd).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false})+'。':'');
+}else if(capture){
 $('wbInfo').textContent=(!s?'待读取存档':unlocked?'神奥联盟已通关':'未通关神奥联盟 · 仅预演')+' · '+phase+(ctx.edition?' · 第 '+ctx.edition+' 期':'')+(ctx.phase==='capture'&&s?.worldBoss?.caught===ctx.edition?' · 本期已捕获（预演）':ctx.phase==='capture'&&unlocked?' · 可核对游戏捕获入口':' · 捕获阵容预演');
-$('wbHint').textContent='阿尔宙斯（一般）Lv.100 · 每战胜利后固定1%捕获率，盾战出过战的成员仍可参加捕获战。按当前口味、星阶、异色加成及禁招模拟。'+(ctx.phase==='capture'&&ctx.captureEnd?'捕获截止（北京时间） '+new Date(ctx.captureEnd).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false})+'。':'')+(ctx.edition&&s?.worldBoss?.tryEd===ctx.edition?'本期存档捕获尝试 '+s.worldBossTries+' 次。':'');
+$('wbHint').textContent='阿尔宙斯（一般）Lv.100 · 普通捕获战（不限传说数量 · 禁用阿尔宙斯），每战胜利后固定1%捕获率。按当前口味、星阶、异色加成及禁招模拟。'+(ctx.phase==='capture'&&ctx.captureEnd?'捕获截止（北京时间） '+new Date(ctx.captureEnd).toLocaleString('zh-CN',{timeZone:'Asia/Shanghai',hour12:false})+'。':'')+(ctx.edition&&s?.worldBoss?.tryEd===ctx.edition?'本期存档捕获尝试 '+s.worldBossTries+' 次。':'');
 }else{
 $('wbInfo').textContent=(!s?'待读取存档':unlocked?'神奥联盟已通关':'未通关神奥联盟 · 仅预演')+' · '+phase+(ctx.edition?' · 第 '+ctx.edition+' 期':'')+(ctx.day!=null?' · 第 '+(ctx.day+1)+' 天':'')+' · '+(ctx.preview?'新一天预演（未扣除现实次数）':'今日剩 '+ctx.remaining+'/3 次 · '+ctx.used.length+' 只休息')+' · 伤害倍率 ×'+ctx.boost+(ctx.boostKnown?'':'（未读取当日加成，按1×）');
-$('wbHint').textContent=(ctx.preview&&val('wbScope')==='remaining'?'当前没有可确认的盾战/当天数据，暂按未出战的一天预演。':'')+(ctx.liveHP!=null?'缓存护盾剩余 '+wbNumber(ctx.liveHP)+'。':'')+' 当前官方 JS 的世界首领为阿尔宙斯，盾战使用同一输出公式，不计算属性克制、招式或口味。只读数据，非自动攻击。';
+$('wbHint').textContent=(ctx.preview&&val('wbScope')==='remaining'?'当前没有可确认的盾战/当天数据，暂按未出战的一天预演。':'')+(ctx.liveHP!=null?'缓存护盾剩余 '+wbNumber(ctx.liveHP)+'。':'')+' 当前官方 JS 的世界首领为阿尔宙斯，盾战禁用阿尔宙斯，使用同一输出公式，不计算属性克制、招式或口味。只读数据，非自动攻击。';
 }
 if(s)$('source').textContent=source+' · Box 可用 '+wbCandidates(s,+val('wbLow')).length+' 只';
 $('wbUseSaved').disabled=!s||!(capture?wbCaptureUids(s).length:s.eventTeams?.wb?.length);
@@ -12678,13 +12718,11 @@ add(a,'small','单只独立培养后的整队伤害差，升阶后重练至100�
 }
 
 $('wbManual').ontoggle=()=>wbRefreshPicker();
-$('wbUseSaved').onclick=()=>wbSetManual(wbStage()==='capture'?wbCaptureUids(save):save?.eventTeams?.wb||[]);
+$('wbUseSaved').onclick=()=>wbSetManual(wbStage()==='shield'?save?.eventTeams?.wb||[]:wbCaptureUids(save));
 $('wbClear').onclick=()=>wbSetManual([]);
 $('wbAdd').onclick=()=>{const id=val('wbManualSelect');if(id)wbSetManual([...wbManualUids(),id])};
-/* World boss capture: normal legendary multi-member combat, not shield DPS.
-Verified app.2c1dc664ea.js: boss 493, Lv100, 3.9 HP setting, .8 damage,
-Judgment burst, one fixed 1% roll on each victory, no shield resting rule. */
-function wbStage(ctx=wbCurrent()){const x=val('wbStage');return x==='auto'?(ctx.phase==='capture'?'capture':'shield'):x}
+/* World boss capture & elite: normal capture allows >1 legend, elite I-V & shiny capture enforce ELITE.LEGENDS=1; all stages ban Arceus. */
+function wbStage(ctx=wbCurrent()){const x=val('wbStage');return x==='auto'?wbAutoStage(ctx,save):x}
 function wbCaptureUids(s){
 const valid=new Set((s?.mons||[]).filter(m=>!s.link||('sinnoh'===s.link)===(m.reg===s.link)).map(m=>String(m.uid)));
 const clean=team=>Array.isArray(team)?team.map(String).filter(id=>valid.has(id)):[];
@@ -12694,7 +12732,7 @@ return saved.length?saved:clean(s?.team);
 function wbCaptureTeam(e,uids){
 const pool=new Map(e.teamPool.map(m=>[String(m.uid),m])),team=uids.map(id=>pool.get(String(id)));
 if(!team.length)return {team:null,error:'没有保存阵容'};
-if(team.length>6||team.some(m=>!m)||!e.legal(team))return {team:null,error:'成员不可用或队伍不符合形态限制'};
+if(team.length>6||team.some(m=>!m)||!e.legal(team))return {team:null,error:e.zone?.elite?'成员不可用或不符合精英限制（限 1 只传说 · 禁用阿尔宙斯 · 形态唯一）':'成员不可用或队伍不符合限制（禁用阿尔宙斯 · 形态唯一）'};
 return {team,error:null}
 }
 function* wbCaptureSearch(s,e,opt){
@@ -12720,17 +12758,19 @@ return {perFight:p,meanFights:p?1/p:null,half:p?Math.ceil(Math.log(.5)/Math.log1
 function drawWorldCapture(e,res,opt){
 const box=$('results'),add=(p,tag,t='',cls='')=>{const x=document.createElement(tag);x.textContent=t;x.className=cls;p.append(x);return x};
 const pct=n=>(n*100).toFixed(2)+'%';
-add(box,'div','阿尔宙斯（一般）Lv.100 · 破盾后捕获战 · 6人同场 · 每胜固定1%捕获率','tinfo');
+const isElite=!!e.zone?.elite,hasCatch=e.zone?.catchRate>0;
+add(box,'div',(e.zone?.name||'阿尔宙斯（一般）')+' · Lv.100 · 6人同场'+(isElite?' · 限 1 只传说 · 禁用阿尔宙斯':' · 禁用阿尔宙斯')+(hasCatch?' · 每胜固定1%捕获率':''),'tinfo');
 add(box,'div',(res.partial?'阶段结果 · '+res.partial:'已筛选 '+res.count+' 套队伍'+(res.totalRuns?' · '+res.totalRuns.toLocaleString()+' 场模拟':''))+'。胜率优先，持平比较平均回合；模拟并非游戏实测。','hint');
 function card(r,title,best=false){
 if(!r)return;
 const a=add(box,'article','',best?'best':'');const h=add(a,'div','','split');add(h,'b',title);add(h,'strong',pct(r.rate)+' 胜率');
 const pr=wbCatchStats(r.rate),stats=add(a,'div','','stats');
-for(const [k,v] of [['单战捕获率',pct(pr.perFight)],['平均回合',r.total.toFixed(2)],['样本',r.wins+'/'+r.N]]){const c=add(stats,'div');add(c,'small',k);add(c,'b',v)}
-if(pr.meanFights)add(a,'small','按每战独立：平均约 '+Math.ceil(pr.meanFights)+' 战；达到50%成功概率约 '+pr.half+' 战，90%约 '+pr.ninety+' 战。');
-else add(a,'small','本轮无胜样本，平均打掉 '+pct(r.damage)+' 首领血量。');
+const statRows=hasCatch?[['单战捕获率',pct(pr.perFight)],['平均回合',r.total.toFixed(2)],['样本',r.wins+'/'+r.N]]:[['胜率',pct(r.rate)],['平均回合',r.total.toFixed(2)],['样本',r.wins+'/'+r.N]];
+for(const [k,v] of statRows){const c=add(stats,'div');add(c,'small',k);add(c,'b',v)}
+if(hasCatch&&pr.meanFights)add(a,'small','按每战独立：平均约 '+Math.ceil(pr.meanFights)+' 战；达到50%成功概率约 '+pr.half+' 战，90%约 '+pr.ninety+' 战。');
+else if(!r.wins)add(a,'small','本轮无胜样本，平均打掉 '+pct(r.damage)+' 首领血量。');
 for(const [i,m] of r.team.entries()){const n=add(a,'div','','unit');add(n,'i',String(i+1));const c=add(n,'div');add(c,'b',(m.shiny?'闪光 · ':'')+m.name);add(c,'small','Lv.'+m.level+' · ★'+m.rank);add(n,'span',e.gauge(m).move)}
-if(title!=='游戏保存的捕获队'&&title!=='自选捕获队')pcAppendApplyRow(a,pcApplySpecFromBattle(e,{mode:'world',stage:'capture'},r.team));
+if(title!=='游戏保存的捕获队'&&title!=='自选捕获队')pcAppendApplyRow(a,pcApplySpecFromBattle(e,{mode:'world',stage:opt?.stage||(isElite?'elite':'capture')},r.team));
 return a
 }
 const best=res.top[0];if(!best){add(box,'div','未找到符合筛选的六人队。','hint');return;}
@@ -25178,6 +25218,68 @@ const wfRareShort={'nanab-berry':'蕉香果','bluk-berry':'墨莓果','cheri-ber
 const wfBuff=(s,slot,now)=>{const b=s?.buffs?.[slot];return b&&Number(b.until)>now&&!(b.side==='from'&&s.link?.side==='to')?b:null};
 const wfBuffUntil=(s,slot,key,now)=>{const b=wfBuff(s,slot,now);return b&&b.key===key?Number(b.until):0};
 const wfPinKey=p=>p?[p.flashN,p.ch,p.routeStepIdx,p.speciesId].join(':'):'';
+let wfReturnTarget=null,wfReturnFailKey='',wfReturnFailAt=0;
+const wfAllChList=()=>typeof allCh!=='undefined'&&Array.isArray(allCh)?allCh:[];
+const wfChMeta=ch=>wfAllChList().find(x=>x&&x.i===ch)||null;
+const wfLeagueChsOf=reg=>wfAllChList().filter(x=>x&&x.league&&(x.reg||'kanto')===(reg||'kanto')).map(x=>x.i);
+const wfLoopKeyOf=ch=>{const c=wfChMeta(ch);return c?.league?((c.reg&&c.reg!=='kanto')?'L:'+c.reg:'L'):ch};
+const wfLoopChOf=key=>{
+if(typeof key==='string'&&key[0]==='L'){const reg=key.slice(2)||'kanto';return wfLeagueChsOf(reg)[0]??-1}
+return Number.isInteger(key)?key:-1;
+};
+function wfNormalizeReturnTarget(r){
+if(!r||!Number.isInteger(r.ch)||r.ch<0)return null;
+const c=wfChMeta(r.ch),reg=r.reg||c?.reg||'',league=r.league!=null?!!r.league:!!c?.league;
+const label=r.label||(league?(c?.regionName?c.regionName+' · 宝可梦联盟':'宝可梦联盟'):(typeof pcChapterTag==='function'?pcChapterTag(r.ch):'Ch.'+r.ch));
+return {
+ch:r.ch,reg,league,
+afterFlashN:Number.isSafeInteger(r.afterFlashN)?r.afterFlashN:0,
+detourCh:Number.isInteger(r.detourCh)?r.detourCh:-1,
+fromLoop:!!r.fromLoop,
+label
+};
+}
+function wfOnReturnTarget(s,ret){
+if(!ret||!s?.adv)return false;
+const a=s.adv;
+if(a.event||a.zone||a.league||a.tower)return false;
+if(ret.league){
+const lcs=wfLeagueChsOf(ret.reg);
+return lcs.length?lcs.includes(a.chapter):a.chapter===ret.ch;
+}
+return a.chapter===ret.ch;
+}
+function wfCaptureReturnTarget(s,targetCh,flashN){
+const a=s?.adv;
+if(!a||a.event||a.zone||a.league||a.tower)return null;
+const curCh=Number.isInteger(a.chapter)?a.chapter:-1;
+const loops=Array.isArray(a.loops)?a.loops:[];
+const unlockedMax=Number.isInteger(a.unlocked)?a.unlocked:1e9;
+const sameDest=(ch,league,reg)=>{
+if(league){const lcs=wfLeagueChsOf(reg);return lcs.length?lcs.includes(targetCh):ch===targetCh}
+return ch===targetCh;
+};
+if(curCh>=0){
+const curInfo=wfChMeta(curCh),curKey=wfLoopKeyOf(curCh);
+const curLooped=loops.includes(curCh)||loops.includes(curKey);
+if(curLooped){
+if(sameDest(curCh,!!curInfo?.league,curInfo?.reg||''))return null;
+return wfNormalizeReturnTarget({ch:curCh,reg:curInfo?.reg||'',league:!!curInfo?.league,afterFlashN:flashN,detourCh:targetCh,fromLoop:true});
+}
+}
+const validLoops=loops.map(k=>{
+const ch=wfLoopChOf(k);if(ch<0||ch>unlockedMax)return null;
+const info=wfChMeta(ch);
+return {ch,reg:info?.reg||(typeof k==='string'&&k.startsWith('L:')?k.slice(2):'kanto'),league:typeof k==='string'&&k[0]==='L'||!!info?.league};
+}).filter(Boolean);
+if(validLoops.length){
+const curReg=curCh>=0?wfChMeta(curCh)?.reg:'';
+const pick=validLoops.find(x=>curReg&&x.reg===curReg)||validLoops[0];
+if(sameDest(pick.ch,pick.league,pick.reg))return null;
+return wfNormalizeReturnTarget({ch:pick.ch,reg:pick.reg,league:pick.league,afterFlashN:flashN,detourCh:targetCh,fromLoop:true});
+}
+return null;
+}
 const WF_RARE_KEYS=['','cheri-berry','bluk-berry','nanab-berry'];
 const WF_BERRY_ZH={'starf-berry':'星桃果','golden-razz-berry':'金蔓莓','cheri-berry':'樱子果','bluk-berry':'墨莓果','nanab-berry':'蕉香果','enigma-berry':'谜芝果'};
 const wfBerryBit=(rareKey,hasDex)=>{const ri=WF_RARE_KEYS.indexOf(rareKey||'');return 1<<((ri>=0?ri:0)+(hasDex?4:0))};
@@ -25212,22 +25314,24 @@ if(wfQueueAlerts.length&&wfQueueAlerts[0].text===text&&wfQueueAlerts[0].flashN==
 wfQueueAlerts=[{id:++wfAlertSeq,flashN,text,cls,at:Date.now()},...wfQueueAlerts].slice(0,5);
 }
 function wfSaveQueue(){
+if(typeof pinQueue==='undefined')return;
 activePin=pinQueue[0]||null;
 if(!online)return;
 try{
-if(pinQueue.length&&pinSeed)localStorage.setItem(pinStorage,JSON.stringify({seed:pinSeed,pin:pinQueue[0],queue:pinQueue}));
+if((pinQueue.length||wfReturnTarget)&&pinSeed)localStorage.setItem(pinStorage,JSON.stringify({seed:pinSeed,pin:pinQueue[0]||null,queue:pinQueue,returnTarget:wfReturnTarget||null}));
 else localStorage.removeItem(pinStorage);
 }catch{}
 }
 function wfSyncPinSeed(s){
 const sd=seedOf(s)||'';if(!sd||sd===pinSeed)return;
-const switched=!!pinSeed;pinSeed=sd;pinQueue=[];activePin=null;wfQueueAlerts=[];wfAutoSkippedN.clear();wfAutoScanMemo=null;
+const switched=!!pinSeed;pinSeed=sd;pinQueue=[];activePin=null;wfReturnTarget=null;wfReturnFailKey='';wfReturnFailAt=0;wfQueueAlerts=[];wfAutoSkippedN.clear();wfAutoScanMemo=null;
 if(online)try{
 if(switched){localStorage.removeItem(pinStorage);return}
 const v=JSON.parse(localStorage.getItem(pinStorage)||'null');
 if(v&&v.seed===sd){
 if(Array.isArray(v.queue)&&v.queue.length)wfSortQueue(v.queue.map(wfNormalizeItem).filter(Boolean).reduce((a,x)=>{a.push(x);return a},[])).forEach(x=>pinQueue.push(x));
 else if(v.pin&&Number.isSafeInteger(v.pin.flashN)){const it=wfNormalizeItem(v.pin);if(it)pinQueue.push(it)}
+wfReturnTarget=wfNormalizeReturnTarget(v.returnTarget);
 activePin=pinQueue[0]||null;
 }else if(v)localStorage.removeItem(pinStorage);
 }catch{}
@@ -25483,20 +25587,57 @@ return{should:true,ch:pin.ch,restartIfCurrent:!!ev.onMap,ev};
 }
 async function wfRunChapterJump(pin,manual=false,opts={}){
 if(!pin||!online||wfAutoJumpBusy)return;
+const preSave=pcLiveRead()?.save||snapshot;
 const berries=!manual&&Array.isArray(opts.berries)?opts.berries.filter(Boolean):[];
 wfAutoJumpBusy=true;
-wfAutoJumpNote=(berries.length?'正在补果并跳转 ':'正在跳转 ')+pcChapterTag(pin.ch)+'…';wfAutoJumpNoteCls='';renderPinBar(pcLiveRead()?.save||snapshot,Date.now(),true);
+wfAutoJumpNote=(berries.length?'正在补果并跳转 ':'正在跳转 ')+pcChapterTag(pin.ch)+'…';wfAutoJumpNoteCls='';renderPinBar(preSave,Date.now(),true);
 try{
-const goOpts={reg:allCh.find(x=>x.i===pin.ch)?.reg||'',restartIfCurrent:true,allowExitSpecial:!!manual};
+const chReg=(typeof wfChMeta==='function'?wfChMeta(pin.ch)?.reg:(typeof allCh!=='undefined'?allCh.find(x=>x.i===pin.ch)?.reg:''))||'';
+const goOpts={reg:chReg,restartIfCurrent:true,allowExitSpecial:!!manual};
 if(berries.length)goOpts.berries=berries;
 const r=await pcDomApply.goChapter(pin.ch,goOpts);
 const ok=!!(r?.jumped||r?.note);
-if(ok&&!manual){pin.jumped=true;wfAutoJumpedKey=wfPinKey(pin);if(typeof wfSaveQueue==='function')wfSaveQueue()}
+if(ok){
+if(typeof wfReturnTarget!=='undefined'&&typeof wfCaptureReturnTarget==='function'){
+if(wfReturnTarget){
+if(wfOnReturnTarget({adv:{chapter:pin.ch}},wfReturnTarget))wfReturnTarget=null;
+else wfReturnTarget={...wfReturnTarget,afterFlashN:Math.max(wfReturnTarget.afterFlashN,pin.flashN),detourCh:pin.ch};
+}else{
+const ret=wfCaptureReturnTarget(preSave,pin.ch,pin.flashN);
+if(ret)wfReturnTarget=ret;
+}
+}
+if(!manual){pin.jumped=true;wfAutoJumpedKey=wfPinKey(pin)}
+if(typeof wfSaveQueue==='function')wfSaveQueue();
+}
 const eatTag=r?.eaten?.length?('已补 '+r.eaten.map(k=>(typeof WF_BERRY_ZH!=='undefined'&&WF_BERRY_ZH[k])||k).join('+')+' · '):'';
-wfAutoJumpNote=eatTag+(r?.note||(r?.restarted?'已重开本章撞闪（未改循环）':r?.jumped?'已切至本章撞闪（未改循环）':'已在本章'));wfAutoJumpNoteCls=r?.note?'is-warn':'';
+const retTag=typeof wfReturnTarget!=='undefined'&&wfReturnTarget?('，抓完自动返回 '+wfReturnTarget.label):'';
+wfAutoJumpNote=eatTag+(r?.note||(r?.restarted?'已重开本章撞闪'+retTag:r?.jumped?'已切至本章撞闪'+retTag:'已在本章'));wfAutoJumpNoteCls=r?.note?'is-warn':'';
 }catch(e){
 if(!manual&&typeof wfAutoJumpFailKey!=='undefined'){const curS=pcLiveRead()?.save||snapshot;wfAutoJumpFailKey=wfPinKey(pin)+':'+(curS?.wildN??'');wfAutoJumpFailAt=Date.now()}
 wfAutoJumpNote=(manual?'跳章失败：':'自动跳章未执行：')+(e?.message||String(e));wfAutoJumpNoteCls='is-err';
+}finally{wfAutoJumpBusy=false;renderPinBar(pcLiveRead()?.save||snapshot,Date.now(),true);if($('panel')?.classList.contains('slim')&&typeof pcSlimRefresh==='function')pcSlimRefresh()}
+}
+async function wfRunReturnJump(manual=false){
+const target=wfReturnTarget;
+if(!target||!online||wfAutoJumpBusy)return;
+wfAutoJumpBusy=true;
+wfAutoJumpNote='正在返回原循环 '+target.label+'…';wfAutoJumpNoteCls='';renderPinBar(pcLiveRead()?.save||snapshot,Date.now(),true);
+try{
+const goOpts={reg:target.reg||wfChMeta(target.ch)?.reg||'',league:!!target.league,restartIfCurrent:false,allowExitSpecial:!!manual};
+if(target.league){const lcs=wfLeagueChsOf(goOpts.reg);if(lcs.length)goOpts.acceptChs=lcs}
+const r=await pcDomApply.goChapter(target.ch,goOpts);
+if(r?.jumped||r?.unchanged){
+wfReturnTarget=null;wfReturnFailKey='';wfReturnFailAt=0;
+if(typeof wfSaveQueue==='function')wfSaveQueue();
+wfAutoJumpNote='抓闪结束，已返回原循环 · '+target.label;wfAutoJumpNoteCls='';
+}else if(r?.note){
+wfAutoJumpNote=r.note;wfAutoJumpNoteCls='is-warn';
+}
+}catch(e){
+const curS=pcLiveRead()?.save||snapshot;
+if(!manual){wfReturnFailKey=target.ch+':'+(curS?.wildN??'');wfReturnFailAt=Date.now()}
+wfAutoJumpNote=(manual?'返回原循环失败：':'自动返回原循环未执行：')+(e?.message||String(e));wfAutoJumpNoteCls='is-err';
 }finally{wfAutoJumpBusy=false;renderPinBar(pcLiveRead()?.save||snapshot,Date.now(),true);if($('panel')?.classList.contains('slim')&&typeof pcSlimRefresh==='function')pcSlimRefresh()}
 }
 function wfMaybeAutoFillNext(s,now=Date.now()){
@@ -25542,11 +25683,13 @@ function wfMaybeAutoJump(s,now=Date.now()){
 if(!online||document.hidden||wfAutoJumpBusy||!s)return;
 const b0=s.adv?.battle;
 if(b0?.kind==='wild'&&Array.isArray(b0.enemies)&&b0.enemies.some(e=>e?.shiny))return;
-let mutated=false,guard=0;
+let mutated=false,guard=0,dispatchedJump=false;
+if(wfReturnTarget&&Number.isSafeInteger(s.wildN)&&s.wildN>wfReturnTarget.afterFlashN&&wfOnReturnTarget(s,wfReturnTarget)){
+wfReturnTarget=null;wfReturnFailKey='';wfReturnFailAt=0;wfSaveQueue();mutated=true;
+}
 if(wfAutoJumpOn&&wfFallbackMode!=='off'&&!pinQueue[0]?.jumped){
 if(wfMaybeAutoFillNext(s,now))mutated=true;
 }
-if(!pinQueue.length)return;
 while(pinQueue.length&&guard++<20){
 const head=pinQueue[0],ev=wfEvalPin(head,s,now);
 if(!ev)break;
@@ -25603,11 +25746,24 @@ mutated=true;continue;
 }
 const retryKey=wfPinKey(head)+':'+s.wildN;
 if(wfAutoJumpFailKey===retryKey&&Date.now()-wfAutoJumpFailAt<2000)break;
+dispatchedJump=true;
 void wfRunChapterJump(head,false,{berries:wfAutoBerryOn?needB:[]});
 }
 }
 }
 break;
+}
+if(!dispatchedJump&&wfReturnTarget&&!wfAutoJumpBusy&&Number.isSafeInteger(s.wildN)&&s.wildN>wfReturnTarget.afterFlashN){
+const a=s.adv||{};
+const inSpecial=!!(a.event||a.zone||a.league||a.tower);
+const headNow=pinQueue[0]||null,evNow=headNow?wfEvalPin(headNow,s,now):null;
+const holdForHead=!!(headNow&&(evNow?.state==='in_battle'||(headNow.jumped&&evNow?.state!=='passed')||(wfAutoJumpOn&&evNow?.state==='ready')));
+if(!inSpecial&&!holdForHead&&!wfOnReturnTarget(s,wfReturnTarget)){
+const rk=wfReturnTarget.ch+':'+s.wildN;
+if(!(wfReturnFailKey===rk&&Date.now()-wfReturnFailAt<2000)){
+void wfRunReturnJump(false);
+}
+}
 }
 if(mutated){
 if(typeof pcVisible==='function'&&pcVisible('wf-workspace')&&typeof refresh==='function')refresh(true);
@@ -25616,7 +25772,7 @@ if(typeof $==='function'&&$('panel')?.classList?.contains('slim')&&typeof pcSlim
 }
 }
 const wfLiveSave=s=>(online&&s&&s===pcLiveParsed)?pcDomWildAdjust(s):s;
-function wfCheckAutoJump(src){if(!online||document.hidden)return;const r=src&&typeof src==='object'?src:(typeof src==='string'?pcLiveRead(src).save:pcLiveRead().save);const s=wfLiveSave(r);if(!s)return;wfSyncPinSeed(s);if(pinQueue.length||(wfAutoJumpOn&&wfFallbackMode!=='off'))wfMaybeAutoJump(s,Date.now())}
+function wfCheckAutoJump(src){if(!online||document.hidden)return;const r=src&&typeof src==='object'?src:(typeof src==='string'?pcLiveRead(src).save:pcLiveRead().save);const s=wfLiveSave(r);if(!s)return;wfSyncPinSeed(s);if(pinQueue.length||wfReturnTarget||(wfAutoJumpOn&&wfFallbackMode!=='off'))wfMaybeAutoJump(s,Date.now())}
 function wfDropUnjumpedAutoFill(){
 const before=pinQueue.length;
 pinQueue=pinQueue.filter(x=>!(x.autoFill&&!x.jumped));
@@ -25624,10 +25780,10 @@ if(pinQueue.length!==before){wfSortQueue();wfSaveQueue()}
 }
 function renderPinBar(s,now=Date.now(),skipAuto=false){
 const bar=el('pin-bar');if(!bar)return;
-if(!skipAuto&&s&&(pinQueue.length||(wfAutoJumpOn&&wfFallbackMode!=='off')))wfMaybeAutoJump(s,now);
+if(!skipAuto&&s&&(pinQueue.length||wfReturnTarget||(wfAutoJumpOn&&wfFallbackMode!=='off')))wfMaybeAutoJump(s,now);
 const head=pinQueue[0]||null;
 const ev=head&&s?wfEvalPin(head,s,now):null;
-if(!ev&&!wfQueueAlerts.length&&!online){bar.hidden=true;bar.replaceChildren();bar.className='wf-pin-bar';return}
+if(!ev&&!wfReturnTarget&&!wfQueueAlerts.length&&!online){bar.hidden=true;bar.replaceChildren();bar.className='wf-pin-bar';return}
 const vals=head&&s?wfValidateQueue(pinQueue,s,now,{autoBerryOn:wfAutoBerryOn}):[];
 const headVal=vals[0]||null;
 bar.hidden=false;
@@ -25636,7 +25792,7 @@ bar.replaceChildren();
 const mk=(p,t,txt,cls)=>{const x=document.createElement(t);if(cls)x.className=cls;if(txt!=null)x.textContent=txt;p.append(x);return x};
 const addAutoCtrls=(acts)=>{
 const ab=mk(acts,'button',wfAutoJumpOn?'自动跳:开':'自动跳:关','wf-pin-auto');ab.type='button';ab.setAttribute('aria-pressed',String(wfAutoJumpOn));
-ab.title='开启后优先按队列跳章；未排队的路闪按兜底策略自动跳章（不修改游戏循环）';
+ab.title='开启后优先按队列跳章；未排队的路闪按兜底策略自动跳章，抓完后自动回到原循环章节';
 ab.onclick=()=>{wfAutoJumpOn=!wfAutoJumpOn;try{localStorage.setItem(wfAutoJumpStorage,wfAutoJumpOn?'1':'0')}catch{}wfAutoJumpSkipKey='';if(!wfAutoJumpOn)wfDropUnjumpedAutoFill();renderPinBar(pcLiveRead()?.save||s,Date.now(),true);if($('panel')?.classList.contains('slim')&&typeof pcSlimRefresh==='function')pcSlimRefresh()};
 const bb=mk(acts,'button',wfAutoBerryOn?'自动补果:开':'自动补果:关','wf-pin-berry');bb.type='button';bb.setAttribute('aria-pressed',String(wfAutoBerryOn));
 bb.title='自动跳章前按需从背包栏补吃缺失果子（默认关闭，开启后才会消耗背包果子）';
@@ -25684,6 +25840,10 @@ const idleTxt=!wfAutoJumpOn?'自动跳章已关（可点下方「选中」手动
 mk(headRow,'span',idleTxt,'wf-pin-txt');
 const acts=mk(headRow,'span',null,'wf-pin-acts');
 addAutoCtrls(acts);
+}
+if(!head&&wfAutoJumpNote)mk(bar,'span',wfAutoJumpNote,'wf-pin-note'+(wfAutoJumpNoteCls?' '+wfAutoJumpNoteCls:''));
+if(wfReturnTarget&&online&&!String(wfAutoJumpNote||'').includes(wfReturnTarget.label)){
+mk(bar,'span','抓完后自动返回原循环 · '+wfReturnTarget.label,'wf-pin-note');
 }
 if(wfQueueAlerts.length){
 const aBox=mk(bar,'div',null,'wf-pin-alerts');
